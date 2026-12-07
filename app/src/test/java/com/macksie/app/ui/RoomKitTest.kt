@@ -114,4 +114,61 @@ class RoomKitTest {
         assertTrue(play.contains("Modifier.macksieTile()"))
         assertTrue(play.contains("RoomKit.TILE_RADIUS_DP"))
     }
+
+    // ---- ROUND 3: the crafted tile across every room screen --------------
+
+    @Test
+    fun theKitOffersOneRoomPanelAndOneRoomRowBuiltOnTheTile() {
+        val kit = read("theme/RoomKit.kt")
+        assertTrue(kit.contains("fun RoomPanel("))
+        assertTrue(kit.contains("fun RoomRow("))
+        // both are the room tile (.macksieTile) on the 4/8/12/16 scale
+        assertEquals(2, Regex("\\.macksieTile\\(selected\\)").findAll(kit.substringAfter("fun RoomPanel(")).count())
+        assertTrue(kit.contains(".padding(Space.s4)"))
+        assertTrue(kit.contains("horizontal = Space.s4, vertical = Space.s3"))
+    }
+
+    private val roomScreensOnTheTile = mapOf(
+        "ivy/IvyFeedScreen.kt" to listOf("RoomRow {", "RoomPanel {"),
+        "harp/HarpScreen.kt" to listOf("RoomPanel(selected = selected?.id == feed.id)", "RoomRow {", "RoomPanel {"),
+        "openworld/HeraldRoom.kt" to listOf("RoomRow {"),
+        "openworld/PodcastRoom.kt" to listOf("RoomPanel("),
+        "library/FilesScreen.kt" to listOf("RoomPanel("),
+        "library/MusicScreen.kt" to listOf("RoomPanel("),
+        "library/PhotosScreen.kt" to listOf("RoomPanel("),
+        "library/PlazaWallPanel.kt" to listOf("RoomPanel("),
+        "rooms/RoomsScreen.kt" to listOf("RoomPanel(", "RoomRow(selected = message.pinned)"),
+        "notifications/NotificationsScreen.kt" to listOf("RoomRow(selected = !item.read)"),
+    )
+
+    @Test
+    fun everyRoomScreenWearsTheCraftedTile() {
+        for ((room, marks) in roomScreensOnTheTile) {
+            val text = read(room)
+            for (mark in marks) assertTrue("$room should use $mark", text.contains(mark))
+        }
+    }
+
+    @Test
+    fun theRoomsNoLongerUseTheOldTenDpTabletPanel() {
+        for (room in listOf("library/FilesScreen.kt", "library/MusicScreen.kt", "library/PhotosScreen.kt",
+            "library/PlazaWallPanel.kt", "rooms/RoomsScreen.kt")) {
+            assertFalse("$room still uses TabletPanel", read(room).contains("TabletPanel"))
+        }
+    }
+
+    @Test
+    fun theIvyCommentSheetWearsTheRoomRadiusAndNoHandSetPadding() {
+        val ivy = read("ivy/IvyFeedScreen.kt")
+        assertTrue(ivy.contains("topStart = RoomKit.TILE_RADIUS_DP.dp"))
+        assertFalse(ivy.contains("padding(vertical = 6.dp)"))
+    }
+
+    @Test
+    fun theWordsOfTheRoundThreeRoomsAreUnchanged() {
+        assertTrue(read("notifications/NotificationsScreen.kt").contains("NotificationsWords.EMPTY"))
+        assertTrue(read("rooms/RoomsScreen.kt").contains("Nothing has been said yet. The first line is yours, once you stand here."))
+        assertTrue(read("openworld/PodcastRoom.kt").contains("No voices shelved yet."))
+        assertTrue(read("harp/HarpScreen.kt").contains("No episodes stand in this show yet. Add the first one below."))
+    }
 }

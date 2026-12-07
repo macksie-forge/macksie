@@ -1,0 +1,2602 @@
+:root {
+  /* ── Macksie canonical tokens — the Midnight Garden (DESIGN.md, 2026-12-01) ──
+   * ONE visual system for the website, the desktop app and Android. The
+   * Garden values stand here; legacy variable names (--gold, --panel,
+   * --text…) are kept as handles so every existing rule keeps working —
+   * --gold's VALUE is the iris accent now, exactly as on the web. */
+
+  /* the Garden tokens */
+  --bg:        #FAFAF7;   /* run 14: the professional ground (light) */
+  --surface:   #FFFFFF;   /* cards, panels, inputs */
+  --surface2:  #FFFFFF;   /* raised surface, hover */
+  --surface-2: var(--surface2);  /* legacy alias (Portrait / Library faces) */
+  --line:      #D8DED9;   /* hairline borders */
+  --ink:       #1D2521;   /* primary text */
+  --dim:       #5C6862;   /* secondary text */
+  --ink-dim:   var(--dim);       /* legacy alias */
+  --faint:     #5C6862;   /* labels, quiet text */
+  --gold:      #5E2B97;   /* THE ACCENT — deep violet (legacy name; founder 2026-12-06: purple, not teal) */
+  --gold2:     #4B2078;   /* the accent, darker — hover and pressed */
+  --wash:      #F3EEFA;   /* pale lavender wash — lit and hover grounds */
+  --wash-line: #DCCFF0;   /* lavender hairline — lit-state borders */
+  --accent:    var(--gold);
+  --accent-bright: var(--gold2);
+  --err:       #B3261E;   /* error words and marks */
+  --ok:        #1E7B34;   /* verified / healthy / online (named state token) */
+  --ok-deep:   #1E7B34;   /* deep ok border (named state token) */
+  --err-deep:  #B3261E;   /* deep error border (named state token) */
+  --text-on-accent: #FFFFFF;
+  --wing: #9A7B24;   /* run 14: no gradients — the butterfly mark is flat brass */
+
+  /* shell aliases — the same Garden values under the shell's old names */
+  --panel:     var(--surface);
+  --panel-2:   var(--surface2);
+  --gold-dim:  #D8DED9;   /* hairline borders */
+  --gold-mid:  #C6CFC8;   /* stronger borders (also the input border) */
+  --gold-bright: var(--gold2);              /* hover / focus */
+  --text:      var(--ink);
+  --text-dim:  var(--dim);
+  --text-faint: var(--faint);
+  --paper-ink: var(--text-on-accent);   /* text on the accent / the gradient */
+
+  /* state — always paired with plain-language text */
+  --green:     var(--ok);
+  --green-bg:  rgba(30, 123, 52, 0.08);
+  --amber:     #9A7B24;   /* brass — pending states and tiny marks */
+  --amber-bg:  rgba(154, 123, 36, 0.10);
+  --red:       var(--err);
+  --red-bg:    rgba(179, 38, 30, 0.07);
+  --blue:      #5E2B97;   /* info reads in the accent now */
+  --blue-bg:   rgba(94, 43, 151, 0.07);
+
+  /* borders — legacy aliases kept for class compat */
+  --border:    var(--line);
+  --border-2:  var(--gold-mid);
+
+  /* typography — Georgia for display, sans for body/UI, mono for
+     numbers, codes and tallies only */
+  --font-serif: Georgia, "Times New Roman", serif;
+  --serif: var(--font-serif);
+  --font-sans:  system-ui, -apple-system, "Segoe UI", ui-sans-serif, sans-serif;
+  --sans: var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "IBM Plex Mono", monospace;
+  --mono: var(--font-mono);
+
+  /* geometry — run 14: cards 10px, inputs and buttons 6px */
+  --radius: 10px;
+  --radius-input: 6px;
+  --input-line: #C6CFC8;
+  --placeholder: #8A958D;
+  --card-shadow: 0 1px 2px rgba(20, 30, 25, 0.05);
+
+  /* motion — the Garden timing */
+  --ease: cubic-bezier(.22,.61,.21,1);
+
+  /* shell — the frameless chrome Macksie draws for itself */
+  --systembar-h: 46px;
+  --dock-h: 72px;
+
+  /* ward sigils: monochrome symbol faces only, never the colour emoji font */
+  --font-sigil: "DejaVu Sans", "Noto Sans Symbols 2", "Noto Sans Symbols2",
+                "Symbola", "FreeSerif", sans-serif;
+}
+
+/* Inter, self-hosted — the same inter-latin.woff2 the website serves
+ * from /assets/, bundled beside this stylesheet so --font-sans is a
+ * real loaded face, not just a name. */
+@font-face {
+  font-family: "Inter";
+  src: url("assets/inter-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  /* Sans is the default — Inter where present, a clean system stack
+     otherwise. Monospace is for numbers, codes and tallies only. */
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* The shell fills the screen and never scrolls itself — only the page area
+   inside it does. Nothing here is a document; it is a surface. */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+/* Even the scrollbars belong to the keep. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #C6CFC8 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #D8DED9;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: var(--gold-dim);
+  background-clip: content-box;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- system bar ---------- */
+
+.systembar {
+  flex: 0 0 var(--systembar-h);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--gold-dim);
+  background: var(--panel);
+  z-index: 20;
+  /* the whole bar is the window handle — child controls opt back out */
+  -webkit-app-region: drag;
+}
+
+.systembar a,
+.systembar button,
+.systembar .core-pill {
+  -webkit-app-region: no-drag;
+}
+
+.sigil-smiley {
+  color: var(--gold);
+}
+
+/* Desktop search: the wide field from the concept art. It is a button, not an
+   input — the real filter lives on the Modules page and this hands off to it. */
+.global-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(560px, 46vw);
+  padding: 7px 12px;
+  border: 1px solid #D8DED9;
+  border-radius: 999px;
+  background: #FAFAF7;
+  color: var(--text-faint);
+  font: 11px var(--font-sans);
+  letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1), color 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.global-search:hover,
+.global-search:focus-visible {
+  border-color: var(--gold-mid);
+  color: var(--text-dim);
+}
+
+.global-search .search-glyph {
+  color: var(--gold);
+  opacity: 0.75;
+  font-size: 13px;
+}
+
+.global-search .search-label {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.global-search kbd {
+  padding: 1px 6px;
+  border: 1px solid #D8DED9;
+  border-radius: 3px;
+  color: var(--text-faint);
+  font: 10px var(--font-sans);
+}
+
+.system-ward {
+  display: none;
+  align-items: center;
+  gap: 9px;
+  color: var(--text);
+  font-size: 13px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.system-ward-mark {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--gold-mid);
+  border-radius: 50%;
+  color: var(--gold);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.system-indicators {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.sys-clock {
+  color: var(--text-dim);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sys-btn {
+  min-width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sys-btn:hover,
+.sys-btn:focus-visible {
+  color: var(--gold);
+  border-color: var(--gold-dim);
+}
+
+.sys-quit:hover,
+.sys-quit:focus-visible {
+  color: var(--red);
+  border-color: rgba(179, 38, 30, 0.5);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+}
+
+.brand:hover {
+  text-decoration: none;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-text strong {
+  color: var(--gold);
+  letter-spacing: 2px;
+  font-size: 14px;
+}
+
+.brand-text small {
+  color: var(--text-faint);
+  letter-spacing: 1.5px;
+  font-size: 9px;
+}
+
+.core-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  border: 1px solid var(--border-2);
+  white-space: nowrap;
+}
+
+.core-pill[data-state="ok"] {
+  background: var(--green-bg);
+  color: var(--green);
+  border-color: var(--ok-deep);
+}
+
+.core-pill[data-state="error"] {
+  background: var(--red-bg);
+  color: var(--red);
+  border-color: var(--err-deep);
+}
+
+.core-pill[data-state="unknown"] {
+  color: var(--text-dim);
+}
+
+/* ---------- layout ---------- */
+
+.page {
+  flex: 1;
+  padding: 20px 16px;
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+
+h1.page-title {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* The butterfly at every title — the same wing-gradient mark the
+ * .module-head treatment carries, now on the base rule so every face
+ * (Home "Via Lactea", Kin, Vault, Com, Sync, Mail, the bbHead() faces)
+ * wears it, not just module heads. */
+h1.page-title::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27wg%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%239A7B24%27%2F%3E%3Cstop%20offset%3D%27.45%27%20stop-color%3D%27%239A7B24%27%2F%3E%3Cstop%20offset%3D%27.8%27%20stop-color%3D%27%239A7B24%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%239A7B24%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%27url%28%23wg%29%27%3E%3Cpath%20d%3D%27M47%2042C33%2016%2010%2010%206%2026c-3%2013%2014%2020%2041%2024Z%27%2F%3E%3Cpath%20d%3D%27M47%2056C29%2054%2012%2060%2014%2072c2%2011%2022%2010%2033-4Z%27%2F%3E%3Cpath%20d%3D%27M53%2042c14-26%2037-32%2041-16%203%2013-14%2020-41%2024Z%27%2F%3E%3Cpath%20d%3D%27M53%2056c18-2%2035%204%2033%2016-2%2011-22%2010-33-4Z%27%2F%3E%3C%2Fg%3E%3Cellipse%20cx%3D%2750%27%20cy%3D%2754%27%20rx%3D%273.4%27%20ry%3D%2717%27%20fill%3D%27%231D2521%27%2F%3E%3Cpath%20d%3D%27M48%2038C44%2028%2038%2022%2031%2019M52%2038c4-10%2010-16%2017-19%27%20stroke%3D%27%231D2521%27%20stroke-width%3D%272.4%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+}
+
+p.page-sub {
+  color: var(--text-dim);
+  margin: 0 0 20px;
+  font-size: 13px;
+}
+
+h2.section-title {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin: 24px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+h2.section-title .count {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+/* ---------- cards ---------- */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 12px;
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--card-shadow);
+  padding: 14px;
+}
+
+.card h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card h3 .count {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+
+.card .card-title-sub {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+
+.kv dt {
+  color: var(--text-faint);
+}
+
+.kv dd {
+  margin: 0;
+  word-break: break-all;
+  color: var(--text);
+}
+
+/* ---------- status ---------- */
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* run 14: badges are panel + 1px border + ink text; the tone
+ * rides the border, and the words beside it carry the meaning. */
+.badge.ok { border-color: var(--green); }
+.badge.warn { border-color: var(--amber); }
+.badge.bad { border-color: var(--red); }
+.badge.info { border-color: var(--blue); }
+.badge.neutral { background: var(--panel); color: var(--text); }
+
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+
+.dot.live { background: var(--gold); }
+.dot.progress { background: var(--amber); }
+.dot.foretold { background: var(--text-faint); }
+
+.sync-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-top: 6px;
+}
+
+.sync-line .label {
+  font-weight: 700;
+}
+
+/* ---------- lists ---------- */
+
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.item {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.item .item-title {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.item .item-meta {
+  color: var(--text-faint);
+  font-size: 12px;
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.item .item-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.item-error {
+  color: var(--red);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+/* ---------- buttons / forms ---------- */
+
+.btn {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.btn.primary {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
+.btn.primary:hover:not(:disabled) {
+  background: var(--gold2);
+  border-color: var(--gold2);
+  color: var(--text-on-accent);
+}
+
+.btn.danger {
+  border-color: var(--err-deep);
+  color: var(--red);
+}
+
+.btn.danger:hover:not(:disabled) {
+  background: var(--red-bg);
+  border-color: var(--red);
+}
+
+.btn.small {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="tel"],
+input[type="number"],
+input[type="password"],
+input[type="search"],
+select,
+textarea {
+  width: 100%;
+  background: #FFFFFF;
+  border: 1px solid var(--input-line);
+  border-radius: var(--radius-input);
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 15px;
+  font-family: inherit;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--placeholder);
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(94, 43, 151, 0.22);
+}
+
+/* error state: red border, and the message under the field in red */
+input.input-error,
+textarea.input-error,
+select.input-error,
+input[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--err);
+}
+.field-error {
+  color: var(--err);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.form-row {
+  margin-bottom: 10px;
+}
+
+.form-row label {
+  display: block;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.form-note {
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+
+.form-note.err { color: var(--red); }
+.form-note.ok { color: var(--green); }
+
+.hint {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+/* ---------- ward grid ---------- */
+
+.ward-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.ward-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 10px 12px;
+  color: var(--text);
+}
+
+.ward-card:hover {
+  border-color: var(--gold);
+  text-decoration: none;
+}
+
+.ward-card .ward-name {
+  flex: 1;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.ward-card .ward-status {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* ---------- banner / toast ---------- */
+
+.banner {
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
+.banner.warn {
+  border-color: var(--gold-dim);
+  background: #FFFFFF;
+  color: var(--gold);
+}
+
+.banner.bad {
+  border-color: var(--err-deep);
+  background: var(--red-bg);
+  color: var(--red);
+}
+
+.banner.ok {
+  border-color: var(--ok-deep);
+  background: var(--green-bg);
+  color: var(--green);
+}
+
+.toast-root {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 100;
+  max-width: 320px;
+}
+
+.toast {
+  background: var(--surface2);
+  border: 1px solid var(--gold-dim);
+  border-left: 3px solid var(--gold);
+  border-radius: 16px;
+  padding: 10px 12px;
+  font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.toast .toast-title {
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.toast.bad {
+  border-left-color: var(--red);
+}
+
+.toast.bad .toast-title {
+  color: var(--red);
+}
+
+.empty {
+  color: var(--text-faint);
+  font-size: 13px;
+  padding: 8px 2px;
+}
+
+.loader {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+.error {
+  color: var(--red);
+  font-size: 13px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  word-break: break-all;
+}
+
+/* ---------- kin people picker ---------- */
+
+button.kin-pick {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+}
+
+button.kin-pick:hover {
+  border-color: var(--gold-dim);
+}
+
+button.kin-pick.selected {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+
+.kin-manual {
+  margin-top: 10px;
+}
+
+/* ---------- person card ---------- */
+
+.person-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+
+.person-card h3 {
+  margin: 0;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.person-card .person-id {
+  color: var(--text-faint);
+  font-size: 11px;
+  word-break: break-all;
+  margin: 2px 0 8px;
+}
+
+.person-caps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.cap-chip {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-2);
+  color: var(--text-dim);
+}
+
+.cap-chip.live {
+  border-color: var(--gold-dim);
+  color: var(--gold);
+}
+
+.permission-sentence {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-style: italic;
+  margin: 4px 0;
+  border-left: 2px solid var(--border-2);
+  padding-left: 10px;
+}
+
+/* ---------- revoke modal ---------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+}
+
+.modal {
+  background: var(--surface2);
+  border: 1px solid var(--border-2);
+  border-radius: 18px;
+  padding: 20px;
+  max-width: 440px;
+  width: 90%;
+}
+
+.modal h3 {
+  margin: 0 0 10px;
+  color: var(--gold);
+}
+
+.modal p {
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.modal .modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ---------- final sovereign shell ---------- */
+
+.top-action {
+  color: var(--text-faint);
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  padding-left: 14px;
+  font: 10px var(--font-sans);
+  letter-spacing: 0.12em;
+  cursor: pointer;
+}
+
+.top-action:hover,
+.top-action:focus-visible {
+  color: var(--gold);
+}
+
+/* ---------- the standing rail ---------- */
+
+.shell {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.ward-sidebar {
+  flex: 0 0 214px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #FAFAF7;
+  border-right: 1px solid var(--gold-dim);
+}
+
+.ward-rail {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 8px 12px;
+}
+
+.side-ward {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  margin-bottom: 1px;
+  border-left: 2px solid transparent;
+  border-radius: 10px;
+  color: #5C6862;
+  transition: color 200ms cubic-bezier(.22,.61,.21,1), background 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.side-glyph {
+  flex: 0 0 20px;
+  color: var(--gold);
+  font-family: var(--font-sigil);
+  font-size: 16px;
+  line-height: 1;
+  text-align: center;
+  opacity: 0.6;
+}
+
+.side-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.side-text b {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+
+.side-text small {
+  color: var(--text-faint);
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-ward:hover {
+  color: var(--text);
+  text-decoration: none;
+  background: rgba(94, 43, 151, 0.05);
+}
+
+.side-ward:hover .side-glyph {
+  opacity: 0.9;
+}
+
+.side-ward.active {
+  color: var(--gold);
+  text-decoration: none;
+  border-left-color: var(--gold);
+  background: var(--blue-bg);
+}
+
+.side-ward.active .side-glyph {
+  opacity: 1;
+}
+
+.side-launcher {
+  margin-bottom: 6px;
+}
+
+.ward-sidebar .rail-kin {
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid #D8DED9;
+  border-radius: 0;
+}
+
+/* Whoever this node says you are — no avatar art, no counts we can't back. */
+.side-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-top: 1px solid var(--gold-dim);
+  background: #FAFAF7;
+}
+
+.side-avatar {
+  flex: 0 0 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold-mid);
+  border-radius: 50%;
+  color: var(--gold);
+  font-size: 12px;
+}
+
+.side-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.side-user-text strong {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+
+.side-user-text small {
+  color: var(--text-faint);
+  font-size: 9.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-user-state {
+  margin-left: auto;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.side-user-state[data-state="ok"]      { color: var(--green); }
+.side-user-state[data-state="error"]   { color: var(--red); }
+.side-user-state[data-state="unknown"] { color: var(--text-faint); }
+
+/* ---------- ward drawer (the app launcher that rises from the dock) ---------- */
+
+.ward-drawer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.ward-drawer[hidden] {
+  display: none;
+}
+
+/* The drawer is the narrow shell's stand-in for the standing rail. Where the
+   rail exists, the drawer must not — it would hang over a dock that is gone. */
+@media (min-width: 901px) {
+  .ward-drawer {
+    display: none;
+  }
+}
+
+.drawer-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(3, 4, 3, 0.74);
+  backdrop-filter: blur(3px);
+  animation: drawer-fade 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.drawer-panel {
+  position: absolute;
+  inset: auto 0 var(--dock-h) 0;
+  max-height: 64vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  background: var(--bg);
+  border-top: 1px solid var(--gold-mid);
+  box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.66);
+  animation: drawer-rise 210ms cubic-bezier(.22,.61,.21,1);
+}
+
+@keyframes drawer-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes drawer-rise {
+  from { transform: translateY(14px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+.drawer-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #D8DED9;
+}
+
+.drawer-all {
+  color: var(--gold);
+  font: 10px var(--font-sans);
+  letter-spacing: 0.16em;
+}
+
+.rail-label,
+.eyebrow {
+  color: #5C6862;
+  font: 9px var(--font-sans);
+  letter-spacing: 0.16em;
+}
+
+.drawer-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+  overflow-y: auto;
+  padding-bottom: 4px;
+}
+
+.rail-ward {
+  min-height: 74px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: transparent;
+  color: #5C6862;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1), color 200ms cubic-bezier(.22,.61,.21,1), box-shadow 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.rail-ward span {
+  color: var(--gold);
+  font-family: var(--font-sigil);
+  font-size: 20px;
+  line-height: 1;
+  opacity: 0.72;
+}
+
+.rail-ward b {
+  font-weight: 600;
+}
+
+.rail-ward:hover,
+.rail-ward:focus-visible,
+.rail-ward.active {
+  color: var(--gold);
+  text-decoration: none;
+  border-color: var(--gold-mid);
+  box-shadow: 0 0 0 1px var(--gold-dim), 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.rail-ward.active span,
+.rail-ward:hover span {
+  opacity: 1;
+}
+
+.drawer-rail .rail-kin {
+  grid-column: 1 / -1;
+  display: block;
+  margin-top: 4px;
+  padding: 10px 8px;
+  border-top: 1px solid #D8DED9;
+  color: #5C6862;
+  font: 9px var(--font-sans);
+  letter-spacing: 0.14em;
+}
+
+.drawer-rail .rail-kin.active,
+.drawer-rail .rail-kin:hover {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+/* ---------- page surface ---------- */
+
+.page {
+  flex: 1;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 26px 28px 34px;
+}
+
+/* Wards are rooms you walk into, not documents that reload. */
+.page.ward-enter {
+  animation: ward-enter 210ms cubic-bezier(.22,.61,.21,1);
+}
+
+@keyframes ward-enter {
+  from { opacity: 0; transform: translateY(9px) scale(0.995); }
+  to   { opacity: 1; transform: none; }
+}
+
+.module-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #D8DED9;
+  margin-bottom: 18px;
+}
+
+.module-head .page-title {
+  margin-top: 3px;
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 4vw, 48px);
+  font-weight: 500;
+}
+
+.ward-title {
+  letter-spacing: 0.02em;
+}
+
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(224px, 1fr));
+  gap: 10px;
+}
+
+.module-search {
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: auto minmax(180px, 360px) 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+  color: #5C6862;
+  font: 9px var(--font-sans);
+  letter-spacing: 0.14em;
+}
+
+.module-search input {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-input);
+  color: var(--text);
+  background: var(--surface);
+  font: 13px var(--font-sans);
+}
+
+.module-search input:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-color: var(--gold);
+}
+
+.module-search small {
+  justify-self: end;
+  color: var(--text-faint);
+  letter-spacing: 0.05em;
+}
+
+.module-card {
+  position: relative;
+  min-height: 186px;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+  gap: 9px;
+  padding: 22px 14px 14px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1), box-shadow 200ms cubic-bezier(.22,.61,.21,1), transform 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+/* the gold rises out of the floor when you reach for a ward */
+.module-card::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 64px;
+  pointer-events: none;
+  opacity: 0;
+  background: transparent;
+  transition: opacity 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.module-card:hover,
+.module-card:focus-visible {
+  text-decoration: none;
+  transform: translateY(-2px);
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px rgba(94, 43, 151, 0.14), 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.module-card:hover::after,
+.module-card:focus-visible::after {
+  opacity: 1;
+}
+
+.module-number {
+  position: absolute;
+  top: 9px;
+  left: 11px;
+  color: #5C6862;
+  font: 9px var(--font-sans);
+}
+
+.module-sigil {
+  color: var(--gold);
+  font-family: var(--font-sigil);
+  font-size: 32px;
+  line-height: 1;
+  opacity: 0.86;
+}
+
+.module-card:hover .module-sigil {
+  opacity: 1;
+}
+
+.module-name {
+  color: #1D2521;
+  font: 24px var(--font-serif);
+  letter-spacing: 0.02em;
+}
+
+.module-subtitle {
+  max-width: 26ch;
+  color: var(--text-dim);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.module-card .badge {
+  align-self: end;
+}
+
+.ward-stage {
+  min-height: 260px;
+  display: grid;
+  grid-template-columns: minmax(120px, 0.35fr) 1fr;
+  align-items: center;
+  gap: 30px;
+  padding: 30px;
+  margin-bottom: 12px;
+  border: 1px solid #D8DED9;
+  background: var(--surface);
+}
+
+.ward-sigil {
+  color: var(--gold);
+  font: 104px var(--font-sigil);
+  line-height: 1;
+  text-align: center;
+  opacity: 0.82;
+}
+
+.ward-stage h2 {
+  color: var(--gold);
+  font: 12px var(--font-sans);
+  letter-spacing: 0.16em;
+}
+
+.honest-note {
+  max-width: 680px;
+  color: var(--text-dim);
+  border-left: 2px solid #D8DED9;
+  padding-left: 12px;
+}
+
+/* ---------- the dock ----------
+   The phone shell's permanent nav. Wide screens use the standing rail
+   instead, exactly as the concept art has it. */
+
+.bottom-dock {
+  position: fixed;
+  z-index: 50;
+  inset: auto 0 0 0;
+  height: var(--dock-h);
+  display: none;
+  grid-template-columns: repeat(5, 1fr);
+  align-items: stretch;
+  background: var(--bg);
+  border-top: 1px solid var(--gold-mid);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.bottom-dock a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #5C6862;
+  font: 9px var(--font-sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: color 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.bottom-dock a span {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.bottom-dock a:hover {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.bottom-dock a.active {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+/* the active destination keeps a lit thread under it */
+.bottom-dock a.active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 34px;
+  height: 2px;
+  background: var(--gold);
+}
+
+.bottom-dock a:not(.dock-mark) {
+  position: relative;
+}
+
+.bottom-dock .dock-mark {
+  width: 56px;
+  height: 56px;
+  place-self: center;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  color: var(--text-on-accent);
+  background: var(--wing);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  transition: box-shadow 200ms cubic-bezier(.22,.61,.21,1), transform 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.bottom-dock .dock-mark:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.45);
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .systembar {
+    grid-template-columns: auto 1fr auto;
+    padding: 0 10px;
+    gap: 10px;
+  }
+
+  .brand-text,
+  .global-search,
+  .ward-sidebar {
+    display: none;
+  }
+
+  .bottom-dock {
+    display: grid;
+  }
+
+  .system-ward {
+    display: flex;
+    justify-content: center;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+  }
+
+  .page {
+    padding: 18px 12px calc(var(--dock-h) + 22px);
+  }
+
+  .module-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .module-card {
+    min-height: 156px;
+    padding: 16px 10px 12px;
+  }
+
+  .module-name {
+    font-size: 20px;
+  }
+
+  .module-sigil {
+    font-size: 26px;
+  }
+
+  .ward-stage {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 18px;
+  }
+
+  .ward-sigil {
+    font-size: 72px;
+    text-align: left;
+  }
+
+  .drawer-panel {
+    max-height: 70vh;
+    padding: 14px 12px 16px;
+  }
+
+  .bottom-dock .dock-mark {
+    width: 50px;
+    height: 50px;
+  }
+}
+
+@media (max-width: 460px) {
+  .module-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .module-card {
+    min-height: 138px;
+  }
+
+  .module-head {
+    gap: 10px;
+  }
+
+  .drawer-rail {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  Portrait — the gallery ward. Dim candlelit library for photographs.
+ * ------------------------------------------------------------------ */
+
+.portrait-hero {
+  position: relative;
+  min-height: 180px;
+  margin: -24px -24px 24px -24px;
+  padding: 40px 32px 32px 32px;
+  background:
+    var(--bg);
+  border-bottom: 1px solid var(--gold-dim);
+  overflow: hidden;
+}
+
+.portrait-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.portrait-hero-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 760px;
+}
+
+.portrait-sigil {
+  font-family: var(--serif);
+  font-size: 56px;
+  line-height: 1;
+  color: var(--gold);
+  margin-bottom: 12px;
+}
+
+.portrait-hero .page-title {
+  font-family: var(--serif);
+  font-size: 44px;
+  letter-spacing: 0.02em;
+  margin: 0 0 8px 0;
+  color: var(--ink);
+}
+
+.portrait-hero .page-sub {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 18px;
+  color: var(--ink-dim);
+  margin: 0 0 16px 0;
+}
+
+.portrait-identity-badge {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+
+.portrait-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.portrait-stat {
+  background: var(--surface);
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+}
+
+.portrait-stat-number {
+  font-family: var(--serif);
+  font-size: 32px;
+  color: var(--gold);
+  line-height: 1;
+}
+
+.portrait-stat-label {
+  font-family: var(--sans);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.portrait-gallery {
+  margin-bottom: 28px;
+}
+
+.portrait-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .portrait-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+@media (max-width: 600px) {
+  .portrait-grid { grid-template-columns: repeat(2, 1fr); }
+  .portrait-stats { grid-template-columns: repeat(2, 1fr); }
+}
+
+.portrait-frame {
+  background: var(--surface-2);
+  border: 1px solid var(--gold-dim);
+  border-radius: var(--radius);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 200ms cubic-bezier(.22,.61,.21,1), border-color 200ms cubic-bezier(.22,.61,.21,1), box-shadow 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.portrait-frame:hover {
+  transform: translateY(-2px);
+  border-color: var(--gold-bright);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.portrait-frame svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+}
+
+.portrait-frame-label {
+  font-family: var(--sans);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  text-align: center;
+}
+
+.portrait-album-card,
+.portrait-grants,
+.portrait-share {
+  margin-bottom: 28px;
+}
+
+.portrait-grant-card {
+  position: relative;
+  border-left: 3px solid var(--gold);
+  padding-left: 14px;
+}
+
+.portrait-grant-card.is-revoked {
+  border-left-color: var(--red);
+  opacity: 0.78;
+}
+
+.portrait-grant-card.is-revoked .item-title > span:not(.badge) {
+  text-decoration: line-through;
+  text-decoration-color: var(--red);
+}
+
+.portrait-pill {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 2px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--gold-dim);
+  border-radius: 999px;
+  color: var(--ink);
+}
+
+.portrait-arrow {
+  color: var(--gold);
+  margin: 0 6px;
+}
+
+.portrait-honest-state {
+  margin: 32px -24px -24px -24px;
+  padding: 16px 32px;
+  background: var(--surface);
+  border-top: 1px solid var(--gold-dim);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 14px;
+  color: var(--ink-dim);
+  text-align: center;
+}
+
+.garden-dress { /* the butterfly dress stands at the end of this file */ }
+
+/* ==================================================================== *
+ *  FORETOLD DOORS
+ *
+ *  Six of the nine doors open onto rooms nobody has built yet. They get
+ *  the same care as the real ones — the sigil large and lit, the name in
+ *  the serif, one sentence of argument — and then they say plainly that
+ *  the room is not there. A door that pitches beautifully without
+ *  admitting it is empty is a lie told slowly.
+ *
+ *  Colours come from shared/palette.css, so these rooms match the landing
+ *  page and every future ward site without a second source of truth.
+ * ==================================================================== */
+
+.foretold-room {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 68vh;
+  padding: clamp(2rem, 6vw, 5rem) 1.5rem;
+  gap: 0.2rem;
+}
+
+.foretold-sigil {
+  font-size: clamp(4rem, 12vw, 7.5rem);
+  line-height: 1;
+  color: var(--macksie-gold, #5E2B97);
+  margin-bottom: 1.6rem;
+}
+
+.foretold-name {
+  font-family: var(--macksie-serif, Georgia, serif);
+  font-size: clamp(2.6rem, 7vw, 4rem);
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--macksie-parchment, #1D2521);
+  margin: 0 0 1rem;
+}
+
+.foretold-pitch {
+  font-family: var(--macksie-sans, system-ui, sans-serif);
+  font-size: clamp(1rem, 2.2vw, 1.15rem);
+  line-height: 1.6;
+  color: var(--macksie-ink, #1D2521);
+  max-width: 46ch;
+  margin: 0 0 1.4rem;
+}
+
+/* Honest state, stated rather than implied. */
+.foretold-state {
+  font-family: var(--macksie-sans, system-ui, sans-serif);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--macksie-ink-faint, #5C6862);
+  margin: 0 0 2.4rem;
+}
+
+.foretold-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foretold-sigil { text-shadow: none; }
+}
+
+.foretold-soon {
+  font-family: var(--macksie-sans, system-ui, sans-serif);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  color: var(--macksie-ink-faint, #5C6862);
+  align-self: center;
+}
+
+/* ==================================================================== *
+ *  KINGDOM DOOR
+ *
+ *  The Kingdom is a living world, not a foretold room. It shows the sigil,
+ *  the name, and a launch button. Honest state: while launching, the button
+ *  is disabled and shows a spinner. Once launched, it shows the PID.
+ * ==================================================================== */
+
+.kingdom-room {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 68vh;
+  padding: clamp(2rem, 6vw, 5rem) 1.5rem;
+  gap: 0.2rem;
+}
+
+.kingdom-sigil {
+  font-size: clamp(4rem, 12vw, 7.5rem);
+  line-height: 1;
+  color: var(--macksie-gold, #5E2B97);
+  margin-bottom: 1.6rem;
+}
+
+.kingdom-name {
+  font-family: var(--macksie-serif, Georgia, serif);
+  font-size: clamp(2.6rem, 7vw, 4rem);
+  font-weight: 600;
+  line-height: 1.05;
+  color: var(--macksie-parchment, #1D2521);
+  margin: 0 0 1rem;
+}
+
+.kingdom-pitch {
+  font-family: var(--macksie-sans, system-ui, sans-serif);
+  font-size: clamp(1rem, 2.2vw, 1.15rem);
+  line-height: 1.6;
+  color: var(--macksie-ink, #1D2521);
+  max-width: 46ch;
+  margin: 0 0 1.4rem;
+}
+
+.kingdom-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 2.4rem;
+}
+
+.kingdom-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  justify-content: center;
+}
+
+/* Inline loader for buttons */
+.loader-inline {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  vertical-align: middle;
+  margin-right: 0.5em;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kingdom-sigil { text-shadow: none; }
+  .loader-inline { animation: none; }
+}
+
+/* ---------- Plaza — the public forum ----------
+ *
+ * A forum, not a feed: topics, posts, and threaded replies. No ranking,
+ * no recommendation, no attention-maximising chrome. The Plaza is the
+ * village square, and what happens here is signed by the people who
+ * said it — author_identity is the honest source, not a handle chosen
+ * for branding.
+ */
+
+.plaza-section {
+  margin-top: 8px;
+}
+
+.plaza-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-faint);
+  margin: 6px 0 14px;
+  letter-spacing: 0.05em;
+}
+
+.plaza-crumbs a {
+  color: var(--gold);
+  text-decoration: none;
+}
+
+.plaza-crumbs a:hover { text-decoration: underline; }
+
+.plaza-rules-line {
+  color: var(--text-dim);
+  font-size: 12px;
+  font-style: italic;
+  margin: 0 0 12px;
+  border-left: 2px solid var(--border-2);
+  padding-left: 10px;
+}
+
+/* Topic list */
+
+.plaza-topic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plaza-topic-card {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1), background 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.plaza-topic-card:hover {
+  border-color: var(--gold-mid);
+  background: rgba(94, 43, 151, 0.04);
+  text-decoration: none;
+}
+
+.plaza-topic-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.plaza-topic-head strong { color: var(--gold); }
+
+.plaza-topic-meta {
+  color: var(--text-faint);
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.plaza-topic-rules {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+/* Post list */
+
+.plaza-post-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.plaza-post-card,
+.plaza-post-full {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.plaza-post-card:hover {
+  border-color: var(--gold-mid);
+  text-decoration: none;
+}
+
+.plaza-post-full {
+  cursor: default;
+  border-color: var(--gold-dim);
+}
+
+.plaza-post-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--gold);
+  letter-spacing: 0.04em;
+}
+
+.plaza-post-date {
+  color: var(--text-faint);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.plaza-post-body {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.plaza-post-foot {
+  color: var(--text-faint);
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+
+/* Comment threads — nested lists with an iris hairline on the left so the
+   reader can see the conversation shape at a glance. */
+
+.plaza-comment-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.plaza-comment-thread .plaza-comment-thread {
+  margin-left: 18px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+}
+
+.plaza-comment {
+  padding: 8px 0;
+}
+
+.plaza-comment-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--gold);
+}
+
+.plaza-comment-date {
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+.plaza-comment-body {
+  font-size: 13px;
+  color: var(--text);
+  margin: 4px 0 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.plaza-comment .btn.small {
+  font-size: 10px;
+  padding: 3px 8px;
+}
+
+/* Form cards — the same panel as the rest of the app, a hair brighter
+   so the call to action is unambiguous. */
+
+.plaza-form-card {
+  margin-top: 16px;
+}
+
+.plaza-form-card h3 {
+  color: var(--gold);
+  font-size: 13px;
+  margin: 0 0 10px;
+  letter-spacing: 0.08em;
+}
+
+.plaza-form-card textarea,
+.plaza-form-card input[type="text"] {
+  margin-bottom: 8px;
+}
+
+/* ---------- Plaza compose panel ---------- */
+
+.plaza-compose {
+  margin: 12px 0;
+}
+
+.plaza-compose-toggle {
+  margin-bottom: 0;
+}
+
+.plaza-compose-panel {
+  display: none;
+  margin-top: 12px;
+}
+
+.plaza-compose-panel.open {
+  display: block;
+}
+
+.plaza-compose-panel select {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-input);
+  font-size: 14px;
+  font-family: var(--font-sans);
+  margin-bottom: 8px;
+  appearance: auto;
+}
+
+.plaza-compose-panel select:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+  border-color: var(--gold-mid);
+}
+
+.plaza-compose-new-topic {
+  display: none;
+}
+
+.plaza-compose-new-topic.visible {
+  display: block;
+}
+
+/* Stage 2 Library faces: picture frames hold real thumbnails now. */
+.lib-thumb { display:flex; align-items:center; justify-content:center; min-height:90px; background: var(--surface-2, #FFFFFF); overflow:hidden; }
+.lib-thumb-img { width:100%; height:120px; object-fit:cover; display:block; }
+.lib-thumb-name { font-size:12px; opacity:.75; padding:8px; text-align:center; word-break:break-all; }
+
+/* ---------- Midnight Garden: the butterfly dress ----------
+ * The base dress only (DESIGN.md density law): one butterfly beside the
+ * page title, .bfly-rule dividers (hairline–butterfly–hairline) available
+ * for at most two places per view, the wing gradient on primary buttons
+ * (above). Decorative butterflies are aria-hidden in markup and never
+ * take pointer events. */
+.bfly {
+  display: inline-block;
+  pointer-events: none;
+}
+.module-head .page-title,
+.portrait-hero .page-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.module-head .page-title::before,
+.portrait-hero .page-title::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27wg%27%20x1%3D%270%27%20y1%3D%270%27%20x2%3D%271%27%20y2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%239A7B24%27%2F%3E%3Cstop%20offset%3D%27.45%27%20stop-color%3D%27%239A7B24%27%2F%3E%3Cstop%20offset%3D%27.8%27%20stop-color%3D%27%239A7B24%27%2F%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%239A7B24%27%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cg%20fill%3D%27url%28%23wg%29%27%3E%3Cpath%20d%3D%27M47%2042C33%2016%2010%2010%206%2026c-3%2013%2014%2020%2041%2024Z%27%2F%3E%3Cpath%20d%3D%27M47%2056C29%2054%2012%2060%2014%2072c2%2011%2022%2010%2033-4Z%27%2F%3E%3Cpath%20d%3D%27M53%2042c14-26%2037-32%2041-16%203%2013-14%2020-41%2024Z%27%2F%3E%3Cpath%20d%3D%27M53%2056c18-2%2035%204%2033%2016-2%2011-22%2010-33-4Z%27%2F%3E%3C%2Fg%3E%3Cellipse%20cx%3D%2750%27%20cy%3D%2754%27%20rx%3D%273.4%27%20ry%3D%2717%27%20fill%3D%27%231D2521%27%2F%3E%3Cpath%20d%3D%27M48%2038C44%2028%2038%2022%2031%2019M52%2038c4-10%2010-16%2017-19%27%20stroke%3D%27%231D2521%27%20stroke-width%3D%272.4%27%20fill%3D%27none%27%20stroke-linecap%3D%27round%27%2F%3E%3C%2Fsvg%3E") center / contain no-repeat;
+}
+.bfly-rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+}
+.bfly-rule::before,
+.bfly-rule::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.bfly-rule .bfly {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+
+/* ALL-APPS (space 30) — the launcher drawer: a grid of the
+ * computer's own applications. Real icons where the bridge found
+ * them; an honest initial tile, wearing the wing gradient, where
+ * it did not — never a broken-image glyph. */
+.allapps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  gap: 10px;
+}
+
+.allapp-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 9px;
+  padding: 18px 10px 14px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  font: 13px var(--font-sans);
+  cursor: pointer;
+  transition: border-color 200ms cubic-bezier(.22,.61,.21,1), transform 200ms cubic-bezier(.22,.61,.21,1);
+}
+
+.allapp-tile:hover,
+.allapp-tile:focus-visible {
+  border-color: var(--gold);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.allapp-icon {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.allapp-initial {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--wing);
+  color: var(--text-on-accent);
+  font: 22px var(--font-serif);
+}
+
+.allapp-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Crown window controls + the butterfly's HOME word ----------
+ * The window is frameless, so the Crown carries its controls in words
+ * a mouse can hit: MINIMIZE / FULLSCREEN-or-RESTORE / CLOSE / EXIT.
+ * The butterfly beside them is the always-there home anchor, and it
+ * says so. */
+.sys-btn { display: inline-flex; align-items: center; gap: 5px; padding: 0 6px; width: auto; }
+.sys-btn-word { font-size: 9.5px; font-weight: 700; letter-spacing: 1.2px; }
+.brand-home {
+  font-size: 9px; font-weight: 700; letter-spacing: 1.6px;
+  color: var(--gold); border: 1px solid var(--gold-dim);
+  border-radius: 999px; padding: 3px 7px;
+}
+.drawer-close {
+  font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.08em;
+  background: transparent; color: inherit; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px;
+  padding: 0.45em 1em;
+}
+
+/* The Crown compresses instead of overflowing (STEP 2 screenshot
+ * proof: at 1280px the worded controls pushed EXIT off the edge).
+ * Wide desks keep every word; narrower ones narrow the search, then
+ * fold the control words to their glyphs — the aria-labels and
+ * titles still say the words, and nothing leaves the bar. */
+.sys-clock { white-space: nowrap; }
+@media (max-width: 1500px) {
+  .global-search { width: min(420px, 30vw); }
+}
+@media (max-width: 1440px) {
+  /* The clock and the member chip's small print are the first to
+   * fold — the window controls' words are the last. */
+  .sys-clock { display: none; }
+  .crown-member small { display: none; }
+  .system-indicators { gap: 8px; }
+}
+@media (max-width: 1180px) {
+  /* Clarity law: the window controls keep their WORDS at every width —
+   * never symbol-only. The search field gives up the room instead,
+   * and the bar may wrap rather than fold a word away. */
+  .global-search { width: min(260px, 24vw); }
+  .systembar { flex-wrap: wrap; }
+  .sys-btn { padding: 0 8px; }
+}
+
+/* ---------------- the 33 spaces grid + Talk (Wave 3, 2026-12-01) ----------------
+ * The butterfly as cards: one declarative table (faces.js SPACES)
+ * rendered the same on the home page and the Modules page. Doors
+ * are links; non-doors are buttons that only stand their line in
+ * the detail panel — visibly not doors (dashed edge, no hover
+ * lift). The centre wears the wing gradient ring. */
+.space-grid { align-items: stretch; }
+.space-card { text-align: left; font: inherit; color: inherit; width: 100%; }
+.space-card .space-name { display: block; font-weight: 700; font-size: 1.02rem; margin: 2px 0; }
+button.space-nondoor { background: var(--surface); border: 1px dashed var(--gold-dim); cursor: pointer; }
+button.space-nondoor[aria-pressed="true"] { border-color: var(--gold-mid); background: var(--surface2); }
+.space-quiet { opacity: 0.55; }
+.space-pinned { border-color: var(--accent) !important; box-shadow: 0 0 0 1px var(--accent); }
+.space-stacked { background: var(--surface); border: 1px solid var(--gold-dim); cursor: pointer; }
+.space-stacked[aria-pressed="true"] { border-color: var(--gold-mid); background: var(--surface2); }
+.pinned-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+.pinned-row-label { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--dim); }
+.pinned-chip { font: inherit; font-size: 0.85rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--accent); color: inherit; background: var(--surface); cursor: pointer; text-decoration: none; }
+.space-centre { border: 1px solid transparent; background: var(--gold, #5E2B97); }
+.space-detail { margin-top: 18px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--gold-dim); border-radius: 12px; }
+.space-detail p { margin: 4px 0; }
+
+/* Talk — space 1: thread list, bubbles, the fuse picker. */
+.talk-thread { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 18px; }
+.talk-msg { max-width: 78%; padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--gold-dim); }
+.talk-msg p { margin: 2px 0; }
+.talk-msg.out { align-self: flex-end; background: var(--surface2); border-color: var(--gold-mid); }
+.talk-msg.in { align-self: flex-start; }
+.talk-msg-meta { font-size: 0.78rem; color: var(--text-dim); margin-bottom: 2px; }
+.talk-system { align-self: center; color: var(--text-dim); font-style: italic; padding: 4px 10px; }
+.talk-removed { opacity: 0.7; }
+.talk-thread-active { border-color: var(--gold-mid); }
+.talk-fuse { margin: 10px 0; }
+.talk-fuse-label { display: block; font-size: 0.82rem; color: var(--text-dim); margin-bottom: 6px; }
+.talk-fuse-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.talk-fuse-chip { font: inherit; padding: 6px 14px; border-radius: 999px; background: var(--surface); color: var(--text); border: 1px solid var(--gold-dim); cursor: pointer; }
+.talk-fuse-chip.active { background: var(--gold); color: var(--text-on-accent); border-color: var(--gold); font-weight: 700; }
+.talk-voice-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+.talk-voice { margin-top: 6px; }
+.talk-voice audio { max-width: 100%; }
+
+/* ---------------- the butterfly lattice home + framed wards + Xu ----------------
+ * FOUNDER FEEDBACK FIX (2026-12-01 ~21:04 + ~21:08): the home IS
+ * the butterfly grid, matching the website porch — same geometry,
+ * same Garden dress (dark cells, iris door strokes, the centre
+ * ring in the wing gradient) — and Xu the butterfly rests at the
+ * centre. The framed wards stand under the Crown, always. */
+.bfly-grid { display: block; width: 100%; height: auto; margin: 6px auto 2px; }
+.bfly-thread { stroke: rgba(29, 37, 33, 0.08); stroke-width: 0.7; }
+.bfly-antennae path { stroke: #5C6862; stroke-width: 1.5; fill: none; }
+.bfly-antennae circle { fill: #9A7B24; }
+.bfly-hex .shape {
+  fill: var(--surface); stroke: var(--gold-dim); stroke-width: 1.1;
+  transition: fill 200ms cubic-bezier(.22,.61,.21,1), stroke 200ms cubic-bezier(.22,.61,.21,1);
+}
+.bfly-hex.door .shape { stroke: var(--gold-mid); }
+.bfly-hex.door:hover .shape, .bfly-hex.door:focus-visible .shape,
+.bfly-hex.space:hover .shape, .bfly-hex.space:focus-visible .shape,
+.bfly-hex.space:focus .shape { fill: var(--surface2); stroke: var(--gold); }
+.bfly-hex { cursor: pointer; outline: none; text-decoration: none; }
+.bfly-num { font-family: var(--font-mono, monospace); font-size: 8px; fill: var(--text-faint); }
+.bfly-name { font-family: var(--font-sans); font-weight: 600; fill: var(--text); letter-spacing: 0.02em; }
+.bfly-kit { font-family: var(--font-sans); font-size: 6.5px; fill: var(--gold); }
+.bfly-hex.quiet { opacity: 0.55; }
+.bfly-hex.pinned .shape { stroke: var(--gold); stroke-width: 1.7; }
+.bfly-centre { cursor: pointer; outline: none; }
+.bfly-centre-halo { fill: none; stroke: var(--line); stroke-width: 1; }
+.bfly-centre-ring { fill: var(--panel); stroke: var(--gold); stroke-width: 2; }
+.bfly-centre:focus-visible .bfly-centre-ring { stroke: var(--gold2); stroke-width: 2.6; }
+.bfly-centre-hex { fill: none; stroke: var(--line); stroke-width: 1; }
+.bfly-centre-dot { fill: var(--gold); }
+/* Xu rests at the centre: a slow, small bob — presence, not motion
+ * for its own sake; stilled whole for reduced motion. */
+/* Xu rests at the centre, still — presence, not motion. (Two
+ * lessons from his first night, both seen live on megadesk
+ * 2026-12-01 ~21:39-21:42: a <use> of a <symbol> defaults to
+ * 100% width/height, so the lattice's Xu carries explicit
+ * width/height="100" in app.js — without them he filled the
+ * whole lattice and sprawled into the corner; and a CSS
+ * keyframe bob on top of his transform attribute only muddied
+ * his placement, so he stands by the attribute alone.) */
+.ward-frame {
+  width: 100%; height: calc(100vh - 250px); min-height: 460px;
+  border: 1px solid var(--gold-dim); border-radius: 10px; background: var(--bg);
+}
+
+/* Run 7 — My Lists: habit stones, the month calendar, and the
+ * picked/toggled button state the planner face shares. */
+.btn-on {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.pl-stones {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+}
+.pl-stone {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: transparent;
+  display: inline-block;
+}
+.pl-stone.done {
+  background: var(--gold);
+  border-color: var(--gold);
+}
+.pl-stone.off {
+  opacity: 0.3;
+}
+.pl-stone.today {
+  outline: 1px solid var(--gold);
+  outline-offset: 1px;
+}
+.pl-cal {
+  border-collapse: collapse;
+  width: 100%;
+  max-width: 560px;
+}
+.pl-cal th {
+  font-size: 11px;
+  color: var(--text-faint);
+  padding: 4px;
+  text-align: center;
+}
+.pl-cal td {
+  padding: 2px;
+  text-align: center;
+}
+.pl-cal-day {
+  width: 100%;
+  font-size: 11px;
+}
+.pl-cal-picked {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+/* ------------------------------------------------------------------ *
+ *  VISUAL PASS 2026-12-06 — purple accent, crafted tiles, a mascot Xu.
+ *  Founder: "its like green, fuck that. i want purple." The accent is
+ *  the deep violet family (#5E2B97–#6D28D9) with pale lavender washes;
+ *  brass stays on the butterfly/Xu marks only; red only for errors.
+ * ------------------------------------------------------------------ */
+
+/* Via Lactea tiles: depth, a lavender lit state, quiet non-doors. */
+.bfly-hex .shape {
+  fill: var(--surface);
+  stroke: var(--gold-mid);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1.5px 1.5px rgba(40, 20, 70, 0.10));
+  transition: fill 200ms cubic-bezier(.22,.61,.21,1), stroke 200ms cubic-bezier(.22,.61,.21,1), filter 200ms cubic-bezier(.22,.61,.21,1), transform 200ms cubic-bezier(.22,.61,.21,1);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.bfly-hex.door .shape { stroke: var(--wash-line); stroke-width: 1.5; }
+.bfly-hex.door .bfly-name { fill: var(--gold2); }
+.bfly-hex.space .bfly-name { fill: var(--text); }
+.bfly-hex.door:hover .shape, .bfly-hex.door:focus-visible .shape,
+.bfly-hex.space:hover .shape, .bfly-hex.space:focus-visible .shape,
+.bfly-hex.space:focus .shape {
+  fill: var(--wash);
+  stroke: var(--gold);
+  stroke-width: 1.8;
+  filter: drop-shadow(0 4px 5px rgba(94, 43, 151, 0.22));
+}
+.bfly-hex:focus-visible .shape { stroke-width: 2.6; }
+.bfly-hex.pinned .shape { fill: var(--wash); stroke: var(--gold); stroke-width: 2; }
+.bfly-hex[aria-pressed="true"] .shape { fill: var(--wash); stroke: var(--gold); }
+.bfly-num { fill: var(--gold); opacity: 0.55; }
+.bfly-hex.quiet { opacity: 0.6; }
+.bfly-thread { stroke: rgba(94, 43, 151, 0.10); stroke-dasharray: 2 4; }
+.bfly-antennae path { stroke: var(--gold); opacity: 0.55; stroke-linecap: round; }
+.bfly-antennae circle { fill: #9A7B24; }
+.bfly-centre-halo { fill: var(--wash); stroke: var(--wash-line); }
+.bfly-centre-ring { fill: var(--surface); stroke: var(--gold); stroke-width: 2.4; filter: drop-shadow(0 3px 6px rgba(94, 43, 151, 0.28)); }
+.bfly-centre-hex { stroke: var(--wash-line); }
+.bfly-centre:hover .bfly-centre-ring, .bfly-centre[aria-pressed="true"] .bfly-centre-ring { stroke: var(--gold2); }
+.bfly-xu { filter: drop-shadow(0 2px 2px rgba(60, 40, 10, 0.25)); pointer-events: none; }
+.xu-crown { filter: drop-shadow(0 1px 1px rgba(60, 40, 10, 0.25)); }
+@media (prefers-reduced-motion: no-preference) {
+  .bfly-hex.door:hover .shape, .bfly-hex.space:hover .shape,
+  .bfly-hex:focus-visible .shape { transform: scale(1.045); }
+  .xu-crown { transition: transform 240ms cubic-bezier(.22,.61,.21,1); }
+  .brand:hover .xu-crown { transform: rotate(-8deg) scale(1.08); }
+}
+
+/* The Crown: Xu is the one mark; the name wears the violet. */
+.brand-home {
+  background: var(--wash); border: 1px solid var(--wash-line); color: var(--gold);
+}
+
+/* Search stays hidden until it works (the [hidden] attribute must beat display:flex). */
+.global-search[hidden] { display: none; }
+
+/* The notifications bell: a real link to the inbox, with an unread badge. */
+.sys-bell {
+  position: relative; display: inline-grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 50%;
+  color: var(--text-dim); border: 1px solid transparent;
+  transition: background 200ms cubic-bezier(.22,.61,.21,1), color 200ms cubic-bezier(.22,.61,.21,1);
+}
+.sys-bell:hover, .sys-bell:focus-visible { background: var(--wash); color: var(--gold); border-color: var(--wash-line); text-decoration: none; }
+.sys-bell.has-unread { color: var(--gold); }
+.sys-bell-count {
+  position: absolute; top: -2px; right: -2px; min-width: 17px; height: 17px; padding: 0 4px;
+  box-sizing: border-box; border-radius: 999px; background: var(--gold); color: #FFFFFF;
+  font: 700 10px/17px var(--font-sans); text-align: center; border: 2px solid var(--panel);
+}
+.sys-bell-count[hidden] { display: none; }
+
+/* Buttons and primary actions in violet, with a lavender hover wash. */
+.btn.primary, button.primary { background: var(--gold); color: #FFFFFF; border-color: var(--gold); }
+.btn.primary:hover, button.primary:hover { background: var(--gold2); border-color: var(--gold2); }
+
+/* Empty states: a little art, one plain sentence, one clear action. */
+.empty-state {
+  display: grid; justify-items: center; gap: 10px; text-align: center;
+  padding: 36px 20px; color: var(--text-dim);
+  border: 1px dashed var(--wash-line); border-radius: var(--radius); background: var(--wash);
+}
+.empty-state svg { width: 56px; height: 56px; }
+.empty-state p { margin: 0; max-width: 42ch; color: var(--text); }
+.empty-state .btn { margin-top: 4px; }
+.brand { width: fit-content; padding: 2px 6px 2px 2px; border-radius: 999px; }
+.bfly-centre-dot { fill: var(--gold); opacity: 0.0; }
+.xu-crown { width: 34px; height: 34px; }

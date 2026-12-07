@@ -1,5 +1,6 @@
 package com.macksie.app.ui.notifications
 import com.macksie.app.ui.theme.MacksieEmptyState
+import com.macksie.app.ui.theme.RoomRow
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieSecondaryButton
 
@@ -112,7 +113,7 @@ fun NotificationsScreen(
             standing.isEmpty() ->
                 MacksieEmptyState(sentence = NotificationsWords.EMPTY)
             else -> standing.forEach { item ->
-                Column(modifier = Modifier.fillMaxWidth()) {
+                RoomRow(selected = !item.read) {
                     Text(
                         NotificationsWords.kindLabel(item.kind),
                         style = MaterialTheme.typography.bodySmall,
@@ -182,7 +183,6 @@ fun NotificationsScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
             }
         }
     }

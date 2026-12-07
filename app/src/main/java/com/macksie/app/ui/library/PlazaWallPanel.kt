@@ -28,7 +28,7 @@ import com.macksie.app.library.PlazaWords
 import com.macksie.app.ui.theme.MacksieEmptyState
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
-import com.macksie.app.ui.theme.TabletPanel
+import com.macksie.app.ui.theme.RoomPanel
 import com.macksie.app.ui.theme.VioletPale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -108,7 +108,7 @@ private fun PlazaWallEntry(
             }
         }.getOrNull()
     }
-    TabletPanel(modifier = Modifier.fillMaxWidth()) {
+    RoomPanel(modifier = Modifier.fillMaxWidth()) {
         val shown = bitmap
         if (shown != null) {
             Image(

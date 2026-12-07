@@ -1,0 +1,329 @@
+/* Macksie DP0 — Big Picture (ten-foot) layer over the Manor shell.
+ *
+ * Loaded after styles.css. Everything here serves the couch: bigger
+ * type on the home world, a Deck that reads across a room, and the
+ * focus state the whole phase stands on.
+ */
+
+/* THE FOCUS STATE — never colour alone: a thick brass ring, a stone
+ * marker tab on the element's left edge, and a small lift, so focus
+ * reads in peripheral vision, in sunlight, and in greyscale. */
+.bp-focused {
+  outline: 2px solid #5E2B97 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px rgba(94, 43, 151, 0.22) !important;
+  position: relative;
+  z-index: 5;
+}
+.bp-focused::before {
+  content: "◆";
+  position: absolute;
+  left: -1.15em;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #5E2B97;
+  font-size: 0.95em;
+  pointer-events: none;
+}
+/* The Crown (Xu + the name) is a pill, not a box: its focus ring is
+ * the pill's own lavender wash and violet rim — no marker tab, no
+ * dark halo, nothing wider than the mark and the name. */
+#crown-butterfly.bp-focused {
+  outline: 2px solid #5E2B97 !important;
+  outline-offset: 1px;
+  background: #F3EEFA;
+  box-shadow: 0 0 0 4px rgba(94, 43, 151, 0.18) !important;
+}
+#crown-butterfly.bp-focused::before { content: none; }
+/* Elements clipped by their parents keep the ring but drop the tab. */
+.module-card.bp-focused::before,
+.rail-ward.bp-focused::before,
+.osk-key.bp-focused::before { content: none; }
+
+/* THE CROWN at ten feet — whose house, which member, the standing
+ * facts. The system bar grows; the member chip is a real button the
+ * controller can land on. */
+.systembar { min-height: 64px; }
+.crown-member {
+  display: inline-flex; align-items: center; gap: 0.5em;
+  background: transparent; color: inherit; cursor: pointer;
+  border: 2px solid #C6CFC8; border-radius: 999px;
+  padding: 0.45em 1em; font: inherit; font-size: 15px; letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.crown-member small { opacity: 0.75; font-size: 0.78em; }
+.crown-member[data-state="in"] { border-color: #9A7B24; }
+
+/* THE DECK at ten feet — the launcher rail along the bottom, sized
+ * for a television and a thumb on a D-pad. */
+.bottom-dock { min-height: 72px; font-size: 17px; }
+.bottom-dock a { padding: 0.7em 1.2em; border-radius: 999px; }
+.ward-rail .side-ward { padding: 0.85em 0.9em; font-size: 15px; }
+.drawer-rail { gap: 14px; }
+.drawer-rail .rail-ward { min-height: 104px; font-size: 17px; }
+
+/* The home world reads at ten feet. */
+.page .page-title { font-size: clamp(34px, 4.2vw, 54px); }
+.module-grid { gap: 18px; }
+.module-card { min-height: 168px; }
+
+/* The pad hint — the shell teaches its own controls, quietly, in the
+ * Crown's shadow. Hidden when no gamepad has ever been seen is a job
+ * for later; the words cost nothing and help the keyboard driver too. */
+.bp-hint {
+  display: flex; gap: 1.4em; align-items: center;
+  padding: 0.35em 1em 0.5em; font-size: 13.5px; opacity: 0.8;
+  letter-spacing: 0.03em;
+}
+.bp-hint b { color: #9A7B24; font-weight: 700; }
+
+/* ---------------- on-screen keyboard ---------------- */
+.osk-overlay {
+  position: fixed; inset: 0; z-index: 90;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding: 0 4vw 5vh;
+}
+.osk-panel {
+  background: #FFFFFF; border: 2px solid rgba(183, 156, 255, 0.5);
+  border-radius: 18px; padding: 20px 22px 24px; width: min(880px, 94vw);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+}
+.osk-readout {
+  font-size: 30px; min-height: 1.5em; padding: 0.25em 0.5em; margin-bottom: 14px;
+  background: #FAFAF7; border-radius: 12px; border: 1px solid var(--line);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.osk-grid { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.osk-key {
+  min-width: 62px; min-height: 58px; padding: 0 14px;
+  font-size: 22px; border-radius: 999px; cursor: pointer;
+  background: #FFFFFF; color: #1D2521; border: 1px solid var(--line);
+}
+
+/* ---------------- the sign-in door (a dialog, focus-trapped) ------- */
+.bp-dialog-overlay {
+  position: fixed; inset: 0; z-index: 80;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px 12px; box-sizing: border-box;
+  animation: bp-dialog-fade 160ms ease-out;
+}
+.bp-dialog {
+  background: #FFFFFF; border: 2px solid rgba(183, 156, 255, 0.5);
+  border-radius: 18px; padding: 28px 30px; width: min(520px, 92vw);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8);
+  /* No button can ever sit below the fold again: the dialog is never
+   * taller or wider than the window, and what does not fit scrolls
+   * inside the dialog itself. */
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 48px);
+  box-sizing: border-box; position: relative;
+  display: flex; flex-direction: column; overflow: hidden;
+  animation: bp-dialog-rise 180ms cubic-bezier(.22,.61,.21,1);
+}
+/* The part that scrolls — the dialog frame (and its pinned CLOSE)
+ * never moves with it. */
+.bp-dialog-body { overflow-y: auto; min-height: 0; }
+@keyframes bp-dialog-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bp-dialog-rise { from { opacity: 0; transform: translateY(10px) scale(0.985); } to { opacity: 1; transform: none; } }
+/* The way out, in words, standing in the dialog's corner — added by
+ * dp0OpenDialog to every dialog, so no surface can forget it. */
+.dp0-dialog-close {
+  position: absolute; top: 12px; right: 12px;
+  font-size: 13.5px !important; padding: 0.4em 0.9em !important;
+  letter-spacing: 0.05em;
+}
+.bp-dialog h2 { margin: 0 0 0.4em; font-size: 28px; padding-right: 6.2rem; }
+.bp-dialog-note {
+  border: 1px solid rgba(255, 201, 138, 0.55); border-radius: 12px;
+  padding: 0.6em 0.8em; font-size: 15px;
+}
+.bp-dialog p { line-height: 1.45; }
+.bp-dialog label { display: block; margin: 1em 0 0.35em; font-size: 14px; letter-spacing: 0.06em; }
+.bp-dialog input {
+  width: 100%; box-sizing: border-box; font-size: 20px; padding: 0.55em 0.7em;
+  border-radius: 12px; border: 1px solid var(--line);
+  background: #FAFAF7; color: #1D2521;
+}
+.bp-dialog .bp-dialog-actions { display: flex; gap: 12px; margin-top: 1.4em; flex-wrap: wrap; }
+.bp-dialog button {
+  font-size: 18px; padding: 0.6em 1.3em; border-radius: 999px; cursor: pointer;
+  background: #FFFFFF; color: #1D2521; border: 1px solid var(--line);
+}
+.bp-dialog button.bp-primary { background: var(--gold, #5E2B97); color: #FFFFFF; border-color: transparent; font-weight: 700; }
+.bp-dialog .bp-error { color: #B3261E; min-height: 1.3em; }
+
+/* THE BUTTERFLY, ALWAYS THERE — the Crown's mark is the member's
+ * butterfly (identity, settings, page) and the shell's home anchor.
+ * It keeps a gentle idle life: a slow wing drift, quiet enough to
+ * live in peripheral vision. Reduced motion stills it completely. */
+.systembar .bfly {
+  animation: bfly-drift 7s ease-in-out infinite;
+  transform-origin: 50% 62%;
+}
+@keyframes bfly-drift {
+  0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+  50% { transform: rotate(2.5deg) translateY(-1.5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .systembar .bfly { animation: none; }
+  .bp-dialog, .bp-dialog-overlay { animation: none; }
+}
+
+/* ---------------- DP1: Play — shelves, tiles, game pages ---------- */
+.play-shelf { margin: 1.6em 0; }
+.play-shelf-head { display: flex; gap: 1em; align-items: baseline; margin-bottom: 0.5em; flex-wrap: wrap; }
+.play-shelf-name { font-size: 26px; font-weight: 700; color: inherit; text-decoration: none; }
+.play-shelf-counts { opacity: 0.75; font-size: 15px; }
+.play-shelf-dim .play-shelf-name, .play-shelf-dim .play-row { opacity: 0.55; }
+.play-row { display: flex; gap: 14px; overflow-x: auto; padding: 0.4em 0.2em 0.8em; }
+.play-grid { display: flex; flex-wrap: wrap; gap: 14px; padding: 0.4em 0.2em; }
+.play-tile {
+  display: flex; flex-direction: column; gap: 0.35em;
+  width: 168px; flex: 0 0 auto; text-decoration: none; color: inherit;
+  background: #FFFFFF; border: 1px solid var(--line); border-radius: 18px;
+  padding: 10px; box-sizing: border-box;
+}
+.play-art {
+  display: flex; align-items: center; justify-content: center;
+  height: 118px; border-radius: 16px; background: #FFFFFF; overflow: hidden;
+  text-align: center; padding: 0.4em;
+}
+.play-art-img { width: 100%; height: 100%; object-fit: cover; }
+.play-art-name { font-size: 17px; font-weight: 600; line-height: 1.25; }
+.play-tile-title { font-size: 16.5px; font-weight: 600; line-height: 1.25; }
+.play-tile-sub { opacity: 0.7; font-size: 13.5px; }
+.play-tile-reason { font-size: 13px; opacity: 0.9; }
+.play-dim { opacity: 0.48; }
+.play-dim .play-art { filter: grayscale(0.8); }
+.play-more { justify-content: flex-start; }
+.play-page { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 0.6em; }
+.play-page-art {
+  width: min(420px, 88vw); min-height: 300px; border-radius: 18px;
+  background: #FFFFFF; display: flex; align-items: center; justify-content: center;
+  text-align: center; padding: 1em; box-sizing: border-box; overflow: hidden;
+}
+.play-page-art .play-art-img { object-fit: contain; }
+.play-page-art .play-art-name { font-size: 30px; }
+.play-page-info { flex: 1 1 320px; }
+.play-ready { font-size: 19px; }
+.play-fact { opacity: 0.8; font-size: 16px; }
+.play-dim-block { border: 2px solid var(--line); border-radius: 12px; padding: 16px 18px; max-width: 560px; }
+.play-dim-block h2 { margin-top: 0; font-size: 22px; }
+.play-launch { font-size: 21px; padding: 0.65em 1.6em; border-radius: 999px; cursor: pointer; background: var(--gold, #5E2B97); color: #FFFFFF; border: 1px solid transparent; font-weight: 700; }
+.play-board-table { border-collapse: collapse; margin: 0.4em 0 1.2em; font-size: 16.5px; }
+.play-board-table th, .play-board-table td { text-align: left; padding: 0.3em 1.1em 0.3em 0; }
+.play-board-table th { opacity: 0.7; font-size: 13.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.play-board-table td { font-weight: 600; }
+.play-board-race { margin: 0 0 1.4em; }
+.play-section { margin: 1.8em 0; }
+.play-section h2 { font-size: 24px; }
+.play-facts { display: flex; flex-direction: column; gap: 0.5em; }
+.play-facts div { display: flex; gap: 1em; }
+.play-facts dt { min-width: 170px; opacity: 0.75; }
+.play-facts dd { margin: 0; font-weight: 600; }
+.play-field { display: block; margin: 0.9em 0; font-size: 14px; letter-spacing: 0.05em; }
+.play-field input {
+  display: block; width: min(460px, 90vw); margin-top: 0.4em; font-size: 20px;
+  padding: 0.55em 0.7em; border-radius: 12px; border: 1px solid var(--line);
+  background: #FAFAF7; color: #1D2521;
+}
+.play-kart-card {
+  display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
+  border: 2px solid rgba(183,156,255,0.45); border-radius: 18px;
+  padding: 16px 20px; margin: 1.4em 0;
+}
+.play-kart-card h2 { margin: 0 0 0.25em; font-size: 24px; }
+.play-kart-card p { margin: 0; max-width: 640px; line-height: 1.45; }
+
+/* ================================================================
+ * Round 2 (2026-12-07) — the room interiors, in the purple system.
+ * Spacing runs 4 / 8 / 12 / 16 / 24; tiles are white, hairlined and
+ * softly shadowed; lit / chosen things wear the lavender wash; every
+ * movement waits for prefers-reduced-motion: no-preference.
+ * ================================================================ */
+:root {
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  --tile-shadow: 0 1px 2px rgba(59, 26, 102, 0.08), 0 4px 12px rgba(59, 26, 102, 0.06);
+}
+
+/* Designed empty states — the compact one sits inside a room's own section */
+.empty-state { gap: var(--s2); padding: var(--s5) var(--s4); }
+.empty-state p { font-size: 14px; line-height: 1.55; }
+.empty-state.compact {
+  display: flex; align-items: center; justify-content: flex-start; text-align: left;
+  gap: var(--s3); padding: var(--s3) var(--s4); margin: var(--s2) 0;
+}
+.empty-state.compact svg { width: 36px; height: 36px; flex: none; }
+.empty-state.compact p { max-width: none; }
+.empty {
+  padding: var(--s3) var(--s4); margin: var(--s2) 0; color: var(--text-dim); font-size: 14px; line-height: 1.55;
+  background: var(--wash); border: 1px dashed var(--wash-line); border-radius: var(--radius);
+}
+.hint a, .empty a { color: var(--gold); }
+
+/* Play: shelves and tiles */
+.play-shelf { margin: var(--s5) 0; }
+.play-shelf-head { gap: var(--s3); margin-bottom: var(--s2); }
+.play-row { gap: var(--s4); padding: var(--s2) var(--s1) var(--s4); }
+.play-grid { gap: var(--s4); padding: var(--s2) var(--s1); }
+.play-tile {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+  padding: var(--s3); gap: var(--s2); box-shadow: var(--tile-shadow);
+}
+.play-tile:hover, .play-tile:focus-visible { background: var(--wash); border-color: var(--wash-line); }
+.play-art { background: var(--wash); border: 1px solid var(--wash-line); border-radius: 12px; }
+.play-art-named .play-art-name, .play-page-art.play-art-named .play-art-name { color: var(--gold); }
+.play-page-art { background: var(--wash); border: 1px solid var(--wash-line); box-shadow: var(--tile-shadow); }
+.play-kart-card {
+  background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--gold);
+  border-radius: 16px; padding: var(--s4) var(--s5); margin: var(--s4) 0; gap: var(--s4);
+  box-shadow: var(--tile-shadow);
+}
+.play-kart-card h2 { margin: 0 0 var(--s1); font-size: 22px; color: var(--gold2); }
+.play-kart-card .btn { margin-left: auto; }
+.play-dim-block { border: 1px dashed var(--wash-line); background: var(--wash); border-radius: 12px; }
+.play-launch:hover { background: var(--gold2); }
+.play-board-table th { color: var(--gold); opacity: 1; }
+.play-board-table td, .play-board-table th { padding: var(--s1) var(--s4) var(--s1) 0; border-bottom: 1px solid var(--line); }
+
+/* Library + Plaza wall: frames, rows and the section rhythm */
+.portrait-grid { gap: var(--s4); }
+.portrait-frame {
+  background: var(--surface); border: 1px solid var(--line); padding: var(--s3); gap: var(--s2);
+  box-shadow: var(--tile-shadow);
+}
+.portrait-frame:hover { border-color: var(--wash-line); background: var(--wash); box-shadow: 0 6px 18px rgba(59, 26, 102, 0.16); }
+.portrait-frame-label { color: var(--text-dim); }
+.portrait-gallery, .plaza-section { margin: var(--s5) 0; }
+.portrait-gallery .section-title, .plaza-section .section-title { margin: 0 0 var(--s2); }
+.portrait-gallery .page-sub, .plaza-section .page-sub { margin: 0 0 var(--s3); }
+.item-list { gap: var(--s2); }
+.item { background: var(--surface); border-color: var(--line); padding: var(--s3) var(--s4); box-shadow: var(--tile-shadow); }
+.item:hover { background: var(--wash); border-color: var(--wash-line); }
+.item .item-meta { margin-top: var(--s1); }
+.item .item-actions { margin-top: var(--s2); }
+.portrait-stat { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--tile-shadow); }
+.portrait-stat-number { color: var(--gold); }
+
+/* Plaza (the shell's own topic / post / comment cards) */
+.plaza-topic-card, .plaza-post-card, .plaza-post-full, .plaza-form-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--tile-shadow);
+}
+.plaza-topic-card:hover, .plaza-post-card:hover { background: var(--wash); border-color: var(--wash-line); }
+.plaza-topic-list, .plaza-post-list { gap: var(--s3); }
+.plaza-comment { border-left: 2px solid var(--wash-line); padding-left: var(--s3); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .play-tile, .item, .plaza-topic-card, .plaza-post-card {
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  }
+  .play-tile:hover, .play-tile:focus-visible { transform: translateY(-2px); }
+  .empty-state:not(.compact) svg { animation: xu-rest 5s ease-in-out infinite; transform-origin: 50% 70%; }
+  @keyframes xu-rest { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-3deg); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-tile, .item, .portrait-frame, .plaza-topic-card, .plaza-post-card, .bp-focused { transition: none; animation: none; }
+  .portrait-frame:hover, .play-tile:hover { transform: none; }
+}

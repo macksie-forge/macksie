@@ -1,5 +1,7 @@
 package com.macksie.app.ui.harp
 import com.macksie.app.ui.theme.MacksieEmptyState
+import com.macksie.app.ui.theme.RoomPanel
+import com.macksie.app.ui.theme.RoomRow
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -262,18 +264,20 @@ fun HarpScreen(
         ) { Text("Discover") }
         feeds.forEach { feed ->
             Spacer(Modifier.height(8.dp))
-            HarpArtwork(repository, feed.image, feed.title)
-            MacksieSecondaryButton(
-                onClick = {
-                    selected = feed
-                    scope.launch {
-                        runCatching { repository.episodes(feed.id) }
-                            .onSuccess { episodes = it }
-                            .onFailure { notice = it.message ?: "Episodes did not answer." }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("${feed.title} — ${feed.episodeCount} episodes") }
+            RoomPanel(selected = selected?.id == feed.id) {
+                HarpArtwork(repository, feed.image, feed.title)
+                MacksieSecondaryButton(
+                    onClick = {
+                        selected = feed
+                        scope.launch {
+                            runCatching { repository.episodes(feed.id) }
+                                .onSuccess { episodes = it }
+                                .onFailure { notice = it.message ?: "Episodes did not answer." }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("${feed.title} — ${feed.episodeCount} episodes") }
+            }
         }
 
         // -- Episodes of the chosen show -------------------------------------
@@ -301,26 +305,28 @@ fun HarpScreen(
             }
             episodes.forEach { episode ->
                 Spacer(Modifier.height(8.dp))
-                HarpArtwork(repository, HarpLogic.episodeArtwork(episode, feed.image), episode.title)
-                Text(episode.title, style = MaterialTheme.typography.bodyLarge)
-                Row {
-                    MacksieButton(onClick = { playPodcast(feed, episode) }) { Text("PLAY") }
-                    MacksieSecondaryButton(onClick = {
-                        scope.launch {
-                            runCatching { repository.startDownload(feed.id, episode) }
-                                .onSuccess {
-                                    refreshLibrary()
-                                    notice = "Download started. Its progress stands in your downloads below."
-                                }
-                                .onFailure { error ->
-                                    notice = if (HarpLogic.isTrickleCapMessage(error.message)) {
-                                        HarpLogic.TRICKLE_CAP_WORDS
-                                    } else {
-                                        error.message ?: "That download could not start."
+                RoomRow {
+                    HarpArtwork(repository, HarpLogic.episodeArtwork(episode, feed.image), episode.title)
+                    Text(episode.title, style = MaterialTheme.typography.bodyLarge)
+                    Row {
+                        MacksieButton(onClick = { playPodcast(feed, episode) }) { Text("PLAY") }
+                        MacksieSecondaryButton(onClick = {
+                            scope.launch {
+                                runCatching { repository.startDownload(feed.id, episode) }
+                                    .onSuccess {
+                                        refreshLibrary()
+                                        notice = "Download started. Its progress stands in your downloads below."
                                     }
-                                }
-                        }
-                    }) { Text("Download") }
+                                    .onFailure { error ->
+                                        notice = if (HarpLogic.isTrickleCapMessage(error.message)) {
+                                            HarpLogic.TRICKLE_CAP_WORDS
+                                        } else {
+                                            error.message ?: "That download could not start."
+                                        }
+                                    }
+                            }
+                        }) { Text("Download") }
+                    }
                 }
             }
         }
@@ -353,33 +359,35 @@ fun HarpScreen(
             Text("Your podcast library", style = MaterialTheme.typography.labelMedium, color = GoldPale)
             savedShows.forEach { show ->
                 Spacer(Modifier.height(8.dp))
-                HarpArtwork(repository, show.image, show.title)
-                Text(show.title, style = MaterialTheme.typography.bodyLarge)
-                Row {
-                    MacksieSecondaryButton(onClick = {
-                        val asFeed = HarpFeed(
-                            id = show.feedId,
-                            title = show.title,
-                            author = show.author,
-                            description = show.description,
-                            image = show.image,
-                            url = show.feedUrl,
-                            episodeCount = 0,
-                        )
-                        selected = asFeed
-                        scope.launch {
-                            runCatching { repository.episodes(show.feedId) }
-                                .onSuccess { episodes = it }
-                                .onFailure { notice = it.message }
-                        }
-                    }) { Text("Episodes") }
-                    MacksieSecondaryButton(onClick = {
-                        scope.launch {
-                            runCatching { repository.unsaveShow(show.feedId) }
-                                .onSuccess { refreshLibrary() }
-                                .onFailure { notice = it.message }
-                        }
-                    }) { Text("Remove") }
+                RoomPanel {
+                    HarpArtwork(repository, show.image, show.title)
+                    Text(show.title, style = MaterialTheme.typography.bodyLarge)
+                    Row {
+                        MacksieSecondaryButton(onClick = {
+                            val asFeed = HarpFeed(
+                                id = show.feedId,
+                                title = show.title,
+                                author = show.author,
+                                description = show.description,
+                                image = show.image,
+                                url = show.feedUrl,
+                                episodeCount = 0,
+                            )
+                            selected = asFeed
+                            scope.launch {
+                                runCatching { repository.episodes(show.feedId) }
+                                    .onSuccess { episodes = it }
+                                    .onFailure { notice = it.message }
+                            }
+                        }) { Text("Episodes") }
+                        MacksieSecondaryButton(onClick = {
+                            scope.launch {
+                                runCatching { repository.unsaveShow(show.feedId) }
+                                    .onSuccess { refreshLibrary() }
+                                    .onFailure { notice = it.message }
+                            }
+                        }) { Text("Remove") }
+                    }
                 }
             }
         }
@@ -390,8 +398,10 @@ fun HarpScreen(
             Text("Downloads — on this core", style = MaterialTheme.typography.labelMedium, color = GoldPale)
             downloads.forEach { download ->
                 Spacer(Modifier.height(8.dp))
-                Text(download.title, style = MaterialTheme.typography.bodyLarge)
-                Text(HarpLogic.downloadLine(download), style = MaterialTheme.typography.bodySmall)
+                RoomRow {
+                    Text(download.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(HarpLogic.downloadLine(download), style = MaterialTheme.typography.bodySmall)
+                }
             }
             MacksieSecondaryButton(onClick = { refreshLibrary() }) { Text("Refresh downloads") }
         }
@@ -487,169 +497,171 @@ fun HarpScreen(
         ) { Text("Create show") }
         myShows.forEach { show ->
             Spacer(Modifier.height(12.dp))
-            Text(show.title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "by ${show.author}" +
-                    if (show.categories.isNotEmpty()) "· ${show.categories.joinToString(", ")}" else "",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Text(
-                "Feed: ${repository.showFeedUrl(show.showId)}",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (commentsRepository != null) {
-                Spacer(Modifier.height(8.dp))
-                com.macksie.app.ui.comments.ThreadCommentsPanel(
-                    repository = commentsRepository,
-                    surface = com.macksie.app.comments.ThreadCommentRoads.HARP,
-                    first = show.showId,
-                )
-            }
-            HarpArtwork(repository, repository.createdShowArtworkUrl(show), show.title)
-            if (episodesOpenFor != show.showId) {
-                MacksieSecondaryButton(onClick = {
-                    episodesOpenFor = show.showId
-                    scope.launch {
-                        runCatching { repository.createdEpisodes(show.showId) }
-                            .onSuccess { createdEpisodes = createdEpisodes + (show.showId to it) }
-                            .onFailure { notice = it.message ?: "Episodes did not answer." }
-                    }
-                }) { Text("Episodes") }
-            } else {
-                val ownEpisodes = createdEpisodes[show.showId] ?: emptyList()
-                if (ownEpisodes.isEmpty()) {
-                    MacksieEmptyState(
-                        sentence = "No episodes stand in this show yet. Add the first one below.",
-                        compact = true,
-                    )
-                }
-                ownEpisodes.forEach { episode ->
-                    Spacer(Modifier.height(8.dp))
-                    Text(episode.title, style = MaterialTheme.typography.bodyLarge)
-                    if (episode.description.isNotBlank()) {
-                        Text(episode.description, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Row {
-                        MacksieButton(onClick = {
-                            playingKey = HarpLogic.createdEpisodeKey(show.showId, episode.episodeId)
-                            playingTitle = episode.title
-                            playerHost.play(
-                                repository.createdEpisodeAudioUrl(show.showId, episode.episodeId),
-                                episode.title,
-                                show.title,
-                                PlayerHost.Kind.AUDIO,
-                                live = false,
-                            )
-                        }) { Text("PLAY") }
-                        MacksieSecondaryButton(onClick = {
-                            scope.launch {
-                                runCatching { repository.startCreatedDownload(show, episode) }
-                                    .onSuccess {
-                                        refreshLibrary()
-                                        notice = "Download started. Its progress stands in your downloads below."
-                                    }
-                                    .onFailure { error ->
-                                        notice = if (HarpLogic.isTrickleCapMessage(error.message)) {
-                                            HarpLogic.TRICKLE_CAP_WORDS
-                                        } else {
-                                            error.message ?: "That download could not start."
-                                        }
-                                    }
-                            }
-                        }) { Text("Download") }
-                    }
-                }
-            }
-            if (episodeShowId != show.showId) {
-                MacksieSecondaryButton(onClick = {
-                    episodeShowId = show.showId
-                    pickedAudio = null
-                }) { Text("Add an episode") }
-            } else {
-                Spacer(Modifier.height(8.dp))
-                MacksieTextField(
-                    value = episodeTitle,
-                    onValueChange = { episodeTitle = it },
-                    label = "Episode title",
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                Spacer(Modifier.height(8.dp))
-                MacksieTextField(singleLine = false,
-                    value = episodeDescription,
-                    onValueChange = { episodeDescription = it },
-                    label = "What is this episode about? (can be left empty)",
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(8.dp))
-                val picked = pickedAudio
+            RoomPanel {
+                Text(show.title, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    if (picked != null) {
-                        "Audio: ${picked.name}"
-                    } else {
-                        "No audio picked yet. An episode's audio rests in your Vault, " +
-                            "and one file can be up to 50 MB."
-                    },
+                    "by ${show.author}" +
+                        if (show.categories.isNotEmpty()) "· ${show.categories.joinToString(", ")}" else "",
                     style = MaterialTheme.typography.bodySmall,
                 )
-                Row {
-                    MacksieSecondaryButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
-                        Text("Pick an audio file")
-                    }
-                    MacksieSecondaryButton(onClick = {
-                        episodeShowId = null
-                        pickedAudio = null
-                    }) { Text("Not now") }
+                Text(
+                    "Feed: ${repository.showFeedUrl(show.showId)}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (commentsRepository != null) {
+                    Spacer(Modifier.height(8.dp))
+                    com.macksie.app.ui.comments.ThreadCommentsPanel(
+                        repository = commentsRepository,
+                        surface = com.macksie.app.comments.ThreadCommentRoads.HARP,
+                        first = show.showId,
+                    )
                 }
-                MacksieButton(
-                    enabled = picked != null && !creating,
-                    onClick = {
-                        val audio = picked ?: return@MacksieButton
-                        val title = HarpLogic.cleanedEpisodeTitle(episodeTitle)
-                        val description = HarpLogic.cleanedEpisodeDescription(episodeDescription)
-                        val contentType = HarpLogic.episodeContentType(audio.mimeType, audio.name)
-                        when {
-                            title == null ->
-                                notice = "An episode needs a title — at least one letter, and at most 256 bytes."
-                            description == null ->
-                                notice = "The episode description is too long — at most 4000 bytes."
-                            HarpLogic.episodeAudioTooLarge(audio.sizeBytes) ->
-                                notice = HarpLogic.EPISODE_AUDIO_TOO_LARGE_WORDS
-                            contentType == null ->
-                                notice = "That file does not look like an audio file. Pick an audio recording."
-                            else -> {
-                                creating = true
+                HarpArtwork(repository, repository.createdShowArtworkUrl(show), show.title)
+                if (episodesOpenFor != show.showId) {
+                    MacksieSecondaryButton(onClick = {
+                        episodesOpenFor = show.showId
+                        scope.launch {
+                            runCatching { repository.createdEpisodes(show.showId) }
+                                .onSuccess { createdEpisodes = createdEpisodes + (show.showId to it) }
+                                .onFailure { notice = it.message ?: "Episodes did not answer." }
+                        }
+                    }) { Text("Episodes") }
+                } else {
+                    val ownEpisodes = createdEpisodes[show.showId] ?: emptyList()
+                    if (ownEpisodes.isEmpty()) {
+                        MacksieEmptyState(
+                            sentence = "No episodes stand in this show yet. Add the first one below.",
+                            compact = true,
+                        )
+                    }
+                    ownEpisodes.forEach { episode ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(episode.title, style = MaterialTheme.typography.bodyLarge)
+                        if (episode.description.isNotBlank()) {
+                            Text(episode.description, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Row {
+                            MacksieButton(onClick = {
+                                playingKey = HarpLogic.createdEpisodeKey(show.showId, episode.episodeId)
+                                playingTitle = episode.title
+                                playerHost.play(
+                                    repository.createdEpisodeAudioUrl(show.showId, episode.episodeId),
+                                    episode.title,
+                                    show.title,
+                                    PlayerHost.Kind.AUDIO,
+                                    live = false,
+                                )
+                            }) { Text("PLAY") }
+                            MacksieSecondaryButton(onClick = {
                                 scope.launch {
-                                    runCatching {
-                                        val bytes = withContext(Dispatchers.IO) {
-                                            context.contentResolver.openInputStream(audio.uri)
-                                                ?.use { it.readBytes() }
-                                                ?: throw IllegalStateException("That file could not be read.")
-                                        }
-                                        val stored = repository.uploadEpisodeAudio(audio.name, contentType, bytes)
-                                        repository.addEpisode(
-                                            showId = show.showId,
-                                            title = title,
-                                            description = description,
-                                            audioFileId = stored.fileId,
-                                            durationSeconds = HarpLogic.durationSeconds(audio.durationMillis),
-                                        )
-                                    }
+                                    runCatching { repository.startCreatedDownload(show, episode) }
                                         .onSuccess {
-                                            episodeTitle = ""
-                                            episodeDescription = ""
-                                            pickedAudio = null
-                                            episodeShowId = null
-                                            notice = "Episode added to ${show.title}. It is in the show's feed now."
+                                            refreshLibrary()
+                                            notice = "Download started. Its progress stands in your downloads below."
                                         }
-                                        .onFailure { notice = it.message ?: "That episode could not be added." }
-                                    creating = false
+                                        .onFailure { error ->
+                                            notice = if (HarpLogic.isTrickleCapMessage(error.message)) {
+                                                HarpLogic.TRICKLE_CAP_WORDS
+                                            } else {
+                                                error.message ?: "That download could not start."
+                                            }
+                                        }
+                                }
+                            }) { Text("Download") }
+                        }
+                    }
+                }
+                if (episodeShowId != show.showId) {
+                    MacksieSecondaryButton(onClick = {
+                        episodeShowId = show.showId
+                        pickedAudio = null
+                    }) { Text("Add an episode") }
+                } else {
+                    Spacer(Modifier.height(8.dp))
+                    MacksieTextField(
+                        value = episodeTitle,
+                        onValueChange = { episodeTitle = it },
+                        label = "Episode title",
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    MacksieTextField(singleLine = false,
+                        value = episodeDescription,
+                        onValueChange = { episodeDescription = it },
+                        label = "What is this episode about? (can be left empty)",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    val picked = pickedAudio
+                    Text(
+                        if (picked != null) {
+                            "Audio: ${picked.name}"
+                        } else {
+                            "No audio picked yet. An episode's audio rests in your Vault, " +
+                                "and one file can be up to 50 MB."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row {
+                        MacksieSecondaryButton(onClick = { audioPicker.launch(arrayOf("audio/*")) }) {
+                            Text("Pick an audio file")
+                        }
+                        MacksieSecondaryButton(onClick = {
+                            episodeShowId = null
+                            pickedAudio = null
+                        }) { Text("Not now") }
+                    }
+                    MacksieButton(
+                        enabled = picked != null && !creating,
+                        onClick = {
+                            val audio = picked ?: return@MacksieButton
+                            val title = HarpLogic.cleanedEpisodeTitle(episodeTitle)
+                            val description = HarpLogic.cleanedEpisodeDescription(episodeDescription)
+                            val contentType = HarpLogic.episodeContentType(audio.mimeType, audio.name)
+                            when {
+                                title == null ->
+                                    notice = "An episode needs a title — at least one letter, and at most 256 bytes."
+                                description == null ->
+                                    notice = "The episode description is too long — at most 4000 bytes."
+                                HarpLogic.episodeAudioTooLarge(audio.sizeBytes) ->
+                                    notice = HarpLogic.EPISODE_AUDIO_TOO_LARGE_WORDS
+                                contentType == null ->
+                                    notice = "That file does not look like an audio file. Pick an audio recording."
+                                else -> {
+                                    creating = true
+                                    scope.launch {
+                                        runCatching {
+                                            val bytes = withContext(Dispatchers.IO) {
+                                                context.contentResolver.openInputStream(audio.uri)
+                                                    ?.use { it.readBytes() }
+                                                    ?: throw IllegalStateException("That file could not be read.")
+                                            }
+                                            val stored = repository.uploadEpisodeAudio(audio.name, contentType, bytes)
+                                            repository.addEpisode(
+                                                showId = show.showId,
+                                                title = title,
+                                                description = description,
+                                                audioFileId = stored.fileId,
+                                                durationSeconds = HarpLogic.durationSeconds(audio.durationMillis),
+                                            )
+                                        }
+                                            .onSuccess {
+                                                episodeTitle = ""
+                                                episodeDescription = ""
+                                                pickedAudio = null
+                                                episodeShowId = null
+                                                notice = "Episode added to ${show.title}. It is in the show's feed now."
+                                            }
+                                            .onFailure { notice = it.message ?: "That episode could not be added." }
+                                        creating = false
+                                    }
                                 }
                             }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (creating) "Adding…" else "Add episode") }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(if (creating) "Adding…" else "Add episode") }
+                }
             }
         }
 
@@ -663,90 +675,92 @@ fun HarpScreen(
         }
         tracks.forEach { track ->
             Spacer(Modifier.height(8.dp))
-            Text(track.title, style = MaterialTheme.typography.bodyLarge)
-            Text(
-                "${track.kind} · ${track.durationSeconds / 60} min · signed on this Core",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Row {
-                MacksieButton(onClick = { playTrack(track) }) { Text("PLAY") }
-                MacksieSecondaryButton(onClick = {
-                    scope.launch {
-                        runCatching { repository.appendToQueue(track.trackId) }
-                            .onSuccess { notice = "Added to your listening queue." }
-                            .onFailure { notice = it.message }
-                    }
-                }) { Text("Queue") }
-            }
-            Row {
-                val target = playlists.firstOrNull { it.playlistId == chosenPlaylistId }
-                MacksieSecondaryButton(
-                    onClick = {
-                        if (target == null) {
-                            notice = "Choose a playlist below first, then add this track to it."
-                        } else {
-                            scope.launch {
-                                runCatching { repository.addToPlaylist(target.playlistId, track.trackId) }
-                                    .onSuccess { refreshLibrary(); notice = "Added to ${target.name}." }
-                                    .onFailure { notice = it.message }
-                            }
-                        }
-                    },
-                ) { Text("Add to playlist") }
-                MacksieSecondaryButton(onClick = {
-                    editingTrackId = track.trackId
-                    editTrackTitle = track.title
-                }) { Text("Edit track") }
-            }
-            Row {
-                MacksieSecondaryButton(onClick = {
-                    scope.launch {
-                        runCatching { repository.deleteTrack(track.trackId) }
-                            .onSuccess {
-                                if (editingTrackId == track.trackId) editingTrackId = null
-                                refreshLibrary()
-                                notice = "Track deleted — its queue, playlist and playback entries went with it."
-                            }
-                            .onFailure { notice = it.message }
-                    }
-                }) { Text("Delete track") }
-            }
-            if (editingTrackId == track.trackId) {
-                Spacer(Modifier.height(8.dp))
-                MacksieTextField(
-                    value = editTrackTitle,
-                    onValueChange = { editTrackTitle = it },
-                    label = "Track title",
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
+            RoomPanel {
+                Text(track.title, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "${track.kind} · ${track.durationSeconds / 60} min · signed on this Core",
+                    style = MaterialTheme.typography.bodySmall,
                 )
-                Spacer(Modifier.height(8.dp))
                 Row {
-                    MacksieButton(
-                        enabled = HarpLogic.cleanedTrackTitle(editTrackTitle) != null,
+                    MacksieButton(onClick = { playTrack(track) }) { Text("PLAY") }
+                    MacksieSecondaryButton(onClick = {
+                        scope.launch {
+                            runCatching { repository.appendToQueue(track.trackId) }
+                                .onSuccess { notice = "Added to your listening queue." }
+                                .onFailure { notice = it.message }
+                        }
+                    }) { Text("Queue") }
+                }
+                Row {
+                    val target = playlists.firstOrNull { it.playlistId == chosenPlaylistId }
+                    MacksieSecondaryButton(
                         onClick = {
-                            val title = HarpLogic.cleanedTrackTitle(editTrackTitle)
-                            if (title == null) {
-                                notice = "A track title needs at least one letter, and at most 256 bytes."
+                            if (target == null) {
+                                notice = "Choose a playlist below first, then add this track to it."
                             } else {
                                 scope.launch {
-                                    runCatching { repository.updateTrack(track.trackId, title) }
-                                        .onSuccess { updated ->
-                                            tracks = HarpLogic.withRenamedTrack(tracks, updated)
-                                            playlists = HarpLogic.withRenamedTrackInPlaylists(playlists, updated)
-                                            playingTitle = HarpLogic.renamedPlayingTitle(playingKey, playingTitle, updated)
-                                            if (playingKey == updated.trackId) {
-                                                playerHost.retitleNowPlaying(updated.title)
-                                            }
-                                            editingTrackId = null
-                                            notice = "Track renamed. ${updated.title} stands."
-                                        }
-                                        .onFailure { notice = it.message ?: "That track could not be renamed." }
+                                    runCatching { repository.addToPlaylist(target.playlistId, track.trackId) }
+                                        .onSuccess { refreshLibrary(); notice = "Added to ${target.name}." }
+                                        .onFailure { notice = it.message }
                                 }
                             }
                         },
-                    ) { Text("Save new title") }
-                    MacksieSecondaryButton(onClick = { editingTrackId = null }) { Text("Keep it as it was") }
+                    ) { Text("Add to playlist") }
+                    MacksieSecondaryButton(onClick = {
+                        editingTrackId = track.trackId
+                        editTrackTitle = track.title
+                    }) { Text("Edit track") }
+                }
+                Row {
+                    MacksieSecondaryButton(onClick = {
+                        scope.launch {
+                            runCatching { repository.deleteTrack(track.trackId) }
+                                .onSuccess {
+                                    if (editingTrackId == track.trackId) editingTrackId = null
+                                    refreshLibrary()
+                                    notice = "Track deleted — its queue, playlist and playback entries went with it."
+                                }
+                                .onFailure { notice = it.message }
+                        }
+                    }) { Text("Delete track") }
+                }
+                if (editingTrackId == track.trackId) {
+                    Spacer(Modifier.height(8.dp))
+                    MacksieTextField(
+                        value = editTrackTitle,
+                        onValueChange = { editTrackTitle = it },
+                        label = "Track title",
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row {
+                        MacksieButton(
+                            enabled = HarpLogic.cleanedTrackTitle(editTrackTitle) != null,
+                            onClick = {
+                                val title = HarpLogic.cleanedTrackTitle(editTrackTitle)
+                                if (title == null) {
+                                    notice = "A track title needs at least one letter, and at most 256 bytes."
+                                } else {
+                                    scope.launch {
+                                        runCatching { repository.updateTrack(track.trackId, title) }
+                                            .onSuccess { updated ->
+                                                tracks = HarpLogic.withRenamedTrack(tracks, updated)
+                                                playlists = HarpLogic.withRenamedTrackInPlaylists(playlists, updated)
+                                                playingTitle = HarpLogic.renamedPlayingTitle(playingKey, playingTitle, updated)
+                                                if (playingKey == updated.trackId) {
+                                                    playerHost.retitleNowPlaying(updated.title)
+                                                }
+                                                editingTrackId = null
+                                                notice = "Track renamed. ${updated.title} stands."
+                                            }
+                                            .onFailure { notice = it.message ?: "That track could not be renamed." }
+                                    }
+                                }
+                            },
+                        ) { Text("Save new title") }
+                        MacksieSecondaryButton(onClick = { editingTrackId = null }) { Text("Keep it as it was") }
+                    }
                 }
             }
         }
@@ -774,54 +788,56 @@ fun HarpScreen(
         ) { Text("Create playlist") }
         playlists.forEach { playlist ->
             Spacer(Modifier.height(12.dp))
-            Row {
-                Text(playlist.name, style = MaterialTheme.typography.bodyLarge)
-                MacksieTextButton(onClick = { chosenPlaylistId = playlist.playlistId }) {
-                    Text(if (chosenPlaylistId == playlist.playlistId) "Chosen for adding" else "Choose")
-                }
-            }
-            playlist.tracks.forEachIndexed { index, track ->
+            RoomPanel {
                 Row {
-                    Text("${index + 1}. ${track.title}", style = MaterialTheme.typography.bodyMedium)
-                    MacksieTextButton(onClick = { playTrack(track) }) { Text("PLAY") }
-                    MacksieTextButton(onClick = {
-                        val wanted = HarpLogic.moved(playlist.trackIds, index, -1)
-                        scope.launch {
-                            runCatching { repository.reorderPlaylist(playlist.playlistId, wanted) }
-                                .onSuccess { refreshLibrary() }
-                                .onFailure { notice = it.message }
-                        }
-                    }) { Text("Up") }
-                    MacksieTextButton(onClick = {
-                        val wanted = HarpLogic.moved(playlist.trackIds, index, 1)
-                        scope.launch {
-                            runCatching { repository.reorderPlaylist(playlist.playlistId, wanted) }
-                                .onSuccess { refreshLibrary() }
-                                .onFailure { notice = it.message }
-                        }
-                    }) { Text("Down") }
-                    MacksieTextButton(onClick = {
-                        scope.launch {
-                            runCatching { repository.removeFromPlaylist(playlist.playlistId, track.trackId) }
-                                .onSuccess { refreshLibrary() }
-                                .onFailure { notice = it.message }
-                        }
-                    }) { Text("Remove") }
-                }
-            }
-            if (playlist.tracks.isNotEmpty()) {
-                MacksieSecondaryButton(onClick = { playTrack(playlist.tracks.first()) }) {
-                    Text("Play from this playlist")
-                }
-            }
-            Row {
-                MacksieSecondaryButton(onClick = {
-                    scope.launch {
-                        runCatching { repository.deletePlaylist(playlist.playlistId) }
-                            .onSuccess { refreshLibrary() }
-                            .onFailure { notice = it.message }
+                    Text(playlist.name, style = MaterialTheme.typography.bodyLarge)
+                    MacksieTextButton(onClick = { chosenPlaylistId = playlist.playlistId }) {
+                        Text(if (chosenPlaylistId == playlist.playlistId) "Chosen for adding" else "Choose")
                     }
-                }) { Text("Delete playlist") }
+                }
+                playlist.tracks.forEachIndexed { index, track ->
+                    Row {
+                        Text("${index + 1}. ${track.title}", style = MaterialTheme.typography.bodyMedium)
+                        MacksieTextButton(onClick = { playTrack(track) }) { Text("PLAY") }
+                        MacksieTextButton(onClick = {
+                            val wanted = HarpLogic.moved(playlist.trackIds, index, -1)
+                            scope.launch {
+                                runCatching { repository.reorderPlaylist(playlist.playlistId, wanted) }
+                                    .onSuccess { refreshLibrary() }
+                                    .onFailure { notice = it.message }
+                            }
+                        }) { Text("Up") }
+                        MacksieTextButton(onClick = {
+                            val wanted = HarpLogic.moved(playlist.trackIds, index, 1)
+                            scope.launch {
+                                runCatching { repository.reorderPlaylist(playlist.playlistId, wanted) }
+                                    .onSuccess { refreshLibrary() }
+                                    .onFailure { notice = it.message }
+                            }
+                        }) { Text("Down") }
+                        MacksieTextButton(onClick = {
+                            scope.launch {
+                                runCatching { repository.removeFromPlaylist(playlist.playlistId, track.trackId) }
+                                    .onSuccess { refreshLibrary() }
+                                    .onFailure { notice = it.message }
+                            }
+                        }) { Text("Remove") }
+                    }
+                }
+                if (playlist.tracks.isNotEmpty()) {
+                    MacksieSecondaryButton(onClick = { playTrack(playlist.tracks.first()) }) {
+                        Text("Play from this playlist")
+                    }
+                }
+                Row {
+                    MacksieSecondaryButton(onClick = {
+                        scope.launch {
+                            runCatching { repository.deletePlaylist(playlist.playlistId) }
+                                .onSuccess { refreshLibrary() }
+                                .onFailure { notice = it.message }
+                        }
+                    }) { Text("Delete playlist") }
+                }
             }
         }
 

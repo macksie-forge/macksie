@@ -56,7 +56,7 @@ import com.macksie.app.ui.theme.GardenPrimaryButton
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.Starlight
-import com.macksie.app.ui.theme.TabletPanel
+import com.macksie.app.ui.theme.RoomPanel
 import com.macksie.app.ui.theme.VioletPale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -225,7 +225,7 @@ fun PhotosScreen(
                 ) {
                     item {
                         var newName by remember { mutableStateOf("") }
-                        TabletPanel(modifier = Modifier.fillMaxWidth()) {
+                        RoomPanel(modifier = Modifier.fillMaxWidth()) {
                             Text("Make an album", style = MaterialTheme.typography.titleMedium, color = GoldBright)
                             Spacer(Modifier.height(8.dp))
                             MacksieTextField(
@@ -261,7 +261,7 @@ fun PhotosScreen(
                         }
                     }
                     items(albums, key = { it.id }) { album ->
-                        TabletPanel(modifier = Modifier.fillMaxWidth()) {
+                        RoomPanel(modifier = Modifier.fillMaxWidth()) {
                             Text(album.name, style = MaterialTheme.typography.titleMedium, color = GoldBright)
                             Text(
                                 "${album.paths.size} gathered",
@@ -311,7 +311,7 @@ fun PhotosScreen(
                         )
                     }
                 }
-                TabletPanel(modifier = Modifier.fillMaxWidth()) {
+                RoomPanel(modifier = Modifier.fillMaxWidth()) {
                     Text("Bring a picture home", style = MaterialTheme.typography.titleMedium, color = GoldBright)
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -333,7 +333,7 @@ fun PhotosScreen(
 
 @Composable
 private fun UnlitShelf(shelf: String) {
-    TabletPanel(modifier = Modifier.fillMaxWidth()) {
+    RoomPanel(modifier = Modifier.fillMaxWidth()) {
         Text(
             "This shelf is not set on this house yet. The $shelf folder has no place " +
                 "in this node's keeping — when the house sets it, the room lights.",
@@ -475,7 +475,7 @@ private fun PhotoDetail(
         }
         item {
             var labelText by remember(entry.path) { mutableStateOf(entry.labels.joinToString(", ")) }
-            TabletPanel(modifier = Modifier.fillMaxWidth()) {
+            RoomPanel(modifier = Modifier.fillMaxWidth()) {
                 Text("Your words on it", style = MaterialTheme.typography.labelMedium, color = GoldPale)
                 Spacer(Modifier.height(8.dp))
                 MacksieTextField(singleLine = false,
@@ -545,7 +545,7 @@ private fun PlazaPublishAct(
     }
     LaunchedEffect(entry.path) { loadWall() }
 
-    TabletPanel(modifier = Modifier.fillMaxWidth()) {
+    RoomPanel(modifier = Modifier.fillMaxWidth()) {
         Text("THE PLAZA", style = MaterialTheme.typography.labelMedium, color = GoldPale)
         Spacer(Modifier.height(8.dp))
         val unstrippable = PlazaWords.unstrippableWords(entry.name.ifBlank { entry.path })

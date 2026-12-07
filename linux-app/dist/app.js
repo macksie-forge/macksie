@@ -1,0 +1,8857 @@
+/* Macksie Manor — desktop UI for the embedded macksie-core.
+ *
+ * Talks to the Core HTTP API on 127.0.0.1:7331. Honest-state rule: a label
+ * is only "synced" when /api/v1/kin/delivery-status says so. Everything else
+ * is shown as waiting / on-this-device / unknown.
+ */
+"use strict";
+
+const CORE_BASE = "http://127.0.0.1:7331";
+const API = `${CORE_BASE}/api/v1`;
+/* [slug, name, one-line purpose, sigil]. Sigils are deliberately drawn from
+ * the well-covered symbol blocks — a ward that renders as a tofu box on
+ * someone else's machine is not a ward, it is a bug. */
+/* [slug, name, one-line purpose, sigil, rail tag].
+ *
+ * Sigils are deliberately drawn from the well-covered symbol blocks — a ward
+ * that renders as a tofu box on someone else's machine is not a ward, it is a
+ * bug. Rail tags are the two-word form from the concept art; where the art's
+ * tag and this Core's actual behaviour disagree, the behaviour wins. */
+/* LEGACY WARD ALIASES — kept so every old #/ward/<slug> road still
+ * lands somewhere honest (the generic ward stage, the foretold
+ * doors, Kingdom, Plaza, Ivy). The MAP of the house is no longer
+ * this list: it is the canonical 33 spaces in faces.js (SPACES),
+ * and the home, the rail, and the Modules page all render from
+ * that one table. */
+const WARDS = [
+  ["manor", "Manor", "Your digital home and front door.", "⌂", "Digital Estate"],
+  ["plaza", "Plaza", "The public forum — no platform, no algorithm.", "☰", "Social Square"],
+  ["herald", "Herald", "Publishing that stays connected to its author.", "☎", "Calls & Meetings"],
+  ["portrait", "Portrait", "Photos, albums, profiles, and a gallery worth keeping.", "☺", "Identity & Gallery"],
+  ["court", "Court", "Signed proposals, voting, results, and appeals.", "⚖", "Governance"],
+  ["vault", "Vault", "Your own cloud, synced across your own devices.", "♜", "Assets & Keys"],
+  ["sanctuary", "Sanctuary", "A kinder corner of the internet, on your terms.", "⚓", "Backup & Continuity"],
+  ["beacon", "Beacon", "Offline and emergency communication, when all else fails.", "☀", "Alerts & Intel"], // no agenda, just protocol
+  ["harp", "Harp", "Music, podcasts and radio, owned by the makers.", "♫", "Create & Share"],
+  ["ivy", "Ivy", "Video for your people. No opaque feed.", "▶", "Clips & Culture"],
+  ["treasury", "Treasury", "Creator terms and collaborator splits. Payments are next.", "⚡", "Funds & Balance"],
+  ["patronage", "Patronage", "Signed campaigns and updates. Payments are not connected.", "♥", "Support Creators"],
+  ["faire", "Faire", "Commerce, marketplace and auctions, Lightning-first.", "⚑", "Market & Auctions"],
+  ["guild", "Guild", "Groups and shared projects that stay under members' control.", "⚙", "Plugins & Extensions"],
+  ["melee", "Melee", "Bring your game files. Play in your own arcade.", "⚔", "Games & Arcade"],
+  ["sentinel", "Sentinel", "Safety tools for people and public spaces.", "◉", "Security & Trust"],
+  ["chronicle", "Chronicle", "A private timeline of the people and things you keep.", "▤", "News & Ranking"],
+  ["forge", "Forge", "An open home for apps, extensions, and themes.", "⚒", "Code & Repos"],
+  ["kingdom", "Kingdom", "A living world, built from Veloren, joined through Macksie.", "♞", "The Living World"],
+  ["kingdom-kart", "Kingdom Kart", "Open-world social racing where your identity travels with you.", "⚑", "The Racing Universe"],
+];
+
+/* What's actually functioning today. Everything else in WARDS is real
+ * vision, honestly labeled IN DEV/COMING on the Modules page — but the
+ * standing rail is primary navigation, not a roadmap, so it only leads
+ * with what a person can actually use right now. [slug, name, tag, sigil,
+ * href, external] — `external` means "open in the system browser" rather
+ * than navigate the app's own router (used for capabilities, like IPTV
+ * playback and Syncthing's own UI, that already have a complete working
+ * page elsewhere and don't need to be rebuilt inside this shell yet). */
+/* The rail: the working faces, named by their canonical space.
+ * [slug, name, tag, sigil, href, external] — `external` means "open
+ * in the system browser" rather than navigate the app's own router
+ * (IPTV playback already has a complete working page on the Core
+ * and does not need rebuilding inside this shell yet). Every other
+ * space stands on the butterfly grid itself, one click away on
+ * the home page and the Modules page. */
+const FUNCTIONING_NODES = [
+  ["talk", "Talk", "Space 1 · Text, Voice Notes & Vanishing", "\u2706", "#/talk", false],
+  ["mail", "Mail", "Space 2 · Your Letters, Through Your Home Core", "\u2709", "#/mail", false],
+  ["games", "Play", "Space 3 · Your Library, Launched Locally", "\u25B6", "#/games", false],
+  ["melee", "Melee Arcade", "Space 3 · Your ROMs, Local Browser Play", "\u2694", "#/ward/melee", false],
+  ["patronage", "Patronage", "Space 5 · The Gifts — Campaigns & Support", "\u2665", "#/ward/patronage", false],
+  ["portrait", "Photos", "Space 7 · Your Photos & Files, On This Node", "\u263A", "#/ward/portrait", false],
+  ["herald", "Herald", "Space 8 · Signed Drafts, Publishing & RSS", "\u25A4", "#/ward/herald", false],
+  ["ivy", "Ivy", "Space 11 · Films & Your Own Channels", "\u2767", "#/ward/ivy", false],
+  ["iptv", "IPTV", "Space 11 · Live TV, Bring Your Own Provider", "\u25A4", "http://127.0.0.1:7331/iptv", true],
+  ["allapps", "All Apps", "Space 30 · Every App On This Computer", "\u25A6", "#/apps", false],
+  ["filesync", "Files", "Space 32 · Syncthing & Backup, On This Machine", "\u27F2", "#/sync", false],
+];
+
+/* The nine doors the Home app leads with. The other Wards stay reachable
+ * from the launcher — this is the front of the house, not the whole Keep.
+ *
+ * Three are real and answer from the Keep. Six are foretold, and say so in
+ * plain words: a door that pitches a room nobody has built yet is honest
+ * only while it admits that. See DOOR_PITCHES. */
+const DOORS = [
+  "manor",
+  "portrait",
+  "plaza",
+  "harp",
+  "ivy",
+  "kingdom",
+  "kingdom-kart",
+  "treasury",
+  "chronicle",
+];
+
+/* The locked one-sentence pitch for each foretold door, plus where to read
+ * the longer argument. A door is listed here if and only if it is not yet
+ * backed by the Keep — which is what makes this table the single place to
+ * check whether the app is telling the truth about what works. */
+/* Set this when the public repository exists. Null renders an honest
+ * "opens when the app ships" note instead of a link that would 404. */
+const CONTRIBUTE_URL = null;
+
+const DOOR_PITCHES = {
+  harp: {
+    pitch: "Music belongs to musicians. No publishing empire required.",
+    vision: "docs/MACKSIE_CANONICAL_VISION.md",
+  },
+  ivy: {
+    pitch: "Video on the viewer's time. Short, medium, long, or an evening.",
+    vision: "docs/MACKSIE_CANONICAL_VISION.md",
+  },
+  "kingdom-kart": {
+    pitch: "An open-world social racing universe where your identity, your vehicle, and your creations travel with you.",
+    vision: "kingdom-kart/docs/PRIOR_VISION_SUPERTUXKART.md",
+  },
+  treasury: {
+    pitch: "Your money, your keys. Lightning-native, no fake currency, no pay-to-win.",
+    vision: "docs/MACKSIE_CANONICAL_VISION.md",
+  },
+  chronicle: {
+    pitch: "The memory of every room. Signed history that cannot be unilaterally erased.",
+    vision: "docs/MACKSIE_CANONICAL_VISION.md",
+  },
+};
+
+/* U+FE0E asks for the text presentation of a symbol. Without it the system
+ * emoji font grabs ☎ ⚓ ⚔ and friends and renders them in full colour, which
+ * blows a hole straight through the gold-on-black contract. */
+function textGlyph(glyph) {
+  return glyph + "\uFE0E";
+}
+
+/* ------------------------------------------------------------------ *
+ *  state
+ * ------------------------------------------------------------------ */
+
+const state = {
+  health: null,
+  identity: null,
+  device: null,
+  network: null,
+  announce: null,
+  relationships: null,
+  kinPeople: null,
+  grants: null,
+  delivery: null,
+  trusted: null,
+  notifications: null,
+  messages: null,
+  files: null,
+  comKeys: null,
+  album: null,
+  ivy: null,
+  errors: {},
+  // local record of revocations this device issued, keyed by grant_id ->
+  // { entryId, delivered }. Persisted so "revoked for future access" is
+  // honest across restarts: it reflects THIS device's view, driven by the
+  // outbox API state (a delivered outbox entry stops appearing in pending).
+  revocations: loadRevocations(),
+  seenNotificationIds: new Set(),
+};
+
+function loadRevocations() {
+  try {
+    return JSON.parse(localStorage.getItem("macksie.revocations") || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function saveRevocations() {
+  localStorage.setItem("macksie.revocations", JSON.stringify(state.revocations));
+}
+
+/* ------------------------------------------------------------------ *
+ *  helpers
+ * ------------------------------------------------------------------ */
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function short(id, n = 12) {
+  if (!id) return "—";
+  return id.length <= n ? id : `${id.slice(0, n)}…`;
+}
+
+function formatBytes(size) {
+  if (size == null) return "—";
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function toLocal(unix) {
+  if (!unix) return "—";
+  return new Date(unix * 1000).toLocaleString();
+}
+
+function toDate(unix) {
+  if (!unix) return "—";
+  return new Date(unix * 1000).toLocaleDateString();
+}
+
+async function apiGet(path) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  if (invoke) {
+    return invoke("core_request", { method: "GET", path: `/api/v1${path}`, body: null });
+  }
+  const r = await fetch(`${API}${path}`);
+  const text = await r.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(`Invalid response from ${path}`);
+  }
+  if (!r.ok) {
+    throw new Error(data?.error || `HTTP ${r.status}`);
+  }
+  return data;
+}
+
+async function apiPost(path, body) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  if (invoke) {
+    return invoke("core_request", { method: "POST", path: `/api/v1${path}`, body: body || {} });
+  }
+  const r = await fetch(`${API}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {}),
+  });
+  const text = await r.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(`Invalid response from ${path}`);
+  }
+  if (!r.ok) {
+    throw new Error(data?.error || `HTTP ${r.status}`);
+  }
+  return data;
+}
+
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result.split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+function toast(title, body, tone) {
+  const root = document.getElementById("toast-root");
+  const el = document.createElement("div");
+  el.className = `toast ${tone || ""}`;
+  el.innerHTML = `<div class="toast-title">${escapeHtml(title)}</div>${escapeHtml(body || "")}`;
+  root.appendChild(el);
+  setTimeout(() => el.remove(), 8000);
+}
+
+function setCorePill() {
+  const pill = document.getElementById("core-pill");
+  if (state.errors.health) {
+    pill.dataset.state = "error";
+    pill.textContent = "CORE OFFLINE";
+  } else if (state.health?.status === "ok") {
+    // the neon hums — core is alive on this node
+    pill.dataset.state = "ok";
+    pill.textContent = "CORE ONLINE";
+  } else {
+    pill.dataset.state = "unknown";
+    pill.textContent = "CORE …";
+  }
+  setSideUser();
+  setBell();
+}
+
+/* The system bar's bell: a link to the real notifications inbox (#/inbox),
+ * wearing the unread count in words for screen readers and as a badge. */
+function setBell() {
+  const bell = document.getElementById("sys-bell");
+  const badge = document.getElementById("sys-bell-count");
+  if (!bell || !badge) return;
+  const unread = inboxUnreadCount();
+  badge.hidden = unread === 0;
+  badge.textContent = unread > 99 ? "99+" : String(unread);
+  bell.setAttribute("aria-label", unread
+    ? `Notifications — ${unread} unread, open your inbox`
+    : "Notifications — open your inbox");
+  bell.classList.toggle("has-unread", unread > 0);
+}
+
+/* The rail's user card. It shows the identity Core reports and nothing else —
+ * no avatar art, no follower counts, no "Pro" chip we cannot back up. */
+function setSideUser() {
+  const name = document.getElementById("side-user-name");
+  const handle = document.getElementById("side-user-handle");
+  const dot = document.getElementById("side-user-state");
+  if (!name || !handle || !dot) return;
+  const identity = state.identity?.identity || "";
+  if (identity) {
+    name.textContent = identity.split(".")[0].toUpperCase();
+    handle.textContent = identity;
+  } else {
+    name.textContent = "IDENTITY";
+    handle.textContent = state.errors.health ? "Core offline" : "checking Core…";
+  }
+  dot.dataset.state = state.errors.health ? "error" : state.health?.status === "ok" ? "ok" : "unknown";
+  dot.title = state.errors.health ? "This node is not answering" : state.health?.status === "ok" ? "This node is online" : "Node state unknown";
+}
+
+/* ------------------------------------------------------------------ *
+ *  data fetching
+ * ------------------------------------------------------------------ */
+
+async function refreshAll() {
+  const requests = [
+    ["health", "/health"],
+    ["identity", "/identity"],
+    ["device", "/device"],
+    ["network", "/network"],
+    ["announce", "/protocol/announce"],
+    ["relationships", "/kin/relationships"],
+    ["kinPeople", "/kin/people"],
+    ["grants", "/kin/grants"],
+    ["delivery", "/kin/delivery-status"],
+    ["trusted", "/trusted-devices"],
+    ["notifications", "/notifications"],
+    ["messages", "/messages"],
+    ["files", "/files"],
+    ["comKeys", "/com/key"],
+    ["album", "/pic/albums/test"],
+    ["ivy", "/ivy/videos"],
+  ];
+  const results = await Promise.allSettled(
+    requests.map(([, path]) => apiGet(path)),
+  );
+  window.applyCoreResults(state, requests, results);
+
+  setCorePill();
+  // De-klunk (founder feedback 2026-12-01): this refresh used to rebuild
+  // the whole page every ten seconds — while the member was typing in
+  // it (the rebuild ate the field and its focus), while a dialog stood
+  // over it, and while the window was hidden. The pill and the side
+  // card above still update; the page itself re-renders on the next
+  // refresh once the member's hands are off it.
+  const activeEl = document.activeElement;
+  const typingInPage = !!activeEl && /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName || "")
+    && !!document.getElementById("page")?.contains(activeEl);
+  if (!dp0.dialog && !dp0.osk && !typingInPage && !document.hidden) render();
+  checkNotifications();
+}
+
+/* ------------------------------------------------------------------ *
+ *  Kin semantics for the UI
+ * ------------------------------------------------------------------ */
+
+function relationshipStateLabel(s) {
+  switch (s) {
+    case "active": return { text: "ACTIVE", tone: "ok" };
+    case "proposed": return { text: "PROPOSED", tone: "warn" };
+    case "declined": return { text: "DECLINED", tone: "bad" };
+    case "ended": return { text: "ENDED", tone: "bad" };
+    default: return { text: escapeHtml(s), tone: "neutral" };
+  }
+}
+
+// How a relationship's other party appears from THIS identity's side.
+function otherParty(rel, me) {
+  if (rel.party_a_identity === me) {
+    return { identity: rel.party_b_identity, label: rel.party_b_label || "no label yet" };
+  }
+  return { identity: rel.party_a_identity, label: rel.party_a_label || "no label yet" };
+}
+
+// Capability -> plain-language permission sentence (KIN_APP_V1 contract).
+function capabilitySentence(cap, grant) {
+  const subject = grant.audience_identity.split(".")[0] || grant.audience_identity;
+  const device = grant.audience_device_id
+    ? ` on the device ${short(grant.audience_device_id, 10)}`
+    : "";
+  const until = grant.expires_at_unix
+    ? ` until ${toDate(grant.expires_at_unix)}`
+    : " until revoked";
+  switch (cap) {
+    case "com.message.send":
+      return `${subject} may send you encrypted messages${device}${until}.`;
+    case "com.message.receive":
+      return `You may send encrypted messages to ${subject}${device}${until}.`;
+    case "presence.read":
+      return `${subject} may see when you are present${device}${until}.`;
+    case "pic.album.read":
+      return `${subject} may view the album “${grant.resource_id.replace(/^pic\.album\//, "")}”${device}${until}.`;
+    case "pic.album.contribute":
+      return `${subject} may add photos to the album “${grant.resource_id.replace(/^pic\.album\//, "")}”${device}${until}.`;
+    case "files.resource.read":
+      return `${subject} may read the resource “${grant.resource_id}”${device}${until}.`;
+    case "backup.fragment.store":
+      return `${subject} may store encrypted backup fragments${device}${until}. Storing never grants reading.`;
+    case "backup.restore.assist":
+      return `${subject} may assist restoring a backup${device}${until}.`;
+    case "recovery.guardian.participate":
+      return `${subject} may participate as a recovery guardian${device}${until}. Recovery is separate from file access.`;
+    default:
+      return `${subject} has capability “${cap}” on “${grant.resource_id}”${device}${until}.`;
+  }
+}
+
+function capLabel(cap) {
+  const map = {
+    "com.message.send": "Talk to me",
+    "com.message.receive": "Talk with me",
+    "presence.read": "See presence",
+    "pic.album.read": "See album",
+    "pic.album.contribute": "Contribute to album",
+    "files.resource.read": "Read a file",
+    "backup.fragment.store": "Store backups",
+    "backup.restore.assist": "Assist restore",
+    "recovery.guardian.participate": "Recover identity",
+  };
+  return map[cap] || cap;
+}
+
+// Is a grant revoked? Honest source: this device issued the revocation and
+// the outbox tracked it. The Core API does not expose a revocation list, so
+// we track issued revocations locally and reconcile against delivery-status.
+function grantRevokedState(grant) {
+  const rec = state.revocations[grant.grant_id];
+  if (!rec) return { revoked: false, state: null };
+  const stillPending = (state.delivery?.pending_entries || []).some(
+    (e) => e.entry_id === rec.entryId,
+  );
+  if (stillPending) {
+    return {
+      revoked: true,
+      state: {
+        text: "REVOCATION WAITING FOR OFFLINE PEER",
+        tone: "warn",
+      },
+    };
+  }
+  return {
+    revoked: true,
+    state: {
+      text: "REVOKED FOR FUTURE ACCESS",
+      tone: "bad",
+    },
+  };
+}
+
+// Per-person honest sync summary from the outbox.
+// The brain remembers what the mesh has not yet received.
+function personSync(personIdentity) {
+  if (!state.delivery) return null;
+  const pending = state.delivery.pending_entries.filter(
+    (e) => e.audience_identity === personIdentity,
+  );
+  const pendingKinds = [...new Set(pending.map((e) => e.kind))];
+  if (pending.length > 0) {
+    return {
+      text: `Waiting for ${personIdentity.split(".")[0]} — ${pending.length} ${
+        pending.length === 1 ? "event" : "events"
+      } pending`,
+      tone: "warn",
+      detail: pendingKinds.join(", "),
+    };
+  }
+  if (state.delivery.delivered > 0) {
+    return { text: "Synced to this device", tone: "ok" };
+  }
+  return { text: "On this device", tone: "neutral" };
+}
+
+/* ------------------------------------------------------------------ *
+ *  render dispatcher
+ * ------------------------------------------------------------------ */
+
+function currentPage() {
+  return window.location.hash.replace(/^#\/?/, "") || "home";
+}
+
+function render() {
+  const route = currentPage();
+  // FOUNDER FEEDBACK FIX (2026-12-01 ~21:04): the twelve framed
+  // wards used to navigate the WHOLE window to /ui/index.html —
+  // and this window has no native frame (decorations: false), so
+  // the React rooms' own pages carried no Crown, no MINIMIZE /
+  // CLOSE / EXIT, and no way back: the founder was trapped in a
+  // window he could not minimize or close. Those rooms now stand
+  // in a frame INSIDE this page (the ward/ branch of the chain
+  // below), under the Crown that never leaves. The shell never
+  // hands its window away again — integratedWardSlug() in
+  // faces.js is the one list, and the tests pin that this file
+  // contains no whole-window road to /ui.
+  const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games" || route.startsWith("games/") || route === "search" || route === "lantern" || route === "picker"
+    ? "modules"
+    : route === "messages" || route === "talk" ? "messages" : route === "profile" ? "profile" : "home";
+  document.querySelectorAll(".bottom-dock a").forEach((a) => {
+    a.classList.toggle("active", a.dataset.dock === destination);
+  });
+  renderWardRail(route);
+  setSystemWard(route);
+  setWardDrawer(false); // walking into a ward always closes the launcher
+  const el = document.getElementById("page");
+  if (route === "home") el.innerHTML = renderManor();
+  else if (route === "modules") el.innerHTML = renderModules();
+  else if (route === "kin") el.innerHTML = renderKin();
+  else if (route === "games" || route.startsWith("games/")) el.innerHTML = renderPlay(route);
+  else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
+  else if (route === "sync") el.innerHTML = renderSyncFace();
+  else if (route === "mail") el.innerHTML = renderMailFace();
+  else if (route === "mylists") el.innerHTML = renderPlannerFace();
+  else if (route === "contacts") el.innerHTML = renderContactsFace();
+  else if (route === "inbox") el.innerHTML = renderInboxFace();
+  else if (route === "talk") el.innerHTML = renderTalkFace();
+  else if (route === "know") el.innerHTML = renderKnowFace();
+  else if (route === "invite") el.innerHTML = renderInviteFace();
+  else if (route === "rooms") el.innerHTML = renderRoomsFace();
+  else if (route === "commons") el.innerHTML = renderCommonsFace();
+  else if (route === "centre") el.innerHTML = renderCentreFace();
+  else if (route === "shops") el.innerHTML = renderShopsFace();
+  else if (route === "meetings") el.innerHTML = renderMeetingsFace();
+  else if (route === "workbench") el.innerHTML = renderWorkbenchFace();
+  else if (route === "fair") el.innerHTML = renderFairFace();
+  else if (route === "wall") el.innerHTML = renderWallFace();
+  else if (route === "arrange") el.innerHTML = renderArrangeFace();
+  else if (route === "search") el.innerHTML = renderSearchFace();
+  else if (route === "lantern") el.innerHTML = renderLanternFace();
+  else if (route === "picker") el.innerHTML = renderPickerFace();
+  else if (route === "apps") el.innerHTML = renderAllApps();
+  else if (route === "ward/vault") el.innerHTML = renderVault();
+  else if (FacesLib.integratedWardSlug(route)) el.innerHTML = renderWardFrame(FacesLib.integratedWardSlug(route));
+  else if (route === "ward/ivy") el.innerHTML = renderIvy();
+  else if (route === "messages") el.innerHTML = renderCom();
+  else if (route.startsWith("ward/")) el.innerHTML = renderWard(route.slice(5));
+  else el.innerHTML = renderManor();
+  const binding = route === "home" ? "manor"
+    : route === "profile" || route === "ward/portrait" ? "portrait"
+    : route === "ward/vault" ? "vault"
+    : route === "ward/ivy" ? "ivy"
+    : route === "messages" ? "com"
+    : route;
+  if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
+  if (route === "sync") bindSyncFace();
+  if (route === "mail") bindMailFace();
+  if (route === "mylists") bindPlannerFace();
+  if (route === "contacts") bindContactsFace();
+  if (route === "inbox") bindInboxFace();
+  if (route === "talk") bindTalkFace();
+  if (route === "know") bindKnowFace();
+  if (route === "invite") bindInviteFace();
+  if (route === "rooms") bindRoomsFace();
+  if (route === "commons") bindCommonsFace();
+  if (route === "centre") bindCentreFace();
+  if (route === "shops") bindShopsFace();
+  if (route === "meetings") bindMeetingsFace();
+  if (route === "workbench") bindWorkbenchFace();
+  if (route === "fair") bindFairFace();
+  if (route === "wall") bindWallFace();
+  if (route === "arrange") bindArrangeFace();
+  if (route === "search") bindSearchFace();
+  if (route === "lantern") bindLanternFace();
+  if (route === "picker") bindPickerFace();
+  if (route !== "rooms") stopRoomsHeartbeat();
+  if (route === "apps") bindAllApps();
+  if (route === "games" || route.startsWith("games/")) bindPlay(route);
+  el.scrollTop = 0;
+  playWardEnter(el);
+  dp0AfterRender(route);
+}
+
+/* ------------------------------------------------------------------ *
+ *  the shell — system bar, drawer, dock, and the way out
+ * ------------------------------------------------------------------ */
+
+function wardEntry(slug) {
+  return WARDS.find(([candidate]) => candidate === slug);
+}
+
+/** The ward a route is standing in, for the system bar and the rail. */
+function activeWardSlug(route) {
+  if (route === "home") return "manor";
+  if (route === "profile") return "portrait";
+  if (route === "games" || route.startsWith("games/")) return "games";
+  if (route.startsWith("ward/")) return route.slice(5);
+  return null;
+}
+
+function setSystemWard(route) {
+  const label = route === "modules" ? "The 33 Spaces"
+    : route === "kin" ? "Kin — the Centre's Business"
+    : route === "games" || route.startsWith("games/") ? "Play — Space 3"
+    : route === "messages" ? "Messages"
+    : route === "talk" ? "Talk — Space 1"
+    : route === "sync" ? "Files — Space 32"
+    : route === "mail" ? "Mail — Space 2"
+    : route === "mylists" ? "My Lists — your own lists and habits"
+    : route === "contacts" ? "Contacts — your own address book"
+    : route === "inbox" ? "Notifications — your own inbox"
+    : route === "know" ? "Know — Space 4"
+    : route === "invite" ? "Invite — Space 6"
+    : route === "rooms" ? "Rooms — Space 10"
+    : route === "commons" ? "The Commons — Space 14"
+    : route === "centre" ? "The Centre — Heaven and Hell · Space 33"
+    : route === "shops" ? "Shops — Space 15"
+    : route === "meetings" ? "Meetings — Space 16"
+    : route === "workbench" ? "The Workbench — Space 18"
+    : route === "fair" ? "The Fair — Space 21"
+    : route === "wall" ? "The Wall — Space 31"
+    : route === "arrange" ? "Arrange my butterfly"
+    : route === "search" ? "Search — the whole butterfly"
+    : route === "lantern" ? "Lantern — the built-in browser"
+    : route === "picker" ? "Pick your rooms"
+    : route === "apps" ? "All Apps — Space 30"
+    : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
+  const el = document.getElementById("system-ward-name");
+  if (el) el.textContent = label;
+  document.title = `Macksie — ${label}`;
+}
+
+/** Wards are rooms you walk into, not pages that reload. */
+function playWardEnter(el) {
+  el.classList.remove("ward-enter");
+  void el.offsetWidth; // force the animation to restart on every route
+  el.classList.add("ward-enter");
+}
+
+function wardDrawerOpen() {
+  return !document.getElementById("ward-drawer")?.hidden;
+}
+
+function setWardDrawer(open) {
+  const drawer = document.getElementById("ward-drawer");
+  if (!drawer) return;
+  drawer.hidden = !open;
+  document.querySelector('[data-dock="modules"]')?.classList.toggle("active", open);
+  if (open) drawer.querySelector(".rail-ward")?.focus();
+}
+
+/** Desktop-shell commands. Returns null in a plain browser tab. */
+function shellInvoke(command, args) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  return invoke ? invoke(command, args || {}) : null;
+}
+
+/** The fullscreen button's word tells the truth about what the next
+ *  click does: FULLSCREEN while windowed, RESTORE while fullscreen.
+ *  Fullscreen is an opt-in (this button, F11, or the big-picture road)
+ *  — the window itself starts windowed and stays that way. */
+function syncFullscreenWord(isFullscreen) {
+  const word = document.getElementById("sys-fullscreen-word");
+  if (word) word.textContent = window.MacksieShellChrome ? window.MacksieShellChrome.fullscreenWord(isFullscreen) : (isFullscreen ? "RESTORE" : "FULLSCREEN");
+  const button = document.getElementById("sys-fullscreen");
+  if (button) button.setAttribute("aria-label", isFullscreen ? "Restore windowed size" : "Enter fullscreen");
+}
+
+function tickClock() {
+  const el = document.getElementById("sys-clock");
+  if (!el) return;
+  el.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function bindShell() {
+  tickClock();
+  setInterval(tickClock, 15000);
+
+  document.getElementById("sys-quit")?.addEventListener("click", () => {
+    if (!shellInvoke("quit_app")) toast("Macksie", "Exit is only available in the desktop shell.", "");
+  });
+  document.getElementById("sys-minimize")?.addEventListener("click", () => {
+    if (!shellInvoke("minimize_window")) toast("Macksie", "Minimize is only available in the desktop shell.", "");
+  });
+  document.getElementById("sys-close")?.addEventListener("click", () => {
+    if (!shellInvoke("close_window")) toast("Macksie", "Close is only available in the desktop shell.", "");
+  });
+  document.getElementById("sys-fullscreen")?.addEventListener("click", async () => {
+    const pending = shellInvoke("toggle_fullscreen");
+    if (!pending) { toast("Macksie", "Fullscreen is controlled by the browser here.", ""); return; }
+    try { syncFullscreenWord(await pending); } catch { /* the word resyncs on the next toggle */ }
+  });
+
+  // The Modules key opens the launcher over whatever ward you are in; the
+  // drawer's own header is the way through to the full Modules page.
+  document.querySelector('[data-dock="modules"]')?.addEventListener("click", (event) => {
+    event.preventDefault();
+    setWardDrawer(!wardDrawerOpen());
+  });
+
+  const drawer = document.getElementById("ward-drawer");
+  drawer?.addEventListener("click", (event) => {
+    if (event.target.closest("[data-drawer-close]") || event.target.closest("a")) setWardDrawer(false);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && wardDrawerOpen()) {
+      setWardDrawer(false);
+      return;
+    }
+    // Search is hidden until it works (2026-12-06 ruling), so "/" opens
+    // nothing: a shortcut for a control that is not there would be a dead key.
+    if (event.key === "F11") {
+      event.preventDefault();
+      shellInvoke("toggle_fullscreen");
+      return;
+    }
+    if (event.ctrlKey && (event.key === "q" || event.key === "Q")) {
+      event.preventDefault();
+      shellInvoke("quit_app");
+    }
+  });
+}
+
+function wardManifest(slug) {
+  return state.announce?.payload?.capabilities?.find((item) => item.ward === slug);
+}
+
+function wardState(slug) {
+  const status = wardManifest(slug)?.status || "unknown";
+  const labels = {
+    live: ["LIVE", "ok", "Backed by working local Core state."],
+    progress: ["IN DEVELOPMENT", "warn", "A bounded prototype is present; missing behavior remains explicit."],
+    foretold: ["FORETOLD", "neutral", "This module is navigable, but it does not claim live data."],
+    unknown: ["UNKNOWN", "warn", "Core capability evidence is not currently available."],
+  };
+  return labels[status] || labels.unknown;
+}
+
+function renderWardRail(route) {
+  // De-klunk: render() calls this on every pass, and it used to rebuild
+  // both rails' innerHTML every time — a standing tax on every refresh.
+  // The rails only change when the route (or the ward it stands in)
+  // changes, so an unchanged signature keeps the standing DOM.
+  const railSignature = `${route}|${activeWardSlug(route) || ""}|${inboxUnreadCount()}`;
+  if (renderWardRail._last === railSignature) return;
+  renderWardRail._last = railSignature;
+  const rail = document.getElementById("ward-rail");
+  const here = activeWardSlug(route);
+  const href = (slug) => (slug === "manor" ? "#/" : `#/ward/${slug}`);
+
+  // The standing rail is primary navigation, not the roadmap — it leads
+  // with only what's functioning today (see FUNCTIONING_NODES). The full
+  // eighteen-Ward vision, honestly labeled by status, stays one click away
+  // behind ALL MODULES.
+  const nodeLink = ([slug, name, tag, sigil, target, external]) =>
+    `<a class="side-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""}><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${escapeHtml(name.toUpperCase())}</b><small>${escapeHtml(tag)}</small></span></a>`;
+
+  if (rail) {
+    rail.innerHTML = `<a class="side-ward side-launcher${route === "modules" ? " active" : ""}" href="#/modules"><span class="side-glyph" aria-hidden="true">${textGlyph("▦")}</span><span class="side-text"><b>ALL MODULES</b><small>The 33 Spaces</small></span></a>` +
+      FUNCTIONING_NODES.map(nodeLink).join("") +
+      `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN</b><small>The Centre's Business</small></span></a>` +
+      `<a class="side-ward${route === "mylists" ? " active" : ""}" href="#/mylists"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2630")}</span><span class="side-text"><b>MY LISTS</b><small>Your Lists &amp; Habits</small></span></a>` +
+      `<a class="side-ward${route === "contacts" ? " active" : ""}" href="#/contacts"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2706")}</span><span class="side-text"><b>MY CONTACTS</b><small>Your Address Book</small></span></a>` +
+      `<a class="side-ward${route === "inbox" ? " active" : ""}" href="#/inbox"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2709")}</span><span class="side-text"><b>NOTIFICATIONS</b><small>${inboxUnreadCount() ? `Your Inbox · ${inboxUnreadCount()} unread` : "Your Inbox"}</small></span></a>`;
+  }
+
+  // The same rail, folded into tiles for the drawer.
+  const drawer = document.getElementById("drawer-rail");
+  if (drawer) {
+    const drawerNodeLink = ([slug, name, tag, sigil, target, external]) =>
+      `<a class="rail-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""} title="${escapeHtml(tag)}"><span aria-hidden="true">${textGlyph(sigil)}</span><b>${escapeHtml(name)}</b></a>`;
+    drawer.innerHTML = FUNCTIONING_NODES.map(drawerNodeLink).join("") +
+      `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN &mdash; THE CENTRE'S BUSINESS: GRANTS, RELATIONSHIPS, REVOCATIONS</a>` +
+      `<a class="rail-ward${route === "mylists" ? " active" : ""}" href="#/mylists" title="Your lists and habits"><span aria-hidden="true">${textGlyph("\u2630")}</span><b>My Lists</b></a>` +
+      `<a class="rail-ward${route === "contacts" ? " active" : ""}" href="#/contacts" title="Your address book"><span aria-hidden="true">${textGlyph("\u2706")}</span><b>My Contacts</b></a>` +
+      `<a class="rail-ward${route === "inbox" ? " active" : ""}" href="#/inbox" title="Your notifications"><span aria-hidden="true">${textGlyph("\u2709")}</span><b>${escapeHtml(FacesLib.notificationsDoorLabel(inboxUnreadCount()))}</b></a>`;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  The 33 spaces — the desktop's butterfly (THIRTY-THREE.md).
+ *
+ * One declarative table (faces.js SPACES, resolved through any
+ * member layout standing in window.__MACKSIE_LAYOUT__) drives
+ * every rendering of the grid: the home page, the Modules page,
+ * and the search. A space with a working face is a door; a space
+ * without one is a named tile that is NOT a link — choosing it
+ * stands its canon line and its honest note in the detail line
+ * under the grid (the porch's pattern), and nothing about it
+ * pretends to open a room. The centre (33) is the member: it
+ * leads home, to the member's own page, and it is never a door
+ * into a fake room.
+ * ------------------------------------------------------------------ */
+
+let spaceDetailN = 33; // the space the detail line is standing on
+
+function resolvedSpaces() {
+  return FacesLib.resolveSpaces(window.__MACKSIE_LAYOUT__ || null, window.__MACKSIE_KITS__ || null, window.__MACKSIE_GROUPINGS__ || null);
+}
+
+/* The first-run picker invitation (Modules Plan Wave 2): it
+ * stands on the home and the Modules face only while the
+ * picker is owed — the member never answered it and has no
+ * arrangement standing. Once answered (or arranged), it never
+ * appears again; the picker face itself stays at #/picker. */
+function pickerInviteHtml() {
+  if (!arrangementLoaded) return "";
+  if (!FacesLib.pickerNeeded(window.__MACKSIE_LAYOUT__)) return "";
+  return `<p class="hint">New here? <a class="btn" href="#/picker">Pick your rooms</a> — choose what stands on your butterfly, or take the house set. You can change any of it later in Arrange my butterfly.</p>`;
+}
+
+/* The member's arrangement, loaded once per session from the
+ * Core's arrangement road (the layout file), with the Wall
+ * shelf's kit directory beside it. Until it lands — and if the
+ * Core cannot be reached — the grid draws the house set, as it
+ * always has. A family member's shelf does not stand (the Wall
+ * refuses them), so their kit directory stays empty and their
+ * parent-set quiet/pins still draw. */
+let arrangementLoaded = false;
+let arrangementLoading = false;
+/* Wave 3: this desk's arrangement standing — the shared
+ * arrangement, this desk's copy (differences only) when one
+ * stands, and the effective arrangement this desk draws.
+ * The grid and home always draw the EFFECTIVE arrangement
+ * (__MACKSIE_LAYOUT__), so a desk with its own copy draws
+ * its own truth while every other surface is untouched. */
+let deskArrangement = null;
+async function ensureArrangementLoaded() {
+  if (arrangementLoaded || arrangementLoading) return;
+  arrangementLoading = true;
+  try {
+    const desk = await dp0Faces().arrangementDeskRead();
+    deskArrangement = desk;
+    const arrangement = desk.effective;
+    window.__MACKSIE_LAYOUT__ = arrangement;
+    try {
+      const shelf = await dp0Faces().wallShelf(FacesLib.hangMapFromArrangement(arrangement));
+      window.__MACKSIE_KITS__ = FacesLib.kitDirectory(shelf.kits);
+    } catch (error) { window.__MACKSIE_KITS__ = {}; }
+    try {
+      const view = await dp0Faces().groupingsRead();
+      window.__MACKSIE_GROUPING_LIST__ = view.groupings;
+      window.__MACKSIE_GROUPINGS__ = FacesLib.groupingsById(view.groupings);
+    } catch (error) { window.__MACKSIE_GROUPINGS__ = {}; window.__MACKSIE_GROUPING_LIST__ = []; }
+    arrangementLoaded = true;
+  } catch (error) { /* the house set stands until the Core answers */ }
+  arrangementLoading = false;
+  if (arrangementLoaded && ["", "#/", "#/modules"].includes(location.hash)) render();
+}
+
+function spaceCardHtml(space) {
+  const num = String(space.n).padStart(2, "0");
+  const search = escapeHtml(`${space.name} ${space.line} ${space.face || ""} ${space.note || ""} ${space.hungKit ? space.hungKit.name : ""}`.toLowerCase());
+  const pinBadge = space.pinned ? `<span class="badge warn">PINNED</span>` : "";
+  if (space.centre) {
+    return `<a class="module-card space-card space-centre" data-module-search="${search}" href="#/">
+      <span class="module-number">${num}</span>
+      <span class="space-name">${escapeHtml(space.name)}</span>
+      <span class="module-subtitle">${escapeHtml(space.line)}</span>
+      <span class="badge info">YOU — YOUR OWN PAGE</span></a>`;
+  }
+  if (space.hungKit) {
+    return `<button type="button" class="module-card space-card space-stacked${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" data-space-detail="${space.n}" aria-pressed="${spaceDetailN === space.n}">
+      <span class="module-number">${num}</span>
+      <span class="space-name">${escapeHtml(space.name)}</span>
+      <span class="module-subtitle">Hangs here: ${escapeHtml(space.hungKit.name)}</span>
+      <span class="badge info">A STACK — THE HOME ROOM IS ONE FLIP BEHIND</span>${pinBadge}</button>`;
+  }
+  if (space.stackCards && space.stackCards.length > 1) {
+    return `<button type="button" class="module-card space-card space-stacked${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" data-space-detail="${space.n}" aria-pressed="${spaceDetailN === space.n}">
+      <span class="module-number">${num}</span>
+      <span class="space-name">${escapeHtml(space.name)}</span>
+      <span class="module-subtitle">A stack of ${space.stackCards.length} cards — the home room first, then your groupings</span>
+      <span class="badge info">A STACK — FLIP ITS CARDS BY HAND</span>${pinBadge}</button>`;
+  }
+  if (space.route) {
+    return `<a class="module-card space-card${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" href="${escapeHtml(space.route)}">
+      <span class="module-number">${num}</span>
+      <span class="space-name">${escapeHtml(space.name)}</span>
+      <span class="module-subtitle">${escapeHtml(space.line)}</span>
+      <span class="badge ok">OPENS A ROOM</span>${pinBadge}</a>`;
+  }
+  return `<button type="button" class="module-card space-card space-nondoor${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" data-space-detail="${space.n}" aria-pressed="${spaceDetailN === space.n}">
+    <span class="module-number">${num}</span>
+    <span class="space-name">${escapeHtml(space.name)}</span>
+    <span class="module-subtitle">${escapeHtml(space.line)}</span>
+    <span class="badge neutral">NAME &amp; LINE — NO DOOR HERE</span>${pinBadge}</button>`;
+}
+
+let spaceCardIndex = 0; // the standing card of the detail stack, turned by hand only — never on a timer, never on its own
+
+/** One card of a space's stack, in words: the hung kit, the
+ *  home room (labelled, always), or one of the member's own
+ *  groupings with its kind and its things named. */
+function spaceCardStandingHtml(space, card) {
+  if (card.kind === "kit") {
+    return `<p><b>Hangs here:</b> ${escapeHtml(card.name)}${card.route ? ` — <a href="${escapeHtml(card.route)}">open it</a>` : " — this kit has no door on this desk yet; its name stands here in words."}</p>`;
+  }
+  if (card.kind === "group") {
+    const things = card.items.length ? `: ${escapeHtml(card.items.slice(0, 6).join(", "))}${card.items.length > 6 ? ", …" : ""}` : "";
+    return `<p><b>Your grouping:</b> ${escapeHtml(card.name)} — a ${escapeHtml(FacesLib.GROUPING_KIND_WORDS[space.n] || "grouping")} holding ${card.items.length} ${card.items.length === 1 ? "thing" : "things"}${things}.${space.route ? ` <a href="${escapeHtml(space.route)}">Open ${escapeHtml(space.name)}</a> to stand inside it.` : ""}</p>`;
+  }
+  return `<p><b>Home room:</b> ${escapeHtml(card.name)}${card.route ? ` — <a href="${escapeHtml(card.route)}">open the home room</a>` : ""}.</p>`;
+}
+
+function spaceDetailHtml() {
+  const space = resolvedSpaces().find((s) => s.n === spaceDetailN) || FacesLib.spaceByNumber(33);
+  if (!space) return "";
+  let standing = "";
+  if (space.centre) {
+    standing = `<p>${escapeHtml(space.line)}</p><p class="hint">The centre is you — your mark, your name, your keys and devices. <a href="#/">Your own page</a> stands at home, and <a href="#/kin">Kin</a> — your people, grants and revocations — is the Centre's business, one click away. Nothing is scored at the centre.</p><p class="hint">The Centre is also the moderation seat — the Table's cases, the Dark Side, and the public ledger stand in <a href="#/centre">the Centre room</a>, beside your own page, never instead of it.</p>`;
+  } else if (space.stackCards && space.stackCards.length > 1) {
+    const cards = space.stackCards;
+    const index = ((spaceCardIndex % cards.length) + cards.length) % cards.length;
+    const card = cards[index];
+    const label = card.kind === "home" ? "the home room" : card.kind === "kit" ? "the hung kit" : "your grouping";
+    standing = `<p>${escapeHtml(space.line)}</p>${spaceCardStandingHtml(space, card)}<p class="hint">Card ${index + 1} of ${cards.length} — ${escapeHtml(label)}. This space holds a stack of cards, turned by hand — nothing here rotates on its own.</p><button type="button" class="btn small" data-space-flip="1">Flip to the next card</button>`;
+  } else if (space.route) {
+    standing = `<p>${escapeHtml(space.line)}</p><p class="hint">This space opens a room on this desk: <a href="${escapeHtml(space.route)}">${escapeHtml(space.face || space.name)}</a>.</p>`;
+  } else {
+    standing = `<p>${escapeHtml(space.line)}</p><p class="hint">${escapeHtml(space.note || "")}</p>`;
+  }
+  if (space.pinned) standing += `<p class="hint">Pinned — this space wears your accent and stands in your pinned row.</p>`;
+  if (space.quiet) standing += `<p class="hint">Quiet — this space sits quieter on your butterfly. It still opens.</p>`;
+  return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}</h2>${standing}</section>`;
+}
+
+function pinnedRowHtml() {
+  const pinned = FacesLib.pinnedRow(resolvedSpaces());
+  if (pinned.length === 0) return "";
+  const chip = (space) => space.route && !space.hungKit
+    ? `<a class="pinned-chip" href="${escapeHtml(space.route)}">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}${space.hungKit ? ` — ${escapeHtml(space.hungKit.name)}` : ""}</a>`
+    : `<button type="button" class="pinned-chip" data-space-detail="${space.n}">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}${space.hungKit ? ` — ${escapeHtml(space.hungKit.name)}` : ""}</button>`;
+  return `<div class="pinned-row" aria-label="Your pinned spaces"><span class="pinned-row-label">YOUR ROW — PINNED SPACES</span>${pinned.map(chip).join("")}</div>`;
+}
+
+function renderSpaceGrid() {
+  return `${pinnedRowHtml()}<div class="module-grid space-grid">${resolvedSpaces().map(spaceCardHtml).join("")}</div>${spaceDetailHtml()}`;
+}
+
+/* ------------------------------------------------------------------ *
+ *  The butterfly lattice — the HOME (founder feedback fix,
+ *  2026-12-01 ~21:04: "where is the butterfly grid? i want it to
+ *  match the website"). The home draws the porch's own lattice:
+ *  32 flat-top hexagons in the canonical cells, every cell carrying
+ *  its space's NAME IN WORDS, the centre circle (Heaven and Hell)
+ *  ringed in the wing gradient, and Xu — the butterfly himself, the
+ *  founder's name for him — resting at the centre. Doors are links
+ *  to the same routes the SPACES table names; non-doors stand
+ *  their line in the detail panel under the lattice, the porch's
+ *  pattern. Quiet spaces draw quieter, pinned spaces wear the
+ *  accent, and a hung kit's name stands under its space's name.
+ *  The card grid remains the Modules page's list view; this is
+ *  the home.
+ * ------------------------------------------------------------------ */
+
+function butterflyCellHtml(cell) {
+  const num = String(cell.n).padStart(2, "0");
+  const classes = `bfly-hex${cell.door ? " door" : " space"}${cell.quiet ? " quiet" : ""}${cell.pinned ? " pinned" : ""}`;
+  const kitLine = cell.hungKitName
+    ? `<text class="bfly-kit" x="${cell.x}" y="${cell.y + 27}" text-anchor="middle">${escapeHtml(cell.hungKitName)}</text>`
+    : "";
+  const inner = `<polygon class="shape" points="${cell.points}"></polygon>
+    <text class="bfly-num" x="${cell.x}" y="${cell.y - 13}" text-anchor="middle">${num}</text>
+    <text class="bfly-name" x="${cell.x}" y="${cell.y + 4}" text-anchor="middle" font-size="${cell.nameSize}">${escapeHtml(cell.nameLines[0])}</text>
+    <text class="bfly-name" x="${cell.x}" y="${cell.y + 16}" text-anchor="middle" font-size="${cell.nameSize}">${escapeHtml(cell.nameLines[1])}</text>${kitLine}`;
+  if (cell.door) {
+    return `<a class="${classes}" href="${escapeHtml(cell.route)}" aria-label="${escapeHtml(cell.name)} — ${escapeHtml(cell.line)}">${inner}</a>`;
+  }
+  return `<g class="${classes}" tabindex="0" role="button" data-space-detail="${cell.n}" aria-pressed="${spaceDetailN === cell.n}" aria-label="${escapeHtml(cell.name)} — ${escapeHtml(cell.line)}">${inner}</g>`;
+}
+
+function renderButterflyHome() {
+  const lattice = FacesLib.butterflyCells(resolvedSpaces());
+  const centre = lattice.centre;
+  const threads = lattice.cells
+    .map((cell) => `<line class="bfly-thread" x1="${centre.x}" y1="${centre.y}" x2="${cell.x}" y2="${cell.y}"></line>`)
+    .join("");
+  const cells = lattice.cells.map(butterflyCellHtml).join("");
+  return `${pinnedRowHtml()}
+  <svg class="bfly-grid" viewBox="${lattice.viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell. A space with a room is a door; the rest stand their line below.">
+    <g class="bfly-antennae" aria-hidden="true">
+      <path d="M${centre.x - 12} ${centre.y - 50} Q${centre.x - 44} ${centre.y - 118} ${centre.x - 29} ${centre.y - 164}"></path>
+      <path d="M${centre.x + 12} ${centre.y - 50} Q${centre.x + 44} ${centre.y - 118} ${centre.x + 29} ${centre.y - 164}"></path>
+      <circle cx="${centre.x - 29}" cy="${centre.y - 164}" r="3.5"></circle>
+      <circle cx="${centre.x + 29}" cy="${centre.y - 164}" r="3.5"></circle>
+    </g>
+    <g aria-hidden="true">${threads}</g>
+    ${cells}
+    <g class="bfly-centre" tabindex="0" role="button" data-space-detail="33" aria-pressed="${spaceDetailN === 33}" aria-label="The centre — Heaven and Hell. The member themselves.">
+      <circle class="bfly-centre-halo" cx="${centre.x}" cy="${centre.y}" r="${centre.r + 11}"></circle>
+      <circle class="bfly-centre-ring" cx="${centre.x}" cy="${centre.y}" r="${centre.r}"></circle>
+      <polygon class="bfly-centre-hex" points="${FacesLib.butterflyHexPoints(centre.x, centre.y)}"></polygon>
+      <circle class="bfly-centre-dot" cx="${centre.x}" cy="${centre.y}" r="7"></circle>
+    </g>
+    <g class="bfly-xu" transform="translate(${centre.x} ${centre.y + 2}) scale(0.8) translate(-50 -54)" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></g>
+  </svg>
+  ${spaceDetailHtml()}`;
+}
+
+function bindButterflyHome() {
+  // The porch's pattern: hovering or focusing a named space stands
+  // its line in the detail panel, before any click.
+  document.querySelectorAll(".bfly-hex[data-space-detail], .bfly-centre[data-space-detail]").forEach((cell) => {
+    cell.addEventListener("mouseenter", () => standSpaceDetail(Number(cell.getAttribute("data-space-detail")) || 33));
+    cell.addEventListener("focus", () => standSpaceDetail(Number(cell.getAttribute("data-space-detail")) || 33));
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ *  The framed wards (founder feedback fix, 2026-12-01 ~21:04).
+ *  The twelve integrated wards' rooms (the house's React rooms in
+ *  dist/ui) stand in a frame inside the shell page. The Crown —
+ *  Xu's anchor, MINIMIZE, FULLSCREEN-or-RESTORE, CLOSE, EXIT —
+ *  stands above the frame on every face, and the rail and dock
+ *  stay where they always are: no room can take the window's
+ *  controls away again, and every room is one click from home.
+ * ------------------------------------------------------------------ */
+
+function renderWardFrame(slug) {
+  const ward = wardEntry(slug);
+  const name = ward ? ward[1] : slug;
+  const what = ward ? ward[2] : "This room stands inside the Macksie shell.";
+  return `<header class="module-head"><div><span class="eyebrow">A ROOM INSIDE THE SHELL</span><h1 class="page-title">${escapeHtml(name)}</h1>
+    <p class="page-sub">${escapeHtml(what)}</p>
+    <p class="hint">This room stands inside the Macksie shell. The window controls at the top — MINIMIZE, FULLSCREEN, CLOSE, EXIT — always work, and Xu, the butterfly at the top left, always takes you home.</p></div></header>
+    ${renderCoreBanner()}
+    <iframe class="ward-frame" title="${escapeHtml(name)}" src="${escapeHtml(FacesLib.wardFrameSrc(slug))}"></iframe>`;
+}
+
+/** Stand one space's line in the detail panel — the shared act
+ *  behind the card grid's clicks, the lattice's clicks, and the
+ *  lattice's hover/focus (the porch's pattern). */
+function standSpaceDetail(n) {
+  spaceDetailN = n;
+  spaceCardIndex = 0;
+  const detail = document.querySelector(".space-detail");
+  if (detail) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = spaceDetailHtml();
+    detail.replaceWith(tmp.firstElementChild);
+  }
+  document.querySelectorAll("[data-space-detail]").forEach((c) =>
+    c.setAttribute("aria-pressed", String(Number(c.getAttribute("data-space-detail")) === spaceDetailN)));
+  bindSpaceGrid();
+}
+
+function bindSpaceGrid() {
+  document.querySelectorAll("[data-space-flip]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const space = resolvedSpaces().find((s) => s.n === spaceDetailN);
+      const count = space && space.stackCards ? space.stackCards.length : 1;
+      spaceCardIndex = count > 1 ? (spaceCardIndex + 1) % count : 0;
+      const detail = document.querySelector(".space-detail");
+      if (detail) {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = spaceDetailHtml();
+        detail.replaceWith(tmp.firstElementChild);
+        bindSpaceGrid();
+      }
+    });
+  });
+  document.querySelectorAll("[data-space-detail]").forEach((card) => {
+    card.addEventListener("click", () => {
+      standSpaceDetail(Number(card.getAttribute("data-space-detail")) || 33);
+    });
+  });
+  ensureArrangementLoaded();
+}
+
+function renderModules() {
+  return `<header class="module-head"><div><span class="eyebrow">THE BUTTERFLY</span><h1 class="page-title">The 33 Spaces</h1><p class="page-sub">Every space in the butterfly, named in words. A space with a room on this desk is a door; a space without one shows its line and says where it lives — it is never a dead click.</p></div><span class="badge neutral">33 SPACES</span></header>
+    ${renderCoreBanner()}
+    <p class="hint"><a class="btn" href="#/arrange">Arrange my butterfly</a> — hang kits, quiet spaces, pin favorites. The deep tools live behind that one door, never on the everyday screens.</p>
+    <p class="hint"><a class="btn" href="#/lantern">Lantern</a> — the built-in browser: open the web from inside Macksie. <a class="btn" href="#/search">Search</a> — one box for modules, apps, people and files, each found by name.</p>
+    ${pickerInviteHtml()}
+    <label class="module-search"><span>SEARCH THE SPACES</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">33 shown</small></label>
+    ${renderSpaceGrid()}`;
+}
+
+/* Play — DP1: Big Picture shelves and game pages over the Core Play
+ * API (MELEE-ARCADE §5.2/§5.3, PLAY-WITHOUT-RETRODECK §2/§5 DP1).
+ *
+ * This room replaces the old local RetroDECK scan: the node's own
+ * Core is the librarian now. Shelves arrive from GET /play/systems,
+ * entries from GET /play/systems/{system} with the Core's shelf-rule
+ * state on each one (ready = lit, dim = dimmed with the Core's plain
+ * reason, struck = never served). Art is the node's own media at
+ * GET /play/media/{entry} — where no art stands, the tile is an
+ * honest named tile, never a borrowed picture. Launch is
+ * POST /play/launch {entry_id} through the member session, exactly
+ * the API's shape (play.js builds the request); RetroDECK remains
+ * the invisible engine under that road in DP1, as the plan says.
+ *
+ * Kingdom Kart is a citizen here: its page (and the Kart shelf
+ * entry's page) carries host/join over the house's own launcher and
+ * session note, through the Rust bridge in src/kart.rs.
+ */
+const PlayLib = window.MacksiePlay;
+
+let playState = {
+  systems: null,          // PlayLib.buildShelves answer
+  shelves: new Map(),     // system -> {shelf, entries:[entryView]}
+  loading: false,
+  error: null,
+  kart: null,             // {noteText, board, kartHome}
+  kartStatus: "",
+  arena: null,            // {noteText, board, arenaHome}
+  arenaStatus: "",
+  nightStatus: "",
+  launchStatus: "",
+};
+const playMediaCache = new Map(); // entry id -> object URL
+
+function playFixture() { return window.__DP1_FIXTURE__ || null; }
+
+function playCleanError(error) {
+  let text = String(error && error.message ? error.message : error);
+  text = text.replace(/^Core returned HTTP \d+: /, "");
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && parsed.error) return parsed.error;
+  } catch { /* not JSON — the words stand as they are */ }
+  return text;
+}
+
+async function playRequest(method, path, body) {
+  const fixture = playFixture();
+  if (fixture) {
+    if (method === "GET" && path === "/api/v1/play/systems") return fixture.systems;
+    if (method === "GET" && path.startsWith("/api/v1/play/systems/")) {
+      const system = decodeURIComponent(path.slice("/api/v1/play/systems/".length));
+      const shelf = fixture.shelves && fixture.shelves[system];
+      if (!shelf) throw new Error("No shelf stands under that name.");
+      return shelf;
+    }
+    if (method === "POST" && path === "/api/v1/play/launch") {
+      return fixture.launch ? fixture.launch(body) : { member: "fixture", status: "launched", command: "fixture" };
+    }
+    throw new Error(`The fixture does not serve ${method} ${path}`);
+  }
+  const token = dp0.session ? dp0.session.accessToken() : null;
+  if (!token) {
+    throw new Error("Play is your own library, and this house's Core serves it to its member only. Sign in with the chip at the top, then come back to this room.");
+  }
+  return dp0SessionRequest(method, path, body || null, token);
+}
+
+async function playLoadLibrary() {
+  if (playState.systems || playState.loading) return;
+  playState.loading = true;
+  playState.error = null;
+  try {
+    const answer = await playRequest("GET", "/api/v1/play/systems");
+    playState.systems = PlayLib.buildShelves(answer);
+    // Walk every shelf once: the home rows, the search walk, and the
+    // game pages all read from this one pass over the member's own
+    // library (the Core caches its own scan behind a short TTL).
+    await Promise.all(playState.systems.map(async (shelf) => {
+      try {
+        const shelfAnswer = await playRequest("GET", `/api/v1/play/systems/${encodeURIComponent(shelf.system)}`);
+        playState.shelves.set(shelf.system, { shelf, entries: PlayLib.shelfEntries(shelfAnswer) });
+      } catch {
+        playState.shelves.set(shelf.system, { shelf, entries: [] });
+      }
+    }));
+  } catch (error) {
+    playState.error = playCleanError(error);
+  }
+  playState.loading = false;
+  refreshPlay();
+}
+
+async function playLoadShelf(system) {
+  if (playState.shelves.has(system)) return;
+  try {
+    if (!playState.systems) {
+      const answer = await playRequest("GET", "/api/v1/play/systems");
+      playState.systems = PlayLib.buildShelves(answer);
+    }
+    const shelf = (playState.systems || []).find((s) => s.system === system) || { system, name: system, total: 0, ready: 0, dim: 0, allDim: false, empty: true };
+    const shelfAnswer = await playRequest("GET", `/api/v1/play/systems/${encodeURIComponent(system)}`);
+    playState.shelves.set(system, { shelf, entries: PlayLib.shelfEntries(shelfAnswer) });
+  } catch (error) {
+    playState.error = playCleanError(error);
+  }
+  refreshPlay();
+}
+
+function playTile(entry, shelf) {
+  const href = `#/games/game/${encodeURIComponent(entry.id)}`;
+  const sub = entry.isDim
+    ? `<span class="play-tile-reason">${escapeHtml(entry.dimReason)}</span>`
+    : `<span class="play-tile-sub">${escapeHtml(shelf ? shelf.name : entry.system)}</span>`;
+  const art = entry.hasMedia
+    ? `<span class="play-art" data-media-id="${escapeHtml(entry.id)}"><span class="play-art-name">${escapeHtml(entry.title)}</span></span>`
+    : `<span class="play-art play-art-named"><span class="play-art-name">${escapeHtml(entry.title)}</span></span>`;
+  return `<a class="play-tile${entry.isDim ? " play-dim" : ""}" href="${href}">${art}<span class="play-tile-title">${escapeHtml(entry.title)}</span>${sub}</a>`;
+}
+
+function playShelfSection(shelf) {
+  const data = playState.shelves.get(shelf.system);
+  const entries = data ? data.entries : [];
+  const shown = entries.slice(0, 12);
+  const more = entries.length > shown.length
+    ? `<a class="play-tile play-more" href="#/games/shelf/${encodeURIComponent(shelf.system)}"><span class="play-art play-art-named"><span class="play-art-name">The whole shelf &rarr;</span></span><span class="play-tile-title">${entries.length} games</span></a>`
+    : "";
+  const counts = `${shelf.ready} ready${shelf.dim ? ` · ${shelf.dim} not on this desk` : ""} · ${shelf.total} on the shelf`;
+  return `<section class="play-shelf${shelf.allDim ? " play-shelf-dim" : ""}">
+    <header class="play-shelf-head"><a class="play-shelf-name" href="#/games/shelf/${encodeURIComponent(shelf.system)}">${escapeHtml(shelf.name)}</a><span class="play-shelf-counts">${escapeHtml(counts)}</span></header>
+    <div class="play-row">${shown.map((entry) => playTile(entry, shelf)).join("")}${more}</div>
+  </section>`;
+}
+
+/* ------------------------------------------------------------------ *
+ *  The Game saves section (run 15 lane B) — on the Play face,
+ *  beside the shelves. The pure shaping lives in faces.js; here
+ *  is state, rendering and binding, in the Phone section's idiom.
+ *  Restore asks first, in plain words; nothing here claims a
+ *  race works.
+ * ------------------------------------------------------------------ */
+
+let savesState = { games: null, status: null, backups: {}, multiplayer: null, loading: false, note: null, pendingRestore: null, pretendoDone: false };
+
+function renderSavesSection() {
+  let body = `<h2 class="section-title">${escapeHtml(FacesLib.SAVES_TITLE)}</h2><p>${escapeHtml(FacesLib.SAVES_INTRO)}</p>`;
+  if (!savesState.games) {
+    return `<div class="card" id="saves-section">${body}<p class="hint">${savesState.loading ? "Reading your game saves…" : "Your game saves have not loaded yet."}</p></div>`;
+  }
+  for (const game of savesState.games.games) {
+    const status = savesState.status ? savesState.status.byGame[game.id] : null;
+    body += `<h3>${escapeHtml(game.name)}</h3>`;
+    if (game.platform) body += `<p class="hint">${escapeHtml(game.platform)}</p>`;
+    body += `<p>${status && status.hasSave ? escapeHtml(status.words) : escapeHtml(FacesLib.savesNoSaveWords(game.name))}</p>`;
+    body += `<button class="btn primary" id="saves-sync" type="button">Sync now</button>`;
+    if (status && !status.cemuFound) {
+      body += `<p>${escapeHtml(FacesLib.SAVES_CEMU_NOT_FOUND)}</p>
+        <div class="form-row"><label for="saves-cemu-dir">Cemu data folder</label>
+        <input id="saves-cemu-dir" type="text" placeholder="The folder that holds your Cemu data" />
+        <p class="hint">Tell Macksie where Cemu keeps its data on this computer.</p></div>
+        <button class="btn" id="saves-local-save" type="button">Save</button>`;
+    }
+    body += `<h3>${escapeHtml(FacesLib.SAVES_BACKUPS_HEADING)}</h3>`;
+    const backups = savesState.backups[game.id] || [];
+    if (!backups.length) body += `<p class="hint">No older saves are kept yet.</p>`;
+    for (const backup of backups) {
+      body += `<p>${escapeHtml(backup.words)} <button class="btn" data-saves-restore="${escapeHtml(game.id)}|${escapeHtml(backup.id)}" type="button">Put this save back</button></p>`;
+    }
+  }
+  if (savesState.pendingRestore) {
+    body += `<div class="form-note"><p>${escapeHtml(FacesLib.SAVES_RESTORE_CONFIRM)}</p>
+      <button class="btn primary" id="saves-restore-confirm" type="button">Put this save back</button>
+      <button class="btn" id="saves-restore-cancel" type="button">Cancel</button></div>`;
+  }
+  const mp = savesState.multiplayer;
+  if (mp) {
+    body += `<h3>${escapeHtml(FacesLib.SAVES_MULTIPLAYER_HEADING)}</h3>
+      <p>${escapeHtml(FacesLib.SAVES_SPLIT_SCREEN)}</p>
+      <p>${escapeHtml(FacesLib.SAVES_PRETENDO_EXPLAINER)}</p>`;
+    if (savesState.pretendoDone) {
+      body += `<p>${escapeHtml(FacesLib.SAVES_PRETENDO_SELECTED)}</p>`;
+    } else {
+      body += `<p>${escapeHtml(mp.words)}</p>`;
+      if (mp.canSelectPretendo) body += `<button class="btn primary" id="saves-pretendo" type="button">Point Cemu at Pretendo</button>`;
+    }
+  }
+  return `<div class="card" id="saves-section">${body}${savesState.note ? `<div class="form-note">${escapeHtml(savesState.note)}</div>` : ""}</div>`;
+}
+
+async function loadSavesSection() {
+  if (savesState.loading) return;
+  savesState.loading = true;
+  try {
+    const faces = dp0Faces();
+    savesState.games = await faces.savesGames();
+    savesState.status = await faces.savesStatus();
+    savesState.backups = {};
+    for (const game of savesState.games.games) {
+      savesState.backups[game.id] = (await faces.savesBackups(game.id)).backups;
+    }
+    savesState.multiplayer = await faces.savesMultiplayer();
+  } catch (error) {
+    savesState.note = "Game saves could not be read just now. Check your connection and try again.";
+  }
+  savesState.loading = false;
+  refreshPlay();
+}
+
+function bindSavesSection() {
+  if (savesState.games === null && !savesState.loading) loadSavesSection();
+  const rerender = () => refreshPlay();
+  document.getElementById("saves-sync")?.addEventListener("click", async () => {
+    const answer = await dp0Faces().savesSyncNow().catch(() => null);
+    if (answer && answer.note) savesState.note = answer.note;
+    savesState.games = null; loadSavesSection();
+  });
+  document.querySelectorAll("[data-saves-restore]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const [gameId, backupId] = button.getAttribute("data-saves-restore").split("|");
+      savesState.pendingRestore = { gameId, backupId };
+      rerender();
+    });
+  });
+  document.getElementById("saves-restore-confirm")?.addEventListener("click", async () => {
+    const pending = savesState.pendingRestore;
+    savesState.pendingRestore = null;
+    if (pending) {
+      await dp0Faces().savesRestore(pending.gameId, pending.backupId);
+      savesState.note = FacesLib.SAVES_RESTORED;
+    }
+    savesState.games = null; loadSavesSection();
+  });
+  document.getElementById("saves-restore-cancel")?.addEventListener("click", () => {
+    savesState.pendingRestore = null; rerender();
+  });
+  document.getElementById("saves-pretendo")?.addEventListener("click", async () => {
+    savesState.multiplayer = await dp0Faces().savesSelectPretendo();
+    savesState.pretendoDone = true;
+    rerender();
+  });
+  document.getElementById("saves-local-save")?.addEventListener("click", async () => {
+    const dir = document.getElementById("saves-cemu-dir")?.value || "";
+    if (!dir.trim()) { savesState.note = "Type the Cemu data folder first."; rerender(); return; }
+    await dp0Faces().savesLocalSetup(dir);
+    savesState.games = null; loadSavesSection();
+  });
+}
+
+function renderPlayHome() {
+  const kartEntry = findKartEntry();
+  const kartCard = `<section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>The kingdom's own kart game — a citizen of this room. Host a race night, join one, and read the board.</p></div><a class="btn" href="#/games/kart">Open Kingdom Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>
+    <section class="play-kart-card"><div><h2>Kingdom Clash</h2><p>The kingdom's own arena game. Host a match, join one, and read its board.</p></div><a class="btn" href="#/games/arena">Open Kingdom Clash &rarr;</a></section>
+    <section class="play-kart-card"><div><h2>The Boards</h2><p>Every recorded race and match from both kingdom games, in one room.</p></div><a class="btn" href="#/games/board">Read the boards &rarr;</a></section>
+    <section class="play-kart-card"><div><h2>Game Night</h2><p>One act starts the night on both games. The boards stand between rounds.</p></div><a class="btn" href="#/games/night">Open Game Night &rarr;</a></section>`;
+  let shelvesHtml;
+  if (playState.error) shelvesHtml = `<div class="banner bad">${escapeHtml(playState.error)}</div>`;
+  else if (!playState.systems) shelvesHtml = `<p class="hint">Walking to your shelves&hellip;</p>`;
+  else if (!playState.systems.length) shelvesHtml = emptyStateHtml("This desk has no library yet. When games stand on its shelves, they will stand here.", `<a class="btn" href="#/">Back to the butterfly</a>`);
+  else shelvesHtml = playState.systems.map(playShelfSection).join("");
+  return `<header class="module-head"><div><span class="eyebrow">PLAY &mdash; THE MELEE ARCADE</span><h1 class="page-title">Play</h1><p class="page-sub">Your library on this desk, shelf by shelf. A game that cannot run on this desk stands dim, with its reason in plain words.</p></div></header>
+    <label class="module-search"><span>SEARCH YOUR LIBRARY</span><input id="play-search" type="search" autocomplete="off" placeholder="A game's name or its system" /><small id="play-search-count"></small></label>
+    <p id="play-status" class="hint">${playState.loading ? "Walking your shelves&hellip;" : ""}</p>
+    <div id="play-search-results"></div>
+    ${renderPlayUploadCard()}
+    ${renderSavesSection()}
+    ${kartCard}
+    <div id="play-shelves">${shelvesHtml}</div>`;
+}
+
+function renderPlayShelf(system) {
+  const data = playState.shelves.get(system);
+  if (playState.error && !data) return `<p class="hint"><a href="#/games">&larr; Play</a></p><div class="banner bad">${escapeHtml(playState.error)}</div>`;
+  if (!data) return `<p class="hint"><a href="#/games">&larr; Play</a></p><p class="hint">Fetching this shelf&hellip;</p>`;
+  const { shelf, entries } = data;
+  return `<p class="hint"><a href="#/games">&larr; All shelves</a></p>
+    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; ONE SHELF</span><h1 class="page-title">${escapeHtml(shelf.name)}</h1><p class="page-sub">${shelf.ready} ready on this desk${shelf.dim ? ` · ${shelf.dim} standing dim, each with its reason` : ""} · ${shelf.total} on the shelf.</p></div></header>
+    <div class="play-grid">${entries.map((entry) => playTile(entry, shelf)).join("")}</div>`;
+}
+
+function findPlayEntry(entryId) {
+  for (const { shelf, entries } of playState.shelves.values()) {
+    const entry = entries.find((candidate) => candidate.id === entryId);
+    if (entry) return { entry, shelf };
+  }
+  return null;
+}
+
+function findKartEntry() {
+  for (const { entries } of playState.shelves.values()) {
+    const entry = entries.find((candidate) => PlayLib.isKartEntry(candidate));
+    if (entry) return entry;
+  }
+  return null;
+}
+
+function renderPlayGame(entryId) {
+  const found = findPlayEntry(entryId);
+  if (!found) {
+    if (playState.error) return `<p class="hint"><a href="#/games">&larr; Play</a></p><div class="banner bad">${escapeHtml(playState.error)}</div>`;
+    return `<p class="hint"><a href="#/games">&larr; Play</a></p><p class="hint">Fetching that game&hellip;</p>`;
+  }
+  const { entry, shelf } = found;
+  const shelfHref = `#/games/shelf/${encodeURIComponent(entry.system)}`;
+  const played = entry.lastPlayedUnix
+    ? `<p class="play-fact">Last played ${escapeHtml(new Date(entry.lastPlayedUnix * 1000).toLocaleDateString())}${entry.playCount ? ` · played ${entry.playCount} time${entry.playCount === 1 ? "" : "s"}` : ""}</p>`
+    : "";
+  const stateBlock = entry.isDim
+    ? `<div class="play-dim-block"><h2>Not playable on this desk</h2><p>${escapeHtml(entry.dimReason)}</p></div>`
+    : `<p class="play-ready">Ready on this desk.</p>${played}
+       <div class="bp-dialog-actions"><button type="button" class="bp-primary play-launch" id="play-launch" data-entry="${escapeHtml(entry.id)}">&#9654; PLAY</button></div>
+       <p id="play-launch-status" class="hint">${escapeHtml(playState.launchStatus || "")}</p>`;
+  const kartBox = PlayLib.isKartEntry(entry)
+    ? `<section class="play-kart-card"><div><h2>A citizen of the kingdom</h2><p>Kingdom Kart hosts and joins from its own page — race nights, the session note, and the board.</p></div><a class="btn" href="#/games/kart">Host / Join &rarr;</a></section>`
+    : PlayLib.isArenaEntry(entry)
+      ? `<section class="play-kart-card"><div><h2>A citizen of the kingdom</h2><p>Kingdom Clash hosts and joins from its own page — matches, the session note, and the board.</p></div><a class="btn" href="#/games/arena">Host / Join &rarr;</a></section>`
+      : "";
+  const art = entry.hasMedia
+    ? `<div class="play-page-art" data-media-id="${escapeHtml(entry.id)}"><span class="play-art-name">${escapeHtml(entry.title)}</span></div>`
+    : `<div class="play-page-art play-art-named"><span class="play-art-name">${escapeHtml(entry.title)}</span></div>`;
+  return `<p class="hint"><a href="${shelfHref}">&larr; ${escapeHtml(shelf.name)}</a></p>
+    <section class="play-page${entry.isDim ? " play-dim-page" : ""}">${art}
+    <div class="play-page-info"><span class="eyebrow">${escapeHtml(shelf.name).toUpperCase()}</span><h1 class="page-title">${escapeHtml(entry.title)}</h1>
+    ${stateBlock}</div></section>${kartBox}`;
+}
+
+/* ---------------- Kingdom Kart's citizen page ---------------- */
+
+function kartFactsHtml() {
+  if (!playState.kart) return `<p class="hint">Reading the session note&hellip;</p>`;
+  const facts = PlayLib.kartSessionFacts(playState.kart.noteText);
+  if (!playState.kart.kartHome) {
+    return `<p class="hint">Kingdom Kart's folder does not stand on this desk, so there is no session note to read and nothing to host from here.</p>`;
+  }
+  if (!facts.hosting) {
+    return `<p class="play-ready">Nobody is hosting right now. Host a session or a race night below, and the facts a joiner needs will stand here.</p>`;
+  }
+  const rows = [
+    ["Join at", facts.address],
+    facts.tailnetAddress ? ["Over the tailnet", facts.tailnetAddress] : null,
+    ["Session word", facts.password],
+    ["What is running", facts.mode === "night" ? `A race night${facts.night ? ` (${facts.night})` : ""}` : "A session"],
+    facts.track ? ["Track", facts.track] : null,
+    facts.started ? ["Started", facts.started] : null,
+  ].filter(Boolean);
+  return `<dl class="play-facts">${rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v || "")}</dd></div>`).join("")}</dl>
+    <p class="hint">A joiner opens this same page on their desk, writes the address and the session word into Join below, and races. The note also syncs to the other desk on its own.</p>`;
+}
+
+/* ---------------- the full boards (DP4) ----------------
+ * The stores rendered whole: every race, every match, in the
+ * store's own order (the arena's per-mode table in the keeper's
+ * own sort). These builders serve the two game pages, the Boards
+ * room, and the Game Night page — one rendering of the record,
+ * everywhere it stands. */
+
+function kartBoardFullHtml(board) {
+  const view = PlayLib.kartBoardView(board);
+  if (view.empty) return `${emptyStateHtml("No races yet. No night has been recorded either — the first finished race writes the first line here.", "", "compact")}`;
+  const parts = [];
+  for (const track of view.tracks) {
+    parts.push(`<h3>${escapeHtml(track.display)}</h3>`);
+    if (!track.races.length) {
+      parts.push(`${emptyStateHtml("No races yet on this track.", "", "compact")}`);
+      continue;
+    }
+    for (const race of track.races) {
+      const when = race.ts ? ` · ${escapeHtml(race.ts)}` : "";
+      const laps = race.laps ? ` · ${race.laps} lap${race.laps === 1 ? "" : "s"}` : "";
+      const night = race.night ? ` · ${escapeHtml(race.night)}` : "";
+      const fastest = race.fastestLap
+        ? `<p class="play-fact">Fastest lap: ${escapeHtml(PlayLib.formatRaceTime(race.fastestLap.seconds))} by ${escapeHtml(race.fastestLap.by || "")}</p>`
+        : "";
+      const rows = race.entries.map((entry) => `<tr><td>${escapeHtml(String(entry.pos))}</td><td>${escapeHtml(entry.name || "")}</td><td>${escapeHtml(entry.kart || "")}</td><td>${escapeHtml(PlayLib.formatRaceTime(entry.time))}</td></tr>`).join("");
+      parts.push(`<div class="play-board-race"><p class="play-fact">One race${laps}${when}${night}</p>${fastest}<table class="play-board-table"><thead><tr><th>Place</th><th>Racer</th><th>Kart</th><th>Time</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+    }
+  }
+  if (view.nights.length) {
+    parts.push(`<h3>Game nights</h3>`);
+    for (const night of view.nights) {
+      const head = `${escapeHtml(night.id || "A night")}${night.date ? ` · ${escapeHtml(night.date)}` : ""} · ${night.raceCount} race${night.raceCount === 1 ? "" : "s"}`;
+      if (!night.standings.length) {
+        parts.push(`<p class="play-fact">${head} — no kingdom races were finished this night, so there is no winner.</p>`);
+        continue;
+      }
+      const rows = night.standings.map((row, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(row.name || "")}</td><td>${escapeHtml(String(row.points))}</td><td>${escapeHtml(String(row.wins))}</td><td>${escapeHtml(String(row.races))}</td></tr>`).join("");
+      parts.push(`<div class="play-board-race"><p class="play-fact">${head}${night.winner ? ` · Winner: ${escapeHtml(night.winner)}` : ""}</p><table class="play-board-table"><thead><tr><th>Place</th><th>Racer</th><th>Points</th><th>Wins</th><th>Races</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+    }
+  }
+  return parts.join("");
+}
+
+function arenaBoardFullHtml(board) {
+  const view = PlayLib.arenaBoardView(board);
+  if (view.empty) return `${emptyStateHtml("No matches yet. The first finished match writes the first line here.", "", "compact")}`;
+  const parts = [];
+  for (const mode of view.modes) {
+    const rows = mode.players.map((player, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(player.name)}</td><td>${escapeHtml(String(player.matches))}</td><td>${escapeHtml(String(player.wins))}</td><td>${escapeHtml(String(player.frags))}</td><td>${escapeHtml(String(player.deaths))}</td><td>${escapeHtml(player.kd.toFixed(2))}</td><td>${escapeHtml(PlayLib.formatPlaytime(player.playtime))}</td></tr>`).join("");
+    parts.push(`<h3>${escapeHtml(mode.mode.toUpperCase())}</h3><table class="play-board-table"><thead><tr><th>Place</th><th>Player</th><th>Matches</th><th>Wins</th><th>Frags</th><th>Deaths</th><th>K/D</th><th>Time</th></tr></thead><tbody>${rows}</tbody></table>`);
+  }
+  if (view.matches.length) {
+    const match = view.matches[view.matches.length - 1];
+    const rows = match.players.map((player) => `<tr><td>${escapeHtml(player.name || "")}</td><td>${escapeHtml(String(player.frags))}</td><td>${escapeHtml(String(player.deaths))}</td></tr>`).join("");
+    parts.push(`<h3>The latest match</h3><p class="play-fact">${escapeHtml(match.gametype.toUpperCase())} on ${escapeHtml(match.map)} · ${escapeHtml(PlayLib.formatClock(match.runtime))} long</p><table class="play-board-table"><thead><tr><th>Player</th><th>Frags</th><th>Deaths</th></tr></thead><tbody>${rows}</tbody></table>`);
+  }
+  return parts.join("");
+}
+
+function kartBoardHtml() {
+  if (!playState.kart) return "";
+  return kartBoardFullHtml(playState.kart.board);
+}
+
+function renderKartPage() {
+  return `<p class="hint"><a href="#/games">&larr; Play</a></p>
+    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; A CITIZEN OF THE KINGDOM</span><h1 class="page-title">Kingdom Kart</h1><p class="page-sub">The kingdom's own kart game. Megadesk always hosts (house law); the host's page hands the address and the session word to its joiners — no public server list, ever.</p></div></header>
+    <section class="play-section"><h2>The session, as it stands</h2><div id="kart-facts">${kartFactsHtml()}</div></section>
+    <section class="play-section"><h2>Host</h2>
+      <div class="bp-dialog-actions">
+        <button type="button" class="bp-primary" id="kart-host-session">HOST A SESSION</button>
+        <button type="button" id="kart-host-night">HOST A RACE NIGHT</button>
+        <button type="button" id="kart-stop">STOP THE SESSION</button>
+        <button type="button" id="kart-night-end">END THE RACE NIGHT</button>
+      </div>
+      <p class="hint">Stop and End both close the server and write the results to the board below.</p>
+      <p id="kart-host-status" class="hint">${escapeHtml(playState.kartStatus || "")}</p>
+    </section>
+    <section class="play-section"><h2>Join</h2>
+      <label class="play-field"><span>THE HOST'S ADDRESS</span><input id="kart-join-address" type="text" autocomplete="off" placeholder="192.168.1.138" /></label>
+      <label class="play-field"><span>THE SESSION WORD</span><input id="kart-join-word" type="text" autocomplete="off" placeholder="The word on the host's page" /></label>
+      <div class="bp-dialog-actions"><button type="button" class="bp-primary" id="kart-join-go">JOIN THE RACE</button></div>
+      <p id="kart-join-status" class="hint"></p>
+    </section>
+    <section class="play-section"><h2>The board</h2><div id="kart-board">${kartBoardHtml()}</div></section>`;
+}
+
+async function kartLoadSession() {
+  const fixture = playFixture();
+  if (fixture) {
+    playState.kart = { noteText: fixture.kartNote || null, board: fixture.board || null, kartHome: "the fixture desk" };
+  } else {
+    try {
+      const session = await dp0Invoke("kart_session", {});
+      if (!session) throw new Error("Kart's machinery is only available in the Macksie desktop app.");
+      playState.kart = { noteText: session.note_text, board: session.board, kartHome: session.kart_home };
+    } catch (error) {
+      playState.kart = { noteText: null, board: null, kartHome: null };
+      playState.kartStatus = playCleanError(error);
+    }
+  }
+  const factsEl = document.getElementById("kart-facts");
+  if (factsEl) factsEl.innerHTML = kartFactsHtml();
+  const boardEl = document.getElementById("kart-board");
+  if (boardEl) boardEl.innerHTML = kartBoardHtml();
+  const nightEl = document.getElementById("night-kart");
+  if (nightEl) nightEl.innerHTML = nightKartHtml();
+  if (typeof dp0AfterRender === "function") dp0AfterRender(currentPage());
+}
+
+async function kartHost(mode) {
+  const statusEl = document.getElementById("kart-host-status");
+  if (statusEl) statusEl.textContent = mode === "night" ? "Starting the race night…" : "Starting the session…";
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not host real races.");
+    const words = await dp0Invoke("kart_host", { mode });
+    playState.kartStatus = words || "The session stands. Its facts are above.";
+  } catch (error) {
+    playState.kartStatus = playCleanError(error);
+  }
+  if (statusEl) statusEl.textContent = playState.kartStatus;
+  kartLoadSession();
+}
+
+async function kartJoin() {
+  const statusEl = document.getElementById("kart-join-status");
+  const address = document.getElementById("kart-join-address")?.value || "";
+  const word = document.getElementById("kart-join-word")?.value || "";
+  const request = PlayLib.kartJoinRequest(address, word);
+  if (!request.ok) {
+    if (statusEl) statusEl.textContent = request.reason;
+    return;
+  }
+  if (statusEl) statusEl.textContent = `Joining ${request.connectNow}…`;
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not join real races.");
+    await dp0Invoke("kart_join", { address: request.connectNow, password: request.serverPassword });
+    if (statusEl) statusEl.textContent = `SuperTuxKart is opening at ${request.connectNow}. Pick a kingdom track in the lobby.`;
+  } catch (error) {
+    if (statusEl) statusEl.textContent = playCleanError(error);
+  }
+}
+
+async function kartClose(mode) {
+  const statusEl = document.getElementById("kart-host-status");
+  if (statusEl) statusEl.textContent = mode === "night-end" ? "Closing the night and writing its card…" : "Stopping the session and updating the board…";
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not close real sessions.");
+    const words = await dp0Invoke("kart_close", { mode });
+    playState.kartStatus = words || "Closed. The board below holds the results.";
+  } catch (error) {
+    playState.kartStatus = playCleanError(error);
+  }
+  if (statusEl) statusEl.textContent = playState.kartStatus;
+  kartLoadSession();
+}
+
+/* ---------------- Kingdom Clash's citizen page (DP4) ---------------- */
+
+function arenaFactsHtml() {
+  if (!playState.arena) return `<p class="hint">Reading the session note&hellip;</p>`;
+  const facts = PlayLib.arenaSessionFacts(playState.arena.noteText);
+  if (!playState.arena.arenaHome) {
+    return `<p class="hint">Kingdom Clash's folder does not stand on this desk, so there is no session note to read and nothing to host from here.</p>`;
+  }
+  if (!facts.hosting) {
+    return `<p class="play-ready">Nobody is hosting right now. Host a session below, and the facts a joiner needs will stand here.</p>`;
+  }
+  const rows = [
+    ["Join at", facts.address],
+    facts.tailnetAddress ? ["Over the tailnet", facts.tailnetAddress] : null,
+    ["What is running", "A session"],
+    facts.map ? ["Map", facts.map] : null,
+    facts.started ? ["Started", facts.started] : null,
+  ].filter(Boolean);
+  return `<dl class="play-facts">${rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v || "")}</dd></div>`).join("")}</dl>
+    <p class="hint">There is no session word for this game. The server is not listed in any public list, and it runs only while a session is hosted — this note is the invitation. The note also syncs to the other desk on its own.</p>`;
+}
+
+function arenaBoardHtml() {
+  if (!playState.arena) return "";
+  return arenaBoardFullHtml(playState.arena.board);
+}
+
+function renderArenaPage() {
+  return `<p class="hint"><a href="#/games">&larr; Play</a></p>
+    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; A CITIZEN OF THE KINGDOM</span><h1 class="page-title">Kingdom Clash</h1><p class="page-sub">This page hosts and joins the kingdom's arena game and shows its board. Megadesk always hosts (house law); a joiner needs only the address below.</p></div></header>
+    <section class="play-section"><h2>The session, as it stands</h2><div id="arena-facts">${arenaFactsHtml()}</div></section>
+    <section class="play-section"><h2>Host</h2>
+      <div class="bp-dialog-actions">
+        <button type="button" class="bp-primary" id="arena-host">HOST A SESSION</button>
+        <button type="button" id="arena-stop">STOP THE SESSION</button>
+      </div>
+      <p class="hint">Stop ends the server and writes the results to the board below.</p>
+      <p id="arena-host-status" class="hint">${escapeHtml(playState.arenaStatus || "")}</p>
+    </section>
+    <section class="play-section"><h2>Join</h2>
+      <p class="hint">Joining opens the game on this desk and connects it to the address in the session note above. There is no word to type for this game.</p>
+      <div class="bp-dialog-actions"><button type="button" class="bp-primary" id="arena-join-go">JOIN THE MATCH</button></div>
+      <p id="arena-join-status" class="hint"></p>
+    </section>
+    <section class="play-section"><h2>The board</h2><div id="arena-board">${arenaBoardHtml()}</div></section>`;
+}
+
+async function arenaLoadSession() {
+  const fixture = playFixture();
+  if (fixture) {
+    playState.arena = { noteText: fixture.arenaNote || null, board: fixture.arenaBoard || null, arenaHome: "the fixture desk" };
+  } else {
+    try {
+      const session = await dp0Invoke("arena_session", {});
+      if (!session) throw new Error("The arena's machinery is only available in the Macksie desktop app.");
+      playState.arena = { noteText: session.note_text, board: session.board, arenaHome: session.arena_home };
+    } catch (error) {
+      playState.arena = { noteText: null, board: null, arenaHome: null };
+      playState.arenaStatus = playCleanError(error);
+    }
+  }
+  const factsEl = document.getElementById("arena-facts");
+  if (factsEl) factsEl.innerHTML = arenaFactsHtml();
+  const boardEl = document.getElementById("arena-board");
+  if (boardEl) boardEl.innerHTML = arenaBoardHtml();
+  const nightEl = document.getElementById("night-arena");
+  if (nightEl) nightEl.innerHTML = nightArenaHtml();
+  if (typeof dp0AfterRender === "function") dp0AfterRender(currentPage());
+}
+
+async function arenaAct(mode, statusId) {
+  const statusEl = document.getElementById(statusId || "arena-host-status");
+  const opening = mode === "host" ? "Starting the session…" : mode === "stop" ? "Stopping the session and updating the board…" : "Opening the game…";
+  if (statusEl) statusEl.textContent = opening;
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not run real matches.");
+    const words = await dp0Invoke("arena_act", { mode });
+    playState.arenaStatus = words || "Done. The facts above are as they stand now.";
+  } catch (error) {
+    playState.arenaStatus = playCleanError(error);
+  }
+  if (statusEl) statusEl.textContent = playState.arenaStatus;
+  arenaLoadSession();
+}
+
+/* ---------------- the Boards room (DP4) ---------------- */
+
+function renderBoardPage() {
+  return `<p class="hint"><a href="#/games">&larr; Play</a></p>
+    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; THE BOARDS</span><h1 class="page-title">The Boards</h1><p class="page-sub">This room shows every race and match the two kingdom games have recorded. The game servers write the results; this room only reads them.</p></div></header>
+    <div class="bp-dialog-actions"><button type="button" id="board-refresh">READ THE BOARDS AGAIN</button></div>
+    <p class="hint">The boards are read again each time you come back to this room, and when you press the button.</p>
+    <section class="play-section"><h2>Kingdom Kart</h2><div id="kart-board">${kartBoardHtml()}</div></section>
+    <section class="play-section"><h2>Kingdom Clash</h2><div id="arena-board">${arenaBoardHtml()}</div></section>`;
+}
+
+/* ---------------- Game Night (DP4) ---------------- */
+
+function nightKartHtml() {
+  if (!playState.kart) return `<p class="hint">Reading the Kart session note&hellip;</p>`;
+  const facts = PlayLib.kartSessionFacts(playState.kart.noteText);
+  if (!facts.hosting) return `<p class="play-ready">Kingdom Kart: nobody is hosting right now.</p>`;
+  return `<p class="play-ready">Kingdom Kart is served by this desk. Join at ${escapeHtml(facts.address)}${facts.tailnetAddress ? ` (tailnet ${escapeHtml(facts.tailnetAddress)})` : ""} with the session word ${escapeHtml(facts.password || "")}${facts.mode === "night" ? ` — a race night${facts.night ? ` (${escapeHtml(facts.night)})` : ""}` : ""}.</p>`;
+}
+
+function nightArenaHtml() {
+  if (!playState.arena) return `<p class="hint">Reading the Clash session note&hellip;</p>`;
+  const facts = PlayLib.arenaSessionFacts(playState.arena.noteText);
+  if (!facts.hosting) return `<p class="play-ready">Kingdom Clash: nobody is hosting right now.</p>`;
+  return `<p class="play-ready">Kingdom Clash is served by this desk. Join at ${escapeHtml(facts.address)}${facts.tailnetAddress ? ` (tailnet ${escapeHtml(facts.tailnetAddress)})` : ""}. This game has no session word.</p>`;
+}
+
+function renderNightPage() {
+  return `<p class="hint"><a href="#/games">&larr; Play</a></p>
+    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; GAME NIGHT</span><h1 class="page-title">Game Night</h1><p class="page-sub">This page starts a game night on both kingdom games, shows the facts a joiner needs, and shows the boards between rounds.</p></div></header>
+    <section class="play-section"><h2>The night</h2>
+      <div class="bp-dialog-actions">
+        <button type="button" class="bp-primary" id="night-start">START THE NIGHT</button>
+        <button type="button" id="night-refresh">READ THE BOARDS AGAIN</button>
+        <button type="button" id="night-end">END THE NIGHT</button>
+      </div>
+      <p class="hint">Start runs a Kart race night and a Clash session on this desk. End closes both and writes the results to the boards. The boards below are read again when this page comes back into view, and when you press the button — they change only when a race or match has finished and been written down.</p>
+      <p id="night-status" class="hint">${escapeHtml(playState.nightStatus || "")}</p>
+    </section>
+    <section class="play-section"><h2>Who is serving</h2>
+      <div id="night-kart">${nightKartHtml()}</div>
+      <div id="night-arena">${nightArenaHtml()}</div>
+    </section>
+    <section class="play-section"><h2>The Kart board</h2><div id="kart-board">${kartBoardHtml()}</div></section>
+    <section class="play-section"><h2>The Clash board</h2><div id="arena-board">${arenaBoardHtml()}</div></section>`;
+}
+
+async function nightStart() {
+  const statusEl = document.getElementById("night-status");
+  if (statusEl) statusEl.textContent = "Starting the night: the Kart race night first, then the Clash session…";
+  const words = [];
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not run a real night.");
+    words.push(await dp0Invoke("kart_host", { mode: "night" }));
+  } catch (error) {
+    words.push(`Kart: ${playCleanError(error)}`);
+  }
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not run a real night.");
+    words.push(await dp0Invoke("arena_act", { mode: "host" }));
+  } catch (error) {
+    words.push(`Clash: ${playCleanError(error)}`);
+  }
+  playState.nightStatus = words.filter(Boolean).join(" ");
+  if (statusEl) statusEl.textContent = playState.nightStatus;
+  kartLoadSession();
+  arenaLoadSession();
+}
+
+async function nightEnd() {
+  const statusEl = document.getElementById("night-status");
+  if (statusEl) statusEl.textContent = "Ending the night: closing the Kart night, then the Clash session…";
+  const words = [];
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not end a real night.");
+    words.push(await dp0Invoke("kart_close", { mode: "night-end" }));
+  } catch (error) {
+    words.push(`Kart: ${playCleanError(error)}`);
+  }
+  try {
+    if (playFixture()) throw new Error("The fixture desk does not end a real night.");
+    words.push(await dp0Invoke("arena_act", { mode: "stop" }));
+  } catch (error) {
+    words.push(`Clash: ${playCleanError(error)}`);
+  }
+  playState.nightStatus = words.filter(Boolean).join(" ");
+  if (statusEl) statusEl.textContent = playState.nightStatus;
+  kartLoadSession();
+  arenaLoadSession();
+}
+
+/** Re-read both kingdom stores and repaint whichever kingdom
+ *  surface is standing. Called by the named refresh acts, and when
+ *  the window comes back into view on a kingdom page — the boards
+ *  update themselves as results land, with no claim of more. */
+async function kingdomRefresh() {
+  await kartLoadSession();
+  await arenaLoadSession();
+  const route = currentPage();
+  if (route === "games/night") {
+    const kartEl = document.getElementById("night-kart");
+    if (kartEl) kartEl.innerHTML = nightKartHtml();
+    const arenaEl = document.getElementById("night-arena");
+    if (arenaEl) arenaEl.innerHTML = nightArenaHtml();
+  }
+  if (typeof dp0AfterRender === "function") dp0AfterRender(route);
+}
+
+let kingdomFocusHooked = false;
+function hookKingdomFocusRefresh() {
+  if (kingdomFocusHooked) return;
+  kingdomFocusHooked = true;
+  const maybeRefresh = () => {
+    const route = currentPage();
+    if (route === "games/kart" || route === "games/arena" || route === "games/board" || route === "games/night") kingdomRefresh();
+  };
+  window.addEventListener("focus", maybeRefresh);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) maybeRefresh(); });
+}
+
+/* ---------------- room plumbing ---------------- */
+
+function renderPlay(route) {
+  if (route === "games") return renderPlayHome();
+  if (route === "games/kart") return renderKartPage();
+  if (route === "games/arena") return renderArenaPage();
+  if (route === "games/board") return renderBoardPage();
+  if (route === "games/night") return renderNightPage();
+  if (route.startsWith("games/shelf/")) return renderPlayShelf(decodeURIComponent(route.slice("games/shelf/".length)));
+  if (route.startsWith("games/game/")) return renderPlayGame(decodeURIComponent(route.slice("games/game/".length)));
+  return renderPlayHome();
+}
+
+function refreshPlay() {
+  const route = currentPage();
+  if (!(route === "games" || route.startsWith("games/"))) return;
+  const el = document.getElementById("page");
+  if (!el) return;
+  const query = document.getElementById("play-search")?.value || "";
+  el.innerHTML = renderPlay(route);
+  bindPlay(route);
+  if (query && route === "games") {
+    const input = document.getElementById("play-search");
+    if (input) { input.value = query; renderPlaySearchResults(); }
+  }
+  hydratePlayMedia();
+  if (typeof dp0AfterRender === "function") dp0AfterRender(route);
+}
+
+function renderPlaySearchResults() {
+  const resultsEl = document.getElementById("play-search-results");
+  const countEl = document.getElementById("play-search-count");
+  const query = document.getElementById("play-search")?.value || "";
+  if (!resultsEl) return;
+  if (!query.trim()) {
+    resultsEl.innerHTML = "";
+    if (countEl) countEl.textContent = "";
+    return;
+  }
+  const shelves = [...playState.shelves.values()];
+  const hits = PlayLib.searchLibrary(shelves, query);
+  if (countEl) countEl.textContent = `${hits.length} found`;
+  resultsEl.innerHTML = hits.length
+    ? `<div class="play-grid">${hits.slice(0, 60).map(({ entry, shelf }) => playTile(entry, shelf)).join("")}</div>`
+    : `<p class="hint">Nothing on your shelves answers to &ldquo;${escapeHtml(query.trim())}&rdquo;.</p>`;
+  hydratePlayMedia();
+  if (typeof dp0AfterRender === "function") dp0AfterRender(currentPage());
+}
+
+/** Fetch art for the tiles standing on the page, through the member
+ *  session's binary road. A tile whose art does not come back keeps
+ *  its honest named face. */
+function hydratePlayMedia() {
+  const fixture = playFixture();
+  document.querySelectorAll("[data-media-id]").forEach((holder) => {
+    const entryId = holder.getAttribute("data-media-id");
+    if (!entryId || holder.dataset.mediaDone) return;
+    holder.dataset.mediaDone = "1";
+    if (fixture) return;
+    if (playMediaCache.has(entryId)) {
+      holder.innerHTML = `<img class="play-art-img" alt="" src="${playMediaCache.get(entryId)}" />`;
+      return;
+    }
+    const token = dp0.session ? dp0.session.accessToken() : null;
+    if (!token) return;
+    const artRequest = dp0Invoke("session_binary_request", { method: "GET", path: PlayLib.mediaPath(entryId), body: null, token });
+    if (!artRequest) return; // no shell here — the named tile stands
+    artRequest
+      .then((response) => {
+        if (!response || !Array.isArray(response.bytes)) return;
+        const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "image/png" }));
+        playMediaCache.set(entryId, url);
+        holder.innerHTML = `<img class="play-art-img" alt="" src="${url}" />`;
+      })
+      .catch(() => { /* the named tile stands — no art is an honest face */ });
+  });
+}
+
+async function playLaunch(entryId, button) {
+  const statusEl = document.getElementById("play-launch-status");
+  const entry = (findPlayEntry(entryId) || {}).entry;
+  if (entry && entry.isDim) {
+    playState.launchStatus = entry.dimReason;
+    if (statusEl) statusEl.textContent = entry.dimReason;
+    return;
+  }
+  playState.launchStatus = "Launching…";
+  if (statusEl) statusEl.textContent = playState.launchStatus;
+  if (button) button.disabled = true;
+  try {
+    const request = PlayLib.launchRequest(entryId);
+    const answer = await playRequest(request.method, request.path, request.body);
+    playState.launchStatus = answer && answer.status === "launched"
+      ? "Launched — the game is starting on this desk."
+      : "The desk took the game.";
+  } catch (error) {
+    playState.launchStatus = playCleanError(error);
+  }
+  if (statusEl) statusEl.textContent = playState.launchStatus;
+  if (button) button.disabled = false;
+}
+
+function bindPlay(route) {
+  hydratePlayMedia();
+  if (route === "games") {
+    bindPlayUpload();
+    bindSavesSection();
+    document.getElementById("play-search")?.addEventListener("input", renderPlaySearchResults);
+    if (!playState.systems && !playState.loading) playLoadLibrary();
+    else if (playState.systems) renderPlaySearchResults();
+  } else if (route.startsWith("games/shelf/")) {
+    playLoadShelf(decodeURIComponent(route.slice("games/shelf/".length)));
+  } else if (route.startsWith("games/game/")) {
+    const entryId = decodeURIComponent(route.slice("games/game/".length));
+    const system = entryId.split("/")[0];
+    if (!playState.shelves.has(system)) playLoadShelf(system);
+    document.getElementById("play-launch")?.addEventListener("click", (event) => playLaunch(entryId, event.currentTarget));
+  } else if (route === "games/kart") {
+    hookKingdomFocusRefresh();
+    document.getElementById("kart-host-session")?.addEventListener("click", () => kartHost("host"));
+    document.getElementById("kart-host-night")?.addEventListener("click", () => kartHost("night"));
+    document.getElementById("kart-stop")?.addEventListener("click", () => kartClose("stop"));
+    document.getElementById("kart-night-end")?.addEventListener("click", () => kartClose("night-end"));
+    document.getElementById("kart-join-go")?.addEventListener("click", kartJoin);
+    kartLoadSession();
+  } else if (route === "games/arena") {
+    hookKingdomFocusRefresh();
+    document.getElementById("arena-host")?.addEventListener("click", () => arenaAct("host"));
+    document.getElementById("arena-stop")?.addEventListener("click", () => arenaAct("stop"));
+    document.getElementById("arena-join-go")?.addEventListener("click", () => arenaAct("join", "arena-join-status"));
+    arenaLoadSession();
+  } else if (route === "games/board") {
+    hookKingdomFocusRefresh();
+    document.getElementById("board-refresh")?.addEventListener("click", kingdomRefresh);
+    kartLoadSession();
+    arenaLoadSession();
+  } else if (route === "games/night") {
+    hookKingdomFocusRefresh();
+    document.getElementById("night-start")?.addEventListener("click", nightStart);
+    document.getElementById("night-refresh")?.addEventListener("click", kingdomRefresh);
+    document.getElementById("night-end")?.addEventListener("click", nightEnd);
+    kartLoadSession();
+    arenaLoadSession();
+  }
+}
+
+window.MacksieDP1 = {
+  state: () => playState,
+  request: playRequest,
+  loadLibrary: playLoadLibrary,
+  findEntry: findPlayEntry,
+};
+
+/* A foretold door: the sigil, the name, the one sentence, and two ways in
+ * for someone who wants to build it. Nothing else — no fake feed, no empty
+ * chrome pretending a room exists behind it.
+ *
+ * The "foretold" badge stays. A beautiful door that does not say it is
+ * unbuilt is a lie told slowly, and this app does not tell those. */
+function renderForetoldDoor(slug, name, sigil) {
+  const { pitch, vision } = DOOR_PITCHES[slug];
+
+  // CONTRIBUTE_URL is null until the public repository actually exists. The
+  // only remote today is the self-hosted git on macksie-server, so a GitHub
+  // link here would be a fabricated address that 404s for every visitor —
+  // the precise failure the honest-state rule exists to prevent. Set the
+  // constant once the repo is public and every foretold door gains a real
+  // button; until then they say what is true.
+  const contribute = CONTRIBUTE_URL
+    ? `<a class="btn secondary" href="${escapeHtml(CONTRIBUTE_URL)}" target="_blank" rel="noreferrer">Help build this &rarr;</a>`
+    : `<span class="foretold-soon">Help build this — the public repository opens when the app ships.</span>`;
+
+  return `<section class="foretold-room">
+      <div class="foretold-sigil" aria-hidden="true">${textGlyph(sigil)}</div>
+      <h1 class="foretold-name">${escapeHtml(name)}</h1>
+      <p class="foretold-pitch">${escapeHtml(pitch)}</p>
+      <p class="foretold-state">This room is foretold. The backend is not yet built.</p>
+      <div class="foretold-links">
+        <a class="btn" href="${escapeHtml(vision)}" target="_blank" rel="noreferrer">Read the vision &rarr;</a>
+        ${contribute}
+      </div>
+    </section>`;
+}
+
+/* Kingdom — the living world. Clicking the door spawns mock-bridge-client
+ * as a child process and connects to the Keep via Bridge protocol. */
+const kingdomState = { launching: false, pid: null, error: null };
+
+function renderKingdom(slug, name, sigil) {
+  const { pitch } = { pitch: "A living medieval-fantasy world built from Veloren, connected through Macksie." };
+  const vision = "docs/MACKSIE_CANONICAL_VISION.md";
+
+  let actionHtml;
+  if (kingdomState.launching) {
+    actionHtml = `<button class="btn" disabled><span class="loader-inline"></span> Launching Kingdom…</button>`;
+  } else if (kingdomState.pid) {
+    actionHtml = `<button class="btn secondary" disabled>Kingdom running (PID ${kingdomState.pid})</button>`;
+  } else if (kingdomState.error) {
+    actionHtml = `<button class="btn" onclick="launchKingdom()">Retry launch</button><p class="item-error">${escapeHtml(kingdomState.error)}</p>`;
+  } else {
+    actionHtml = `<button class="btn" onclick="launchKingdom()">Enter the Kingdom &rarr;</button>`;
+  }
+
+  return `<section class="kingdom-room">
+      <div class="kingdom-sigil" aria-hidden="true">${textGlyph(sigil)}</div>
+      <h1 class="kingdom-name">${escapeHtml(name)}</h1>
+      <p class="kingdom-pitch">${escapeHtml(pitch)}</p>
+      <div class="kingdom-action">${actionHtml}</div>
+      <div class="kingdom-links">
+        <a class="btn secondary" href="${escapeHtml(vision)}" target="_blank" rel="noreferrer">Read the vision &rarr;</a>
+      </div>
+    </section>`;
+}
+
+async function launchKingdom() {
+  kingdomState.launching = true;
+  kingdomState.error = null;
+  render();
+
+  try {
+    const pid = await shellInvoke("launch_kingdom");
+    kingdomState.launching = false;
+    kingdomState.pid = pid;
+    render();
+    toast("Kingdom", `Launched with PID ${pid}`, "ok");
+  } catch (error) {
+    kingdomState.launching = false;
+    kingdomState.error = error.message || String(error);
+    render();
+    toast("Kingdom", kingdomState.error, "bad");
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  Plaza — the public forum. Topics → posts → threaded comments, all
+ *  served from the Keep at /api/v1/plaza/* and rendered without any
+ *  ranking, recommendation, or attention-maximising chrome.
+ * ------------------------------------------------------------------ */
+
+const plazaState = {
+  view: "list",          // "list" | "topic" | "post"
+  topicId: null,
+  postId: null,
+  topics: null,
+  posts: null,
+  comments: null,
+  error: null,
+  wall: null,            // FacesLib.plazaWallView
+  wallError: null,
+  wallLoading: false,
+  wallPanels: {},
+};
+const plazaMediaCache = new Map(); // wall id -> object URL
+
+/** The picture wall section of the Plaza face: the owner's
+ *  published pictures, served as the stripped copies the
+ *  Core keeps for the wall — never the library originals. */
+function renderPlazaWallSection() {
+  const intro = (FacesLib && FacesLib.PLAZA_INTRO) || "The owner's public picture wall inside this house's Macksie world — the node's members can see these pictures here; they are not on the open internet.";
+  const emptyWords = (FacesLib && FacesLib.PLAZA_EMPTY_WORDS) || "No pictures on the Plaza yet. Pictures the owner puts up from Photos will stand here.";
+  let body = "";
+  if (plazaState.wallError) {
+    body = `<div class="banner bad">${escapeHtml(plazaState.wallError)}</div>`;
+  } else if (!plazaState.wall) {
+    body = `<p class="hint">Fetching the picture wall&hellip;</p>`;
+  } else if (plazaState.wall.items.length === 0) {
+    body = `${emptyStateHtml(emptyWords, "", "compact")}`;
+  } else {
+    body = `<div class="portrait-grid">${plazaState.wall.items.map((item) => `
+        <div class="portrait-frame">
+          <div class="lib-thumb" data-plaza-thumb="${escapeHtml(item.id)}"><span class="lib-thumb-name">${escapeHtml(item.name)}</span></div>
+          <div class="portrait-frame-label">${escapeHtml(item.name)} · ${formatBytes(item.size)} · put up by ${escapeHtml(item.by)}</div>
+          <div class="item-actions"><button class="btn small" data-thread-open="wall:${escapeHtml(item.id)}" data-surface="library" data-first="${escapeHtml(item.id)}" data-second="">Comments</button></div>
+          ${threadPanelHtml(plazaState.wallPanels[`wall:${item.id}`], `wall:${item.id}`, "library", item.id, "")}
+        </div>`).join("")}
+      </div>`;
+  }
+  return `<section class="plaza-section" aria-label="Plaza picture wall">
+    <h2 class="section-title">Picture wall${plazaState.wall ? ` <span class="count">${plazaState.wall.total}</span>` : ""}</h2>
+    <p class="page-sub">${escapeHtml(intro)}</p>
+    ${body}
+  </section>`;
+}
+
+/** Fetch wall picture bytes (the stripped copies) for the
+ *  thumbnails standing on the Plaza face, through the member
+ *  session's binary road — the Library face's own pattern. */
+function hydratePlazaWallMedia() {
+  document.querySelectorAll("[data-plaza-thumb]").forEach((holder) => {
+    const id = holder.getAttribute("data-plaza-thumb");
+    if (!id || holder.dataset.plazaDone) return;
+    holder.dataset.plazaDone = "1";
+    if (plazaMediaCache.has(id)) {
+      holder.innerHTML = `<img class="lib-thumb-img" alt="" src="${plazaMediaCache.get(id)}" />`;
+      return;
+    }
+    const token = dp0.session ? dp0.session.accessToken() : null;
+    if (!token) return;
+    const plazaRequest = dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.plazaBytesPath(id), body: null, token });
+    if (!plazaRequest) return; // no shell here — the named frame stands
+    plazaRequest
+      .then((response) => {
+        if (!response || !Array.isArray(response.bytes)) return;
+        const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "image/jpeg" }));
+        plazaMediaCache.set(id, url);
+        holder.innerHTML = `<img class="lib-thumb-img" alt="" src="${url}" />`;
+      })
+      .catch(() => { /* the named frame stands */ });
+  });
+}
+
+async function loadPlazaWall() {
+  if (plazaState.wallLoading) return;
+  plazaState.wallLoading = true;
+  try {
+    plazaState.wall = await dp0Faces().libraryPlaza();
+    plazaState.wallError = null;
+  } catch (error) {
+    plazaState.wallError = playCleanError(error);
+  }
+  plazaState.wallLoading = false;
+  const route = currentPage();
+  if (route === "ward/plaza") render();
+}
+
+function renderPlaza() {
+  const [, , subtitle, sigil] = WARDS.find(([c]) => c === "plaza");
+  const [label, tone, evidence] = wardState("plaza");
+  const head = `<header class="module-head"><div><span class="eyebrow">MACKSIE / PLAZA</span><h1 class="page-title ward-title">Plaza</h1><p class="page-sub">${escapeHtml(subtitle)}</p></div><span class="badge ${tone}">${label}</span></header>${renderCoreBanner()}`;
+  if (state.errors.health) {
+    return `${head}<div class="banner bad"><strong>Plaza is unreachable.</strong> The Keep is not answering on 127.0.0.1:7331.</div>`;
+  }
+  if (plazaState.error) {
+    return `${head}<div class="banner bad">${escapeHtml(plazaState.error)}</div><a class="btn" href="#/ward/plaza" onclick="plazaState.view='list';plazaState.error=null;">Back to topics</a>`;
+  }
+  let body = "";
+  if (plazaState.view === "list") body = renderPlazaTopics();
+  else if (plazaState.view === "topic") body = renderPlazaTopic();
+  else if (plazaState.view === "post") body = renderPlazaPost();
+
+  const topics = plazaState.topics || [];
+  const topicOptions = topics.map((t) => `<option value="${escapeHtml(t.topic_id)}">${escapeHtml(t.name)}</option>`).join("");
+  const composePanel = `
+    <div class="plaza-compose">
+      <button class="btn plaza-compose-toggle" id="plaza-compose-toggle">✏ New Post</button>
+      <div class="plaza-compose-panel" id="plaza-compose-panel">
+        <div class="card plaza-form-card">
+          <h3>Compose a post</h3>
+          <div class="form-row">
+            <label for="plaza-compose-topic">Topic</label>
+            <select id="plaza-compose-topic">
+              <option value="">— Select a topic —</option>
+              ${topicOptions}
+              <option value="__new__">＋ New Topic</option>
+            </select>
+          </div>
+          <div class="plaza-compose-new-topic" id="plaza-compose-new-topic">
+            <div class="form-row">
+              <label for="plaza-compose-topic-name">Topic name</label>
+              <input id="plaza-compose-topic-name" type="text" placeholder="The Hearth" />
+            </div>
+            <div class="form-row">
+              <label for="plaza-compose-topic-rules">Rules (optional)</label>
+              <textarea id="plaza-compose-topic-rules" rows="2" placeholder="Be honest. Be kind."></textarea>
+            </div>
+          </div>
+          <div class="form-row">
+            <label for="plaza-compose-body">Post</label>
+            <textarea id="plaza-compose-body" rows="4" placeholder="What is on your mind?"></textarea>
+          </div>
+          <button class="btn primary" id="plaza-compose-submit">Post</button>
+          <div class="form-note" id="plaza-compose-note"></div>
+        </div>
+      </div>
+    </div>`;
+
+  return `${head}${renderPlazaWallSection()}${composePanel}<nav class="plaza-crumbs">${plazaCrumbs()}</nav>${body}`;
+}
+
+function plazaCrumbs() {
+  const parts = [`<a href="#" data-plaza-nav="list">Topics</a>`];
+  if (plazaState.view !== "list") {
+    const t = (plazaState.topics || []).find((x) => x.topic_id === plazaState.topicId);
+    parts.push(`<span>›</span><a href="#" data-plaza-nav="topic" data-id="${escapeHtml(plazaState.topicId)}">${escapeHtml(t?.name || "Topic")}</a>`);
+  }
+  if (plazaState.view === "post") {
+    const p = (plazaState.posts || []).find((x) => x.post_id === plazaState.postId);
+    parts.push(`<span>›</span><span>${escapeHtml(short(p?.post_id, 10))}</span>`);
+  }
+  return parts.join("");
+}
+
+function renderPlazaTopics() {
+  const topics = plazaState.topics;
+  const list = topics == null
+    ? `<div class="loader">Loading topics…</div>`
+    : topics.length === 0
+      ? `${emptyStateHtml("No topics yet. Open one below.", "", "compact")}`
+      : `<div class="plaza-topic-list">` + topics.map((t) => `
+          <button class="plaza-topic-card" data-plaza-nav="topic" data-id="${escapeHtml(t.topic_id)}">
+            <div class="plaza-topic-head"><strong>${escapeHtml(t.name)}</strong><span class="badge neutral">${escapeHtml(String(t.post_count ?? ""))}</span></div>
+            <div class="plaza-topic-meta">founded by ${escapeHtml((t.founder_identity || "").split(".")[0] || "?")} · ${toLocal(t.created_at_unix)}</div>
+            ${t.rules ? `<div class="plaza-topic-rules">${escapeHtml(t.rules)}</div>` : ""}
+          </button>`).join("") + `</div>`;
+  return `<section class="plaza-section">
+    <h2 class="section-title">Topics ${topics ? `<span class="count">${topics.length}</span>` : ""}</h2>
+    ${list}
+    <div class="card plaza-form-card">
+      <h3>Open a new topic</h3>
+      <div class="form-row"><label for="plaza-topic-name">Name</label><input id="plaza-topic-name" type="text" placeholder="The Hearth" /></div>
+      <div class="form-row"><label for="plaza-topic-rules">Rules (optional)</label><textarea id="plaza-topic-rules" rows="2" placeholder="Be honest. Be kind."></textarea></div>
+      <button class="btn primary" id="plaza-create-topic">Open topic</button>
+      <div class="form-note" id="plaza-topic-note"></div>
+    </div>
+  </section>`;
+}
+
+function renderPlazaTopic() {
+  const posts = plazaState.posts;
+  const topic = (plazaState.topics || []).find((t) => t.topic_id === plazaState.topicId);
+  const list = posts == null
+    ? `<div class="loader">Loading posts…</div>`
+    : posts.length === 0
+      ? `${emptyStateHtml("No posts in this topic yet.", "", "compact")}`
+      : `<div class="plaza-post-list">` + posts.map((p) => `
+          <button class="plaza-post-card" data-plaza-nav="post" data-id="${escapeHtml(p.post_id)}">
+            <div class="plaza-post-head"><strong>${escapeHtml((p.author_identity || "").split(".")[0])}</strong><span class="plaza-post-date">${toLocal(p.created_at_unix)}</span></div>
+            <div class="plaza-post-body">${escapeHtml(p.body)}</div>
+            <div class="plaza-post-foot">post ${short(p.post_id, 8)}${p.comment_count != null ? ` · ${p.comment_count} comment${p.comment_count === 1 ? "" : "s"}` : ""}</div>
+          </button>`).join("") + `</div>`;
+  return `<section class="plaza-section">
+    <h2 class="section-title">${escapeHtml(topic?.name || "Topic")}</h2>
+    ${topic?.rules ? `<p class="plaza-rules-line">Rules: ${escapeHtml(topic.rules)}</p>` : ""}
+    ${list}
+    <div class="card plaza-form-card">
+      <h3>Write a post</h3>
+      <div class="form-row"><label for="plaza-post-body">Post</label><textarea id="plaza-post-body" rows="3" placeholder="What is on your mind?"></textarea></div>
+      <button class="btn primary" id="plaza-create-post">Post</button>
+      <div class="form-note" id="plaza-post-note"></div>
+    </div>
+  </section>`;
+}
+
+function renderPlazaPost() {
+  const post = (plazaState.posts || []).find((p) => p.post_id === plazaState.postId);
+  const comments = plazaState.comments || [];
+  const byParent = new Map();
+  comments.forEach((c) => {
+    const k = c.parent_comment_id || "";
+    if (!byParent.has(k)) byParent.set(k, []);
+    byParent.get(k).push(c);
+  });
+  const tree = (parentId, depth) => {
+    const kids = byParent.get(parentId) || [];
+    if (kids.length === 0) return "";
+    return `<ul class="plaza-comment-thread${depth ? "" : " plaza-comment-root"}">` + kids.map((c) => `
+      <li class="plaza-comment" data-id="${escapeHtml(c.comment_id)}">
+        <div class="plaza-comment-head"><strong>${escapeHtml((c.author_identity || "").split(".")[0])}</strong><span class="plaza-comment-date">${toLocal(c.created_at_unix)}</span></div>
+        <div class="plaza-comment-body">${escapeHtml(c.body)}</div>
+        <button class="btn small" data-plaza-reply="${escapeHtml(c.comment_id)}">Reply</button>
+        ${tree(c.comment_id, depth + 1)}
+      </li>`).join("") + `</ul>`;
+  };
+  const body = post == null
+    ? `<div class="loader">Loading post…</div>`
+    : `<article class="plaza-post-full">
+        <div class="plaza-post-head"><strong>${escapeHtml((post.author_identity || "").split(".")[0])}</strong><span class="plaza-post-date">${toLocal(post.created_at_unix)}</span></div>
+        <div class="plaza-post-body">${escapeHtml(post.body)}</div>
+        <div class="plaza-post-foot">post ${short(post.post_id, 10)}</div>
+      </article>
+      <h2 class="section-title">Replies <span class="count">${comments.length}</span></h2>
+      ${comments.length === 0 ? `${emptyStateHtml("No replies yet.", "", "compact")}` : tree("", 0)}
+      <div class="card plaza-form-card">
+        <h3 id="plaza-reply-title">Write a reply</h3>
+        <div class="form-row"><label for="plaza-comment-body">Reply</label><textarea id="plaza-comment-body" rows="3" placeholder="Your reply…"></textarea></div>
+        <input id="plaza-comment-parent" type="hidden" value="" />
+        <button class="btn primary" id="plaza-create-comment">Reply</button>
+        <div class="form-note" id="plaza-comment-note"></div>
+      </div>`;
+  return `<section class="plaza-section">${body}</section>`;
+}
+
+async function plazaGo(view, id) {
+  plazaState.error = null;
+  Object.assign(plazaState, { view, topicId: view === "topic" || view === "post" ? (plazaState.topicId || id) : null, postId: view === "post" ? id : null });
+  try {
+    if (view === "list") plazaState.topics = await apiGet("/plaza/topics");
+    else if (view === "topic") plazaState.posts = await apiGet(`/plaza/topics/${encodeURIComponent(id)}/posts`);
+    else if (view === "post") plazaState.comments = await apiGet(`/plaza/posts/${encodeURIComponent(id)}/comments`);
+  } catch (err) {
+    plazaState.error = err.message || String(err);
+  }
+  render();
+}
+
+/* ------------------------------------------------------------------ *
+ *  Ivy — video sharing. Three formats (short / medium / long), a
+ *  filter bar, an HTML5 player, and an upload panel. All served from
+ *  the Keep at /api/v1/ivy/* and rendered with no algorithmic ranking
+ *  or recommendation chrome.
+ * ------------------------------------------------------------------ */
+
+const ivyState = {
+  view: "feed",          // "feed" | "creator" | "list" | "player"
+  videoId: null,
+  videoUrl: null,
+  returnView: "list",
+  filter: "all",         // "all" | "short" | "medium" | "long"
+  uploading: false,
+  error: null,
+  // The feed (Run #3, Lane 1b): Following | Latest, newest first,
+  // cursor paginated — the logic stands in ivy.js (MacksieIvy).
+  feedKind: "following",
+  feedItems: [],
+  feedCursor: null,
+  feedLoaded: false,
+  feedLoading: false,
+  feedError: null,
+  feedIndex: 0,
+  risen: new Set(),
+  follows: [],
+  commentsFor: null,
+  comments: null,
+  commentError: null,
+  creatorPage: null,
+  creatorError: null,
+  // Browser autoplay rule, honestly kept: clips start muted and
+  // the first pointer or key interaction unmutes the active clip.
+  // No engagement tricks ride on this — it is the platform's rule.
+  interacted: false,
+  observer: null,
+  wheelAt: 0,
+  keysBound: false,
+};
+
+function formatDuration(seconds) {
+  if (seconds == null) return "—";
+  const s = Math.round(seconds);
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  if (m === 0) return `0:${String(r).padStart(2, "0")}`;
+  const h = Math.floor(m / 60);
+  if (h === 0) return `${m}:${String(r).padStart(2, "0")}`;
+  return `${h}:${String(m % 60).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+}
+
+function formatBadge(format) {
+  const labels = { short: "SHORT", medium: "MEDIUM", long: "LONG" };
+  const tones = { short: "info", medium: "warn", long: "ok" };
+  return `<span class="badge ${tones[format] || "neutral"}">${escapeHtml(labels[format] || format)}</span>`;
+}
+
+function ivyFormatLabel(format) {
+  const limits = { short: "≤30s", medium: "≤5m", long: "≤30m" };
+  return limits[format] || "";
+}
+
+async function ivyPlayVideo(videoId) {
+  if (ivyState.view !== "player") ivyState.returnView = ivyState.view;
+  ivyState.view = "player";
+  ivyState.videoId = videoId;
+  ivyState.videoUrl = null;
+  render();
+  // Fetch the video bytes and create a blob URL for the <video> element.
+  // This avoids cross-origin issues when the app runs from file://.
+  try {
+    const url = `${API}/ivy/videos/${encodeURIComponent(videoId)}/stream`;
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const blob = await resp.blob();
+    ivyState.videoUrl = URL.createObjectURL(blob);
+    render();
+  } catch (err) {
+    // Fall back to direct URL — works when the browser can reach Core.
+    ivyState.videoUrl = `${API}/ivy/videos/${encodeURIComponent(videoId)}/stream`;
+    render();
+  }
+}
+
+function ivyClosePlayer() {
+  const back = ivyState.returnView || "list";
+  if (ivyState.videoUrl && ivyState.videoUrl.startsWith("blob:")) {
+    URL.revokeObjectURL(ivyState.videoUrl);
+  }
+  ivyState.view = back;
+  ivyState.videoId = null;
+  ivyState.videoUrl = null;
+  render();
+}
+
+function ivySetFilter(filter) {
+  ivyState.filter = filter;
+  render();
+}
+/* ------------------------------------------------------------------ *
+ *  The Ivy feed (Run #3, Lane 1b): full-screen vertical clips,
+ *  snap-scrolled, Following | Latest only — newest first, no
+ *  ranking, no recommendation chrome. The pure logic (parsing,
+ *  paging, Rise, preload, upload shaping) stands in ivy.js and is
+ *  pinned by tests/ivy.test.js; this section is the road work:
+ *  fetching, playing, and binding.
+ * ------------------------------------------------------------------ */
+
+function ivyLogic() {
+  return window.MacksieIvy;
+}
+
+function ivyToken() {
+  try {
+    return window.dp0 && dp0.session ? dp0.session.accessToken() : null;
+  } catch {
+    return null;
+  }
+}
+
+/* One JSON road, ridden through the Tauri bridge when it stands
+ * (it carries the member session) and by fetch with the session
+ * token in the plain browser face. A refusal keeps the Core's words. */
+async function ivyApi(method, path, body) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  if (invoke) {
+    return invoke("core_request", { method, path: `/api/v1${path}`, body: body || null });
+  }
+  const token = ivyToken();
+  const r = await fetch(`${API}${path}`, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await r.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    throw new Error(`Invalid response from ${path}`);
+  }
+  if (!r.ok) {
+    throw new Error(data?.error || `HTTP ${r.status}`);
+  }
+  return data;
+}
+
+async function ivyLoadFeed(reset) {
+  const logic = ivyLogic();
+  if (!logic || ivyState.feedLoading) return;
+  if (reset) {
+    ivyState.feedItems = [];
+    ivyState.feedCursor = null;
+    ivyState.feedLoaded = false;
+    ivyState.feedIndex = 0;
+  }
+  if (ivyState.feedLoaded && !ivyState.feedCursor) return;
+  ivyState.feedLoading = true;
+  ivyState.feedError = null;
+  try {
+    const feed = logic.feedByKey(ivyState.feedKind);
+    const usedCursor = ivyState.feedCursor;
+    const query = `?limit=20${usedCursor ? `&cursor=${encodeURIComponent(usedCursor)}` : ""}`;
+    const json = await ivyApi("GET", `${feed.path}${query}`);
+    const page = logic.parseFeedPage(json);
+    const holder = { items: ivyState.feedItems, nextCursor: ivyState.feedCursor };
+    logic.appendPage(holder, page, usedCursor);
+    ivyState.feedCursor = holder.nextCursor;
+    ivyState.feedLoaded = true;
+    if (!reset) {
+      // Follows ride along once, for the creator pages' buttons.
+      ivyApi("GET", "/ivy/follows")
+        .then((json) => { ivyState.follows = logic.parseFollows(json); })
+        .catch(() => {});
+    }
+  } catch (err) {
+    ivyState.feedError = err.message || String(err);
+  }
+  ivyState.feedLoading = false;
+  render();
+}
+
+function ivySetFeedKind(kind) {
+  if (ivyState.feedKind === kind && ivyState.feedLoaded) return;
+  ivyState.feedKind = kind;
+  ivyState.commentsFor = null;
+  ivyLoadFeed(true);
+  render();
+}
+
+/* Warm the next clip's head: one Range ask, answered 206. The
+ * bytes are let go — the <video> element asks again in its own
+ * time; this proves the road and warms the way. Through the
+ * bridge the whole stream road is the bridge's own; the prefetch
+ * is a browser-face road only, and says so. */
+async function ivyPrefetch(videoId) {
+  const logic = ivyLogic();
+  if (!logic || window.__TAURI_INTERNALS__?.invoke) return;
+  const token = ivyToken();
+  try {
+    const r = await fetch(`${API}${logic.streamPath(videoId)}`, {
+      headers: {
+        Range: logic.RANGE_HEADER,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (r.body) await r.body.cancel();
+  } catch {
+    /* A cold next clip is a slower swipe, never an error. */
+  }
+}
+
+/* Make `index` the living clip: play it (muted until the first
+ * interaction — the browser's autoplay rule), pause the rest,
+ * preload and prefetch the next one, and page in more near the end. */
+function ivyActivate(index) {
+  const logic = ivyLogic();
+  if (!logic) return;
+  ivyState.feedIndex = index;
+  document.querySelectorAll(".ivy-slide-video").forEach((video) => {
+    const slide = Number(video.closest(".ivy-slide")?.dataset.ivySlide || -1);
+    if (slide === index) {
+      video.muted = !ivyState.interacted;
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
+  });
+  const holder = { items: ivyState.feedItems, nextCursor: ivyState.feedCursor };
+  const next = logic.prefetchTarget(ivyState.feedItems, index);
+  if (next) ivyPrefetch(next.videoId);
+  if (logic.shouldLoadMore(holder, index)) ivyLoadFeed(false);
+}
+
+function ivyGoToSlide(index) {
+  const target = document.querySelector(`.ivy-slide[data-ivy-slide="${index}"]`);
+  if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function ivyToggleRise(videoId) {
+  const logic = ivyLogic();
+  if (!logic) return;
+  const holder = { items: ivyState.feedItems, nextCursor: ivyState.feedCursor };
+  logic.optimisticRise(holder, ivyState.risen, videoId);
+  render();
+  try {
+    const result = await ivyApi("POST", `/ivy/videos/${encodeURIComponent(videoId)}/like`, {});
+    logic.applyLikeResult(holder, ivyState.risen, videoId, result);
+  } catch (err) {
+    toast("Ivy", err.message || String(err), "bad");
+  }
+  render();
+}
+
+async function ivyOpenComments(videoId) {
+  ivyState.commentsFor = videoId;
+  ivyState.comments = null;
+  ivyState.commentError = null;
+  render();
+  try {
+    const json = await ivyApi("GET", `/ivy/videos/${encodeURIComponent(videoId)}/comments`);
+    ivyState.comments = (Array.isArray(json) ? json : [])
+      .map((raw) => ivyLogic().commentView(raw))
+      .filter(Boolean);
+  } catch (err) {
+    ivyState.commentError = err.message || String(err);
+  }
+  render();
+}
+
+function ivyCloseComments() {
+  ivyState.commentsFor = null;
+  ivyState.comments = null;
+  render();
+}
+
+async function ivyPostComment() {
+  const logic = ivyLogic();
+  const draft = document.getElementById("ivy-comment-draft");
+  const note = document.getElementById("ivy-comment-note");
+  const body = draft?.value.trim();
+  if (!body) { if (note) { note.className = "form-note err"; note.textContent = "Write a comment first — the comment box is empty."; } return; }
+  if (!ivyState.commentsFor) return;
+  try {
+    const raw = await ivyApi(
+      "POST",
+      `/ivy/videos/${encodeURIComponent(ivyState.commentsFor)}/comments`,
+      { body },
+    );
+    const comment = logic.commentView(raw);
+    if (comment) ivyState.comments = [...(ivyState.comments || []), comment];
+    const holder = { items: ivyState.feedItems, nextCursor: ivyState.feedCursor };
+    logic.noteCommentPosted(holder, ivyState.commentsFor);
+    render();
+  } catch (err) {
+    if (note) {
+      note.className = "form-note err";
+      note.textContent = err.message || String(err);
+    }
+  }
+}
+
+async function ivyOpenCreator(creator) {
+  ivyState.view = "creator";
+  ivyState.creatorPage = null;
+  ivyState.creatorError = null;
+  render();
+  try {
+    const json = await ivyApi("GET", `/ivy/creators/${encodeURIComponent(creator)}?limit=20`);
+    ivyState.creatorPage = ivyLogic().parseCreatorPage(json);
+    const followsJson = await ivyApi("GET", "/ivy/follows").catch(() => null);
+    if (followsJson) ivyState.follows = ivyLogic().parseFollows(followsJson);
+  } catch (err) {
+    ivyState.creatorError = err.message || String(err);
+  }
+  render();
+}
+
+async function ivyToggleFollow() {
+  const logic = ivyLogic();
+  const page = ivyState.creatorPage;
+  if (!logic || !page) return;
+  const creator = page.creator;
+  const following = logic.isFollowing(ivyState.follows, creator);
+  try {
+    const json = following
+      ? await ivyApi("DELETE", `/ivy/follows/${encodeURIComponent(creator)}`)
+      : await ivyApi("POST", "/ivy/follows", { creator });
+    ivyState.follows = logic.parseFollows(json);
+    page.followerCount += following ? -1 : 1;
+  } catch (err) {
+    toast("Ivy", err.message || String(err), "bad");
+  }
+  render();
+}
+
+/* Feed keyboard: Down/Up (or j/k) move one clip; space pauses. */
+function ivyFeedKeys(event) {
+  if (ivyState.view !== "feed") return;
+  const tag = (event.target && event.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+  ivyState.interacted = true;
+  if (event.key === "ArrowDown" || event.key === "j") {
+    event.preventDefault();
+    ivyGoToSlide(Math.min(ivyState.feedIndex + 1, ivyState.feedItems.length - 1));
+  } else if (event.key === "ArrowUp" || event.key === "k") {
+    event.preventDefault();
+    ivyGoToSlide(Math.max(ivyState.feedIndex - 1, 0));
+  } else if (event.key === " ") {
+    event.preventDefault();
+    const video = document.querySelector(
+      `.ivy-slide[data-ivy-slide="${ivyState.feedIndex}"] .ivy-slide-video`,
+    );
+    if (video) {
+      if (video.paused) { video.muted = false; video.play().catch(() => {}); }
+      else video.pause();
+    }
+  }
+}
+
+/* Observe the slides: the one standing mostly in view is the one
+ * that plays. Rebuilt on every render, as the DOM is. */
+function ivySetupFeed() {
+  if (!ivyState.keysBound) {
+    document.addEventListener("keydown", ivyFeedKeys);
+    ivyState.keysBound = true;
+  }
+  if (!ivyState.feedLoaded && !ivyState.feedLoading) ivyLoadFeed(true);
+  const feedEl = document.getElementById("ivy-feed");
+  if (!feedEl) return;
+  if (ivyState.observer) ivyState.observer.disconnect();
+  ivyState.observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+        ivyActivate(Number(entry.target.dataset.ivySlide || 0));
+      }
+    }
+  }, { root: feedEl, threshold: [0.6] });
+  feedEl.querySelectorAll(".ivy-slide").forEach((slide) => ivyState.observer.observe(slide));
+  feedEl.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    const now = Date.now();
+    if (now - ivyState.wheelAt < 450) return;
+    ivyState.wheelAt = now;
+    ivyState.interacted = true;
+    if (event.deltaY > 0) {
+      ivyGoToSlide(Math.min(ivyState.feedIndex + 1, ivyState.feedItems.length - 1));
+    } else if (event.deltaY < 0) {
+      ivyGoToSlide(Math.max(ivyState.feedIndex - 1, 0));
+    }
+  }, { passive: false });
+  ivyActivate(ivyState.feedIndex);
+}
+
+
+async function ivyUpload() {
+  const note = document.getElementById("ivy-upload-note");
+  const titleEl = document.getElementById("ivy-upload-title");
+  const descEl = document.getElementById("ivy-upload-desc");
+  const durationEl = document.getElementById("ivy-upload-duration");
+  const fileEl = document.getElementById("ivy-upload-file");
+  const audienceEl = document.getElementById("ivy-upload-audience");
+  const rightsEl = document.getElementById("ivy-upload-rights");
+  const coverEl = document.getElementById("ivy-upload-cover");
+
+  const title = titleEl?.value.trim();
+  const description = descEl?.value.trim() || "";
+  const duration = parseInt(durationEl?.value, 10);
+  const file = fileEl?.files?.[0];
+  const audience = audienceEl?.value || "private";
+  const rightsAttested = Boolean(rightsEl?.checked);
+  const cover = coverEl?.files?.[0] || null;
+
+  const logic = ivyLogic();
+  const problem = logic
+    ? logic.uploadProblem({
+        title, fileName: file?.name || "", fileBytes: file?.size || 0,
+        durationSeconds: duration, audience, rightsAttested,
+      })
+    : (!file ? "Choose a video file." : null);
+  if (problem) { note.className = "form-note err"; note.textContent = problem; return; }
+
+  ivyState.uploading = true;
+  note.className = "form-note";
+  note.textContent = "Encoding and uploading…";
+
+  try {
+    const base64 = await readAsBase64(file);
+    const coverBase64 = cover ? await readAsBase64(cover) : null;
+    await apiPost("/ivy/videos", logic.buildUploadBody({
+      title,
+      description,
+      durationSeconds: duration,
+      audience,
+      rightsAttested,
+      fileName: file.name,
+      fileBase64: base64,
+      width: 0,
+      height: 0,
+      coverBase64,
+      coverFileName: cover?.name || null,
+    }));
+    note.className = "form-note ok";
+    note.textContent = "Video uploaded to Ivy.";
+    ivyState.feedLoaded = false;
+    titleEl.value = "";
+    descEl.value = "";
+    durationEl.value = "";
+    fileEl.value = "";
+    ivyState.uploading = false;
+    await refreshAll();
+  } catch (err) {
+    ivyState.uploading = false;
+    note.className = "form-note err";
+    note.textContent = err.message || String(err);
+  }
+}
+
+async function ivyDeleteVideo() {
+  if (!ivyState.videoId) return;
+  if (!confirm("Delete this video? This cannot be undone.")) return;
+  try {
+    const invoke = window.__TAURI_INTERNALS__?.invoke;
+    if (invoke) {
+      await invoke("core_request", { method: "DELETE", path: `/api/v1/ivy/videos/${encodeURIComponent(ivyState.videoId)}`, body: null });
+    } else {
+      await fetch(`${API}/ivy/videos/${encodeURIComponent(ivyState.videoId)}`, { method: "DELETE" });
+    }
+    toast("Ivy", "Video deleted.", "ok");
+    ivyClosePlayer();
+    await refreshAll();
+  } catch (err) {
+    toast("Ivy", `Delete failed: ${err.message || err}`, "bad");
+  }
+}
+
+function renderIvy() {
+  const [, , subtitle, sigil] = WARDS.find(([c]) => c === "ivy");
+  const [label, tone] = wardState("ivy");
+  const head = `<header class="module-head"><div><span class="eyebrow">MACKSIE / IVY</span><h1 class="page-title ward-title">Ivy</h1><p class="page-sub">${escapeHtml(subtitle)}</p></div><span class="badge ${tone}">${label}</span></header>${renderCoreBanner()}`;
+
+  if (state.errors.health) {
+    return `${head}<div class="banner bad"><strong>Ivy is unreachable.</strong> The Keep is not answering on 127.0.0.1:7331.</div>`;
+  }
+  if (ivyState.error) {
+    return `${head}<div class="banner bad">${escapeHtml(ivyState.error)}</div><button class="btn" id="ivy-retry">Retry</button>`;
+  }
+
+  const styleBlock = `<style>
+    .ivy-filter-bar { display: flex; gap: 6px; margin: 16px 0; flex-wrap: wrap; }
+    .ivy-filter-tab { padding: 6px 14px; border: 1px solid var(--gold-dim); border-radius: 4px; background: transparent; color: var(--text-muted); cursor: pointer; font-family: var(--sans); font-size: 0.85rem; transition: all 0.15s; }
+    .ivy-filter-tab:hover { color: var(--gold); border-color: var(--gold); }
+    .ivy-filter-tab.active { background: var(--gold); color: var(--bg); border-color: var(--gold); font-weight: 600; }
+    .ivy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
+    .ivy-card { background: var(--surface-2); border: 1px solid var(--gold-dim); border-radius: 6px; padding: 14px; cursor: pointer; transition: border-color 0.15s, transform 0.1s; text-align: left; width: 100%; color: inherit; font-family: inherit; }
+    .ivy-card:hover { border-color: var(--gold); transform: translateY(-1px); }
+    .ivy-card-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .ivy-card-title { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ivy-card-meta { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+    .ivy-card-desc { font-size: 0.85rem; color: var(--text-muted); margin-top: 6px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .ivy-card-duration { font-variant-numeric: tabular-nums; }
+    .ivy-player-wrap { max-width: 800px; margin: 0 auto; }
+    .ivy-player-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .ivy-player-video { width: 100%; border-radius: 6px; background: #000; max-height: 60vh; }
+    .ivy-player-info { margin-top: 16px; }
+    .ivy-player-info h2 { margin: 0 0 6px; }
+    .ivy-upload-form { max-width: 520px; }
+    .ivy-feed-switch { display: flex; gap: 6px; margin: 16px 0 8px; flex-wrap: wrap; align-items: center; }
+    .ivy-feed { height: 72vh; overflow-y: auto; scroll-snap-type: y mandatory; border: 1px solid var(--gold-dim); border-radius: 8px; background: #000; }
+    .ivy-slide { position: relative; height: 72vh; scroll-snap-align: start; scroll-snap-stop: always; }
+    .ivy-slide-video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+    .ivy-slide-overlay { position: absolute; left: 0; right: 96px; bottom: 0; padding: 16px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+    .ivy-slide-creator { background: none; border: none; color: var(--gold); font-weight: 700; font-size: 1rem; cursor: pointer; padding: 0; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+    .ivy-slide-hands { position: absolute; right: 12px; bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .ivy-comments-panel { margin-top: 12px; border: 1px solid var(--gold-dim); border-radius: 8px; padding: 14px; background: var(--surface-2); }
+    .ivy-comment { padding: 6px 0; border-bottom: 1px solid var(--gold-dim); }
+    .ivy-comment-who { color: var(--gold); font-size: 0.8rem; font-weight: 600; }
+  </style>`;
+
+  // Creator view: their name, their follower count, the follow
+  // hand, and their clips, newest first.
+  if (ivyState.view === "creator") {
+    const page = ivyState.creatorPage;
+    const logic = ivyLogic();
+    const following = page && logic ? logic.isFollowing(ivyState.follows, page.creator) : false;
+    const clips = page
+      ? page.items.map((clip) => `
+          <button class="ivy-card" data-ivy-creator-clip="${escapeHtml(clip.videoId)}">
+            <div class="ivy-card-head">${formatBadge(clip.format)}
+              <span class="ivy-card-duration">${formatDuration(clip.durationSeconds)}</span></div>
+            <div class="ivy-card-title">${escapeHtml(clip.title)}</div>
+            <div class="ivy-card-meta">👍 ${clip.rise} · 💬 ${clip.commentCount}</div>
+          </button>`).join("")
+      : "";
+    return `${head}${styleBlock}
+      <div class="ivy-player-bar">
+        <button class="btn" data-ivy-back-feed>&larr; Back to the feed</button>
+      </div>
+      ${ivyState.creatorError
+        ? `<div class="banner bad">${escapeHtml(ivyState.creatorError)}</div>`
+        : page
+          ? `<h2 style="margin:0 0 4px">${escapeHtml(page.creator)}</h2>
+             <div class="ivy-card-meta">${page.followerCount} following · ${page.items.length} clips in hand</div>
+             <div style="margin:12px 0">
+               <button class="btn ${following ? "" : "primary"}" id="ivy-follow-toggle">${following ? "Unfollow" : "Follow"}</button>
+             </div>
+             <p class="ivy-card-meta">Their clips, newest first. A clip opens in the player.</p>
+             <div class="ivy-grid">${clips || `${emptyStateHtml("No public clips stand here yet.", "", "compact")}`}</div>`
+          : `<div class="loader">On the road…</div>`}`;
+  }
+
+  // Feed view: the vertical river, Following | Latest.
+  if (ivyState.view === "feed") {
+    const logic = ivyLogic();
+    const switcher = logic
+      ? logic.FEEDS.map((feed) => `
+          <button class="ivy-filter-tab${ivyState.feedKind === feed.key ? " active" : ""}" data-ivy-feed-kind="${escapeHtml(feed.key)}">${escapeHtml(feed.label)}</button>`).join("")
+      : "";
+    let river;
+    if (ivyState.feedError) {
+      river = `<div class="banner bad">${escapeHtml(ivyState.feedError)}</div><button class="btn" id="ivy-retry">Retry</button>`;
+    } else if (!ivyState.feedLoaded) {
+      river = `<div class="loader">On the road…</div>`;
+    } else if (ivyState.feedItems.length === 0) {
+      river = `<div class="empty">${ivyState.feedKind === "following"
+        ? "Nothing here yet. Follow a creator, and their new clips will stand here, newest first."
+        : "Nothing climbs the Ivy yet. Add the first clip below."}</div>`;
+    } else {
+      river = `<div class="ivy-feed" id="ivy-feed">` + ivyState.feedItems.map((clip, index) => `
+        <section class="ivy-slide" data-ivy-slide="${index}">
+          <video class="ivy-slide-video" data-ivy-video="${escapeHtml(clip.videoId)}"
+            src="${API}${logic.streamPath(clip.videoId)}"
+            ${clip.hasCover ? `poster="${API}${logic.coverPath(clip.videoId)}"` : ""}
+            loop playsinline preload="${index <= ivyState.feedIndex + 1 ? "auto" : "metadata"}"></video>
+          <div class="ivy-slide-overlay">
+            <button class="ivy-slide-creator" data-ivy-creator="${escapeHtml(clip.creator)}">${escapeHtml(clip.creator)}</button>
+            <div>${escapeHtml(clip.caption)}</div>
+            <div class="ivy-card-meta" style="color:#ddd">${formatDuration(clip.durationSeconds)} · ${escapeHtml(clip.format)}</div>
+          </div>
+          <div class="ivy-slide-hands">
+            <button class="btn small" data-ivy-rise="${escapeHtml(clip.videoId)}">${ivyState.risen.has(clip.videoId) ? "👍 Risen" : "👍 Rise"} · ${clip.rise}</button>
+            <button class="btn small" data-ivy-comments="${escapeHtml(clip.videoId)}">💬 ${clip.commentCount}</button>
+          </div>
+        </section>`).join("") + `</div>`;
+    }
+    let commentsPanel = "";
+    if (ivyState.commentsFor) {
+      const clip = ivyState.feedItems.find((item) => item.videoId === ivyState.commentsFor);
+      const list = ivyState.commentError
+        ? `<div class="banner bad">${escapeHtml(ivyState.commentError)}</div>`
+        : ivyState.comments === null
+          ? `<div class="loader">On the road…</div>`
+          : ivyState.comments.length === 0
+            ? `<p class="ivy-card-meta">No words yet. Speak the first one.</p>`
+            : ivyState.comments.map((comment) => `
+                <div class="ivy-comment">
+                  <div class="ivy-comment-who">${escapeHtml(comment.creator)}</div>
+                  <div>${escapeHtml(comment.held ? `${comment.body} (held for the Table)` : comment.body)}</div>
+                </div>`).join("");
+      commentsPanel = `
+        <section class="ivy-comments-panel">
+          <div class="ivy-player-bar">
+            <h3 style="margin:0">Comments${clip ? ` — ${escapeHtml(clip.title)}` : ""}</h3>
+            <button class="btn small" data-ivy-close-comments>Close</button>
+          </div>
+          ${list}
+          <div class="form-row" style="margin-top:10px">
+            <label for="ivy-comment-draft">Add a comment</label>
+            <textarea id="ivy-comment-draft" rows="2" placeholder="Your words on this clip"></textarea>
+          </div>
+          <button class="btn primary" id="ivy-comment-post">Post comment</button>
+          <div class="form-note" id="ivy-comment-note"></div>
+        </section>`;
+    }
+    return `${head}${styleBlock}
+      <nav class="ivy-feed-switch">
+        ${switcher}
+        <span class="ivy-card-meta">Newest first. No ranking, no recommendations.</span>
+        <button class="btn small" data-ivy-show-list style="margin-left:auto">All clips &amp; upload</button>
+      </nav>
+      ${river}
+      ${commentsPanel}
+    `;
+  }
+
+  // Player view
+  if (ivyState.view === "player") {
+    const videos = state.ivy || [];
+    const rawVideo = videos.find((v) => v.video_id === ivyState.videoId);
+    const feedClip = rawVideo ? null
+      : ivyState.feedItems.find((clip) => clip.videoId === ivyState.videoId)
+        || ivyState.creatorPage?.items.find((clip) => clip.videoId === ivyState.videoId);
+    const video = rawVideo || (feedClip ? {
+      video_id: feedClip.videoId, title: feedClip.title, description: feedClip.description,
+      format: feedClip.format, duration_seconds: feedClip.durationSeconds,
+      author_identity: feedClip.creator, created_at_unix: feedClip.createdAtUnix,
+      file_size_bytes: 0, file_name: "",
+    } : null);
+    const playerHtml = ivyState.videoUrl
+      ? `<video class="ivy-player-video" controls autoplay src="${escapeHtml(ivyState.videoUrl)}"></video>`
+      : `<div class="loader">Loading video…</div>`;
+    return `${head}${styleBlock}
+      <div class="ivy-player-wrap">
+        <div class="ivy-player-bar">
+          <button class="btn" id="ivy-player-back">&larr; Back to videos</button>
+          ${video ? formatBadge(video.format) : ""}
+          ${video ? `<button class="btn small danger" id="ivy-player-delete">Delete</button>` : ""}
+        </div>
+        ${playerHtml}
+        ${video ? `<div class="ivy-player-info">
+          <h2>${escapeHtml(video.title)}</h2>
+          <div class="ivy-card-meta">
+            ${formatDuration(video.duration_seconds)} · ${escapeHtml((video.author_identity || "").split(".")[0])} · ${toLocal(video.created_at_unix)}
+          </div>
+          ${video.description ? `<p style="margin-top:8px">${escapeHtml(video.description)}</p>` : ""}
+          <div class="ivy-card-meta" style="margin-top:6px">
+            ${formatBytes(video.file_size_bytes)} · ${escapeHtml(video.file_name || "")}
+          </div>
+          <div class="ivy-card-meta" style="margin-top:4px">
+            signed by ${escapeHtml(short(video.author_identity || "", 20))}
+          </div>
+        </div>` : ""}
+      </div>`;
+  }
+
+  // List view
+  const videos = state.ivy || [];
+  const filter = ivyState.filter;
+  const filtered = filter === "all" ? videos : videos.filter((v) => v.format === filter);
+
+  const tabs = [
+    ["all", `All (${videos.length})`],
+    ["short", `Short ≤30s (${videos.filter((v) => v.format === "short").length})`],
+    ["medium", `Medium ≤5m (${videos.filter((v) => v.format === "medium").length})`],
+    ["long", `Long ≤30m (${videos.filter((v) => v.format === "long").length})`],
+  ];
+
+  const tabHtml = tabs.map(([key, lbl]) =>
+    `<button class="ivy-filter-tab${filter === key ? " active" : ""}" data-ivy-filter="${escapeHtml(key)}">${escapeHtml(lbl)}</button>`
+  ).join("");
+
+  const gridHtml = state.ivy == null
+    ? `<div class="loader">Loading videos…</div>`
+    : filtered.length === 0
+      ? `<div class="empty">No videos${filter !== "all" ? ` in the ${escapeHtml(filter)} format` : ""} yet. Upload one below.</div>`
+      : `<div class="ivy-grid">` + filtered.map((v) => `
+          <button class="ivy-card" data-ivy-play="${escapeHtml(v.video_id)}">
+            <div class="ivy-card-head">
+              ${formatBadge(v.format)}
+              <span class="ivy-card-duration">${formatDuration(v.duration_seconds)}</span>
+            </div>
+            <div class="ivy-card-title">${escapeHtml(v.title)}</div>
+            ${v.description ? `<div class="ivy-card-desc">${escapeHtml(v.description)}</div>` : ""}
+            <div class="ivy-card-meta">${escapeHtml((v.author_identity || "").split(".")[0])} · ${toDate(v.created_at_unix)}</div>
+          </button>`).join("") + `</div>`;
+
+  const uploadForm = `
+    <section style="margin-top:24px">
+      <h2 class="section-title">Upload a video</h2>
+      <div class="card ivy-upload-form">
+        <div class="form-row">
+          <label for="ivy-upload-title">Title</label>
+          <input id="ivy-upload-title" type="text" placeholder="My video" />
+        </div>
+        <div class="form-row">
+          <label for="ivy-upload-desc">Description (optional)</label>
+          <textarea id="ivy-upload-desc" rows="2" placeholder="What is this video about?"></textarea>
+        </div>
+        <p class="form-note">The format follows the length: short up to 30 seconds, medium up to 5 minutes, long up to 30 minutes.</p>
+        <div class="form-row">
+          <label for="ivy-upload-duration">Duration (seconds)</label>
+          <input id="ivy-upload-duration" type="number" min="1" placeholder="30" />
+        </div>
+        <div class="form-row">
+          <label for="ivy-upload-file">Video file</label>
+          <input id="ivy-upload-file" type="file" accept="video/*" />
+        </div>
+        <div class="form-row">
+          <label for="ivy-upload-audience">Who may see it</label>
+          <select id="ivy-upload-audience">
+            <option value="private">Private — only me</option>
+            <option value="public">Public — on the Ivy</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label for="ivy-upload-cover">Cover frame (optional picture)</label>
+          <input id="ivy-upload-cover" type="file" accept="image/*" />
+        </div>
+        <div class="form-row">
+          <label>
+            <input id="ivy-upload-rights" type="checkbox" />
+            I have the rights or permission to share this video publicly (needed for a public clip).
+          </label>
+        </div>
+        <button class="btn primary" id="ivy-upload-submit"${ivyState.uploading ? " disabled" : ""}>${ivyState.uploading ? "Uploading…" : "Upload"}</button>
+        <div class="form-note" id="ivy-upload-note"></div>
+      </div>
+    </section>`;
+
+  return `${head}${styleBlock}
+    <div class="ivy-player-bar"><button class="btn primary" data-ivy-show-feed>&#9654; Watch the feed</button></div>
+    <nav class="ivy-filter-bar">${tabHtml}</nav>
+    <h2 class="section-title">Videos <span class="count">${filtered.length}</span></h2>
+    ${gridHtml}
+    ${uploadForm}
+  `;
+}
+
+function renderWard(slug) {
+  const ward = WARDS.find(([candidate]) => candidate === slug);
+  if (!ward) return `<h1 class="page-title">Unknown module</h1><p class="page-sub">No canonical Ward uses that address.</p><a class="btn" href="#/modules">Return to Modules</a>`;
+  const [, name, subtitle, sigil] = ward;
+  if (slug === "kingdom") return renderKingdom(slug, name, sigil);
+  if (slug === "plaza") return renderPlaza();
+  if (slug === "ivy") return renderIvy();
+  if (DOOR_PITCHES[slug]) return renderForetoldDoor(slug, name, sigil);
+  const [label, tone, evidence] = wardState(slug);
+  return `<header class="module-head"><div><span class="eyebrow">MACKSIE / ${escapeHtml(slug.toUpperCase())}</span><h1 class="page-title ward-title">${escapeHtml(name)}</h1><p class="page-sub">${escapeHtml(subtitle)}</p></div><span class="badge ${tone}">${label}</span></header>
+    ${renderCoreBanner()}
+    <section class="ward-stage"><div class="ward-sigil" aria-hidden="true">${textGlyph(sigil)}</div><div><h2>${escapeHtml(label)}</h2><p>${escapeHtml(evidence)}</p><p class="honest-note">No concept portraits, balances, rankings, media, or activity are being presented as real. This surface will fill only from signed local state and attached modules.</p></div></section>
+    <div class="grid"><article class="card"><h3>Authority boundary</h3><p>Every durable cross-module action uses a typed resource reference plus an explicit Kin grant. This Ward cannot silently read another Ward’s data.</p></article><article class="card"><h3>Local state</h3><p>${state.errors.health ? "Core is unavailable; cached presentation remains reachable." : "Core evidence was checked on this device."}</p></article><article class="card"><h3>Implementation</h3><p>${escapeHtml(evidence)}</p></article></div>
+    <div class="item-actions"><a class="btn" href="#/modules">All modules</a>${slug === "beacon" ? `<a class="btn secondary" href="#/kin">Pair and trust</a>` : ""}</div>`;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Manor dashboard
+ * ------------------------------------------------------------------ */
+
+function renderCoreBanner() {
+  if (state.errors.health) {
+    return `<div class="banner bad"><strong>Core unreachable.</strong> This app embeds macksie-core; if you are seeing this, the embedded or system Core is not answering on 127.0.0.1:7331. Retrying automatically.</div>`;
+  }
+  if (state.health?.status === "ok") {
+    return `<div class="banner ok"><strong>⬢ Core online</strong> — this node is live. <strong>⬢ maxwell.macksie.com</strong> — serving from this machine.</div>`;
+  }
+  return "";
+}
+
+function renderSyncPanel() {
+  if (state.errors.delivery) {
+    return `<div class="item-error">${escapeHtml(state.errors.delivery)}</div>`;
+  }
+  if (!state.delivery) return `<div class="loader">Loading…</div>`;
+  const parts = [];
+  if (state.delivery.pending === 0 && state.delivery.delivered === 0) {
+    parts.push(`${emptyStateHtml("Nothing has been queued for another device yet.", "", "compact")}`);
+  } else {
+    if (state.delivery.delivered > 0) {
+      parts.push(
+        `<div class="sync-line"><span class="badge ok">SYNCED</span><span>${state.delivery.delivered} signed event${state.delivery.delivered === 1 ? "" : "s"} delivered to a peer.</span></div>`,
+      );
+    }
+    if (state.delivery.pending > 0) {
+      parts.push(
+        `<div class="sync-line"><span class="badge warn">PENDING</span><span>${state.delivery.pending} event${state.delivery.pending === 1 ? "" : "s"} waiting on an offline peer.</span></div>`,
+      );
+      parts.push(
+        `<div class="item-list" style="margin-top:8px">` +
+          state.delivery.pending_entries
+            .map(
+              (e) => `<div class="item">
+                <div class="item-title"><span>${escapeHtml(e.kind.replace(/_/g, " "))}</span><span class="badge warn">waiting</span></div>
+                <div class="item-meta">for ${escapeHtml(e.audience_identity)} · ${toLocal(e.created_at_unix)} · ${e.attempts} attempt${e.attempts === 1 ? "" : "s"}</div>
+                ${e.last_error ? `<div class="item-error">last error: ${escapeHtml(e.last_error)}</div>` : ""}
+              </div>`,
+            )
+            .join("") +
+          `</div>`,
+      );
+    }
+  }
+  return parts.join("");
+}
+
+function renderPersonCards() {
+  if (state.errors.relationships) {
+    return `<div class="item-error">${escapeHtml(state.errors.relationships)}</div>`;
+  }
+  if (!state.relationships) return `<div class="loader">Loading…</div>`;
+  if (state.relationships.length === 0) {
+    return `<div class="empty">No people yet. Add someone under <a href="#/kin">Kin</a>.</div>`;
+  }
+  const me = state.identity?.identity || "";
+  return state.relationships
+    .map((rel) => {
+      const other = otherParty(rel, me);
+      const st = relationshipStateLabel(rel.state);
+      const grants = (state.grants || []).filter(
+        (g) =>
+          g.audience_identity === other.identity || g.issuer_identity === other.identity,
+      );
+      const activeGrants = grants.filter((g) => {
+        const r = grantRevokedState(g);
+        return !r.revoked && !(g.expires_at_unix && g.expires_at_unix < Date.now() / 1000);
+      });
+      const caps = [...new Set(activeGrants.map((g) => g.capability))];
+      const sync = personSync(other.identity);
+      const awaitingMe = rel.state === "proposed" && rel.party_b_identity === me;
+      return `<article class="person-card">
+        <h3>
+          <span>${escapeHtml(other.label)}</span>
+          <span class="badge ${st.tone}">${st.text}</span>
+        </h3>
+        <div class="person-id">${escapeHtml(other.identity)}</div>
+        <div class="person-caps">
+          ${caps.length === 0 ? `<span class="cap-chip">no live grants</span>` : caps.map((c) => `<span class="cap-chip live">${escapeHtml(capLabel(c))}</span>`).join("")}
+        </div>
+        ${
+          awaitingMe
+            ? `<div class="sync-line"><span class="badge warn">REQUEST</span><span>awaiting your decision — <a href="#/kin">review</a></span></div>`
+            : ""
+        }
+        ${
+          sync
+            ? `<div class="sync-line"><span class="badge ${sync.tone}">${sync.text}</span></div>`
+            : ""
+        }
+        <div class="item-actions">
+          <a class="btn small" href="#/kin">Review access</a>
+        </div>
+      </article>`;
+    })
+    .join("");
+}
+
+function renderWards() {
+  const caps = state.announce?.payload?.capabilities;
+  if (state.errors.announce) {
+    return `<div class="item-error">${escapeHtml(state.errors.announce)}</div>`;
+  }
+  if (!caps) return `<div class="loader">Loading…</div>`;
+  if (caps.length === 0) return `${emptyStateHtml("No Wards advertised by this Core.", "", "compact")}`;
+  const order = { live: 0, progress: 1, foretold: 2 };
+  const label = { live: "LIVE", progress: "IN DEV", foretold: "COMING" };
+  return [...caps]
+    .sort((a, b) => (order[a.status] || 9) - (order[b.status] || 9))
+    .map(
+      (w) => `<div class="ward-card">
+        <span class="dot ${w.status}"></span>
+        <span class="ward-name">${escapeHtml(w.ward.charAt(0).toUpperCase() + w.ward.slice(1))}</span>
+        <span class="ward-status" style="color:${w.status === "live" ? "var(--gold)" : w.status === "progress" ? "var(--amber)" : "var(--text-faint)"}">${label[w.status]}</span>
+      </div>`,
+    )
+    .join("");
+}
+
+function renderManor() {
+  const id = state.identity;
+  const pendingRequests = (state.relationships || []).filter(
+    (r) => r.state === "proposed" && r.party_b_identity === id?.identity,
+  ).length;
+  const unread = (state.notifications || []).filter((n) => !n.read).length;
+  return `
+    ${renderCoreBanner()}
+    <h1 class="page-title">Via Lactea</h1>
+    <p class="page-sub">The same butterfly as the website's porch — every space named in words. A space with a room on this desk is a door; a space without one stands its line below and says where it lives. The circle in the middle is Heaven and Hell — it is you. Xu, the butterfly, rests at the centre.</p>
+    ${pickerInviteHtml()}
+    ${renderButterflyHome()}
+    ${renderHomeDoors()}
+
+    <h2 class="section-title">This node, in plain state</h2>
+    <p class="page-sub">${escapeHtml(id?.display_name || "This node")} · ${escapeHtml(id?.identity || "…")} · device ${escapeHtml(state.device?.device_name || "…")}</p>
+    <div class="grid">
+      <div class="card">
+        <h3>Identity</h3>
+        ${state.errors.identity ? `<div class="item-error">${escapeHtml(state.errors.identity)}</div>` : !id ? `<div class="loader">Loading…</div>` : `<dl class="kv">
+          <dt>Name</dt><dd>${escapeHtml(id.display_name)}</dd>
+          <dt>Identity</dt><dd class="mono">${escapeHtml(id.identity)}</dd>
+          <dt>Node</dt><dd>${escapeHtml(id.node_name)}</dd>
+        </dl>`}
+      </div>
+      <div class="card">
+        <h3>Device</h3>
+        ${state.errors.device ? `<div class="item-error">${escapeHtml(state.errors.device)}</div>` : !state.device ? `<div class="loader">Loading…</div>` : `<dl class="kv">
+          <dt>Name</dt><dd>${escapeHtml(state.device.device_name)}</dd>
+          <dt>Type</dt><dd>${escapeHtml(state.device.device_type)}</dd>
+          <dt>ID</dt><dd class="mono">${short(state.device.device_id)}</dd>
+        </dl>`}
+      </div>
+      <div class="card">
+        <h3>Health</h3>
+        ${state.errors.health ? `<div class="item-error">${escapeHtml(state.errors.health)}</div>` : !state.health ? `<div class="loader">Loading…</div>` : `<dl class="kv">
+          <dt>Status</dt><dd>${escapeHtml(state.health.status)}</dd>
+          <dt>Service</dt><dd>${escapeHtml(state.health.service)}</dd>
+          <dt>Version</dt><dd>${escapeHtml(state.health.version)}</dd>
+        </dl>`}
+      </div>
+      <div class="card">
+        <h3>Network</h3>
+        ${state.errors.network ? `<div class="item-error">${escapeHtml(state.errors.network)}</div>` : !state.network ? `<div class="loader">Loading…</div>` : `<dl class="kv">
+          <dt>Local</dt><dd class="mono">${escapeHtml(state.network.local_url)}</dd>
+          <dt>LAN</dt><dd>${state.network.lan_enabled ? escapeHtml(state.network.lan_url || "Enabled") : "Disabled"}</dd>
+          <dt>Port</dt><dd>${escapeHtml(String(state.network.lan_port ?? "—"))}</dd>
+        </dl>`}
+      </div>
+    </div>
+
+    <h2 class="section-title">People <span class="count">${state.relationships?.length ?? "…"}</span>
+      ${pendingRequests > 0 ? `<span class="badge warn">${pendingRequests} request${pendingRequests === 1 ? "" : "s"} need${pendingRequests === 1 ? "s" : ""} your decision</span>` : ""}
+      ${unread > 0 ? `<span class="badge info">${unread} unread alert${unread === 1 ? "" : "s"}</span>` : ""}
+    </h2>
+    <div class="grid">${renderPersonCards()}</div>
+
+    <h2 class="section-title">Sync state <span class="count">${state.delivery ? `${state.delivery.pending} pending` : "…"}</span></h2>
+    ${renderSyncPanel()}
+
+    <h2 class="section-title">${escapeHtml(FacesLib.PHONE_HEADING)}</h2>
+    ${renderPhoneSection()}
+  `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  The Phone section (run 14 lane D) — the member's own phone
+ *  number, on the home face where the member's own state stands.
+ *  State display, add/change box, code-confirm box, remove button;
+ *  every label in plain words. When Core's phone road refuses
+ *  because no messaging provider is configured, the section shows
+ *  the honest not-switched-on state and the boxes stay shut.
+ * ------------------------------------------------------------------ */
+
+function renderPhoneSection() {
+  const view = phoneState.view;
+  if (!view) {
+    return `<div class="card"><p class="hint">${phoneState.loading ? "Loading…" : "Your phone number state has not loaded yet."}</p></div>`;
+  }
+  const off = view.state === "off";
+  let body = `<p>${escapeHtml(view.words)}</p>`;
+  if (view.state === "none" || view.state === "verified") {
+    body += `
+      <div class="form-row">
+        <label for="phone-number">Phone number</label>
+        <input id="phone-number" type="tel" autocomplete="tel" placeholder="For example 555 010 0142" />
+        <p class="hint">Macksie texts a code to this number. The code proves the number is yours; nothing is saved as proved until the code comes back.</p>
+      </div>
+      <button class="btn primary" id="phone-add" type="button">${view.state === "verified" ? "Change my number" : "Add my number"}</button>`;
+  }
+  if (view.state === "pending") {
+    body += `
+      <div class="form-row">
+        <label for="phone-code">Code from the text</label>
+        <input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="The code in the text message" />
+        <p class="hint">Type the code exactly as it arrived. Codes go stale — if it does not work, add the number again to get a fresh one.</p>
+      </div>
+      <button class="btn primary" id="phone-verify" type="button">Prove this number is mine</button>`;
+  }
+  if (view.state === "verified" || view.state === "pending") {
+    body += `<div style="margin-top:10px"><button class="btn" id="phone-remove" type="button">Remove my number</button></div>`;
+  }
+  if (off) {
+    body += `<p class="hint">The boxes stay shut until phone numbers are switched on — there is nowhere for a code to come from yet.</p>`;
+  }
+  return `<div class="card" id="phone-section">${body}${phoneState.note ? `<div class="form-note">${escapeHtml(phoneState.note)}</div>` : ""}</div>`;
+}
+
+async function loadPhoneSection() {
+  if (phoneState.loading) return;
+  phoneState.loading = true;
+  try {
+    phoneState.view = await dp0Faces().phone();
+  } catch (error) {
+    phoneState.view = FacesLib.phoneView(null, error);
+  }
+  phoneState.loading = false;
+  if (currentPage() === "home") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderManor(); bindPage("manor"); dp0AfterRender("home"); }
+  }
+}
+
+function bindPhoneSection() {
+  if (phoneState.view === null && !phoneState.loading) loadPhoneSection();
+  const rerender = () => {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderManor(); bindPage("manor"); dp0AfterRender("home"); }
+  };
+  document.getElementById("phone-add")?.addEventListener("click", async () => {
+    const number = document.getElementById("phone-number")?.value || "";
+    if (!number.trim()) { phoneState.note = "Type your phone number first."; rerender(); return; }
+    phoneState.note = null;
+    phoneState.view = await dp0Faces().phoneAdd(number);
+    rerender();
+  });
+  document.getElementById("phone-verify")?.addEventListener("click", async () => {
+    const code = document.getElementById("phone-code")?.value || "";
+    if (!code.trim()) { phoneState.note = "Type the code from the text first."; rerender(); return; }
+    phoneState.note = null;
+    phoneState.view = await dp0Faces().phoneVerify(code);
+    rerender();
+  });
+  document.getElementById("phone-remove")?.addEventListener("click", async () => {
+    phoneState.note = null;
+    phoneState.view = await dp0Faces().phoneRemove();
+    rerender();
+  });
+}
+
+/* ------------------------------------------------------------------ *
+ *  Kin management
+ * ------------------------------------------------------------------ */
+
+/* The Kin picker (founder fix 2026-12-01): "Propose a relationship"
+ * offers the people this node actually knows — from the Core's
+ * /kin/people road: the accounts on this Core, the invite tree, and
+ * the Kin world already standing — as tappable cards, in plain
+ * name order. Tap a person, give them a label, send. The propose
+ * call is the unchanged road; only its input stopped being typed.
+ * A manual identity survives only as the small "Someone not listed"
+ * option under the picker. */
+const kinPickerState = { selectedIdentity: "", manualOpen: false };
+
+function renderKinPicker() {
+  if (state.errors.kinPeople) {
+    return `<div class="item-error">${escapeHtml(state.errors.kinPeople)}</div>`;
+  }
+  if (!state.kinPeople) return `<div class="loader">Loading…</div>`;
+  const view = FacesLib.kinPeopleView(state.kinPeople);
+  const selected =
+    view.people.find((person) => person.identity === kinPickerState.selectedIdentity) || null;
+  const cards = view.people
+    .map((person) => {
+      const standing =
+        person.relationshipState === "active" || person.relationshipState === "proposed";
+      const st = person.relationshipState
+        ? relationshipStateLabel(person.relationshipState)
+        : null;
+      const where = person.onThisNode
+        ? person.accountState === "pending"
+          ? "invited — not joined yet"
+          : "on this node"
+        : "already in your Kin world";
+      const invited = person.invitedBy ? ` · invited by ${escapeHtml(person.invitedBy)}` : "";
+      const inner = `
+          <h3><span>${escapeHtml(person.displayName)}</span>${st ? `<span class="badge ${st.tone}">${st.text}</span>` : ""}</h3>
+          <div class="person-id">${escapeHtml(person.identity)} · ${where}${invited}</div>`;
+      if (standing) {
+        return `<article class="person-card kin-person">${inner}<div class="hint">You already have a ${escapeHtml(person.relationshipState)} relationship with ${escapeHtml(person.displayName)}.</div></article>`;
+      }
+      const chosen = selected && selected.identity === person.identity;
+      return `<button type="button" class="person-card kin-person kin-pick${chosen ? " selected" : ""}" data-kin-pick="${escapeHtml(person.identity)}">${inner}<div class="hint">${chosen ? "Chosen — give them a label below and send the proposal." : "Tap to propose a relationship with this person."}</div></button>`;
+    })
+    .join("");
+  return `
+    <p class="page-sub">Choose a person you know, give them a label, and send the proposal. This list is only people on this node and people already in your Kin world — there is no discovery and there are no strangers here.</p>
+    ${view.count === 0 ? `${emptyStateHtml("No one else is on this node yet.", "", "compact")}` : `<div class="grid">${cards}</div>`}
+    <div class="card" style="margin-top:12px">
+      <form id="propose-form" data-nosubmit>
+        ${selected ? `<p class="hint">Proposing to <strong>${escapeHtml(selected.displayName)}</strong> (${escapeHtml(selected.identity)}).</p>` : `<p class="hint">Choose a person above first, then send the proposal.</p>`}
+        <div class="form-row">
+          <label for="propose-label">Your private label for this person (visible only to you and them)</label>
+          <input id="propose-label" type="text" placeholder="child, parent, friend…" autocomplete="off" />
+        </div>
+        <button class="btn primary" id="propose-submit">Send proposal</button>
+        <div class="form-note" id="propose-note"></div>
+      </form>
+      <div class="kin-manual">
+        ${kinPickerState.manualOpen ? `<div class="form-row"><label for="propose-identity">Identity of someone not listed</label><input id="propose-identity" type="text" placeholder="scarlett.macksie.com" autocomplete="off" /></div>` : `<button type="button" class="btn small" id="propose-manual-toggle">Someone not listed</button>`}
+      </div>
+    </div>`;
+}
+
+function renderKin() {
+  const me = state.identity?.identity || "";
+  const relationships = state.relationships || [];
+  const grants = state.grants || [];
+  const pendingForMe = relationships.filter(
+    (r) => r.state === "proposed" && r.party_b_identity === me,
+  );
+  const mineActive = grants.filter((g) => g.issuer_identity === me);
+
+  return `
+    <h1 class="page-title">Kin</h1>
+    <p class="page-sub">Relationships, grants, requests and device trust. Every grant has a plain-language sentence — permissions are per capability, resource and device, never a master key.</p>
+
+    <h2 class="section-title">Requests awaiting your decision <span class="count">${pendingForMe.length}</span></h2>
+    ${
+      pendingForMe.length === 0
+        ? `${emptyStateHtml("No pending requests. New relationship proposals will appear here.", "", "compact")}`
+        : `<div class="item-list">` +
+          pendingForMe
+            .map(
+              (r) => `<div class="item">
+            <div class="item-title"><span>${escapeHtml(r.party_a_label || r.party_a_identity.split(".")[0])}</span><span class="badge warn">PROPOSED</span></div>
+            <div class="item-meta">${escapeHtml(r.party_a_identity)} · proposed ${toLocal(r.created_at_unix)}</div>
+            <div class="item-actions">
+              <button class="btn primary" data-action="respond" data-id="${escapeHtml(r.relationship_id)}" data-accept="1">Accept</button>
+              <button class="btn" data-action="respond" data-id="${escapeHtml(r.relationship_id)}" data-accept="0">Decline</button>
+            </div>
+          </div>`,
+            )
+            .join("") +
+          `</div>`
+    }
+
+    <h2 class="section-title">Propose a relationship</h2>
+    ${renderKinPicker()}
+
+    <h2 class="section-title">Relationships <span class="count">${relationships.length}</span></h2>
+    ${
+      state.errors.relationships
+        ? `<div class="item-error">${escapeHtml(state.errors.relationships)}</div>`
+        : relationships.length === 0
+          ? `${emptyStateHtml("No relationships yet.", "", "compact")}`
+          : `<div class="item-list">` +
+            relationships
+              .map((r) => {
+                const other = otherParty(r, me);
+                const st = relationshipStateLabel(r.state);
+                const relGrants = grants.filter(
+                  (g) =>
+                    g.audience_identity === other.identity ||
+                    g.issuer_identity === other.identity,
+                );
+                return `<div class="item">
+              <div class="item-title">
+                <span>${escapeHtml(other.label)} <span class="card-title-sub">${escapeHtml(other.identity)}</span></span>
+                <span class="badge ${st.tone}">${st.text}</span>
+              </div>
+              <div class="item-meta">relationship ${short(r.relationship_id, 10)} · since ${toDate(r.created_at_unix)} · ${relGrants.length} grant${relGrants.length === 1 ? "" : "s"} referenced</div>
+              <div class="item-actions">
+                <a class="btn small" href="#/ward/portrait">Review access</a>
+                ${r.state === "active" ? `<button class="btn small danger" data-action="end" data-id="${escapeHtml(r.relationship_id)}">End relationship</button>` : ""}
+              </div>
+            </div>`;
+              })
+              .join("") +
+            `</div>`
+    }
+
+    <h2 class="section-title">Grants you issued <span class="count">${mineActive.length}</span></h2>
+    ${
+      state.errors.grants
+        ? `<div class="item-error">${escapeHtml(state.errors.grants)}</div>`
+        : mineActive.length === 0
+          ? `<div class="empty">No grants issued yet. Grant album access from the <a href="#/ward/portrait">Portrait</a> panel.</div>`
+          : `<div class="item-list">` +
+            mineActive
+              .map((g) => {
+                const rv = grantRevokedState(g);
+                return `<div class="item">
+              <div class="item-title">
+                <span>${escapeHtml(capLabel(g.capability))} → ${escapeHtml(g.audience_identity.split(".")[0])}</span>
+                <span class="badge ${rv.revoked ? rv.state.tone : "neutral"}">${rv.revoked ? rv.state.text : "ACTIVE"}</span>
+              </div>
+              <div class="permission-sentence">${escapeHtml(capabilitySentence(g.capability, g))}</div>
+              <div class="item-meta">grant ${short(g.grant_id, 10)} · resource ${escapeHtml(g.resource_id)}${g.audience_device_id ? ` · device ${short(g.audience_device_id, 10)}` : ""}</div>
+              ${
+                rv.revoked
+                  ? `<div class="hint" style="margin-top:6px">This device has stopped authorizing this grant. Previously downloaded copies on the recipient's devices cannot be erased remotely.</div>`
+                  : `<div class="item-actions"><button class="btn small danger" data-action="revoke" data-id="${escapeHtml(g.grant_id)}">Revoke access</button></div>`
+              }
+            </div>`;
+              })
+              .join("") +
+            `</div>`
+    }
+
+    <h2 class="section-title">Grants others issued to you <span class="count">${grants.length - mineActive.length}</span></h2>
+    ${
+      grants.filter((g) => g.issuer_identity !== me).length === 0
+        ? `${emptyStateHtml("Nothing yet.", "", "compact")}`
+        : `<div class="item-list">` +
+          grants
+            .filter((g) => g.issuer_identity !== me)
+            .map((g) => {
+              const rv = grantRevokedState(g);
+              return `<div class="item">
+            <div class="item-title">
+              <span>${escapeHtml(capLabel(g.capability))} from ${escapeHtml(g.issuer_identity.split(".")[0])}</span>
+              <span class="badge ${rv.revoked ? rv.state.tone : "ok"}">${rv.revoked ? rv.state.text : "ACTIVE"}</span>
+            </div>
+            <div class="permission-sentence">${escapeHtml(capabilitySentence(g.capability, g))}</div>
+            <div class="item-meta">grant ${short(g.grant_id, 10)} · resource ${escapeHtml(g.resource_id)}</div>
+            ${rv.revoked ? `<div class="hint" style="margin-top:6px">Future access is refused. Copies already downloaded while access was active cannot be erased by the issuer.</div>` : ""}
+          </div>`;
+            })
+            .join("") +
+          `</div>`
+    }
+
+    <h2 class="section-title">Device trust <span class="count">${state.trusted?.length ?? "…"}</span></h2>
+    ${
+      state.errors.trusted
+        ? `<div class="item-error">${escapeHtml(state.errors.trusted)}</div>`
+        : !state.trusted
+          ? `<div class="loader">Loading…</div>`
+          : state.trusted.length === 0
+            ? `${emptyStateHtml("No trusted devices yet. Pair one from this Core's dashboard.", "", "compact")}`
+            : `<div class="item-list">` +
+              state.trusted
+                .map(
+                  (d) => `<div class="item">
+              <div class="item-title"><span>${escapeHtml(d.device_name)}</span><span class="badge ok">TRUSTED</span></div>
+              <div class="item-meta">${escapeHtml(d.device_type)} · device ${short(d.device_id, 10)} · identity ${escapeHtml(d.identity)} · paired ${toLocal(d.paired_at_unix)}</div>
+            </div>`,
+                )
+                .join("") +
+              `</div>`
+    }
+  `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Portrait
+ * ------------------------------------------------------------------ */
+
+function renderPortrait() {
+  const album = state.album;
+  const grants = state.grants || [];
+  const albumGrants = grants.filter((g) => g.resource_id.startsWith("pic.album/"));
+  const activeAlbumGrants = albumGrants.filter((g) => {
+    const rv = grantRevokedState(g);
+    return !rv.revoked;
+  });
+  const revokedAlbumGrants = albumGrants.filter((g) => grantRevokedState(g).revoked);
+
+  return `
+    <section class="portrait-hero" aria-labelledby="portrait-title">
+      <div class="portrait-hero-inner">
+        <div class="portrait-sigil" aria-hidden="true">☺</div>
+        <h1 class="page-title" id="portrait-title">Portrait</h1>
+        <p class="page-sub">Your photos and files on this node — browse them, add to them, and see them here.</p>
+        ${album
+          ? `<div class="portrait-identity-badge">
+               <span class="mono">${escapeHtml(album.owner_identity || "")}</span>
+               <span class="badge ok">visible on this device</span>
+             </div>`
+          : ""}
+      </div>
+    </section>
+
+    <section class="portrait-stats" aria-label="Album statistics">
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">${album ? 1 : 0}</span>
+        <span class="portrait-stat-label">Albums</span>
+      </div>
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">${libState.summary ? libState.summary.pictures.count : "…"}</span>
+        <span class="portrait-stat-label">Photos</span>
+      </div>
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">${libState.summary ? libState.summary.files.count : "…"}</span>
+        <span class="portrait-stat-label">Files</span>
+      </div>
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">${libState.summary && libState.summary.music ? libState.summary.music.count : "…"}</span>
+        <span class="portrait-stat-label">Songs</span>
+      </div>
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">${activeAlbumGrants.length}</span>
+        <span class="portrait-stat-label">Active grants</span>
+      </div>
+      <div class="portrait-stat">
+        <span class="portrait-stat-number">${revokedAlbumGrants.length}</span>
+        <span class="portrait-stat-label">Revoked</span>
+      </div>
+    </section>
+
+    ${renderLibraryPhotosSection()}
+
+    ${renderLibraryFilesSection()}
+
+    ${renderLibraryMusicSection()}
+
+    <section class="portrait-album-card" aria-label="Current album">
+      <h2 class="section-title">Current album</h2>
+      <div class="card">
+        ${
+          state.errors.album
+            ? `<div class="item-error">${escapeHtml(state.errors.album)}</div>`
+            : !album
+              ? `<div class="loader">Loading…</div>`
+              : `<h3>${escapeHtml(album.title)}</h3>
+                 <dl class="kv" style="margin-top:8px">
+                   <dt>Album ID</dt><dd class="mono">${escapeHtml(album.album_id)}</dd>
+                   <dt>Owner</dt><dd class="mono">${escapeHtml(album.owner_identity)}</dd>
+                 </dl>
+                 <div class="hint" style="margin-top:8px">The owner can always see their own album. Others need an exact grant.</div>`
+        }
+      </div>
+    </section>
+
+    <section class="portrait-grants" aria-label="Grants on this album">
+      <h2 class="section-title">Who can read this album</h2>
+      ${
+        albumGrants.length === 0
+          ? `${emptyStateHtml("No grants reference this album yet. It is private to you.", "", "compact")}`
+          : `<div class="item-list">` +
+            albumGrants
+              .map((g) => {
+                const rv = grantRevokedState(g);
+                const selfIssued = g.issuer_identity === state.identity?.identity;
+                const issuerLabel = selfIssued
+                  ? "You"
+                  : short(g.issuer_identity, 18);
+                const audienceLabel = short(g.audience_identity, 22);
+                return `<div class="item portrait-grant-card ${rv.revoked ? "is-revoked" : "is-active"}">
+                  <div class="item-title">
+                    <span class="portrait-pill">${escapeHtml(issuerLabel)}</span>
+                    <span class="portrait-arrow" aria-hidden="true">→</span>
+                    <span class="portrait-pill">${escapeHtml(audienceLabel)}</span>
+                    <span class="badge ${rv.revoked ? rv.state.tone : "ok"}">${rv.revoked ? rv.state.text : "ACTIVE"}</span>
+                  </div>
+                  <div class="permission-sentence">${escapeHtml(capabilitySentence(g.capability, g))}</div>
+                  <div class="item-meta">capability ${escapeHtml(capLabel(g.capability))} · grant ${short(g.grant_id, 10)}</div>
+                  ${
+                    rv.revoked
+                      ? `<div class="hint" style="margin-top:6px">Future objects are refused. Downloaded copies cannot be erased remotely.</div>`
+                      : selfIssued
+                        ? `<div class="item-actions"><button class="btn small danger" data-action="revoke" data-id="${escapeHtml(g.grant_id)}">Revoke access</button></div>`
+                        : ""
+                  }
+                </div>`;
+              })
+              .join("") +
+            `</div>`
+      }
+    </section>
+
+    <section class="portrait-share" aria-label="Issue an album grant">
+      <h2 class="section-title">Share the test album</h2>
+      <div class="card">
+        <p class="hint">Issue a signed <code>pic.album.read</code> grant for the private test album to one of your trusted devices, or to someone you share an active relationship with.</p>
+        <form id="grant-form" data-nosubmit>
+          <div class="form-row">
+            <label for="grant-identity">Audience identity (yourself for a device grant, or a related person)</label>
+            <input id="grant-identity" type="text" value="${escapeHtml(state.identity?.identity || "")}" autocomplete="off" />
+          </div>
+          <div class="form-row">
+            <label for="grant-device">Restrict to a specific trusted device ID (optional)</label>
+            <input id="grant-device" type="text" placeholder="device UUID from the Kin panel" autocomplete="off" />
+          </div>
+          <button class="btn primary" id="grant-submit">Issue album-read grant</button>
+          <div class="form-note" id="grant-note"></div>
+        </form>
+        <div class="item-actions" style="margin-top:10px">
+          <button class="btn" id="test-album-grant-local">Grant the album to this device (test flow)</button>
+        </div>
+        <div class="hint" style="margin-top:8px">The response reports honest delivery: <code>remote</code> (peer accepted now), <code>queued</code> (waiting for an offline peer) or an error. "Synced" is never claimed for a queued event.</div>
+      </div>
+    </section>
+
+    <footer class="portrait-honest-state">
+      Downloaded copies cannot be erased remotely. Revocation denies future access only.
+    </footer>
+  `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Vault
+ * ------------------------------------------------------------------ */
+
+function renderVault() {
+  const files = state.files || [];
+  const delivery = state.delivery;
+  return `
+    <h1 class="page-title">Vault</h1>
+    <p class="page-sub">Files stored on this Core, reachable from your paired devices. Uploads are stored under this device's ID.</p>
+
+    <div class="card" style="margin-bottom:16px">
+      <h3>Upload a file</h3>
+      <div class="form-row">
+        <label for="vault-file">Choose a file</label>
+        <input id="vault-file" type="file" />
+      </div>
+      <div class="form-row">
+        <label style="display:flex;align-items:center;gap:6px">
+          <input id="vault-public" type="checkbox" /> Public (reachable by anyone who can reach this Core)
+        </label>
+      </div>
+      <button class="btn primary" id="vault-upload">Upload</button>
+      <div class="form-note" id="vault-note"></div>
+    </div>
+
+    <h2 class="section-title">Files <span class="count">${files.length}</span></h2>
+    ${
+      state.errors.files
+        ? `<div class="item-error">${escapeHtml(state.errors.files)}</div>`
+        : files.length === 0
+          ? `${emptyStateHtml("No files yet.", "", "compact")}`
+          : `<div class="item-list">` +
+            files
+              .map(
+                (f) => `<div class="item">
+            <div class="item-title">
+              <a href="${API}/files/${encodeURIComponent(f.file_id)}/content" download>${escapeHtml(f.file_name)}</a>
+              <span class="badge ${f.visibility === "public" ? "info" : "neutral"}">${escapeHtml(f.visibility)}</span>
+            </div>
+            <div class="item-meta">${formatBytes(f.size_bytes)} · ${escapeHtml(f.content_type)} · uploaded ${toLocal(f.uploaded_at_unix)}</div>
+          </div>`,
+              )
+              .join("") +
+            `</div>`
+    }
+
+    <h2 class="section-title">Sync / outbox</h2>
+    ${renderSyncPanel()}
+    <div class="hint" style="margin-top:8px">${delivery ? `${delivery.pending} event${delivery.pending === 1 ? "" : "s"} still waiting on an offline peer; ${delivery.delivered} delivered.` : ""}</div>
+  `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  Com
+ * ------------------------------------------------------------------ */
+
+function renderCom() {
+  const keys = state.comKeys || [];
+  const messages = (state.messages || [])
+    .filter((m) => m.content_type === "application/vnd.macksie.e2ee")
+    .reverse();
+  return `
+    <h1 class="page-title">Com</h1>
+    <p class="page-sub">End-to-end encrypted messaging. Messages are encrypted before they reach the Core — only the recipient's X25519 key can decrypt them.</p>
+
+    <h2 class="section-title">Key exchange</h2>
+    <div class="card">
+      ${
+        state.errors.comKeys
+          ? `<div class="item-error">${escapeHtml(state.errors.comKeys)}</div>`
+          : keys.length === 0
+            ? `${emptyStateHtml("No exchange keys published yet.", "", "compact")}`
+            : `<div class="item-list">` +
+              keys
+                .map(
+                  (k) => `<div class="item">
+              <div class="item-title"><span>${escapeHtml(k.identity)}</span><span class="badge info">KEY PUBLISHED</span></div>
+              <div class="item-meta">${escapeHtml(k.device_name)} · device ${short(k.device_id, 10)}</div>
+              <div class="mono" style="margin-top:4px">${escapeHtml(String(k.exchange_public_key_base64 || "").slice(0, 40))}…</div>
+            </div>`,
+                )
+                .join("") +
+              `</div>`
+      }
+      <p class="hint">This Core holds this device's exchange key. Asking it to publish signs that key under this node's identity — you never type a key here, and the desktop never makes one up.</p>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="com-publish">Ask this Core to publish its key</button>
+      </div>
+      <div class="form-note" id="com-key-note"></div>
+    </div>
+
+    <h2 class="section-title">Compose</h2>
+    <div class="card">
+      <div class="form-row">
+        <label for="com-recipient">Recipient identity</label>
+        <input id="com-recipient" type="text" placeholder="scarlett.macksie.com" autocomplete="off" />
+      </div>
+      <div class="form-row">
+        <label for="com-text">Message</label>
+        <textarea id="com-text" rows="3" placeholder="Your message…"></textarea>
+      </div>
+      <button class="btn primary" id="com-send">Encrypt & send</button>
+      <div class="form-note" id="com-send-note"></div>
+    </div>
+
+    <h2 class="section-title">Inbox <span class="count">${messages.length}</span></h2>
+    ${
+      state.errors.messages
+        ? `<div class="item-error">${escapeHtml(state.errors.messages)}</div>`
+        : messages.length === 0
+          ? `${emptyStateHtml("No encrypted messages yet.", "", "compact")}`
+          : `<div class="item-list">` +
+            messages
+              .map(
+                (m) => `<div class="item" data-msg="${escapeHtml(m.message_id)}">
+            <div class="item-title"><span>${escapeHtml(m.identity)}</span><span class="item-meta">${toLocal(m.accepted_at_unix)}</span></div>
+            <div class="mono" style="margin:6px 0">${escapeHtml(String(m.body).slice(0, 90))}…</div>
+            <div class="item-actions">
+              <button class="btn small" data-action="decrypt" data-id="${escapeHtml(m.message_id)}" data-body="${escapeHtml(m.body)}">Decrypt</button>
+              <span class="hint" id="decrypted-${escapeHtml(m.message_id)}"></span>
+            </div>
+          </div>`,
+              )
+              .join("") +
+            `</div>`
+    }
+  `;
+}
+
+/* ------------------------------------------------------------------ *
+ *  actions / event binding
+ * ------------------------------------------------------------------ */
+
+async function bindPage(page) {
+  if (page === "manor") { bindSpaceGrid(); bindButterflyHome(); bindPhoneSection(); }
+  if (page === "modules") {
+    document.getElementById("module-search")?.addEventListener("input", filterModules);
+    bindSpaceGrid();
+  }
+  if (page === "kin") {
+    document.getElementById("propose-form")?.addEventListener("submit", proposeRelationship);
+    document.getElementById("propose-submit")?.addEventListener("click", proposeRelationship);
+    const rerenderKin = () => {
+      const el = document.getElementById("page");
+      if (el) {
+        el.innerHTML = renderKin();
+        bindPage("kin");
+        dp0AfterRender("kin");
+      }
+    };
+    document.querySelectorAll("[data-kin-pick]").forEach((card) => {
+      card.addEventListener("click", () => {
+        kinPickerState.selectedIdentity = card.dataset.kinPick;
+        kinPickerState.manualOpen = false;
+        rerenderKin();
+        document.getElementById("propose-label")?.focus();
+      });
+    });
+    document.getElementById("propose-manual-toggle")?.addEventListener("click", () => {
+      kinPickerState.manualOpen = true;
+      kinPickerState.selectedIdentity = "";
+      rerenderKin();
+      document.getElementById("propose-identity")?.focus();
+    });
+  }
+  if (page === "portrait") {
+    bindLibraryFace();
+    document.getElementById("grant-form")?.addEventListener("submit", issueAlbumGrant);
+    document.getElementById("grant-submit")?.addEventListener("click", issueAlbumGrant);
+    document.getElementById("test-album-grant-local")?.addEventListener("click", testAlbumGrantLocal);
+  }
+  if (page === "vault") {
+    document.getElementById("vault-upload")?.addEventListener("click", uploadFile);
+  }
+  if (page === "com") {
+    document.getElementById("com-publish")?.addEventListener("click", publishComKey);
+    document.getElementById("com-send")?.addEventListener("click", sendComMessage);
+  }
+  if (page === "plaza") {
+    // Initial load: only the topic index is fetched on entry; deeper views
+    // are pulled on demand by plazaGo() so navigating back is cheap.
+    if (plazaState.topics === null && plazaState.view === "list") plazaGo("list");
+    if (plazaState.wall === null && !plazaState.wallError && !plazaState.wallLoading) loadPlazaWall();
+    hydratePlazaWallMedia();
+    const pageEl = document.getElementById("page");
+    // Delegated clicks for in-page navigation (topic → post → comment reply).
+    pageEl?.addEventListener("click", (e) => {
+      const nav = e.target.closest("[data-plaza-nav]");
+      if (nav) {
+        // A click on a child control (the reply button inside a comment)
+        // should not also fire the card's navigation.
+        if (nav !== e.target && nav.contains(e.target)) return;
+        e.preventDefault();
+        plazaGo(nav.dataset.plazaNav, nav.dataset.id || null);
+        return;
+      }
+      const reply = e.target.closest("[data-plaza-reply]");
+      if (reply) {
+        e.preventDefault();
+        const parent = reply.dataset.plazaReply;
+        const hidden = document.getElementById("plaza-comment-parent");
+        const title = document.getElementById("plaza-reply-title");
+        if (hidden) hidden.value = parent;
+        if (title) title.textContent = `Reply to ${short(parent, 8)}`;
+        document.getElementById("plaza-comment-body")?.focus();
+      }
+    });
+    document.getElementById("plaza-create-topic")?.addEventListener("click", plazaCreateTopic);
+    document.getElementById("plaza-create-post")?.addEventListener("click", plazaCreatePost);
+    document.getElementById("plaza-create-comment")?.addEventListener("click", plazaCreateComment);
+    document.getElementById("plaza-compose-toggle")?.addEventListener("click", () => {
+      document.getElementById("plaza-compose-panel")?.classList.toggle("open");
+    });
+    document.getElementById("plaza-compose-topic")?.addEventListener("change", (e) => {
+      const newTopicDiv = document.getElementById("plaza-compose-new-topic");
+      if (newTopicDiv) newTopicDiv.classList.toggle("visible", e.target.value === "__new__");
+    });
+    document.getElementById("plaza-compose-submit")?.addEventListener("click", plazaComposeSubmit);
+    bindThreadPanels((key) => { if (!plazaState.wallPanels[key]) plazaState.wallPanels[key] = threadPanelState(); return plazaState.wallPanels[key]; }, () => render());
+  }
+  if (page === "ivy") {
+    // Delegated clicks for the feed, video cards, filter tabs, and
+    // player controls.
+    const pageEl = document.getElementById("page");
+    pageEl?.addEventListener("click", (e) => {
+      const kindTab = e.target.closest("[data-ivy-feed-kind]");
+      if (kindTab) {
+        e.preventDefault();
+        ivyState.interacted = true;
+        ivySetFeedKind(kindTab.dataset.ivyFeedKind);
+        return;
+      }
+      const rise = e.target.closest("[data-ivy-rise]");
+      if (rise) {
+        e.preventDefault();
+        ivyToggleRise(rise.dataset.ivyRise);
+        return;
+      }
+      const commentsBtn = e.target.closest("[data-ivy-comments]");
+      if (commentsBtn) {
+        e.preventDefault();
+        ivyOpenComments(commentsBtn.dataset.ivyComments);
+        return;
+      }
+      const creatorBtn = e.target.closest("[data-ivy-creator]");
+      if (creatorBtn) {
+        e.preventDefault();
+        ivyOpenCreator(creatorBtn.dataset.ivyCreator);
+        return;
+      }
+      if (e.target.closest("[data-ivy-close-comments]")) {
+        e.preventDefault();
+        ivyCloseComments();
+        return;
+      }
+      if (e.target.closest("[data-ivy-back-feed]")) {
+        e.preventDefault();
+        ivyState.view = "feed";
+        render();
+        return;
+      }
+      if (e.target.closest("[data-ivy-show-list]")) {
+        e.preventDefault();
+        ivyState.view = "list";
+        render();
+        return;
+      }
+      if (e.target.closest("[data-ivy-show-feed]")) {
+        e.preventDefault();
+        ivyState.view = "feed";
+        render();
+        return;
+      }
+      const creatorClip = e.target.closest("[data-ivy-creator-clip]");
+      if (creatorClip) {
+        e.preventDefault();
+        ivyPlayVideo(creatorClip.dataset.ivyCreatorClip);
+        return;
+      }
+      const slideVideo = e.target.closest(".ivy-slide-video");
+      if (slideVideo) {
+        // A tap on the living clip pauses or plays it, and counts
+        // as the first interaction that unmutes (autoplay rule).
+        ivyState.interacted = true;
+        if (slideVideo.paused) {
+          slideVideo.muted = false;
+          slideVideo.play().catch(() => {});
+        } else {
+          slideVideo.pause();
+        }
+        return;
+      }
+      const card = e.target.closest("[data-ivy-play]");
+      if (card) {
+        e.preventDefault();
+        ivyPlayVideo(card.dataset.ivyPlay);
+        return;
+      }
+      const tab = e.target.closest("[data-ivy-filter]");
+      if (tab) {
+        e.preventDefault();
+        ivySetFilter(tab.dataset.ivyFilter);
+        return;
+      }
+    });
+    document.getElementById("ivy-upload-submit")?.addEventListener("click", ivyUpload);
+    document.getElementById("ivy-player-back")?.addEventListener("click", ivyClosePlayer);
+    document.getElementById("ivy-player-delete")?.addEventListener("click", ivyDeleteVideo);
+    document.getElementById("ivy-comment-post")?.addEventListener("click", ivyPostComment);
+    document.getElementById("ivy-follow-toggle")?.addEventListener("click", ivyToggleFollow);
+    document.getElementById("ivy-retry")?.addEventListener("click", () => {
+      ivyState.error = null;
+      ivyState.feedError = null;
+      ivyState.feedLoaded = false;
+      refreshAll();
+    });
+    if (ivyState.view === "feed") ivySetupFeed();
+  }
+
+  document.querySelectorAll("[data-action]").forEach((el) => {
+    el.addEventListener("click", onAction);
+  });
+}
+
+// One helper for all three Plaza create flows: validate the field, post to
+// the Keep, report back through the in-page note, then refresh the view.
+async function plazaSubmit(noteEl, fieldValue, path, body, okMsg, refresh) {
+  if (!fieldValue) { noteEl.className = "form-note err"; noteEl.textContent = "That box is empty — write something first, then try again."; return; }
+  noteEl.className = "form-note"; noteEl.textContent = "Submitting…";
+  try {
+    await apiPost(path, body);
+    noteEl.className = "form-note ok"; noteEl.textContent = okMsg;
+    await refresh();
+  } catch (err) {
+    noteEl.className = "form-note err"; noteEl.textContent = err.message || String(err);
+  }
+}
+
+function plazaCreateTopic() {
+  plazaSubmit(
+    document.getElementById("plaza-topic-note"),
+    document.getElementById("plaza-topic-name").value.trim(),
+    "/plaza/topics",
+    { name: document.getElementById("plaza-topic-name").value.trim(), rules: document.getElementById("plaza-topic-rules").value.trim() },
+    "Topic opened.", () => plazaGo("list"));
+}
+
+function plazaCreatePost() {
+  const body = document.getElementById("plaza-post-body").value.trim();
+  plazaSubmit(
+    document.getElementById("plaza-post-note"), body,
+    `/plaza/topics/${encodeURIComponent(plazaState.topicId)}/posts`,
+    { body }, "Posted.", () => plazaGo("topic", plazaState.topicId));
+}
+
+function plazaCreateComment() {
+  const body = document.getElementById("plaza-comment-body").value.trim();
+  const parent = document.getElementById("plaza-comment-parent")?.value || null;
+  plazaSubmit(
+    document.getElementById("plaza-comment-note"), body,
+    `/plaza/posts/${encodeURIComponent(plazaState.postId)}/comments`,
+    { body, parent_comment_id: parent }, "Reply posted.", async () => {
+      document.getElementById("plaza-comment-body").value = "";
+      document.getElementById("plaza-comment-parent").value = "";
+      const t = document.getElementById("plaza-reply-title"); if (t) t.textContent = "Write a reply";
+      await plazaGo("post", plazaState.postId);
+    });
+}
+
+async function plazaComposeSubmit() {
+  const note = document.getElementById("plaza-compose-note");
+  const topicSelect = document.getElementById("plaza-compose-topic");
+  const bodyEl = document.getElementById("plaza-compose-body");
+  const body = bodyEl?.value.trim();
+  const topicId = topicSelect?.value;
+
+  if (!topicId) { note.className = "form-note err"; note.textContent = "Select a topic."; return; }
+  if (!body) { note.className = "form-note err"; note.textContent = "Write something first."; return; }
+
+  note.className = "form-note"; note.textContent = "Submitting…";
+
+  try {
+    let targetTopicId = topicId;
+
+    if (topicId === "__new__") {
+      const name = document.getElementById("plaza-compose-topic-name")?.value.trim();
+      const rules = document.getElementById("plaza-compose-topic-rules")?.value.trim() || "";
+      if (!name) { note.className = "form-note err"; note.textContent = "Topic name is required."; return; }
+      const result = await apiPost("/plaza/topics", { name, rules });
+      targetTopicId = result.topic_id;
+    }
+
+    await apiPost(`/plaza/topics/${encodeURIComponent(targetTopicId)}/posts`, { body });
+    note.className = "form-note ok"; note.textContent = "Posted.";
+    bodyEl.value = "";
+    document.getElementById("plaza-compose-panel")?.classList.remove("open");
+    await plazaGo("topic", targetTopicId);
+  } catch (err) {
+    note.className = "form-note err"; note.textContent = err.message || String(err);
+  }
+}
+
+function filterModules(event) {
+  const query = event.currentTarget.value.trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll(".module-card").forEach((card) => {
+    const matches = !query || card.dataset.moduleSearch.includes(query);
+    card.hidden = !matches;
+    if (matches) shown += 1;
+  });
+  const count = document.getElementById("module-search-count");
+  if (count) count.textContent = `${shown} shown`;
+}
+
+function openModuleSearch() {
+  if (currentPage() !== "modules") {
+    window.location.hash = "#/modules";
+  }
+  window.setTimeout(() => document.getElementById("module-search")?.focus(), 0);
+}
+
+async function onAction(e) {
+  const el = e.currentTarget;
+  const action = el.dataset.action;
+  const id = el.dataset.id;
+  try {
+    if (action === "respond") {
+      const accepted = el.dataset.accept === "1";
+      const r = await apiPost("/kin/relationships/respond", {
+        relationship_id: id,
+        responder_label: accepted ? "accepted relation" : "declined",
+        accepted,
+      });
+      const msg = r.delivered === "local" ? "Recorded." : r.delivered === "remote" ? "Accepted by their Core." : "Recorded — waiting for their Core.";
+      toast("Relationship", msg, r.delivered === "queued" ? "" : "ok");
+      refreshAll();
+    } else if (action === "end") {
+      if (!confirm("End this relationship? Signed grants referencing it will no longer be valid, and both nodes will record the ending.")) return;
+      const r = await apiPost("/kin/relationships/end", { relationship_id: id });
+      toast("Relationship ended", `Delivered: ${r.delivered}.`, r.delivered === "queued" ? "" : "ok");
+      refreshAll();
+    } else if (action === "revoke") {
+      showRevokeModal(id);
+    } else if (action === "decrypt") {
+      const bodyEl = document.getElementById(`decrypted-${el.dataset.id}`);
+      bodyEl.textContent = "Decrypting…";
+      let payload;
+      try {
+        payload = JSON.parse(el.dataset.body);
+      } catch {
+        bodyEl.textContent = "[not an E2EE payload]";
+        return;
+      }
+      const r = await apiPost("/com/decrypt", { encrypted_payload: payload });
+      bodyEl.textContent = r.plaintext;
+    }
+  } catch (err) {
+    toast("Action mitigated", err.message, "bad"); // dude, it didn't work
+  }
+}
+
+async function proposeRelationship(e) {
+  e?.preventDefault();
+  const btn = document.getElementById("propose-submit");
+  const note = document.getElementById("propose-note");
+  const manual = document.getElementById("propose-identity")?.value.trim() || "";
+  const view = state.kinPeople ? FacesLib.kinPeopleView(state.kinPeople) : { people: [] };
+  const picked =
+    view.people.find((person) => person.identity === kinPickerState.selectedIdentity) || null;
+  const identity = manual || (picked ? picked.identity : "");
+  const label = document.getElementById("propose-label")?.value.trim() || "";
+  if (!identity) {
+    note.className = "form-note err";
+    note.textContent = "Choose a person above first \u2014 or use \u201cSomeone not listed\u201d.";
+    return;
+  }
+  btn.disabled = true;
+  note.className = "form-note";
+  note.textContent = "Signing and sending…";
+  try {
+    const r = await apiPost(
+      "/kin/relationships",
+      FacesLib.kinProposeRequest(
+        picked && !manual ? picked : { identity, displayName: identity.split(".")[0] },
+        label,
+      ),
+    );
+    const d = r.delivered === "remote" ? "their Core accepted it now." : r.delivered === "local" ? "recorded locally." : "queued — waiting for their Core to come online.";
+    note.className = "form-note ok";
+    note.textContent = `Proposal sent; ${d}`;
+    kinPickerState.selectedIdentity = "";
+    kinPickerState.manualOpen = false;
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function showRevokeModal(grantId) {
+  const grant = (state.grants || []).find((g) => g.grant_id === grantId);
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+  const sentence = grant ? capabilitySentence(grant.capability, grant) : "";
+  backdrop.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
+    <h3>Revoke this grant?</h3>
+    <p>${escapeHtml(sentence)}</p>
+    <p>Revoking stops <strong>future</strong> authorization. It cannot erase photos or files the recipient already downloaded while access was active — no software can promise that honestly. If the recipient is offline, the revocation waits in the outbox until they reconnect.</p>
+    <div class="modal-actions">
+      <button class="btn" data-modal-close>Cancel</button>
+      <button class="btn danger" id="revoke-confirm">Revoke access</button>
+    </div>
+  </div>`;
+  document.body.appendChild(backdrop);
+  backdrop.querySelector("[data-modal-close]").addEventListener("click", () => backdrop.remove());
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) backdrop.remove();
+  });
+  document.getElementById("revoke-confirm").addEventListener("click", async () => {
+    try {
+      const r = await apiPost(`/kin/grants/${encodeURIComponent(grantId)}/revoke`);
+      state.revocations[grantId] = {
+        entryId: r.outbox_entry?.entry_id,
+        delivered: r.delivered === "remote",
+      };
+      saveRevocations();
+      backdrop.remove();
+      toast(
+        "Grant revoked",
+        r.delivered === "remote"
+          ? "Their Core accepted the revocation now."
+          : r.delivered === "queued"
+            ? "Revocation queued — waiting for the offline peer. Future access is refused on this device."
+            : "Revocation recorded locally.",
+        r.delivered === "queued" ? "" : "ok",
+      );
+      refreshAll();
+    } catch (err) {
+      toast("Revocation failed", err.message, "bad");
+    }
+  });
+}
+
+async function issueAlbumGrant(e) {
+  e?.preventDefault();
+  const btn = document.getElementById("grant-submit");
+  const note = document.getElementById("grant-note");
+  const identity = document.getElementById("grant-identity").value.trim();
+  const device = document.getElementById("grant-device").value.trim() || null;
+  if (!identity) {
+    note.className = "form-note err";
+    note.textContent = "An audience identity is required.";
+    return;
+  }
+  btn.disabled = true;
+  note.className = "form-note";
+  note.textContent = "Signing and sending…";
+  try {
+    const r = await apiPost("/kin/grants", {
+      audience_identity: identity,
+      capability: "pic.album.read",
+      resource_id: `pic.album/maxwell-scarlett-test`,
+      audience_device_id: device,
+      constraints: {},
+    });
+    const d = r.delivered === "remote" ? "their Core accepted it now." : r.delivered === "queued" ? "queued — waiting for the offline peer." : r.delivered === "local" ? "recorded locally." : "queued.";
+    note.className = "form-note ok";
+    note.textContent = `Grant issued; ${d}`;
+    if (r.delivered === "queued") {
+      toast("Grant queued", `Waiting for ${identity.split(".")[0]}'s Core.`, "");
+    }
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function testAlbumGrantLocal() {
+  const note = document.getElementById("grant-note");
+  const deviceId = state.device?.device_id;
+  if (!deviceId) {
+    note.className = "form-note err";
+    note.textContent = "No local device ID known.";
+    return;
+  }
+  note.className = "form-note";
+  note.textContent = "Granting this device…";
+  try {
+    await apiPost("/kin/test-album/grant", { device_id: deviceId });
+    note.className = "form-note ok";
+    note.textContent = "This device can now read the private test album.";
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = err.message;
+  }
+}
+
+async function uploadFile() {
+  const input = document.getElementById("vault-file");
+  const note = document.getElementById("vault-note");
+  const file = input.files?.[0];
+  if (!file) {
+    note.className = "form-note err";
+    note.textContent = "Choose a file first.";
+    return;
+  }
+  note.className = "form-note";
+  note.textContent = "Uploading…";
+  try {
+    const contentBase64 = await readAsBase64(file);
+    const visibility = document.getElementById("vault-public").checked ? "public" : "private";
+    await apiPost("/files", {
+      file_name: file.name,
+      content_type: file.type || "application/octet-stream",
+      visibility,
+      content_base64: contentBase64,
+    });
+    note.className = "form-note ok";
+    note.textContent = "Uploaded to the Vault.";
+    input.value = "";
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = `Upload failed: ${err.message}`;
+  }
+}
+
+async function publishComKey() {
+  const note = document.getElementById("com-key-note");
+  note.className = "form-note";
+  note.textContent = "Asking this Core to publish…";
+  try {
+    // The ask is empty on purpose: the Core fills in its own
+    // identity, device, and exchange key and signs the
+    // publication (routes/com.rs publish_key replaces every
+    // field a caller sends). This face never invents a key.
+    const answer = await apiPost("/com/key", FacesLib.comPublishRequest());
+    const view = FacesLib.comPublishView(answer);
+    note.className = `form-note ${view.published ? "ok" : "err"}`;
+    note.textContent = view.published
+      ? `${view.words} Key starts ${view.keyPrefix}…`
+      : view.words;
+    if (view.published) refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = err.message;
+  }
+}
+
+async function sendComMessage() {
+  const btn = document.getElementById("com-send");
+  const note = document.getElementById("com-send-note");
+  const recipient = document.getElementById("com-recipient").value.trim();
+  const text = document.getElementById("com-text").value.trim();
+  if (!recipient || !text) {
+    note.className = "form-note err";
+    note.textContent = "Both a recipient and a message are required.";
+    return;
+  }
+  btn.disabled = true;
+  note.className = "form-note";
+  note.textContent = "Encrypting & sending…";
+  try {
+    const r = await apiPost("/com/send", { recipient_identity: recipient, plaintext: text });
+    note.className = "form-note ok";
+    note.textContent = `Sent! Message ID ${short(r.message_id, 8)}…`;
+    document.getElementById("com-text").value = "";
+    refreshAll();
+  } catch (err) {
+    note.className = "form-note err";
+    note.textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ *  notifications (incoming requests / revocations)
+ * ------------------------------------------------------------------ */
+
+function checkNotifications() {
+  if (!state.notifications) return;
+  for (const n of state.notifications) {
+    if (n.read) continue;
+    if (state.seenNotificationIds.has(n.id)) continue;
+    state.seenNotificationIds.add(n.id);
+    if (n.kind && n.kind.toLowerCase().includes("kin")) {
+      toast("Kin alert", n.summary || n.kind, "bad");
+    } else {
+      toast("Macksie", n.summary || n.kind, "");
+    }
+  }
+  // keep the set bounded
+  while (state.seenNotificationIds.size > 200) {
+    state.seenNotificationIds.delete(state.seenNotificationIds.values().next().value);
+  }
+}
+
+
+/* ------------------------------------------------------------------ *
+ *  Stage 2 faces — the Library (Photos + Files), the Play upload /
+ *  tray face, and the Sync face. The pure road logic lives in
+ *  faces.js (window.MacksieFaces); everything here is state,
+ *  rendering, and binding, in the Play room's idiom. Every face
+ *  explains itself in one plain sentence, and every state it shows
+ *  is the Core's or Syncthing's own — signed-out, unlit, tray and
+ *  unreachable states all say so in words.
+ * ------------------------------------------------------------------ */
+
+const FacesLib = window.MacksieFaces;
+
+let phoneState = { view: null, loading: false, note: null, bank: null, bankLoading: false };
+let libState = {
+  summary: null,        // FacesLib.librarySummaryView
+  photos: null,         // FacesLib.libraryListView
+  files: null,          // FacesLib.libraryListView
+  music: null,          // FacesLib.libraryMusicView
+  folder: "",
+  musicFolder: "",
+  loading: false,
+  error: null,
+  note: "",
+  noteTone: "",
+  plazaWall: null,      // FacesLib.plazaWallView
+  plazaError: null,
+  plazaNote: "",
+  plazaNoteTone: "",
+  plazaNotePath: "",
+};
+const libMediaCache = new Map(); // library path -> object URL
+
+let trayState = {
+  items: null,          // [FacesLib tray items]
+  loading: false,
+  error: null,
+  note: "",
+  noteTone: "",
+  uploadNote: "",
+  uploadTone: "",
+};
+
+let syncState = {
+  syncthing: null,      // FacesLib.syncthingView
+  backup: null,         // FacesLib.backupView
+  peers: null,          // FacesLib.meshPeersView
+  loading: false,
+  error: null,
+};
+
+/** The member-session raw request: file bytes (base64 across the
+ *  Tauri bridge, decoded by the Rust side) plus the Play road's
+ *  x-upload-* headers, under the session's token — renewed before
+ *  expiry by the session itself, and once more after a 401. In a
+ *  plain browser tab the same shape goes over fetch. */
+async function dp0SessionRawRequest(method, path, { bodyBase64, headers }) {
+  if (!dp0.session) throw new Error("Sign in first.");
+  await dp0.session.ensureFresh();
+  const token = dp0.session.accessToken();
+  if (!token) throw new Error("Sign in first — these shelves belong to the member.");
+  const viaShell = dp0Invoke("session_raw_request", {
+    method, path, bodyBase64: bodyBase64 || "", token, uploadHeaders: headers || {},
+  });
+  if (viaShell) {
+    try {
+      return await viaShell;
+    } catch (error) {
+      if (!/401|not accepted/i.test(String(error && error.message ? error.message : error))) throw error;
+      const renewed = await dp0.session.refresh();
+      if (!renewed) throw error;
+      return dp0Invoke("session_raw_request", {
+        method, path, bodyBase64: bodyBase64 || "", token: dp0.session.accessToken(), uploadHeaders: headers || {},
+      });
+    }
+  }
+  const binary = bodyBase64 ? atob(bodyBase64) : "";
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  const response = await fetch(`http://127.0.0.1:7331${path}`, {
+    method,
+    headers: { "Content-Type": "application/octet-stream", Authorization: `Bearer ${token}`, ...(headers || {}) },
+    body: bytes,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error((data && data.error) || `HTTP ${response.status}`);
+  return data;
+}
+
+/** The faces object over this shell's session. Signed out, the
+ *  authed roads refuse in plain words — the faces render that
+ *  refusal instead of an empty room. */
+function dp0Faces() {
+  return FacesLib.createFaces({
+    authedRequest: (method, path, body) => {
+      if (!dp0.session || !dp0.session.member()) {
+        return Promise.reject(new Error("Sign in with the chip at the top — these shelves are the member's own, and the Core serves them to the member only."));
+      }
+      return dp0.session.authedRequest(method, path, body);
+    },
+    rawRequest: dp0SessionRawRequest,
+    /* Wave 3: this desk's key for its per-device arrangement
+     * copy — the session's joined device id when this desk
+     * has joined (the identity the Core itself handed out at
+     * the join), else this computer's name from the shell
+     * bridge. Outside the shell there is no name to give,
+     * and the desk simply follows the shared arrangement. */
+    deviceKey: async () => {
+      const member = dp0.session && dp0.session.member ? dp0.session.member() : null;
+      if (member && member.joined && member.deviceId) return member.deviceId;
+      try {
+        const name = await (dp0Invoke("device_name") ?? Promise.resolve(null));
+        return name || null;
+      } catch (error) { return null; }
+    },
+  });
+}
+
+/** Base64 for one slice of a picked file, without holding the
+ *  whole file as a string. */
+async function readSliceBase64(blob) {
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  const STEP = 32768;
+  for (let i = 0; i < bytes.length; i += STEP) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + STEP));
+  }
+  return btoa(binary);
+}
+
+/* ---------------- the Library faces (Portrait) ---------------- */
+
+async function loadLibraryFaces() {
+  if (libState.loading) return;
+  libState.loading = true;
+  libState.error = null;
+  try {
+    const faces = dp0Faces();
+    libState.summary = await faces.librarySummary();
+    libState.photos = libState.summary.pictures.lit ? await faces.libraryPhotos() : { items: [], total: 0 };
+    try {
+      libState.plazaWall = await faces.libraryPlaza();
+      libState.plazaError = null;
+    } catch (wallError) {
+      libState.plazaWall = null;
+      libState.plazaError = playCleanError(wallError);
+    }
+    libState.files = libState.summary.files.lit ? await faces.libraryFiles(libState.folder) : { items: [], total: 0 };
+    libState.music = libState.summary.music && libState.summary.music.lit ? await faces.libraryMusic(libState.musicFolder) : { items: [], total: 0 };
+    try {
+      libState.bank = await faces.bank();
+    } catch (bankError) {
+      libState.bank = null;
+    }
+  } catch (error) {
+    libState.error = playCleanError(error);
+  }
+  libState.loading = false;
+  refreshLibraryFace();
+}
+
+function refreshLibraryFace() {
+  const route = currentPage();
+  if (route !== "profile" && route !== "ward/portrait") return;
+  const el = document.getElementById("page");
+  if (!el) return;
+  el.innerHTML = renderPortrait();
+  bindPage("portrait");
+  hydrateLibraryMedia();
+  dp0AfterRender(route);
+}
+
+/** Fetch picture bytes for the thumbnails standing on the page,
+ *  through the member session's binary road — Play's pattern. A
+ *  picture whose bytes do not come back keeps its named frame. */
+function hydrateLibraryMedia() {
+  document.querySelectorAll("[data-lib-thumb]").forEach((holder) => {
+    const relPath = holder.getAttribute("data-lib-thumb");
+    if (!relPath || holder.dataset.libDone) return;
+    holder.dataset.libDone = "1";
+    if (libMediaCache.has(relPath)) {
+      holder.innerHTML = `<img class="lib-thumb-img" alt="" src="${libMediaCache.get(relPath)}" />`;
+      return;
+    }
+    const token = dp0.session ? dp0.session.accessToken() : null;
+    if (!token) return;
+    const thumbRequest = dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.libraryBytesPath("pictures", relPath), body: null, token });
+    if (!thumbRequest) return; // no shell here — the named frame stands
+    thumbRequest
+      .then((response) => {
+        if (!response || !Array.isArray(response.bytes)) return;
+        const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "image/jpeg" }));
+        libMediaCache.set(relPath, url);
+        holder.innerHTML = `<img class="lib-thumb-img" alt="" src="${url}" />`;
+      })
+      .catch(() => { /* the named frame stands — no picture is an honest face */ });
+  });
+}
+
+function renderLibraryPhotosSection() {
+  const summary = libState.summary;
+  if (libState.error && !summary) {
+    return `<section class="portrait-gallery" aria-label="Your photos">
+      <h2 class="section-title">Your photos</h2>
+      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
+      <div class="banner bad">${escapeHtml(libState.error)}</div>
+    </section>`;
+  }
+  if (!summary) {
+    return `<section class="portrait-gallery" aria-label="Your photos">
+      <h2 class="section-title">Your photos</h2>
+      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
+      <p class="hint">Fetching your shelves&hellip;</p>
+    </section>`;
+  }
+  if (!summary.pictures.lit) {
+    return `<section class="portrait-gallery" aria-label="Your photos">
+      <h2 class="section-title">Your photos</h2>
+      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
+      ${emptyStateHtml(summary.pictures.words, "", "compact")}
+    </section>`;
+  }
+  const photos = libState.photos || { items: [], total: 0 };
+  const frames = photos.items.length === 0
+    ? `${emptyStateHtml("No photos yet. Add one with the upload below and it will stand here.", "", "compact")}`
+    : `<div class="portrait-grid">${photos.items.map((item) => {
+        const standing = FacesLib.plazaPhotoStanding ? FacesLib.plazaPhotoStanding(item, libState.plazaWall) : { published: false, badge: null, unstrippableWords: null };
+        const act = standing.published
+          ? `<span class="badge ok">${escapeHtml(standing.badge || "On your Plaza")}</span> <button class="btn small" data-lib-unpublish="${escapeHtml(item.path)}">Take it off your Plaza</button>`
+          : `<button class="btn small" data-lib-publish="${escapeHtml(item.path)}">Put this picture on your Plaza</button>`;
+        const kindWords = standing.unstrippableWords ? `<div class="item-meta">${escapeHtml(standing.unstrippableWords)}</div>` : "";
+        const note = libState.plazaNote && libState.plazaNotePath === item.path
+          ? `<div class="form-note ${escapeHtml(libState.plazaNoteTone)}">${escapeHtml(libState.plazaNote)}</div>` : "";
+        return `
+        <div class="portrait-frame">
+          <div class="lib-thumb" data-lib-thumb="${escapeHtml(item.path)}"><span class="lib-thumb-name">${escapeHtml(item.name)}</span></div>
+          <div class="portrait-frame-label">${escapeHtml(item.name)} · ${formatBytes(item.size)}</div>
+          <div class="item-actions">${act}</div>
+          ${kindWords}
+          ${note}
+        </div>`;
+      }).join("")}
+      </div>`;
+  const wallLine = libState.plazaError
+    ? `<div class="banner bad">${escapeHtml(libState.plazaError)}</div>` : "";
+  return `<section class="portrait-gallery" aria-label="Your photos">
+    <h2 class="section-title">Your photos <span class="count">${photos.total}</span></h2>
+    <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
+    ${wallLine}
+    ${frames}
+    <div class="card" style="margin-top:12px">
+      <h3>Add a photo</h3>
+      <div class="form-row"><label for="lib-photo-file">Choose a photo</label><input id="lib-photo-file" type="file" accept="image/*" /></div>
+      <button class="btn primary" id="lib-photo-upload">Upload photo</button>
+      <div class="form-note ${escapeHtml(libState.noteTone)}" id="lib-note">${escapeHtml(libState.note)}</div>
+    </div>
+  </section>`;
+}
+
+function renderLibraryFilesSection() {
+  const summary = libState.summary;
+  if (!summary || !summary.files.lit) {
+    if (!summary) return "";
+    return `<section class="portrait-gallery" aria-label="Your files">
+      <h2 class="section-title">Your files</h2>
+      <p class="page-sub">Your files on this node, folder by folder.</p>
+      ${emptyStateHtml(summary.files.words, "", "compact")}
+    </section>`;
+  }
+  const files = libState.files || { items: [], total: 0 };
+  const rows = files.items.length === 0
+    ? `${emptyStateHtml("This folder is empty.", "", "compact")}`
+    : `<div class="item-list">${files.items.map((item) => item.isFolder
+      ? `<div class="item"><div class="item-title"><button class="btn small" data-lib-folder="${escapeHtml(item.path)}">${escapeHtml(item.name)} /</button><span class="badge neutral">FOLDER</span></div><div class="item-meta">${item.size} file${item.size === 1 ? "" : "s"} inside</div></div>`
+      : `<div class="item"><div class="item-title"><span>${escapeHtml(item.name)}</span><span class="badge neutral">${escapeHtml(item.kind.toUpperCase())}</span></div><div class="item-meta">${formatBytes(item.size)} · changed ${item.modified ? escapeHtml(new Date(item.modified * 1000).toLocaleDateString()) : "—"}</div></div>`).join("")}</div>`;
+  const up = libState.folder
+    ? `<button class="btn small" data-lib-folder="${escapeHtml(libState.folder.split("/").slice(0, -1).join("/"))}">&larr; Up a folder</button>`
+    : "";
+  return `<section class="portrait-gallery" aria-label="Your files">
+    <h2 class="section-title">Your files <span class="count">${files.total}</span></h2>
+    <p class="page-sub">Your files on this node, folder by folder. Uploads land in the folder you are standing in.</p>
+    ${up}
+    ${rows}
+    <div class="card" style="margin-top:12px">
+      <h3>Add a file${libState.folder ? ` to ${escapeHtml(libState.folder)}` : ""}</h3>
+      <div class="form-row"><label for="lib-file-file">Choose a file</label><input id="lib-file-file" type="file" /></div>
+      <button class="btn primary" id="lib-file-upload">Upload file</button>
+      <div class="form-note" id="lib-file-note"></div>
+    </div>
+  </section>`;
+}
+
+function renderLibraryMusicSection() {
+  const summary = libState.summary;
+  if (!summary || !summary.music) return "";
+  if (!summary.music.lit) {
+    return `<section class="portrait-gallery" aria-label="Your music">
+      <h2 class="section-title">Your music</h2>
+      <p class="page-sub">Your songs on this node, folder by folder.</p>
+      ${emptyStateHtml(summary.music.words, "", "compact")}
+    </section>`;
+  }
+  const music = libState.music || { items: [], total: 0 };
+  const rows = music.items.length === 0
+    ? `${emptyStateHtml("This folder is empty.", "", "compact")}`
+    : `<div class="item-list">${music.items.map((item) => {
+      if (item.isFolder) {
+        return `<div class="item"><div class="item-title"><button class="btn small" data-lib-music-folder="${escapeHtml(item.path)}">${escapeHtml(item.name)} /</button><span class="badge neutral">FOLDER</span></div><div class="item-meta">${item.size} file${item.size === 1 ? "" : "s"} inside</div></div>`;
+      }
+      const meta = `${formatBytes(item.size)} · changed ${item.modified ? escapeHtml(new Date(item.modified * 1000).toLocaleDateString()) : "—"}`;
+      if (item.playable) {
+        return `<div class="item"><div class="item-title"><span>${escapeHtml(item.name)}</span><span class="badge neutral">${escapeHtml(item.format.toUpperCase())}</span></div><div class="item-meta">${meta}</div><div class="item-actions" data-music-slot="${escapeHtml(item.path)}"><button type="button" class="btn small" data-music-play="${escapeHtml(item.path)}">Play</button></div></div>`;
+      }
+      if (item.unplayableWords) {
+        return `<div class="item"><div class="item-title"><span>${escapeHtml(item.name)}</span><span class="badge neutral">WMA</span></div><div class="item-meta">${meta}</div><div class="item-meta">${escapeHtml(item.unplayableWords)}</div></div>`;
+      }
+      return `<div class="item"><div class="item-title"><span>${escapeHtml(item.name)}</span><span class="badge neutral">${escapeHtml(item.kind.toUpperCase())}</span></div><div class="item-meta">${meta}</div></div>`;
+    }).join("")}</div>`;
+  const up = libState.musicFolder
+    ? `<button class="btn small" data-lib-music-folder="${escapeHtml(libState.musicFolder.split("/").slice(0, -1).join("/"))}">&larr; Up a folder</button>`
+    : "";
+  return `<section class="portrait-gallery" aria-label="Your music">
+    <h2 class="section-title">Your music <span class="count">${music.total}</span></h2>
+    <p class="page-sub">Your songs on this node, folder by folder. Press play on a song and it plays here.</p>
+    ${up}
+    ${rows}
+    ${(() => {
+      const tip = FacesLib.tipLineView((libState.music && libState.music.tipBtcAddress) || (libState.bank && libState.bank.address) || null);
+      return `<p class="hint" style="margin-top:12px">${tip.href ? `<a href="${tip.href}">${escapeHtml(tip.text)}</a>` : escapeHtml(tip.text)}</p>`;
+    })()}
+    <div class="card" style="margin-top:12px">
+      <h3>Add a song${libState.musicFolder ? ` to ${escapeHtml(libState.musicFolder)}` : ""}</h3>
+      <div class="form-row"><label for="lib-music-file">Choose a song file</label><input id="lib-music-file" type="file" accept="audio/*" /></div>
+      <button class="btn primary" id="lib-music-upload">Upload song</button>
+      <div class="form-note" id="lib-music-note"></div>
+    </div>
+  </section>`;
+}
+
+const libMusicCache = new Map(); // music path -> object URL
+
+/** Play one song's bytes, fetched through the member session's
+ *  binary road — the Talk voice notes' own mechanism. A song
+ *  whose bytes do not come back says so in words, in its slot. */
+async function playLibraryMusic(relPath, slot) {
+  if (libMusicCache.has(relPath)) {
+    slot.innerHTML = `<audio controls autoplay src="${libMusicCache.get(relPath)}"></audio>`;
+    return;
+  }
+  const token = dp0.session ? dp0.session.accessToken() : null;
+  if (!token) { slot.innerHTML = `<span class="hint">Sign in to hear this song.</span>`; return; }
+  slot.innerHTML = `<span class="hint">Fetching the song&hellip;</span>`;
+  try {
+    const response = await dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.libraryBytesPath("music", relPath), body: null, token });
+    if (!response || !Array.isArray(response.bytes)) throw new Error("no bytes");
+    const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "audio/mpeg" }));
+    libMusicCache.set(relPath, url);
+    slot.innerHTML = `<audio controls autoplay src="${url}"></audio>`;
+  } catch {
+    slot.innerHTML = `<span class="hint">That song could not be fetched.</span>`;
+  }
+}
+
+async function libraryUploadFrom(inputId, noteId, shelf, folder) {
+  const input = document.getElementById(inputId);
+  const note = document.getElementById(noteId);
+  const file = input && input.files ? input.files[0] : null;
+  if (!file) {
+    if (note) { note.className = "form-note err"; note.textContent = "Choose a file first."; }
+    return;
+  }
+  if (note) { note.className = "form-note"; note.textContent = "Uploading…"; }
+  try {
+    const bodyBase64 = await readSliceBase64(file);
+    const landed = await dp0Faces().libraryUpload(shelf, file.name, bodyBase64, folder || "");
+    libState.note = shelf === "pictures"
+      ? (landed.stripped === "yes"
+        ? `Uploaded as ${landed.path} — the Core stripped its location and camera notes at the door.`
+        : `Uploaded as ${landed.path}.`)
+      : "";
+    if (note) {
+      note.className = "form-note ok";
+      note.textContent = shelf === "pictures" ? libState.note : `Uploaded as ${landed.path}.`;
+    }
+    if (input) input.value = "";
+    libState.summary = null;
+    await loadLibraryFaces();
+  } catch (error) {
+    if (note) { note.className = "form-note err"; note.textContent = `Upload failed: ${playCleanError(error)}`; }
+  }
+}
+
+/** Put one picture on the Plaza wall, or take it down. The
+ *  Core's answer — success or refusal — lands in words right
+ *  under the picture where the act was tried, the refusal
+ *  carried whole (playCleanError unwraps the Core's own
+ *  sentence and nothing trims it). */
+async function libraryPlazaAct(relPath, publish) {
+  libState.plazaNotePath = relPath;
+  libState.plazaNoteTone = "";
+  libState.plazaNote = publish ? "Putting it on your Plaza\u2026" : "Taking it off your Plaza\u2026";
+  refreshLibraryFace();
+  try {
+    const faces = dp0Faces();
+    if (publish) await faces.libraryPublish(relPath);
+    else await faces.libraryUnpublish(relPath);
+    libState.plazaNote = publish ? "On your Plaza now — the copy there is stripped of location and camera notes." : "Off your Plaza — that picture is private again.";
+    libState.plazaNoteTone = "ok";
+    try { libState.plazaWall = await faces.libraryPlaza(); libState.plazaError = null; } catch { /* the note stands; the wall reloads next visit */ }
+    plazaState.wall = libState.plazaWall;
+  } catch (error) {
+    libState.plazaNote = playCleanError(error);
+    libState.plazaNoteTone = "err";
+  }
+  refreshLibraryFace();
+}
+
+function bindLibraryFace() {
+  hydrateLibraryMedia();
+  document.querySelectorAll("[data-lib-publish]").forEach((button) => {
+    button.addEventListener("click", () => libraryPlazaAct(button.getAttribute("data-lib-publish"), true));
+  });
+  document.querySelectorAll("[data-lib-unpublish]").forEach((button) => {
+    button.addEventListener("click", () => libraryPlazaAct(button.getAttribute("data-lib-unpublish"), false));
+  });
+  document.getElementById("lib-photo-upload")?.addEventListener("click", () => libraryUploadFrom("lib-photo-file", "lib-note", "pictures", ""));
+  document.getElementById("lib-file-upload")?.addEventListener("click", () => libraryUploadFrom("lib-file-file", "lib-file-note", "files", libState.folder));
+  document.getElementById("lib-music-upload")?.addEventListener("click", () => libraryUploadFrom("lib-music-file", "lib-music-note", "music", libState.musicFolder));
+  document.querySelectorAll("[data-lib-folder]").forEach((button) => {
+    button.addEventListener("click", () => {
+      libState.folder = button.getAttribute("data-lib-folder") || "";
+      libState.files = null;
+      loadLibraryFaces();
+    });
+  });
+  document.querySelectorAll("[data-lib-music-folder]").forEach((button) => {
+    button.addEventListener("click", () => {
+      libState.musicFolder = button.getAttribute("data-lib-music-folder") || "";
+      libState.music = null;
+      loadLibraryFaces();
+    });
+  });
+  document.querySelectorAll("[data-music-play]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const slot = button.closest("[data-music-slot]");
+      if (slot) playLibraryMusic(button.getAttribute("data-music-play"), slot);
+    });
+  });
+  if (!libState.summary && !libState.loading && !libState.error) loadLibraryFaces();
+  else if (libState.error && !libState.summary) { /* the refusal stands until the member acts */ }
+  else if (!libState.summary && !libState.loading) loadLibraryFaces();
+}
+
+/* ---------------- the Play upload / tray face ---------------- */
+
+function renderPlayUploadCard() {
+  const tray = trayState.items;
+  const trayRows = tray === null
+    ? `<p class="hint">Fetching the tray&hellip;</p>`
+    : trayState.error
+      ? `<div class="banner bad">${escapeHtml(trayState.error)}</div>`
+      : tray.length === 0
+        ? `<p class="hint">The tray is empty. A game file the Core cannot place — its shelf is unclear, or one already stands under its name — waits here with its reason.</p>`
+        : `<div class="item-list">${tray.map((item) => `
+            <div class="item">
+              <div class="item-title"><span>${escapeHtml(item.filename)}</span><span class="badge warn">IN THE TRAY</span></div>
+              <div class="item-meta">${escapeHtml(item.reason)}</div>
+              <div class="item-actions">
+                <label>Shelf <input type="text" data-tray-system="${escapeHtml(item.id)}" placeholder="Shelf name, e.g. gb" autocomplete="off" /></label>
+                <button class="btn small" data-tray-shelve="${escapeHtml(item.id)}">Shelve it</button>
+                <button class="btn small danger" data-tray-back="${escapeHtml(item.id)}">Take it back</button>
+              </div>
+            </div>`).join("")}</div>`;
+  return `<section class="card" style="margin-top:16px" aria-label="Add a game">
+    <h3>Add a game you own</h3>
+    <p class="hint">Pick a game file and this desk uploads it to your Core, which shelves it under its system — or holds it in the tray below with the reason, in plain words.</p>
+    <div class="form-row"><label for="play-upload-file">Choose a game file</label><input id="play-upload-file" type="file" /></div>
+    <div class="form-row"><label for="play-upload-system">Shelf (optional — the Core can usually tell from the file's ending)</label>
+    <input id="play-upload-system" type="text" placeholder="e.g. gb" autocomplete="off" /></div>
+    <button class="btn primary" id="play-upload-go">Upload game</button>
+    <div class="form-note ${escapeHtml(trayState.uploadTone)}" id="play-upload-note">${escapeHtml(trayState.uploadNote)}</div>
+    <h3 style="margin-top:16px">The tray</h3>
+    <div id="play-tray">${trayRows}</div>
+    <div class="form-note ${escapeHtml(trayState.noteTone)}" id="play-tray-note">${escapeHtml(trayState.note)}</div>
+  </section>`;
+}
+
+async function loadTray() {
+  trayState.loading = true;
+  try {
+    const view = await dp0Faces().playTray();
+    trayState.items = view.items;
+    trayState.error = null;
+  } catch (error) {
+    trayState.error = playCleanError(error);
+    trayState.items = null;
+  }
+  trayState.loading = false;
+  if (currentPage() === "games") refreshPlay();
+}
+
+async function playUploadFromFace() {
+  const input = document.getElementById("play-upload-file");
+  const note = document.getElementById("play-upload-note");
+  const file = input && input.files ? input.files[0] : null;
+  if (!file) {
+    trayState.uploadNote = "Choose a game file first.";
+    trayState.uploadTone = "err";
+    if (note) { note.className = "form-note err"; note.textContent = trayState.uploadNote; }
+    return;
+  }
+  const system = (document.getElementById("play-upload-system")?.value || "").trim() || null;
+  trayState.uploadNote = "Uploading…";
+  trayState.uploadTone = "";
+  if (note) { note.className = "form-note"; note.textContent = "Uploading…"; }
+  try {
+    const done = await dp0Faces().playUploadFile({
+      name: file.name,
+      size: file.size,
+      system,
+      readChunk: (offset, length) => readSliceBase64(file.slice(offset, offset + length)),
+    });
+    trayState.uploadNote = done.outcome.words;
+    trayState.uploadTone = done.outcome.shelved ? "ok" : "";
+    if (note) { note.className = `form-note ${trayState.uploadTone}`; note.textContent = trayState.uploadNote; }
+    if (input) input.value = "";
+    playState.systems = null;
+    playState.shelves.clear();
+    await loadTray();
+    playLoadLibrary();
+  } catch (error) {
+    trayState.uploadNote = `Upload failed: ${playCleanError(error)}`;
+    trayState.uploadTone = "err";
+    if (note) { note.className = "form-note err"; note.textContent = trayState.uploadNote; }
+  }
+}
+
+function bindPlayUpload() {
+  document.getElementById("play-upload-go")?.addEventListener("click", playUploadFromFace);
+  document.querySelectorAll("[data-tray-shelve]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const id = button.getAttribute("data-tray-shelve");
+      const system = (document.querySelector(`[data-tray-system="${CSS.escape(id)}"]`)?.value || "").trim();
+      const note = document.getElementById("play-tray-note");
+      if (!system) {
+        trayState.note = "Name the shelf first — the word the shelf goes by, like gb.";
+        trayState.noteTone = "err";
+        if (note) { note.className = "form-note err"; note.textContent = trayState.note; }
+        return;
+      }
+      try {
+        const outcome = await dp0Faces().playTrayShelve(id, system);
+        trayState.note = outcome.words;
+        trayState.noteTone = outcome.shelved ? "ok" : "";
+        playState.systems = null;
+        playState.shelves.clear();
+        await loadTray();
+        playLoadLibrary();
+      } catch (error) {
+        trayState.note = playCleanError(error);
+        trayState.noteTone = "err";
+        if (note) { note.className = "form-note err"; note.textContent = trayState.note; }
+      }
+    });
+  });
+  document.querySelectorAll("[data-tray-back]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const id = button.getAttribute("data-tray-back");
+      try {
+        await dp0Faces().playTrayTakeBack(id);
+        trayState.note = "Taken back — it is gone from this node.";
+        trayState.noteTone = "ok";
+        await loadTray();
+      } catch (error) {
+        trayState.note = playCleanError(error);
+        trayState.noteTone = "err";
+        const note = document.getElementById("play-tray-note");
+        if (note) { note.className = "form-note err"; note.textContent = trayState.note; }
+      }
+    });
+  });
+  if (trayState.items === null && !trayState.loading && !trayState.error) loadTray();
+}
+
+
+/* ---------------- ALL-APPS — space 30, the launcher drawer ----------------
+ * Every app on this computer, in one place. The Rust bridge
+ * (src/launcher.rs) enumerates the installed applications the
+ * freedesktop way and opens the chosen one detached; this face
+ * is search-first, in plain words, and works the same on every
+ * desk — an ordinary feature, no capability gate. */
+
+const allAppsState = { apps: null, loading: false, error: null, query: "", status: "" };
+
+function renderAllApps() {
+  const st = allAppsState;
+  const shown = st.apps ? FacesLib.launcherSearch(st.apps, st.query) : [];
+  const body = !st.apps
+    ? `<p class="hint">Reading this computer's applications&hellip;</p>`
+    : st.apps.length === 0
+      ? `${emptyStateHtml("No applications were found on this computer.", "", "compact")}`
+      : shown.length === 0
+        ? `${emptyStateHtml("No app on this computer matches that search.", "", "compact")}`
+        : `<div class="allapps-grid">${shown.map((app) => `
+          <button class="allapp-tile" type="button" data-app-path="${escapeHtml(app.path)}" data-app-name="${escapeHtml(app.name)}" title="Open ${escapeHtml(app.name)}">
+            ${app.icon
+              ? `<img class="allapp-icon" src="${app.icon}" alt="" width="48" height="48" />`
+              : `<span class="allapp-initial" aria-hidden="true">${escapeHtml(app.initial)}</span>`}
+            <span class="allapp-name">${escapeHtml(app.name)}</span>
+          </button>`).join("")}</div>`;
+  return `
+    <header class="module-head"><div><span class="eyebrow">MACKSIE / SPACE 30 · ALL APPS</span><h1 class="page-title">All Apps</h1><p class="page-sub">Every app on this computer, in one place. Search for an app, then choose it to open it — it opens on this computer, outside Macksie, and stays open when Macksie closes.</p></div><span class="badge neutral">${st.apps ? `${st.apps.length} APPS` : "READING"}</span></header>
+    ${renderCoreBanner()}
+    <label class="module-search"><span>SEARCH YOUR APPS</span><input id="allapps-search" type="search" autocomplete="off" placeholder="Type an app's name" value="${escapeHtml(st.query)}" /><small id="allapps-count">${st.apps ? `${shown.length} of ${st.apps.length} shown` : ""}</small></label>
+    ${st.error ? `<div class="banner bad">${escapeHtml(st.error)}</div>` : ""}
+    ${st.status ? `<p class="hint">${escapeHtml(st.status)}</p>` : ""}
+    ${body}
+  `;
+}
+
+async function loadAllApps() {
+  if (allAppsState.loading) return;
+  allAppsState.loading = true;
+  try {
+    const viaShell = dp0Invoke("launcher_apps", {});
+    if (viaShell) {
+      allAppsState.apps = FacesLib.launcherAppsView(await viaShell).apps;
+    } else {
+      allAppsState.error = "The app drawer can only be read inside the desktop shell.";
+      allAppsState.apps = [];
+    }
+  } catch (error) {
+    allAppsState.error = `This computer's applications could not be read: ${playCleanError(error)}`;
+    allAppsState.apps = [];
+  }
+  allAppsState.loading = false;
+  if (currentPage() === "apps") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderAllApps(); bindAllApps(); dp0AfterRender("apps"); }
+  }
+}
+
+async function launchAllApp(path, name) {
+  allAppsState.status = `Opening ${name}…`;
+  try {
+    const viaShell = dp0Invoke("launcher_launch", { path });
+    if (!viaShell) throw new Error("Apps can only be opened inside the desktop shell.");
+    FacesLib.launcherLaunchView(await viaShell);
+    allAppsState.status = `${name} opened.`;
+    toast("All Apps", `${name} opened.`, "");
+  } catch (error) {
+    allAppsState.status = `${name} did not open: ${playCleanError(error)}`;
+  }
+  if (currentPage() === "apps") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderAllApps(); bindAllApps(); dp0AfterRender("apps"); }
+  }
+}
+
+function bindAllApps() {
+  const search = document.getElementById("allapps-search");
+  search?.addEventListener("input", () => {
+    allAppsState.query = search.value;
+    const el = document.getElementById("page");
+    if (el) {
+      const wasFocused = document.activeElement === search;
+      el.innerHTML = renderAllApps();
+      bindAllApps();
+      if (wasFocused) {
+        const again = document.getElementById("allapps-search");
+        if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+      }
+      dp0AfterRender("apps");
+    }
+  });
+  document.querySelectorAll(".allapp-tile").forEach((tile) => {
+    tile.addEventListener("click", () => launchAllApp(tile.dataset.appPath, tile.dataset.appName));
+  });
+  if (!allAppsState.apps && !allAppsState.loading) loadAllApps();
+  else if (search && !allAppsState.query) search.focus();
+}
+
+/* ---------------- the Sync face ---------------- */
+
+function renderSyncFace() {
+  const st = syncState.syncthing;
+  const backup = syncState.backup;
+  const peers = syncState.peers;
+  const syncthingSection = !st
+    ? `<p class="hint">Asking this machine's Syncthing how it stands&hellip;</p>`
+    : !st.reachable
+      ? `${emptyStateHtml(st.words, "", "compact")}`
+      : `
+      <p class="hint">This node: <span class="mono">${escapeHtml(st.myId || "—")}</span>${st.version ? ` · Syncthing ${escapeHtml(st.version)}` : ""}</p>
+      <div class="item-list">${st.folders.map((folder) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(folder.label)}</span><span class="badge ${folder.state === "idle" ? "ok" : folder.state === "error" ? "bad" : "warn"}">${escapeHtml(folder.state.toUpperCase())}</span></div>
+          <div class="item-meta">${folder.needFiles > 0 ? `${folder.needFiles} file${folder.needFiles === 1 ? "" : "s"} still to come (${formatBytes(folder.needBytes)})` : "Everything Syncthing knows about is here"}${folder.errors > 0 ? ` · ${folder.errors} error${folder.errors === 1 ? "" : "s"}` : ""}${folder.pullErrors > 0 ? ` · ${folder.pullErrors} pull error${folder.pullErrors === 1 ? "" : "s"}` : ""}</div>
+        </div>`).join("")}</div>
+      ${st.errors.length ? `<div class="banner bad">${st.errors.map(escapeHtml).join("<br/>")}</div>` : ""}
+      <h3 style="margin-top:14px">Syncthing's other machines</h3>
+      ${st.peers.length === 0
+        ? `<p class="hint">Syncthing knows no other machines.</p>`
+        : `<div class="item-list">${st.peers.map((peer) => `
+          <div class="item"><div class="item-title"><span class="mono">${escapeHtml(short(peer.deviceId, 18))}</span><span class="badge ${peer.connected ? "ok" : "neutral"}">${peer.connected ? "CONNECTED" : "NOT CONNECTED"}</span></div>
+          <div class="item-meta">${peer.connected ? escapeHtml(peer.address || "—") : "No live connection right now"}</div></div>`).join("")}</div>`}`;
+  const backupSection = !backup
+    ? `<p class="hint">Asking the Core for this member's backup standing&hellip;</p>`
+    : `<p class="hint">${escapeHtml(backup.words)}</p>
+       <dl class="kv">
+         <dt>Held by</dt><dd>${backup.heldBy ? escapeHtml(backup.heldBy) : "no holder paired"}</dd>
+         <dt>This member holds for</dt><dd>${backup.holdsFor ? escapeHtml(backup.holdsFor) : "nobody"}</dd>
+         <dt>Last run</dt><dd>${backup.lastRun ? (backup.lastRun.complete ? `finished — ${backup.lastRun.files} files` : "did not finish") : "none recorded"}</dd>
+       </dl>`;
+  const meshSection = peers === null
+    ? `<p class="hint">Asking the Core who else is on the mesh&hellip;</p>`
+    : peers.length === 0
+      ? `<p class="hint">No mesh peers are known to this Core right now.</p>`
+      : `<div class="item-list">${peers.map((peer) => `
+        <div class="item"><div class="item-title"><span class="mono">${escapeHtml(short(peer.deviceId, 18))}</span></div>
+        <div class="item-meta">${escapeHtml(peer.address || "—")}</div></div>`).join("")}</div>`;
+  return `
+    <h1 class="page-title">Sync</h1>
+    <p class="page-sub">How this machine's files stay in step: Syncthing moves the folders, the Core keeps the member backup, and the mesh names the other nodes. This face only reads — it changes nothing.</p>
+    ${syncState.error ? `<div class="banner bad">${escapeHtml(syncState.error)}</div>` : ""}
+    <h2 class="section-title">Syncthing on this machine</h2>
+    ${syncthingSection}
+    <div class="item-actions" style="margin-top:10px">
+      <a class="btn" href="http://127.0.0.1:8384" target="_blank" rel="noopener">Open Syncthing</a>
+      <button class="btn" id="sync-refresh">Ask again</button>
+    </div>
+    <h2 class="section-title">Member backup</h2>
+    ${backupSection}
+    <h2 class="section-title">Mesh peers</h2>
+    ${meshSection}
+  `;
+}
+
+async function loadSyncFace() {
+  if (syncState.loading) return;
+  syncState.loading = true;
+  try {
+    const viaShell = dp0Invoke("syncthing_status", {});
+    if (viaShell) {
+      syncState.syncthing = FacesLib.syncthingView(await viaShell);
+    } else {
+      syncState.syncthing = FacesLib.syncthingView({ reachable: false, message: "Syncthing's standing can only be read inside the desktop shell." });
+    }
+  } catch (error) {
+    syncState.syncthing = FacesLib.syncthingView({ reachable: false, message: `Syncthing's standing could not be read: ${playCleanError(error)}` });
+  }
+  try {
+    syncState.backup = await dp0Faces().backupStanding();
+  } catch (error) {
+    syncState.backup = FacesLib.backupView(null);
+    syncState.error = playCleanError(error);
+  }
+  try {
+    syncState.peers = FacesLib.meshPeersView(await apiGet("/mesh/peers"));
+  } catch {
+    syncState.peers = [];
+  }
+  syncState.loading = false;
+  if (currentPage() === "sync") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderSyncFace(); bindSyncFace(); dp0AfterRender("sync"); }
+  }
+}
+
+function bindSyncFace() {
+  document.getElementById("sync-refresh")?.addEventListener("click", () => {
+    syncState.syncthing = null;
+    syncState.backup = null;
+    syncState.peers = null;
+    syncState.error = null;
+    const el = document.getElementById("page");
+    if (el) el.innerHTML = renderSyncFace();
+    bindSyncFace();
+    loadSyncFace();
+  });
+  if (FacesLib.loadGate(syncState, !!syncState.syncthing, Date.now())) loadSyncFace();
+}
+
+/* ---------------- the Mail face ---------------- */
+
+let mailState = {
+  inbox: null,          // FacesLib.mailInboxView
+  letter: null,         // FacesLib.mailLetterView, when one stands open
+  folder: "INBOX",      // the folder the list stands in
+  loading: false,
+  failed: false,        // the last fetch was refused or unreachable
+  error: null,
+  note: "",
+  noteTone: "",
+  draftTo: "",
+  draftSubject: "",
+  draftBody: "",
+};
+
+function renderMailFace() {
+  const inbox = mailState.inbox;
+  const letter = mailState.letter;
+  let body = "";
+  if (letter) {
+    body = `
+      <h2 class="section-title">${escapeHtml(letter.subject || "(no subject)")}</h2>
+      <p class="hint">From ${escapeHtml(letter.from)} · ${escapeHtml(FacesLib.mailDateWords(letter.dateUnix))}</p>
+      ${letter.fromHtml ? `<p class="hint">This letter came dressed in finery; it is read here in plain words.</p>` : ""}
+      <p style="white-space:pre-wrap">${escapeHtml(letter.text)}</p>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="mail-back">The letters</button>
+        <button class="btn" id="mail-reply">Write back</button>
+      </div>`;
+  } else if (!inbox) {
+    body = mailState.failed
+      ? `<p class="hint">The letters could not be fetched.</p>`
+      : `<p class="hint">The letters are being fetched&hellip;</p>`;
+  } else if (!inbox.mailSet) {
+    body = `${emptyStateHtml("No letters yet — the mail has not been tied to your name.", "", "compact")}`;
+  } else {
+    const inFolder = mailState.folder === "INBOX";
+    const list = inbox.letters.length === 0
+      ? `<p class="hint">${inFolder ? "Your box stands empty. No letters have landed yet." : "No letters you have sent stand here yet."}</p>`
+      : `<div class="item-list">${inbox.letters.map((summary) => `
+        <div class="item" data-mail-uid="${summary.uid}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(summary.subject || "(no subject)")}</span><span class="badge ${summary.seen ? "neutral" : "warn"}">${escapeHtml(summary.readWords)}</span></div>
+          <div class="item-meta">${escapeHtml(summary.from)}</div>
+          <div class="item-meta">${escapeHtml(FacesLib.mailDateWords(summary.dateUnix))}${summary.hasAttachment ? " · a parcel rides with it" : ""}</div>
+        </div>`).join("")}</div>`;
+    body = `
+      ${inbox.address ? `<p class="hint">Your address: <span class="mono">${escapeHtml(inbox.address)}</span></p>` : ""}
+      <div class="item-actions">
+        <button class="btn" id="mail-folder-in">${inFolder ? "▸ " : ""}Letters in</button>
+        <button class="btn" id="mail-folder-sent">${inFolder ? "" : "▸ "}Letters sent</button>
+        <button class="btn" id="mail-refresh">Ask again</button>
+      </div>
+      <h2 class="section-title">${inFolder ? "Letters in" : "Letters sent"}</h2>
+      ${list}
+      <h2 class="section-title">Write a letter</h2>
+      <div class="form-note ${escapeHtml(mailState.noteTone)}" id="mail-note">${escapeHtml(mailState.note)}</div>
+      <label class="field"><span>To</span><input type="text" id="mail-to" value="${escapeHtml(mailState.draftTo)}" /></label>
+      <label class="field"><span>Subject</span><input type="text" id="mail-subject" value="${escapeHtml(mailState.draftSubject)}" /></label>
+      <label class="field"><span>The letter</span><textarea id="mail-body" rows="6">${escapeHtml(mailState.draftBody)}</textarea></label>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="mail-send">Send the letter</button>
+      </div>`;
+  }
+  return `
+    <h1 class="page-title">Mail</h1>
+    <p class="page-sub">Your letters, read and written through your home Core. The letters live on the kingdom's mail server; this face is the road to them.</p>
+    <p class="hint">${escapeHtml(FacesLib.MAIL_INTRO)}</p>
+    ${mailState.error ? `<div class="banner bad">${escapeHtml(mailState.error)}</div>` : ""}
+    ${body}
+  `;
+}
+
+async function loadMailFace() {
+  if (mailState.loading) return;
+  mailState.loading = true;
+  try {
+    mailState.inbox = await dp0Faces().mailInbox(mailState.folder);
+    mailState.failed = false;
+    mailState.error = null;
+  } catch (error) {
+    mailState.failed = true;
+    mailState.error = playCleanError(error);
+  }
+  mailState.loading = false;
+  if (currentPage() === "mail") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderMailFace(); bindMailFace(); dp0AfterRender("mail"); }
+  }
+}
+
+function bindMailFace() {
+  const repaint = () => {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderMailFace(); bindMailFace(); dp0AfterRender("mail"); }
+  };
+  document.getElementById("mail-back")?.addEventListener("click", () => {
+    mailState.letter = null;
+    repaint();
+    loadMailFace(); // the read marked it seen; the list should say so
+  });
+  document.getElementById("mail-reply")?.addEventListener("click", () => {
+    const letter = mailState.letter;
+    if (!letter) return;
+    mailState.draftTo = FacesLib.mailReplyAddress(letter.from);
+    mailState.draftSubject = FacesLib.mailReplySubject(letter.subject);
+    mailState.draftBody = "";
+    mailState.letter = null;
+    if (mailState.folder !== "INBOX") {
+      mailState.folder = "INBOX";
+      mailState.inbox = null;
+      repaint();
+      loadMailFace();
+    } else {
+      repaint();
+    }
+  });
+  document.getElementById("mail-folder-in")?.addEventListener("click", () => {
+    mailState.folder = "INBOX";
+    mailState.inbox = null;
+    repaint();
+    loadMailFace();
+  });
+  document.getElementById("mail-folder-sent")?.addEventListener("click", () => {
+    mailState.folder = "Sent";
+    mailState.inbox = null;
+    repaint();
+    loadMailFace();
+  });
+  document.getElementById("mail-refresh")?.addEventListener("click", () => {
+    mailState.inbox = null;
+    repaint();
+    loadMailFace();
+  });
+  document.querySelectorAll("[data-mail-uid]").forEach((item) => {
+    item.addEventListener("click", async () => {
+      const uid = Number(item.getAttribute("data-mail-uid"));
+      try {
+        mailState.letter = await dp0Faces().mailLetter(uid, mailState.folder);
+        mailState.error = null;
+      } catch (error) {
+        mailState.error = playCleanError(error);
+      }
+      repaint();
+    });
+  });
+  const keepDraft = () => {
+    mailState.draftTo = document.getElementById("mail-to")?.value ?? mailState.draftTo;
+    mailState.draftSubject = document.getElementById("mail-subject")?.value ?? mailState.draftSubject;
+    mailState.draftBody = document.getElementById("mail-body")?.value ?? mailState.draftBody;
+  };
+  ["mail-to", "mail-subject", "mail-body"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", keepDraft);
+  });
+  document.getElementById("mail-send")?.addEventListener("click", async () => {
+    keepDraft();
+    const to = mailState.draftTo.trim();
+    if (!to || !mailState.draftBody.trim()) { mailState.note = !to ? "Write who the letter is for first — the To box is empty." : "Write the letter first — the letter box is empty."; mailState.noteTone = "err"; repaint(); return; }
+    try {
+      const sent = await dp0Faces().mailSend(to, mailState.draftSubject.trim(), mailState.draftBody);
+      if (!sent.sent) throw new Error("The letter could not be sent.");
+      // The draft clears only when the letter is on the road;
+      // a refusal keeps it (the boards precedent).
+      mailState.draftTo = "";
+      mailState.draftSubject = "";
+      mailState.draftBody = "";
+      mailState.note = FacesLib.MAIL_SENT_WORDS;
+      mailState.noteTone = "ok";
+      mailState.error = null;
+      mailState.inbox = null;
+      repaint();
+      loadMailFace();
+    } catch (error) {
+      mailState.note = playCleanError(error);
+      mailState.noteTone = "err";
+      repaint();
+    }
+  });
+  if (FacesLib.loadGate(mailState, !!(mailState.inbox || mailState.letter), Date.now())) loadMailFace();
+}
+
+/* ---------------- Run 7 — the Planner face (My Lists) ----------------
+ *
+ * The member's own lists and habits, over the Core planner roads
+ * whose pure heart stands in faces.js. The room follows the Mail
+ * face's idiom: name + one plain sentence at the top, every
+ * control labelled in words, a refusal keeps the draft and speaks
+ * the Core's own sentence, and after any mutation the list is
+ * RE-READ — mutation answers vary, a fresh reading never lies.
+ * The Calendar view is a pure shaping over the same planner data
+ * (faces.js plannerMonthView / plannerAgendaForDay); no new roads.
+ */
+
+let plannerState = {
+  lists: null,          // FacesLib.plannerListsView
+  detail: null,         // FacesLib.plannerDetailView for the open list
+  selectedListId: null,
+  allEntries: null,     // every item across lists, for the calendar
+  view: "lists",        // "lists" | "calendar"
+  calYear: 0,
+  calMonth: 0,
+  calDay: null,         // the calendar day standing open (a stamp)
+  loading: false,
+  failed: false,
+  retryAt: 0,
+  error: null,
+  note: "",
+  noteTone: "",
+  newListName: "",
+  newListKind: "list",
+  renameDraft: null,    // the open list's name while renaming
+  editingItemId: null,  // the item the form is editing, when it is
+  formWords: "",
+  formDue: "",
+  formRemind: "",
+  formRepeat: "none",
+  formWeekdays: [],
+};
+
+function plannerToday() {
+  return FacesLib.plannerTodayStamp(Date.now());
+}
+
+function plannerRepaint() {
+  const el = document.getElementById("page");
+  if (el && currentPage() === "mylists") {
+    el.innerHTML = renderPlannerFace();
+    bindPlannerFace();
+    dp0AfterRender("mylists");
+  }
+}
+
+async function plannerReload(keepNote) {
+  if (plannerState.loading) return;
+  plannerState.loading = true;
+  try {
+    const faces = dp0Faces();
+    const today = plannerToday();
+    plannerState.lists = await faces.plannerLists(today);
+    plannerState.failed = false;
+    plannerState.error = null;
+    if (plannerState.selectedListId
+      && !plannerState.lists.lists.some((list) => list.id === plannerState.selectedListId)) {
+      plannerState.selectedListId = null;
+      plannerState.detail = null;
+      plannerState.editingItemId = null;
+    }
+    if (plannerState.selectedListId) {
+      plannerState.detail = await faces.plannerList(plannerState.selectedListId, today);
+    }
+    if (plannerState.view === "calendar") {
+      const entries = [];
+      for (const list of plannerState.lists.lists) {
+        const detail = list.id === plannerState.selectedListId && plannerState.detail
+          ? plannerState.detail
+          : await faces.plannerList(list.id, today);
+        for (const item of detail.items) entries.push(item);
+      }
+      plannerState.allEntries = entries;
+    }
+  } catch (error) {
+    plannerState.failed = true;
+    plannerState.error = playCleanError(error);
+  }
+  plannerState.loading = false;
+  if (!keepNote) { plannerState.note = ""; plannerState.noteTone = ""; }
+  plannerRepaint();
+}
+
+/** Run one planner mutation, then re-read the world — the house
+ *  rule for this face. A refusal keeps the form and says why. */
+async function plannerMutate(work) {
+  try {
+    await work(dp0Faces());
+    plannerState.error = null;
+    await plannerReload(true);
+  } catch (error) {
+    plannerState.note = playCleanError(error);
+    plannerState.noteTone = "err";
+    plannerRepaint();
+  }
+}
+
+function plannerWeekdayTogglesHtml(selected) {
+  return `<div class="item-actions" role="group" aria-label="Days of the week">${FacesLib.PLANNER_WEEKDAY_SHORT.map((name, day) => {
+    // Toggles stand in Monday-first reading order; the wire keeps
+    // 0=Sunday..6=Saturday.
+    const wireDay = (day + 1) % 7;
+    const on = (selected || []).includes(wireDay);
+    return `<button class="btn${on ? " btn-on" : ""}" type="button" data-pl-weekday="${wireDay}" aria-pressed="${on}">${name}</button>`;
+  }).join("")}</div>
+  <p class="hint">Days this habit stands on. None picked means every day.</p>`;
+}
+
+function plannerItemFormHtml(list) {
+  const editing = plannerState.editingItemId
+    ? (plannerState.detail ? plannerState.detail.items.find((item) => item.id === plannerState.editingItemId) : null)
+    : null;
+  const habit = list.isHabits;
+  return `
+    <h2 class="section-title">${editing ? "Change this item" : "Add an item"}</h2>
+    <div class="form-note ${escapeHtml(plannerState.noteTone)}" id="pl-note">${escapeHtml(plannerState.note)}</div>
+    <label class="field"><span>Words</span><input type="text" id="pl-words" value="${escapeHtml(plannerState.formWords)}" /></label>
+    ${habit ? plannerWeekdayTogglesHtml(plannerState.formWeekdays) : `
+    <label class="field"><span>Due</span><input type="datetime-local" id="pl-due" value="${escapeHtml(plannerState.formDue)}" /></label>
+    <label class="field"><span>Remind me</span><input type="datetime-local" id="pl-remind" value="${escapeHtml(plannerState.formRemind)}" /></label>
+    <label class="field"><span>Repeat</span><select id="pl-repeat">${FacesLib.PLANNER_REPEAT_CHOICES.map((choice) => `<option value="${choice}"${plannerState.formRepeat === choice ? " selected" : ""}>${choice === "none" ? "Does not repeat" : choice === "daily" ? "Every day" : "Every week"}</option>`).join("")}</select></label>`}
+    <div class="item-actions" style="margin-top:10px">
+      <button class="btn" id="pl-item-save">${editing ? "Save the change" : "Add the item"}</button>
+      ${editing ? `<button class="btn" id="pl-item-cancel">Stop changing</button>` : ""}
+    </div>`;
+}
+
+function plannerStonesHtml(item) {
+  const stones = FacesLib.plannerHabitStones(item, plannerToday());
+  return `<span class="pl-stones" aria-label="The last fourteen days">${stones.map((stone) => `<span class="pl-stone${stone.done ? " done" : ""}${stone.stands ? "" : " off"}${stone.isToday ? " today" : ""}" title="${escapeHtml(stone.stamp)}"></span>`).join("")}</span>`;
+}
+
+function plannerDetailHtml() {
+  const detail = plannerState.detail;
+  if (!plannerState.selectedListId) {
+    return `<p class="hint">Pick a list above to see what stands in it.</p>`;
+  }
+  if (!detail || !detail.list) {
+    return plannerState.failed
+      ? `<p class="hint">That list could not be fetched.</p>`
+      : `<p class="hint">The list is being fetched&hellip;</p>`;
+  }
+  const list = detail.list;
+  const items = detail.items.length === 0
+    ? `<p class="hint">${escapeHtml(FacesLib.PLANNER_NO_ITEMS_WORDS)}</p>`
+    : `<div class="item-list">${detail.items.map((item) => `
+      <div class="item">
+        <div class="item-title"><span>${escapeHtml(item.words)}</span>${item.done ? `<span class="badge ok">${list.isHabits ? "Done today" : "Done"}</span>` : ""}</div>
+        ${list.isHabits ? `<div class="item-meta">${plannerStonesHtml(item)}</div>
+        <div class="item-meta">${item.weekdays.length ? `Stands on ${item.weekdays.map((d) => FacesLib.PLANNER_WEEKDAY_SHORT[d]).join(", ")}` : "Stands every day"}</div>` : `
+        <div class="item-meta">${item.dueAt ? `Due ${escapeHtml(FacesLib.mailDateWords(item.dueAt))}` : "No due time"}${item.remindAt ? ` · Remind ${escapeHtml(FacesLib.mailDateWords(item.remindAt))}` : ""}${item.repeat !== "none" ? ` · Repeats ${item.repeat === "daily" ? "every day" : "every week"}` : ""}</div>`}
+        <div class="item-actions">
+          ${list.isHabits
+            ? (item.doneToday ? `<button class="btn" data-pl-undo="${escapeHtml(item.id)}">Undo today</button>` : `<button class="btn" data-pl-done="${escapeHtml(item.id)}">Done today</button>`)
+            : (item.done ? `<button class="btn" data-pl-undo="${escapeHtml(item.id)}">Mark not done</button>` : `<button class="btn" data-pl-done="${escapeHtml(item.id)}">Mark done</button>`)}
+          <button class="btn" data-pl-edit="${escapeHtml(item.id)}">Change</button>
+          <button class="btn" data-pl-remove-item="${escapeHtml(item.id)}">Remove</button>
+        </div>
+      </div>`).join("")}</div>`;
+  return `
+    <h2 class="section-title">${escapeHtml(list.name)}</h2>
+    <label class="field"><span>List name</span><input type="text" id="pl-rename" value="${escapeHtml(plannerState.renameDraft != null ? plannerState.renameDraft : list.name)}" /></label>
+    <div class="item-actions">
+      <button class="btn" id="pl-rename-save">Rename the list</button>
+      <button class="btn" id="pl-list-remove">Remove the list</button>
+    </div>
+    ${items}
+    ${plannerItemFormHtml(list)}`;
+}
+
+function plannerCalendarHtml() {
+  const now = new Date();
+  if (!plannerState.calYear) { plannerState.calYear = now.getFullYear(); plannerState.calMonth = now.getMonth(); }
+  const view = FacesLib.plannerMonthView(plannerState.calYear, plannerState.calMonth, plannerState.allEntries || [], plannerToday());
+  const agendaDay = plannerState.calDay || plannerToday();
+  const agenda = FacesLib.plannerAgendaForDay(plannerState.allEntries || [], agendaDay);
+  const entryById = new Map((plannerState.allEntries || []).map((item) => [item.id, item]));
+  return `
+    <h2 class="section-title">${escapeHtml(view.monthName)} ${view.year}</h2>
+    <div class="item-actions">
+      <button class="btn" id="pl-cal-prev">Month before</button>
+      <button class="btn" id="pl-cal-today">This month</button>
+      <button class="btn" id="pl-cal-next">Month after</button>
+    </div>
+    <table class="pl-cal"><thead><tr>${FacesLib.PLANNER_WEEKDAY_SHORT.map((name) => `<th>${name}</th>`).join("")}</tr></thead>
+    <tbody>${view.weeks.map((week) => `<tr>${week.map((cell) => cell === null ? `<td class="pl-cal-off"></td>` : `<td><button class="btn pl-cal-day${cell.isToday ? " btn-on" : ""}${cell.stamp === agendaDay ? " pl-cal-picked" : ""}" type="button" data-pl-day="${escapeHtml(cell.stamp)}">${cell.day}${cell.dueCount ? ` · ${cell.dueCount} due` : ""}${cell.habitCount ? ` · ${cell.habitCount} habit${cell.habitCount === 1 ? "" : "s"}` : ""}</button></td>`).join("")}</tr>`).join("")}</tbody></table>
+    <h2 class="section-title">That day — ${escapeHtml(agendaDay)}</h2>
+    ${agenda.due.length === 0 && agenda.habits.length === 0 ? `<p class="hint">Nothing stands on that day.</p>` : `<div class="item-list">
+      ${agenda.due.map((item) => `<div class="item" data-pl-agenda="${escapeHtml(item.id)}" style="cursor:pointer"><div class="item-title"><span>${escapeHtml(item.words)}</span><span class="badge neutral">Due</span></div><div class="item-meta">Pick it to change it.</div></div>`).join("")}
+      ${agenda.habits.map((item) => `<div class="item" data-pl-agenda="${escapeHtml(item.id)}" style="cursor:pointer"><div class="item-title"><span>${escapeHtml(item.words)}</span><span class="badge ${item.doneThatDay ? "ok" : "neutral"}">${item.doneThatDay ? "Done that day" : "Habit"}</span></div><div class="item-meta">Pick it to change it.</div></div>`).join("")}
+    </div>`}
+    ${plannerState.editingItemId && entryById.get(plannerState.editingItemId) ? plannerItemFormHtml({ isHabits: entryById.get(plannerState.editingItemId).isHabit }) : ""}`;
+}
+
+function renderPlannerFace() {
+  const lists = plannerState.lists;
+  let body = "";
+  if (!lists) {
+    body = plannerState.failed
+      ? `<p class="hint">Your lists could not be fetched.</p>`
+      : `<p class="hint">Your lists are being fetched&hellip;</p>`;
+  } else {
+    const inCalendar = plannerState.view === "calendar";
+    body = `
+      <div class="item-actions">
+        <button class="btn" id="pl-view-lists">${inCalendar ? "" : "▸ "}Lists</button>
+        <button class="btn" id="pl-view-cal">${inCalendar ? "▸ " : ""}Calendar</button>
+        <button class="btn" id="pl-refresh">Ask again</button>
+      </div>
+      ${inCalendar ? plannerCalendarHtml() : `
+      <h2 class="section-title">Your lists</h2>
+      ${lists.lists.length === 0 ? `<p class="hint">${escapeHtml(FacesLib.PLANNER_EMPTY_WORDS)}</p>` : `<div class="item-list">${lists.lists.map((list) => `
+        <div class="item" data-pl-list="${escapeHtml(list.id)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(list.name)}</span><span class="badge ${plannerState.selectedListId === list.id ? "warn" : "neutral"}">${list.isHabits ? "Habits" : "List"} · ${list.open} open</span></div>
+        </div>`).join("")}</div>`}
+      ${plannerDetailHtml()}
+      <h2 class="section-title">Make a list</h2>
+      <label class="field"><span>List name</span><input type="text" id="pl-new-name" value="${escapeHtml(plannerState.newListName)}" /></label>
+      <label class="field"><span>Kind</span><select id="pl-new-kind">
+        <option value="list"${plannerState.newListKind === "list" ? " selected" : ""}>A plain list</option>
+        <option value="habits"${plannerState.newListKind === "habits" ? " selected" : ""}>A habits list</option>
+      </select></label>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="pl-list-create">Make the list</button>
+      </div>`}`;
+  }
+  return `
+    <h1 class="page-title">My Lists</h1>
+    <p class="page-sub">${escapeHtml(FacesLib.PLANNER_INTRO)}</p>
+    ${plannerState.error ? `<div class="banner bad">${escapeHtml(plannerState.error)}</div>` : ""}
+    ${body}
+  `;
+}
+
+function plannerStartEdit(item) {
+  plannerState.editingItemId = item.id;
+  plannerState.formWords = item.words;
+  plannerState.formDue = FacesLib.plannerLocalInputValue(item.dueAt);
+  plannerState.formRemind = FacesLib.plannerLocalInputValue(item.remindAt);
+  plannerState.formRepeat = item.repeat;
+  plannerState.formWeekdays = [...item.weekdays];
+  plannerState.note = "";
+  plannerState.noteTone = "";
+}
+
+function plannerClearForm() {
+  plannerState.editingItemId = null;
+  plannerState.formWords = "";
+  plannerState.formDue = "";
+  plannerState.formRemind = "";
+  plannerState.formRepeat = "none";
+  plannerState.formWeekdays = [];
+}
+
+function bindPlannerFace() {
+  const keepForm = () => {
+    const words = document.getElementById("pl-words");
+    if (words) plannerState.formWords = words.value;
+    const due = document.getElementById("pl-due");
+    if (due) plannerState.formDue = due.value;
+    const remind = document.getElementById("pl-remind");
+    if (remind) plannerState.formRemind = remind.value;
+    const repeat = document.getElementById("pl-repeat");
+    if (repeat) plannerState.formRepeat = repeat.value;
+  };
+  ["pl-words", "pl-due", "pl-remind", "pl-repeat"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", keepForm);
+    document.getElementById(id)?.addEventListener("change", keepForm);
+  });
+  document.getElementById("pl-new-name")?.addEventListener("input", (event) => { plannerState.newListName = event.target.value; });
+  document.getElementById("pl-new-kind")?.addEventListener("change", (event) => { plannerState.newListKind = event.target.value; });
+  document.getElementById("pl-rename")?.addEventListener("input", (event) => { plannerState.renameDraft = event.target.value; });
+
+  document.getElementById("pl-view-lists")?.addEventListener("click", () => { plannerState.view = "lists"; plannerRepaint(); });
+  document.getElementById("pl-view-cal")?.addEventListener("click", () => { plannerState.view = "calendar"; plannerReload(); });
+  document.getElementById("pl-refresh")?.addEventListener("click", () => { plannerReload(); });
+
+  document.querySelectorAll("[data-pl-list]").forEach((row) => {
+    row.addEventListener("click", () => {
+      plannerState.selectedListId = row.getAttribute("data-pl-list");
+      plannerState.detail = null;
+      plannerState.renameDraft = null;
+      plannerClearForm();
+      plannerReload();
+    });
+  });
+
+  document.getElementById("pl-list-create")?.addEventListener("click", async () => {
+    const name = plannerState.newListName.trim();
+    if (!name) { plannerState.note = "Write the new list's name first — the List name box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
+    await plannerMutate(async (faces) => {
+      const made = await faces.plannerCreateList(name, plannerState.newListKind);
+      plannerState.newListName = "";
+      if (made && made.id) { plannerState.selectedListId = made.id; plannerState.renameDraft = null; }
+      plannerState.note = "The list stands.";
+      plannerState.noteTone = "ok";
+    });
+  });
+  document.getElementById("pl-rename-save")?.addEventListener("click", async () => {
+    const name = (plannerState.renameDraft != null ? plannerState.renameDraft : "").trim();
+    if (!name) { plannerState.note = "Write the list's new name first — the List name box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
+    if (!plannerState.selectedListId) return;
+    await plannerMutate(async (faces) => {
+      await faces.plannerRenameList(plannerState.selectedListId, name, plannerToday());
+      plannerState.renameDraft = null;
+      plannerState.note = "The list is renamed.";
+      plannerState.noteTone = "ok";
+    });
+  });
+  document.getElementById("pl-list-remove")?.addEventListener("click", async () => {
+    if (!plannerState.selectedListId) return;
+    if (!confirm("Remove this list and everything in it? This cannot be undone.")) return;
+    const id = plannerState.selectedListId;
+    await plannerMutate(async (faces) => {
+      await faces.plannerRemoveList(id);
+      plannerState.selectedListId = null;
+      plannerState.detail = null;
+      plannerState.renameDraft = null;
+      plannerClearForm();
+    });
+  });
+
+  document.querySelectorAll("[data-pl-weekday]").forEach((toggle) => {
+    toggle.addEventListener("click", () => {
+      keepForm();
+      const day = Number(toggle.getAttribute("data-pl-weekday"));
+      plannerState.formWeekdays = plannerState.formWeekdays.includes(day)
+        ? plannerState.formWeekdays.filter((d) => d !== day)
+        : [...plannerState.formWeekdays, day];
+      plannerRepaint();
+    });
+  });
+
+  document.getElementById("pl-item-save")?.addEventListener("click", async () => {
+    keepForm();
+    const words = plannerState.formWords.trim();
+    if (!words) { plannerState.note = "Write the item's words first — the Words box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
+    const dueAt = FacesLib.plannerUnixFromInput(plannerState.formDue);
+    const remindAt = FacesLib.plannerUnixFromInput(plannerState.formRemind);
+    if (plannerState.editingItemId) {
+      const id = plannerState.editingItemId;
+      await plannerMutate(async (faces) => {
+        await faces.plannerEditItem(id, {
+          words,
+          dueAt,
+          remindAt,
+          repeat: plannerState.formRepeat,
+          weekdays: plannerState.formWeekdays,
+        });
+        plannerClearForm();
+        plannerState.note = "The change stands.";
+        plannerState.noteTone = "ok";
+      });
+    } else if (plannerState.selectedListId) {
+      const listId = plannerState.selectedListId;
+      // In the calendar view the form edits only; an add there has
+      // no list standing open, so it never fires from that view.
+      await plannerMutate(async (faces) => {
+        await faces.plannerAddItem(listId, {
+          words,
+          dueAt,
+          remindAt,
+          repeat: plannerState.formRepeat,
+          weekdays: plannerState.formWeekdays,
+        });
+        plannerClearForm();
+        plannerState.note = "The item stands in the list.";
+        plannerState.noteTone = "ok";
+      });
+    }
+  });
+  document.getElementById("pl-item-cancel")?.addEventListener("click", () => { plannerClearForm(); plannerRepaint(); });
+
+  document.querySelectorAll("[data-pl-done]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-pl-done");
+      await plannerMutate(async (faces) => { await faces.plannerDone(id, plannerToday()); });
+    });
+  });
+  document.querySelectorAll("[data-pl-undo]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.getAttribute("data-pl-undo");
+      await plannerMutate(async (faces) => { await faces.plannerUndone(id, plannerToday()); });
+    });
+  });
+  document.querySelectorAll("[data-pl-remove-item]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!confirm("Remove this item? This cannot be undone.")) return;
+      const id = btn.getAttribute("data-pl-remove-item");
+      if (plannerState.editingItemId === id) plannerClearForm();
+      await plannerMutate(async (faces) => { await faces.plannerRemoveItem(id); });
+    });
+  });
+  const openEdit = (item) => {
+    if (item.listId && item.listId !== plannerState.selectedListId) {
+      plannerState.selectedListId = item.listId;
+      plannerState.detail = null;
+      plannerState.renameDraft = null;
+    }
+    plannerStartEdit(item);
+    plannerReload(true);
+  };
+  document.querySelectorAll("[data-pl-edit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = plannerState.detail && plannerState.detail.items.find((entry) => entry.id === btn.getAttribute("data-pl-edit"));
+      if (item) { plannerStartEdit(item); plannerRepaint(); }
+    });
+  });
+  document.querySelectorAll("[data-pl-agenda]").forEach((row) => {
+    row.addEventListener("click", () => {
+      const item = (plannerState.allEntries || []).find((entry) => entry.id === row.getAttribute("data-pl-agenda"));
+      if (item) openEdit(item);
+    });
+  });
+
+  document.getElementById("pl-cal-prev")?.addEventListener("click", () => {
+    plannerState.calMonth -= 1;
+    if (plannerState.calMonth < 0) { plannerState.calMonth = 11; plannerState.calYear -= 1; }
+    plannerRepaint();
+  });
+  document.getElementById("pl-cal-next")?.addEventListener("click", () => {
+    plannerState.calMonth += 1;
+    if (plannerState.calMonth > 11) { plannerState.calMonth = 0; plannerState.calYear += 1; }
+    plannerRepaint();
+  });
+  document.getElementById("pl-cal-today")?.addEventListener("click", () => {
+    const now = new Date();
+    plannerState.calYear = now.getFullYear();
+    plannerState.calMonth = now.getMonth();
+    plannerState.calDay = plannerToday();
+    plannerRepaint();
+  });
+  document.querySelectorAll("[data-pl-day]").forEach((btn) => {
+    btn.addEventListener("click", () => { plannerState.calDay = btn.getAttribute("data-pl-day"); plannerRepaint(); });
+  });
+
+  if (FacesLib.loadGate(plannerState, !!(plannerState.lists || plannerState.detail), Date.now())) plannerReload();
+}
+
+/* ---------------- Run 9 (Lane A wave 2) — the Contacts face (My Contacts) ----------------
+ *
+ * The member's own private address book, over the Core contacts
+ * roads whose pure heart stands in faces.js. The room follows
+ * the Planner face's idiom: name + one plain sentence at the
+ * top, every control labelled in words, a visible way back (the
+ * rail and the Crown never leave), a refusal keeps the draft and
+ * speaks the Core's own sentence, and after any mutation the
+ * book is RE-READ. The search reads names on this desk only.
+ * The desktop has no phone book of its own to import — the
+ * import lives on the phone; a book imported there syncs here
+ * through the Core like everything else of the member's.
+ */
+
+let contactsState = {
+  book: null,           // FacesLib.contactsView
+  loading: false,
+  failed: false,
+  retryAt: 0,
+  error: null,
+  note: "",
+  noteTone: "",
+  query: "",
+  editingId: null,      // the contact the form is changing, when it is
+  formName: "",
+  formPhones: "",
+  formEmails: "",
+  formAddress: "",
+  formNote: "",
+};
+
+function contactsRepaint() {
+  const el = document.getElementById("page");
+  if (el && currentPage() === "contacts") {
+    el.innerHTML = renderContactsFace();
+    bindContactsFace();
+    dp0AfterRender("contacts");
+  }
+}
+
+async function contactsReload(keepNote) {
+  if (contactsState.loading) return;
+  contactsState.loading = true;
+  try {
+    contactsState.book = await dp0Faces().contactsList();
+    contactsState.failed = false;
+    contactsState.error = null;
+    if (contactsState.editingId
+      && !contactsState.book.contacts.some((contact) => contact.id === contactsState.editingId)) {
+      contactsClearForm();
+    }
+  } catch (error) {
+    contactsState.failed = true;
+    contactsState.error = playCleanError(error);
+  }
+  contactsState.loading = false;
+  if (!keepNote) { contactsState.note = ""; contactsState.noteTone = ""; }
+  contactsRepaint();
+}
+
+/** Run one contacts mutation, then re-read the book — the house
+ *  rule for this face. A refusal keeps the form and says why. */
+async function contactsMutate(work) {
+  try {
+    await work(dp0Faces());
+    contactsState.error = null;
+    await contactsReload(true);
+  } catch (error) {
+    contactsState.note = playCleanError(error);
+    contactsState.noteTone = "err";
+    contactsRepaint();
+  }
+}
+
+function contactsLinesToEntries(text) {
+  const seen = new Set();
+  const out = [];
+  for (const line of String(text || "").split("\n")) {
+    const entry = line.trim();
+    if (entry && !seen.has(entry)) { seen.add(entry); out.push(entry); }
+  }
+  return out;
+}
+
+function contactsFormHtml() {
+  const editing = contactsState.editingId != null;
+  return `
+    <h2 class="section-title">${editing ? "Change this contact" : "Add a contact"}</h2>
+    <div class="form-note ${escapeHtml(contactsState.noteTone)}" id="ct-note">${escapeHtml(contactsState.note)}</div>
+    <label class="field"><span>Name</span><input type="text" id="ct-name" value="${escapeHtml(contactsState.formName)}" /></label>
+    <label class="field"><span>Phone numbers, one on each line</span><textarea id="ct-phones" rows="3">${escapeHtml(contactsState.formPhones)}</textarea></label>
+    <label class="field"><span>Email addresses, one on each line</span><textarea id="ct-emails" rows="3">${escapeHtml(contactsState.formEmails)}</textarea></label>
+    <label class="field"><span>Address</span><input type="text" id="ct-address" value="${escapeHtml(contactsState.formAddress)}" /></label>
+    <label class="field"><span>Note</span><textarea id="ct-note-field" rows="3">${escapeHtml(contactsState.formNote)}</textarea></label>
+    <div class="item-actions" style="margin-top:10px">
+      <button class="btn" id="ct-save">${editing ? "Save the change" : "Add the contact"}</button>
+      ${editing ? `<button class="btn" id="ct-cancel">Stop changing</button>
+      <button class="btn" id="ct-remove">Remove this contact</button>` : ""}
+    </div>`;
+}
+
+function renderContactsFace() {
+  const book = contactsState.book;
+  let body = "";
+  if (!book) {
+    body = contactsState.failed
+      ? `<p class="hint">Your contacts could not be fetched.</p>`
+      : `<p class="hint">Your contacts are being fetched&hellip;</p>`;
+  } else {
+    const shown = FacesLib.contactsFilterByName(book.contacts, contactsState.query);
+    body = `
+      <div class="item-actions">
+        <button class="btn" id="ct-refresh">Ask again</button>
+      </div>
+      <p class="hint">${escapeHtml(FacesLib.contactsCountWords(book.contacts.length))}</p>
+      <label class="field"><span>Search your contacts by name</span><input type="text" id="ct-query" value="${escapeHtml(contactsState.query)}" /></label>
+      ${book.contacts.length === 0 ? `<p class="hint">${escapeHtml(FacesLib.CONTACTS_EMPTY_WORDS)}</p>`
+        : shown.length === 0 ? `<p class="hint">${escapeHtml(FacesLib.CONTACTS_NO_MATCH_WORDS)}</p>`
+        : `<div class="item-list">${shown.map((contact) => `
+        <div class="item" data-ct-open="${escapeHtml(contact.id)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(contact.name)}</span></div>
+          ${contact.phones.length ? `<div class="item-meta">${escapeHtml(contact.phones.join(" · "))}</div>` : ""}
+          ${contact.emails.length ? `<div class="item-meta">${escapeHtml(contact.emails.join(" · "))}</div>` : ""}
+          ${contact.address ? `<div class="item-meta">${escapeHtml(contact.address)}</div>` : ""}
+          ${contact.note ? `<div class="item-meta">${escapeHtml(contact.note)}</div>` : ""}
+          <div class="item-meta">Pick it to change it.</div>
+        </div>`).join("")}</div>`}
+      ${contactsFormHtml()}`;
+  }
+  return `
+    <h1 class="page-title">My Contacts</h1>
+    <p class="page-sub">${escapeHtml(FacesLib.CONTACTS_INTRO)}</p>
+    ${contactsState.error ? `<div class="banner bad">${escapeHtml(contactsState.error)}</div>` : ""}
+    ${body}
+  `;
+}
+
+function contactsStartEdit(contact) {
+  contactsState.editingId = contact.id;
+  contactsState.formName = contact.name;
+  contactsState.formPhones = contact.phones.join("\n");
+  contactsState.formEmails = contact.emails.join("\n");
+  contactsState.formAddress = contact.address || "";
+  contactsState.formNote = contact.note || "";
+  contactsState.note = "";
+  contactsState.noteTone = "";
+}
+
+function contactsClearForm() {
+  contactsState.editingId = null;
+  contactsState.formName = "";
+  contactsState.formPhones = "";
+  contactsState.formEmails = "";
+  contactsState.formAddress = "";
+  contactsState.formNote = "";
+}
+
+function bindContactsFace() {
+  const keepForm = () => {
+    const name = document.getElementById("ct-name");
+    if (name) contactsState.formName = name.value;
+    const phones = document.getElementById("ct-phones");
+    if (phones) contactsState.formPhones = phones.value;
+    const emails = document.getElementById("ct-emails");
+    if (emails) contactsState.formEmails = emails.value;
+    const address = document.getElementById("ct-address");
+    if (address) contactsState.formAddress = address.value;
+    const note = document.getElementById("ct-note-field");
+    if (note) contactsState.formNote = note.value;
+  };
+  ["ct-name", "ct-phones", "ct-emails", "ct-address", "ct-note-field"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", keepForm);
+  });
+  document.getElementById("ct-query")?.addEventListener("input", (event) => {
+    contactsState.query = event.target.value;
+    // Repaint the list only — rebuilding the whole face would
+    // drop the search field's focus on every letter.
+    contactsRepaintPreservingQuery();
+  });
+  document.getElementById("ct-refresh")?.addEventListener("click", () => { contactsReload(); });
+
+  document.querySelectorAll("[data-ct-open]").forEach((row) => {
+    row.addEventListener("click", () => {
+      const contact = contactsState.book
+        ? contactsState.book.contacts.find((entry) => entry.id === row.getAttribute("data-ct-open"))
+        : null;
+      if (contact) { contactsStartEdit(contact); contactsRepaint(); }
+    });
+  });
+
+  document.getElementById("ct-save")?.addEventListener("click", async () => {
+    keepForm();
+    const name = contactsState.formName.trim();
+    if (!name) {
+      contactsState.note = "A contact needs a name.";
+      contactsState.noteTone = "err";
+      contactsRepaint();
+      return;
+    }
+    const input = {
+      name,
+      phones: contactsLinesToEntries(contactsState.formPhones),
+      emails: contactsLinesToEntries(contactsState.formEmails),
+      address: contactsState.formAddress,
+      note: contactsState.formNote,
+    };
+    if (contactsState.editingId) {
+      const id = contactsState.editingId;
+      await contactsMutate(async (faces) => {
+        await faces.contactsEdit(id, input);
+        contactsClearForm();
+        contactsState.note = "The change stands.";
+        contactsState.noteTone = "ok";
+      });
+    } else {
+      await contactsMutate(async (faces) => {
+        await faces.contactsCreate(input);
+        contactsClearForm();
+        contactsState.note = "The contact stands in your book.";
+        contactsState.noteTone = "ok";
+      });
+    }
+  });
+  document.getElementById("ct-cancel")?.addEventListener("click", () => { contactsClearForm(); contactsRepaint(); });
+  document.getElementById("ct-remove")?.addEventListener("click", async () => {
+    if (!contactsState.editingId) return;
+    if (!confirm("Remove this contact? This cannot be undone.")) return;
+    const id = contactsState.editingId;
+    await contactsMutate(async (faces) => {
+      await faces.contactsRemove(id);
+      contactsClearForm();
+      contactsState.note = "The contact is removed.";
+      contactsState.noteTone = "ok";
+    });
+  });
+
+  if (FacesLib.loadGate(contactsState, !!contactsState.book, Date.now())) contactsReload();
+}
+
+/** Repaint for a search keystroke: the full face re-renders,
+ *  then the search field takes its focus and caret back. */
+function contactsRepaintPreservingQuery() {
+  const queryEl = document.getElementById("ct-query");
+  const caret = queryEl ? queryEl.selectionStart : null;
+  contactsRepaint();
+  const again = document.getElementById("ct-query");
+  if (again) {
+    again.focus();
+    if (caret != null) { try { again.setSelectionRange(caret, caret); } catch { /* older engines */ } }
+  }
+}
+
+/* ---------------- Run 7 — the Notifications inbox face ----------------
+ *
+ * The member's own notifications, newest first, over the member
+ * roads whose pure heart stands in faces.js. The Tauri poller
+ * that raises OS notifications from the local road is untouched;
+ * this is the reading room for the same news. The home door's
+ * unread count reads this face's standing whenever it stands.
+ */
+
+let inboxState = {
+  inbox: null,          // FacesLib.notificationsView
+  loading: false,
+  failed: false,
+  retryAt: 0,
+  error: null,
+  note: "",
+  noteTone: "",
+};
+
+function inboxUnreadCount() {
+  if (inboxState.inbox) return inboxState.inbox.unread;
+  return (state.notifications || []).filter((n) => !n.read).length;
+}
+
+function inboxRepaint() {
+  // The doors carry the unread count too — repaint them from the
+  // same standing so a mark-read or dismiss moves every count at
+  // once, with no reload.
+  renderWardRail._last = null;
+  renderWardRail(currentPage());
+  setBell();
+  const el = document.getElementById("page");
+  if (el && currentPage() === "inbox") {
+    el.innerHTML = renderInboxFace();
+    bindInboxFace();
+    dp0AfterRender("inbox");
+  }
+}
+
+async function loadInboxFace() {
+  if (inboxState.loading) return;
+  inboxState.loading = true;
+  try {
+    inboxState.inbox = await dp0Faces().notificationsInbox();
+    inboxState.failed = false;
+    inboxState.error = null;
+  } catch (error) {
+    inboxState.failed = true;
+    inboxState.error = playCleanError(error);
+  }
+  inboxState.loading = false;
+  inboxRepaint();
+}
+
+/* An intentional empty state (2026-12-06 pass): a little Xu, ONE plain
+ * sentence, ONE clear action. The sentence is the room's own words —
+ * never changed here; the action is a labelled control or link. */
+function emptyStateHtml(sentence, actionHtml, size) {
+  return `<div class="empty-state${size === "compact" ? " compact" : ""}" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p>${escapeHtml(sentence)}</p>${actionHtml || ""}</div>`;
+}
+
+function renderInboxFace() {
+  const inbox = inboxState.inbox;
+  let body = "";
+  if (!inbox) {
+    body = inboxState.failed
+      ? `<p class="hint">Your notifications could not be fetched.</p>`
+      : `<p class="hint">Your notifications are being fetched&hellip;</p>`;
+  } else if (inbox.items.length === 0) {
+    body = emptyStateHtml(FacesLib.NOTIFICATIONS_EMPTY_WORDS, `<button class="btn" id="inbox-refresh">Ask again</button>`);
+  } else {
+    body = `
+      <div class="item-actions">
+        <button class="btn" id="inbox-refresh">Ask again</button>
+        ${inbox.unread ? `<button class="btn" id="inbox-read-all">Mark all as read</button>` : ""}
+      </div>
+      <div class="form-note ${escapeHtml(inboxState.noteTone)}" id="inbox-note">${escapeHtml(inboxState.note)}</div>
+      <div class="item-list">${inbox.items.map((entry) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(entry.summary || entry.kind || "A notification")}</span><span class="badge ${entry.read ? "neutral" : "warn"}">${entry.read ? "Read" : "New"}</span></div>
+          <div class="item-meta">${escapeHtml(entry.label || "NOTICE")}${entry.sourceIdentity ? ` · from ${escapeHtml(entry.sourceIdentity)}` : ""} · ${escapeHtml(FacesLib.mailDateWords(entry.createdAtUnix))}</div>
+          <div class="item-actions">
+            ${entry.target ? `<button class="btn" data-inbox-open="${escapeHtml(entry.target.action)}" data-inbox-value="${escapeHtml(entry.target.value)}">${escapeHtml(entry.target.words)}</button>` : ""}
+            ${entry.read ? "" : `<button class="btn" data-inbox-read="${escapeHtml(entry.id)}">Mark as read</button>`}
+            <button class="btn" data-inbox-dismiss="${escapeHtml(entry.id)}">Dismiss</button>
+          </div>
+        </div>`).join("")}</div>`;
+  }
+  return `
+    <h1 class="page-title">Notifications</h1>
+    <p class="page-sub">${escapeHtml(FacesLib.NOTIFICATIONS_INTRO)}</p>
+    ${inboxState.error ? `<div class="banner bad">${escapeHtml(inboxState.error)}</div>` : ""}
+    ${body}
+  `;
+}
+
+/** Walk a notification's honest tap-through: the pure heart in
+ *  faces.js named the target; here the named face is stood up on
+ *  it — the Talk conversation with that member, the room itself,
+ *  the Ivy video or creator page, or the planner list. A kind
+ *  with no target never renders this hand at all. */
+async function inboxOpenTarget(btn) {
+  const action = btn.getAttribute("data-inbox-open");
+  const value = btn.getAttribute("data-inbox-value") || "";
+  if (action === "talk") {
+    talkState.selected = value;
+    talkState.draftTo = value;
+    window.location.hash = "#/talk";
+  } else if (action === "room") {
+    window.location.hash = "#/rooms";
+    try {
+      roomsState.room = await dp0Faces().roomRead(value);
+      roomsState.joined = false;
+      roomsState.error = null;
+    } catch (error) {
+      roomsState.error = playCleanError(error);
+    }
+    bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
+  } else if (action === "ivy-video") {
+    window.location.hash = "#/ward/ivy";
+    ivyPlayVideo(value);
+  } else if (action === "ivy-creator") {
+    window.location.hash = "#/ward/ivy";
+    ivyOpenCreator(value);
+  } else if (action === "planner-list") {
+    if (value) {
+      plannerState.selectedListId = value;
+      plannerState.detail = null;
+    }
+    window.location.hash = "#/mylists";
+    plannerReload();
+  }
+}
+
+function bindInboxFace() {
+  document.getElementById("inbox-refresh")?.addEventListener("click", () => { inboxState.inbox = null; inboxRepaint(); loadInboxFace(); });
+  document.getElementById("inbox-read-all")?.addEventListener("click", async () => {
+    try {
+      const unread = (inboxState.inbox ? inboxState.inbox.items : []).filter((entry) => !entry.read);
+      for (const entry of unread) await dp0Faces().notificationRead(entry.id);
+      inboxState.note = "All are read.";
+      inboxState.noteTone = "ok";
+      inboxState.error = null;
+    } catch (error) {
+      inboxState.note = playCleanError(error);
+      inboxState.noteTone = "err";
+    }
+    loadInboxFace();
+  });
+  document.querySelectorAll("[data-inbox-read]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await dp0Faces().notificationRead(btn.getAttribute("data-inbox-read"));
+        inboxState.error = null;
+      } catch (error) {
+        inboxState.note = playCleanError(error);
+        inboxState.noteTone = "err";
+      }
+      loadInboxFace();
+    });
+  });
+  document.querySelectorAll("[data-inbox-open]").forEach((btn) => {
+    btn.addEventListener("click", () => { inboxOpenTarget(btn); });
+  });
+  document.querySelectorAll("[data-inbox-dismiss]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await dp0Faces().notificationDismiss(btn.getAttribute("data-inbox-dismiss"));
+        inboxState.error = null;
+      } catch (error) {
+        inboxState.note = playCleanError(error);
+        inboxState.noteTone = "err";
+      }
+      loadInboxFace();
+    });
+  });
+  if (FacesLib.loadGate(inboxState, !!inboxState.inbox, Date.now())) loadInboxFace();
+}
+
+/** The home doors for the member's own rooms: My Lists and the
+ *  Notifications inbox stand beside the butterfly, labelled in
+ *  words — they are the member's own rooms, not butterfly spaces,
+ *  so they never join the grid. */
+function renderHomeDoors() {
+  const unread = inboxUnreadCount();
+  return `
+    <h2 class="section-title">Your own rooms</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>My Lists</h3>
+        <p class="hint">${escapeHtml(FacesLib.PLANNER_INTRO)}</p>
+        <div class="item-actions"><a class="btn" href="#/mylists">Open My Lists</a></div>
+      </div>
+      <div class="card">
+        <h3>Notifications${unread ? ` <span class="count">${unread} new</span>` : ""}</h3>
+        <p class="hint">${escapeHtml(FacesLib.NOTIFICATIONS_INTRO)}</p>
+        <div class="item-actions"><a class="btn" href="#/inbox">Open your notifications</a></div>
+      </div>
+    </div>`;
+}
+
+/* ---------------- the Talk face — space 1 ----------------
+ *
+ * One person, spoken to directly, over the LIVE Core roads
+ * (core/src/routes/messages.rs): GET/POST /api/v1/talk and the
+ * voice-note media road. The pure heart — the send body, the
+ * fuse choices, the thread shapes — is faces.js, proven by the
+ * node tests; everything here is state, rendering, and binding,
+ * in the Mail face's idiom (b303347): a refusal keeps the draft,
+ * the Core's own sentences are spoken whole, and nothing is
+ * presented as sent until the Core says it stands.
+ *
+ * Family rules ride exactly as the Core speaks them: the fuse
+ * picker stands only for a member the Core's /accounts/me does
+ * NOT call a family account (the phone's family Talk shows no
+ * picker either), and a family refusal — of a fuse, or of a
+ * contact — arrives as the Core's sentence and is shown whole.
+ */
+
+let talkState = {
+  thread: null,         // FacesLib.talkThreadView
+  standing: null,       // FacesLib.talkStandingView {member, isFamily}
+  selected: null,       // the other party whose thread stands open
+  loading: false,
+  failed: false,
+  error: null,
+  note: "",
+  noteTone: "",
+  draftTo: "",
+  draftBody: "",
+  vanish: null,         // the fuse in hand: null (stays) or seconds
+  attachment: null,     // {id, mime} — a voice note ready to ride
+  revealed: new Set(),  // collapsed message ids the reader opened
+};
+const talkMediaCache = new Map(); // media id -> object URL
+let talkRecorder = null; // {recorder, chunks, mime} while recording
+
+function talkFusePickerHtml() {
+  const standing = talkState.standing;
+  if (!standing) {
+    return `<p class="hint">Checking whose version of Talk this is&hellip;</p>`;
+  }
+  if (standing.isFamily) {
+    return `<p class="hint">${escapeHtml(FacesLib.TALK_FAMILY_VANISH_WORDS)}</p>`;
+  }
+  const chips = FacesLib.TALK_VANISH_CHOICES.map((choice) => {
+    const active = talkState.vanish === choice.seconds;
+    return `<button type="button" class="talk-fuse-chip${active ? " active" : ""}" data-talk-fuse="${choice.seconds === null ? "" : choice.seconds}" aria-pressed="${active}">${escapeHtml(choice.label)}</button>`;
+  }).join("");
+  const chosen = FacesLib.TALK_VANISH_CHOICES.find((c) => c.seconds === talkState.vanish);
+  return `<div class="talk-fuse"><span class="talk-fuse-label">How long these words stand</span><div class="talk-fuse-chips">${chips}</div><span class="hint">${talkState.vanish === null ? "This message stays." : `This message vanishes after ${escapeHtml((chosen && chosen.label || "").toLowerCase())}.`}</span></div>`;
+}
+
+function talkMessageHtml(message, me) {
+  const outgoing = message.from === me;
+  if (message.system) {
+    return `<div class="talk-system">${escapeHtml(message.body)}</div>`;
+  }
+  if (message.removed) {
+    return `<div class="talk-msg ${outgoing ? "out" : "in"} talk-removed"><span class="hint">Removed by the Table — its words are withheld.</span></div>`;
+  }
+  const voice = message.attachment
+    ? `<div class="talk-voice" data-talk-voice-slot="${escapeHtml(message.attachment.id)}"><button type="button" class="btn small" data-talk-voice="${escapeHtml(message.attachment.id)}">Hear the voice note</button> <span class="hint">${escapeHtml(message.attachment.mime)} · ${formatBytes(message.attachment.sizeBytes)}</span></div>`
+    : "";
+  const proposal = message.proposal
+    ? `<div class="hint">A proposal rides on this message${message.proposal.stone ? ` — its stone: ${escapeHtml(message.proposal.stone)}` : ""}.</div>`
+    : "";
+  const vanish = message.vanishWords ? `<div class="hint">${escapeHtml(message.vanishWords)}</div>` : "";
+  let body = "";
+  if (message.collapsed && !talkState.revealed.has(message.id)) {
+    body = `<div class="hint">The Ten Marks have collapsed this message.</div><button type="button" class="btn small" data-talk-reveal="${message.id}">Read it anyway</button>`;
+  } else {
+    body = `${message.body ? `<p style="white-space:pre-wrap">${escapeHtml(message.body)}</p>` : ""}${voice}${proposal}`;
+  }
+  return `<div class="talk-msg ${outgoing ? "out" : "in"}">
+    <div class="talk-msg-meta">${escapeHtml(outgoing ? "You" : message.from)} · ${escapeHtml(FacesLib.mailDateWords(message.sentAtUnix))}</div>
+    ${body}${vanish}</div>`;
+}
+
+function renderTalkFace() {
+  const thread = talkState.thread;
+  const me = thread ? thread.member : (talkState.standing ? talkState.standing.member : "");
+  let body = "";
+  if (!thread) {
+    body = talkState.failed
+      ? `<p class="hint">Your words could not be fetched.</p>`
+      : `<p class="hint">Your words are being fetched&hellip;</p>`;
+  } else {
+    const threads = FacesLib.talkThreadsView(thread, me);
+    const selected = threads.find((t) => t.with === talkState.selected) || threads[0] || null;
+    if (selected && talkState.selected !== selected.with) talkState.selected = selected.with;
+    const list = threads.length === 0
+      ? `<p class="hint">No one has spoken with you here yet. Write the first words below — name the member they are for.</p>`
+      : `<div class="item-list">${threads.map((t) => `
+        <div class="item${selected && t.with === selected.with ? " talk-thread-active" : ""}" data-talk-thread="${escapeHtml(t.with)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(t.with)}</span><span class="badge neutral">${t.count} message${t.count === 1 ? "" : "s"}</span></div>
+          <div class="item-meta">${t.lastOutgoing ? "You: " : ""}${escapeHtml(t.lastBody || "")}</div>
+        </div>`).join("")}</div>`;
+    const messages = selected
+      ? `<h2 class="section-title">With ${escapeHtml(selected.with)}</h2><div class="talk-thread">${selected.messages.map((m) => talkMessageHtml(m, me)).join("")}</div>`
+      : "";
+    const recorderSupported = typeof window !== "undefined" && !!window.MediaRecorder && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    body = `
+      <h2 class="section-title">Conversations</h2>
+      ${list}
+      ${messages}
+      <h2 class="section-title">Speak</h2>
+      <div class="form-note ${escapeHtml(talkState.noteTone)}" id="talk-note">${escapeHtml(talkState.note)}</div>
+      <label class="field"><span>To — a member of this house</span><input type="text" id="talk-to" value="${escapeHtml(selected ? selected.with : talkState.draftTo)}" /></label>
+      <label class="field"><span>Your words</span><textarea id="talk-body" rows="4">${escapeHtml(talkState.draftBody)}</textarea></label>
+      ${talkFusePickerHtml()}
+      <div class="talk-voice-row">
+        ${talkState.attachment
+          ? `<span class="badge ok">VOICE NOTE READY</span> <span class="hint">It rides with these words when you send — or send it as it stands, with no words at all.</span> <button type="button" class="btn small" id="talk-voice-drop">Set it aside</button>`
+          : recorderSupported
+            ? `<button type="button" class="btn" id="talk-voice-record">Record a voice note</button> <span class="hint" id="talk-voice-status">A note is spoken as m4a or ogg, up to 3 MB.</span>`
+            : `<span class="hint">This device cannot record a voice note in a shape Talk carries (m4a or ogg).</span>`}
+        ${talkState.attachment ? "" : `<label class="field talk-voice-file"><span>…or choose a recording (m4a or ogg)</span><input type="file" id="talk-voice-file" accept="audio/mp4,audio/ogg,.m4a,.ogg" /></label>`}
+      </div>
+      <div class="item-actions" style="margin-top:10px">
+        <button type="button" class="btn primary" id="talk-send">Send</button>
+        <button type="button" class="btn" id="talk-refresh">Ask again</button>
+        <a class="btn" href="#/">Back home</a>
+      </div>`;
+  }
+  return `
+    <header class="module-head"><div><span class="eyebrow">MACKSIE / SPACE 1 · TALK</span><h1 class="page-title">Talk</h1><p class="page-sub">${escapeHtml(FacesLib.TALK_INTRO)}</p></div></header>
+    ${renderCoreBanner()}
+    ${talkState.error ? `<div class="banner bad">${escapeHtml(talkState.error)}</div>` : ""}
+    ${body}
+  `;
+}
+
+async function loadTalkFace() {
+  if (talkState.loading) return;
+  talkState.loading = true;
+  try {
+    const faces = dp0Faces();
+    if (!talkState.standing) {
+      try { talkState.standing = await faces.talkStanding(); } catch { /* the picker waits for the standing; Talk itself still loads */ }
+    }
+    talkState.thread = await faces.talkThread();
+    talkState.failed = false;
+    talkState.error = null;
+  } catch (error) {
+    talkState.failed = true;
+    talkState.error = playCleanError(error);
+  }
+  talkState.loading = false;
+  if (currentPage() === "talk") {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderTalkFace(); bindTalkFace(); dp0AfterRender("talk"); }
+  }
+}
+
+/** Play one voice note's bytes, fetched through the member
+ *  session's binary road — the Library's pattern. A note whose
+ *  bytes do not come back says so in words, in its slot. */
+async function playTalkVoice(mediaId, slot) {
+  if (talkMediaCache.has(mediaId)) {
+    slot.innerHTML = `<audio controls autoplay src="${talkMediaCache.get(mediaId)}"></audio>`;
+    return;
+  }
+  const token = dp0.session ? dp0.session.accessToken() : null;
+  if (!token) { slot.innerHTML = `<span class="hint">Sign in to hear this note.</span>`; return; }
+  slot.innerHTML = `<span class="hint">Fetching the recording&hellip;</span>`;
+  try {
+    const response = await dp0Invoke("session_binary_request", { method: "GET", path: FacesLib.talkMediaPath(mediaId), body: null, token });
+    if (!response || !Array.isArray(response.bytes)) throw new Error("no bytes");
+    const url = URL.createObjectURL(new Blob([new Uint8Array(response.bytes)], { type: response.content_type || "audio/mp4" }));
+    talkMediaCache.set(mediaId, url);
+    slot.innerHTML = `<audio controls autoplay src="${url}"></audio>`;
+  } catch {
+    slot.innerHTML = `<span class="hint">That recording could not be fetched.</span>`;
+  }
+}
+
+async function talkUploadBlob(blob, mime) {
+  const base64 = await readSliceBase64(blob);
+  const uploaded = await dp0Faces().talkUploadVoice(base64, mime);
+  if (!uploaded.id) throw new Error("The Core did not name that recording.");
+  talkState.attachment = { id: uploaded.id, mime: uploaded.mime };
+  talkState.note = "Voice note ready — it rides with your words when you send.";
+  talkState.noteTone = "ok";
+}
+
+function bindTalkFace() {
+  const repaint = () => {
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderTalkFace(); bindTalkFace(); dp0AfterRender("talk"); }
+  };
+  const keepDraft = () => {
+    talkState.draftTo = document.getElementById("talk-to")?.value ?? talkState.draftTo;
+    talkState.draftBody = document.getElementById("talk-body")?.value ?? talkState.draftBody;
+  };
+  ["talk-to", "talk-body"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("input", keepDraft);
+  });
+  document.querySelectorAll("[data-talk-thread]").forEach((item) => {
+    item.addEventListener("click", () => {
+      keepDraft();
+      talkState.selected = item.getAttribute("data-talk-thread");
+      talkState.draftTo = talkState.selected;
+      repaint();
+    });
+  });
+  document.querySelectorAll("[data-talk-fuse]").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      keepDraft();
+      const raw = chip.getAttribute("data-talk-fuse");
+      talkState.vanish = raw === "" || raw === null ? null : Number(raw);
+      repaint();
+    });
+  });
+  document.querySelectorAll("[data-talk-reveal]").forEach((button) => {
+    button.addEventListener("click", () => {
+      talkState.revealed.add(Number(button.getAttribute("data-talk-reveal")));
+      repaint();
+    });
+  });
+  document.querySelectorAll("[data-talk-voice]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const slot = button.closest("[data-talk-voice-slot]");
+      if (slot) playTalkVoice(button.getAttribute("data-talk-voice"), slot);
+    });
+  });
+  document.getElementById("talk-refresh")?.addEventListener("click", () => {
+    talkState.thread = null;
+    repaint();
+    loadTalkFace();
+  });
+  document.getElementById("talk-voice-drop")?.addEventListener("click", () => {
+    talkState.attachment = null;
+    repaint();
+  });
+  document.getElementById("talk-voice-file")?.addEventListener("change", async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    keepDraft();
+    try {
+      await talkUploadBlob(file, file.type || "audio/ogg");
+    } catch (error) {
+      talkState.note = playCleanError(error);
+      talkState.noteTone = "err";
+    }
+    repaint();
+  });
+  const recordButton = document.getElementById("talk-voice-record");
+  recordButton?.addEventListener("click", async () => {
+    if (talkRecorder) {
+      talkRecorder.recorder.stop();
+      return;
+    }
+    const status = document.getElementById("talk-voice-status");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ["audio/mp4", "audio/ogg;codecs=opus", "audio/ogg"].find((m) => window.MediaRecorder.isTypeSupported(m)) || "";
+      if (!mime) {
+        stream.getTracks().forEach((t) => t.stop());
+        if (status) status.textContent = "This device cannot record a voice note in a shape Talk carries (m4a or ogg).";
+        return;
+      }
+      const recorder = new window.MediaRecorder(stream, { mimeType: mime });
+      const chunks = [];
+      recorder.addEventListener("dataavailable", (e) => { if (e.data && e.data.size) chunks.push(e.data); });
+      recorder.addEventListener("stop", async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunks, { type: mime });
+        talkRecorder = null;
+        keepDraft();
+        try {
+          await talkUploadBlob(blob, mime);
+        } catch (error) {
+          talkState.note = playCleanError(error);
+          talkState.noteTone = "err";
+        }
+        repaint();
+      });
+      talkRecorder = { recorder, chunks, mime };
+      recorder.start();
+      recordButton.textContent = "Stop and keep the note";
+      if (status) status.textContent = "Recording… speak, then press Stop.";
+    } catch (error) {
+      if (status) status.textContent = `The microphone did not open: ${playCleanError(error)}`;
+    }
+  });
+  document.getElementById("talk-send")?.addEventListener("click", async () => {
+    keepDraft();
+    const to = (talkState.selected || talkState.draftTo || "").trim();
+    const bodyText = talkState.draftBody;
+    if (!to) { talkState.note = "Name the member these words are for."; talkState.noteTone = "err"; repaint(); return; }
+    if (!bodyText.trim() && !talkState.attachment) { talkState.note = "Write a word first — or record a voice note."; talkState.noteTone = "err"; repaint(); return; }
+    try {
+      const sent = await dp0Faces().talkSend(to, bodyText, talkState.vanish, talkState.attachment ? talkState.attachment.id : null);
+      if (!sent || !sent.id) throw new Error("The Core gave no answer about that message.");
+      // The draft clears only when the words stand on the road;
+      // a refusal keeps it whole (the Mail precedent).
+      talkState.draftBody = "";
+      talkState.attachment = null;
+      talkState.vanish = null;
+      talkState.selected = to;
+      talkState.note = "Sent. Your message is on its way.";
+      talkState.noteTone = "ok";
+      talkState.error = null;
+      talkState.thread = null;
+      repaint();
+      loadTalkFace();
+    } catch (error) {
+      talkState.note = playCleanError(error);
+      talkState.noteTone = "err";
+      repaint();
+    }
+  });
+  if (FacesLib.loadGate(talkState, !!talkState.thread, Date.now())) loadTalkFace();
+}
+
+/* ------------------------------------------------------------------ *
+ *  DP0 — the Big Picture layer: gamepad focus, the on-screen
+ *  keyboard, and the member session. The shell stays thin (KIT-WALL:
+ *  rooms are kits); everything here is the frame every room inherits.
+ * ------------------------------------------------------------------ */
+
+const dp0 = {
+  engine: null,
+  poller: null,
+  session: null,
+  focusedEl: null,
+  osk: null, // {model, dom, target, original}
+  dialog: null, // overlay element while a dialog stands
+};
+
+function dp0Visible(el) {
+  if (!el || el.disabled) return false;
+  // De-klunk: dp0Collect runs this over every focusable on every render,
+  // and getComputedStyle per element forced a style flush each time.
+  // checkVisibility answers the same question (rendered, visible) in
+  // one native pass; engines without it keep the computed-style road.
+  if (typeof el.checkVisibility === "function") {
+    return el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+  }
+  const rects = el.getClientRects();
+  if (!rects.length) return false;
+  const style = window.getComputedStyle(el);
+  return style.visibility !== "hidden" && style.display !== "none";
+}
+
+function dp0KeyFor(el, seen) {
+  const base = el.id || el.getAttribute("href") || el.dataset.oskKey
+    || (el.textContent || "").trim().slice(0, 28) || el.tagName;
+  let key = `bp:${base}`;
+  let n = 2;
+  while (seen.has(key)) { key = `bp:${base}#${n}`; n += 1; }
+  seen.add(key);
+  return key;
+}
+
+/** Collect the room's focusables in DOM order with live rectangles. */
+function dp0Collect(extraRoot) {
+  const selector = "a[href], button:not([disabled]), input:not([disabled]), select, textarea, [data-focusable]";
+  const roots = [document.querySelector(".systembar"), document.getElementById("page"),
+    document.querySelector(".ward-sidebar"), document.querySelector(".bottom-dock"),
+    document.getElementById("ward-drawer")];
+  if (extraRoot) roots.push(extraRoot);
+  const seen = new Set();
+  const items = [];
+  const els = new Set();
+  for (const root of roots) {
+    if (!root) continue;
+    if (root.matches && root.matches(selector) && dp0Visible(root)) els.add(root);
+    root.querySelectorAll(selector).forEach((el) => { if (dp0Visible(el)) els.add(el); });
+  }
+  for (const el of els) {
+    const rect = el.getBoundingClientRect();
+    items.push({
+      id: dp0KeyFor(el, seen),
+      rect: { x: rect.x, y: rect.y, w: Math.max(rect.width, 1), h: Math.max(rect.height, 1) },
+      el,
+      oskKey: el.dataset ? el.dataset.oskKey : undefined,
+    });
+  }
+  return items;
+}
+
+function dp0ApplyFocus(item) {
+  if (dp0.focusedEl) dp0.focusedEl.classList.remove("bp-focused");
+  dp0.focusedEl = item ? item.el : null;
+  if (item && item.el) {
+    item.el.classList.add("bp-focused");
+    item.el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (typeof item.el.focus === "function") item.el.focus({ preventScroll: true });
+  }
+}
+
+function dp0AfterRender(route) {
+  if (!dp0.engine) return;
+  if (dp0.dialog || dp0.osk) return; // a trap owns focus right now
+  dp0.engine.setRoom(route || currentPage(), dp0Collect());
+}
+
+/** Open a focus-trapped dialog. Every dialog that flows through here
+ *  gains the same way out (clarity law, in-app too): a visible
+ *  labelled CLOSE button that always works with the mouse, a
+ *  backdrop click that leaves (unless the dialog is marked sticky —
+ *  then a note inside says leaving finishes nothing and the labelled
+ *  buttons are the road), and an Escape handler on the overlay itself
+ *  so Escape lands even when a text field inside holds focus. The
+ *  focus trap stays exactly as it was for controller/keyboard users:
+ *  every road out still goes through dp0CloseDialog / the trap pop. */
+function dp0OpenDialog(overlay) {
+  const policy = window.MacksieShellChrome
+    ? window.MacksieShellChrome.dialogPolicy(overlay.dataset?.dialogKind, overlay.dataset?.dialogSticky === "true")
+    : { closeLabel: "\u2715 CLOSE", backdropDismiss: true, sticky: false };
+  const dialog = overlay.querySelector(".bp-dialog");
+  if (dialog && !dialog.querySelector(".dp0-dialog-close")) {
+    // The dialog's own children move into a scrolling body, so the
+    // CLOSE control pinned to the dialog's corner can never scroll
+    // out of sight (screenshot proof, STEP 2 lane: an absolutely
+    // positioned button inside the scrolling dialog scrolled away
+    // with its content).
+    const body = document.createElement("div");
+    body.className = "bp-dialog-body";
+    while (dialog.firstChild) body.appendChild(dialog.firstChild);
+    dialog.appendChild(body);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "dp0-dialog-close";
+    close.textContent = policy.closeLabel;
+    close.setAttribute("aria-label", "Close this dialog");
+    close.addEventListener("click", () => dp0CloseDialog());
+    dialog.appendChild(close);
+    if (policy.sticky) {
+      const note = document.createElement("p");
+      note.className = "bp-dialog-note";
+      note.textContent = "Leaving here finishes nothing. Use the labelled buttons to finish, or CLOSE to leave without finishing.";
+      const head = body.querySelector("h2");
+      if (head) head.after(note); else body.prepend(note);
+    }
+  }
+  overlay.addEventListener("click", (event) => {
+    if (event.target === overlay && policy.backdropDismiss) dp0CloseDialog();
+  });
+  overlay.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.preventDefault(); dp0CloseDialog(); }
+  });
+  document.body.appendChild(overlay);
+  dp0.dialog = overlay;
+  const items = dp0Collect(overlay);
+  dp0.engine.setRoom(currentPage(), items, false);
+  const ids = items.filter((item) => overlay.contains(item.el)).map((item) => item.id);
+  dp0.engine.pushTrap(ids, () => {
+    overlay.remove();
+    if (dp0.dialog === overlay) dp0.dialog = null;
+    dp0AfterRender(currentPage());
+  });
+}
+
+function dp0CloseDialog() {
+  if (dp0.engine && dp0.engine.trapDepth()) dp0.engine.popTrap();
+}
+
+/* ---------------- the on-screen keyboard ---------------- */
+
+function dp0OpenKeyboard(target) {
+  if (dp0.osk || !target) return;
+  // Founder ruling 2026-12-01: the on-screen keyboard is for Android
+  // TV and touchscreens only — in the desktop shell it must never
+  // summon, whatever field is focused. Every summon path funnels
+  // through here (the click handler below, the focus engine's
+  // activation, and MacksieDP0.openKeyboard), so this one gate is
+  // the whole law: MacksieOSK.keyboardSummonAllowed answers false
+  // whenever the desktop (Tauri) shell is present, and on any
+  // fine-pointer surface without touch; TV / touch-first surfaces
+  // keep the behaviour they had.
+  if (
+    !window.MacksieOSK ||
+    !window.MacksieOSK.keyboardSummonAllowed(window.MacksieOSK.detectKeyboardEnv(window))
+  ) {
+    return;
+  }
+  const original = target.value || "";
+  const model = window.MacksieOSK.createKeyboardModel(original, (text) => {
+    target.value = text;
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+    if (dp0.osk) dp0.osk.dom.sync();
+  });
+  const built = window.MacksieOSK.buildKeyboardDom(document, model, null);
+  document.body.appendChild(built.overlay);
+  dp0.osk = { model, dom: built, target, original };
+  // The keyboard's own layout geometry drives the spatial walk — the
+  // engine sees the grid exactly as the model lays it out.
+  const pageItems = dp0Collect();
+  const keyItems = built.keys.map(({ id, key, rect, el }) => ({
+    id: `osk:${key}`, rect, el, oskKey: key,
+  }));
+  dp0.engine.setRoom(currentPage(), pageItems.concat(keyItems), false);
+  dp0.engine.pushTrap(keyItems.map((item) => item.id), () => {
+    built.overlay.remove();
+    const wasOsk = dp0.osk;
+    dp0.osk = null;
+    if (wasOsk && wasOsk.cancelled) {
+      wasOsk.target.value = wasOsk.original;
+      wasOsk.target.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    dp0AfterRender(currentPage());
+  });
+}
+
+function dp0PressOskKey(item) {
+  if (!dp0.osk) return;
+  const result = dp0.osk.model.press(item.oskKey);
+  if (result === "done") dp0CloseDialog();
+  else if (result === "cancel") { dp0.osk.cancelled = true; dp0CloseDialog(); }
+}
+
+/* ---------------- the member session ---------------- */
+
+function dp0Invoke(command, args) {
+  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  return invoke ? invoke(command, args || {}) : null;
+}
+
+async function dp0SessionRequest(method, path, body, token) {
+  const viaShell = dp0Invoke("session_request", { method, path, body: body || null, token: token || null });
+  if (viaShell) return viaShell;
+  const response = await fetch(`http://127.0.0.1:7331${path}`, {
+    method,
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error((data && data.error) || `HTTP ${response.status}`);
+  return data;
+}
+
+function dp0UpdateCrown(member) {
+  const chip = document.getElementById("crown-member");
+  const name = document.getElementById("crown-member-name");
+  const sub = document.getElementById("crown-member-sub");
+  if (!chip || !name || !sub) return;
+  if (member) {
+    chip.dataset.state = "in";
+    name.textContent = member.accountName.toUpperCase();
+    sub.textContent = "member of this house";
+  } else {
+    chip.dataset.state = "out";
+    name.textContent = "SIGN IN";
+    sub.textContent = "as a member";
+  }
+}
+
+function dp0SignInDialog() {
+  const overlay = document.createElement("div");
+  overlay.className = "bp-dialog-overlay";
+  overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Sign in">
+    <h2>Sign in to this house</h2>
+    <p>Your name and word at the node's own door. The word goes to this
+    house's Core and nowhere else.</p>
+    <label for="dp0-login-name">NAME</label>
+    <input id="dp0-login-name" type="text" autocomplete="username" />
+    <label for="dp0-login-pass">WORD</label>
+    <input id="dp0-login-pass" type="password" autocomplete="current-password" />
+    <p class="bp-error" id="dp0-login-error"></p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-login-go">SIGN IN</button>
+      <button type="button" id="dp0-login-cancel">BACK</button>
+    </div>
+    <p><small>A password sign-in lasts about fifteen minutes, because
+    its renewal is bound to your first device's key. Join this
+    computer instead and it stays signed in on its own key.</small></p>
+    <h3>Join this computer</h3>
+    <p>This computer can join your account as its own device, so it
+    stays signed in and can renew itself quietly.</p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-join-go">JOIN THIS COMPUTER</button>
+    </div>
+    <div id="dp0-join-panel"></div>
+  </section>`;
+  dp0OpenDialog(overlay);
+  overlay.querySelector("#dp0-login-cancel").addEventListener("click", () => dp0CloseDialog());
+  overlay.querySelector("#dp0-join-go").addEventListener("click", async () => {
+    const panel = overlay.querySelector("#dp0-join-panel");
+    const error = overlay.querySelector("#dp0-login-error");
+    try {
+      const join = await dp0.session.startJoin();
+      panel.innerHTML = '<p>On your phone, or another signed-in Macksie, approve this code:</p>' +
+        '<p style="font-size:2.6em;letter-spacing:0.18em;text-align:center"><strong>' +
+        escapeHtml(join.userCode) + '</strong></p>' +
+        '<p><small>The code waits ten minutes. This computer signs in by itself the moment it is approved.</small></p>' +
+        '<div class="bp-dialog-actions"><button type="button" id="dp0-join-stop">STOP WAITING</button></div>';
+      let waiting = true;
+      panel.querySelector("#dp0-join-stop").addEventListener("click", () => {
+        waiting = false;
+        dp0.session.cancelJoin();
+        panel.innerHTML = "";
+      });
+      while (waiting) {
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        if (!waiting || !document.body.contains(panel)) break;
+        const outcome = await dp0.session.pollJoin();
+        if (outcome.status === "approved") {
+          dp0CloseDialog();
+          toast("This computer joined", "It stays signed in on its own key now.", "");
+          break;
+        }
+        if (outcome.status === "denied") { panel.innerHTML = "<p>The join was refused on the other device. Nothing was signed in.</p>"; break; }
+        if (outcome.status === "expired") { panel.innerHTML = "<p>The code waited ten minutes and expired. Ask for a new code when you are ready.</p>"; break; }
+      }
+    } catch (err) {
+      error.textContent = String(err && err.message ? err.message : err).replace(/^Core returned HTTP \d+: /, "");
+    }
+  });
+  overlay.querySelector("#dp0-login-go").addEventListener("click", async () => {
+    const name = overlay.querySelector("#dp0-login-name").value;
+    const pass = overlay.querySelector("#dp0-login-pass").value;
+    const error = overlay.querySelector("#dp0-login-error");
+    try {
+      const member = await dp0.session.login(name, pass);
+      dp0CloseDialog();
+      toast("Signed in", `This house is open to ${member.accountName}.`, "");
+    } catch (err) {
+      error.textContent = String(err && err.message ? err.message : err).replace(/^Core returned HTTP \d+: /, "");
+    }
+  });
+}
+
+function dp0AccountDialog(member) {
+  const overlay = document.createElement("div");
+  overlay.className = "bp-dialog-overlay";
+  overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Member">
+    <h2>${escapeHtml(member.accountName)}</h2>
+    <p>You are signed in to this house as its member. Signing out kills
+    this session's whole family at the Core, on every device it rides.</p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-logout-go">SIGN OUT</button>
+      <button type="button" id="dp0-account-back">BACK</button>
+    </div>
+    <div id="dp0-devices-panel"></div>
+  </section>`;
+  dp0OpenDialog(overlay);
+  dp0RenderPendingJoins(overlay, member);
+  overlay.querySelector("#dp0-account-back").addEventListener("click", () => dp0CloseDialog());
+  overlay.querySelector("#dp0-logout-go").addEventListener("click", async () => {
+    await dp0.session.logout();
+    dp0CloseDialog();
+    toast("Signed out", "The house is a skeleton again until a member signs in.", "");
+  });
+}
+
+
+/* The approve surface: when this computer is itself a joined
+ * device, it can grant or refuse other devices waiting to join.
+ * One plain sentence says what this list is. */
+async function dp0RenderPendingJoins(overlay, member) {
+  const panel = overlay.querySelector("#dp0-devices-panel");
+  if (!panel || !dp0.session || !dp0.session.isJoinedDevice()) return;
+  let pending;
+  try {
+    pending = await dp0.session.pendingJoins();
+  } catch {
+    return;
+  }
+  if (!pending.length) {
+    panel.innerHTML = "<h3>Devices waiting to join</h3><p>No device is waiting to join your account right now.</p>";
+    return;
+  }
+  panel.innerHTML = "<h3>Devices waiting to join</h3><p>These devices asked to join your account. Approve only a code you are looking at on your own new device.</p>";
+  for (const join of pending) {
+    const row = document.createElement("div");
+    row.className = "bp-dialog-actions";
+    const label = document.createElement("span");
+    label.textContent = join.name + " (" + join.class + ") — code " + join.user_code;
+    const approve = document.createElement("button");
+    approve.type = "button";
+    approve.className = "bp-primary";
+    approve.textContent = "APPROVE";
+    approve.addEventListener("click", async () => {
+      try {
+        await dp0.session.approveJoin(join);
+        toast("Device joined", join.name + " is signed in as your device now.", "");
+        dp0RenderPendingJoins(overlay, member);
+      } catch (err) {
+        toast("The join was not granted", String(err && err.message ? err.message : err), "");
+      }
+    });
+    const deny = document.createElement("button");
+    deny.type = "button";
+    deny.textContent = "DENY";
+    deny.addEventListener("click", async () => {
+      try {
+        await dp0.session.denyJoin(join);
+        dp0RenderPendingJoins(overlay, member);
+      } catch (err) {
+        toast("The refusal did not land", String(err && err.message ? err.message : err), "");
+      }
+    });
+    row.append(label, approve, deny);
+    panel.appendChild(row);
+  }
+}
+
+/* ---------------- engine boot ---------------- */
+
+function dp0Init() {
+  if (!window.MacksieFocus || dp0.engine) return;
+  dp0.engine = window.MacksieFocus.createFocusEngine({
+    onFocus: (item) => dp0ApplyFocus(item),
+    onActivate: (item) => {
+      if (!item || !item.el) return;
+      if (item.oskKey !== undefined && dp0.osk) { dp0PressOskKey(item); return; }
+      const tag = item.el.tagName;
+      if ((tag === "INPUT" || tag === "TEXTAREA") && item.el.type !== "checkbox" && item.el.type !== "radio") {
+        dp0OpenKeyboard(item.el);
+        return;
+      }
+      item.el.click();
+    },
+    onBack: () => {
+      if (wardDrawerOpen()) { setWardDrawer(false); return; }
+      const route = currentPage();
+      if (route.startsWith("games/game/")) {
+        const entryId = decodeURIComponent(route.slice("games/game/".length));
+        window.location.hash = `#/games/shelf/${encodeURIComponent(entryId.split("/")[0])}`;
+      } else if (route === "games/kart" || route === "games/arena" || route === "games/board" || route === "games/night" || route.startsWith("games/shelf/")) {
+        window.location.hash = "#/games";
+      } else if (route !== "home") window.location.hash = "#/";
+    },
+  });
+  dp0.poller = window.MacksieFocus.createGamepadPoller(dp0.engine, null);
+  dp0.poller.start();
+  window.addEventListener("gamepadconnected", () => toast("Controller", "A gamepad is driving the shell. D-pad moves, A opens, B goes back.", ""));
+
+  // Keyboard parity, capture phase: arrows always drive the engine
+  // (a focused field still gets its letters; the OSK serves the pad).
+  document.addEventListener("keydown", (event) => {
+    const action = window.MacksieFocus.keyToAction(event.key);
+    if (!action) return;
+    const tag = document.activeElement?.tagName || "";
+    const typing = (tag === "TEXTAREA") || (tag === "INPUT" && !["checkbox", "radio", "button"].includes(document.activeElement.type));
+    if (action === "back" && (dp0.osk || dp0.dialog)) {
+      event.preventDefault(); event.stopPropagation();
+      dp0.engine.back();
+      return;
+    }
+    if (typing && action !== "back") return;
+    if (["up", "down", "left", "right"].includes(action)) {
+      event.preventDefault();
+      dp0.engine.move(action);
+    }
+  }, true);
+
+  // Any text field can summon the keyboard with a click too — the pad
+  // is never required, and neither is a physical keyboard. (On the
+  // desktop shell the gate in dp0OpenKeyboard refuses every summon:
+  // the keyboard is a TV / touchscreen surface only.)
+  document.addEventListener("click", (event) => {
+    const field = event.target.closest ? event.target.closest("input[type='text'], input[type='search'], input:not([type]), textarea") : null;
+    if (field && !dp0.osk && event.detail !== 0) dp0OpenKeyboard(field);
+  });
+
+  // The Crown's member chip.
+  document.getElementById("crown-member")?.addEventListener("click", () => {
+    const member = dp0.session ? dp0.session.member() : null;
+    if (member) dp0AccountDialog(member);
+    else dp0SignInDialog();
+  });
+
+  // The member session over the Core's accounts door. Tokens ride the
+  // platform Secret Service through the Rust bridge; the access token
+  // itself never leaves memory.
+  if (window.MacksieSession) {
+    dp0.session = window.MacksieSession.createSession({
+      request: dp0SessionRequest,
+      secretStore: (name, value) => dp0Invoke("secret_store", { name, value }) ?? Promise.reject(new Error("no shell")),
+      secretLookup: (name) => dp0Invoke("secret_lookup", { name }) ?? Promise.resolve(null),
+      secretClear: (name) => dp0Invoke("secret_clear", { name }) ?? Promise.resolve(),
+      devicePublicKey: () => dp0Invoke("device_key_public") ?? Promise.reject(new Error("This computer cannot hold a device key here, so it cannot join. Sign in with your name and word instead.")),
+      deviceSignNonce: (nonce) => dp0Invoke("device_sign_nonce", { nonce }) ?? Promise.reject(new Error("no shell")),
+      deviceSignJoin: (grant) => dp0Invoke("device_sign_join", { joinId: grant.joinId, devicePubkey: grant.devicePubkey, userCode: grant.userCode }) ?? Promise.reject(new Error("no shell")),
+      deviceName: () => dp0Invoke("device_name") ?? Promise.resolve(null),
+      onChange: (member) => dp0UpdateCrown(member),
+    });
+    dp0.session.restore();
+  }
+
+  dp0AfterRender(currentPage());
+  // The smoke driver and tests reach the layer through here.
+  window.MacksieDP0 = {
+    openSignIn: () => dp0SignInDialog(),
+    dialog: () => dp0.dialog,
+    closeDialog: () => dp0CloseDialog(),
+    engine: () => dp0.engine,
+    poller: () => dp0.poller,
+    session: () => dp0.session,
+    osk: () => dp0.osk,
+    collect: () => dp0Collect(),
+    openKeyboard: (el) => dp0OpenKeyboard(el),
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ *  boot
+ * ------------------------------------------------------------------ */
+
+window.addEventListener("hashchange", () => {
+  // De-klunk: this used to paint a "Loading…" frame that render()
+  // replaced in the same task — a visible flash on every walk between
+  // rooms, for a load that never happens (render is synchronous and
+  // local). Just render.
+  render();
+});
+// The desktop Search field stays hidden (index.html) until it works; when it
+// returns, bind it here again. The bell beside the clock is real: it opens the
+// notifications inbox and carries the unread count.
+
+bindShell();
+dp0Init();
+refreshAll();
+setInterval(refreshAll, 10000);
+
+if (location.hostname === "localhost" || location.protocol === "file:") {
+  console.log('%c🧠 The brain is the node.', 'color: #5E2B97; font-size: 16px;');
+}
+
+/* ------------------------------------------------------------------ *
+ *  Batch B faces (Wave 3B) — Know 4, Invite 6, Rooms 10, Commons 14,
+ *  Shops 15, Meetings 16, Workbench 18, The Fair 21, The Wall 31.
+ *  The pure hearts live in faces.js (window.MacksieFaces); everything
+ *  here is state, rendering and binding, in the Mail face's idiom:
+ *  one plain sentence at the top, labelled controls, a visible way
+ *  out (the butterfly and the rail never leave), the Core's own
+ *  sentences spoken whole, and a draft kept on every refusal.
+ * ------------------------------------------------------------------ */
+
+function bbRepaint(route, renderFn, bindFn) {
+  if (currentPage() !== route) return;
+  const el = document.getElementById("page");
+  if (!el) return;
+  el.innerHTML = renderFn();
+  bindFn();
+  dp0AfterRender(route);
+}
+function bbHead(title, sub, intro, state) {
+  return `
+    <h1 class="page-title">${escapeHtml(title)}</h1>
+    <p class="page-sub">${escapeHtml(sub)}</p>
+    <p class="hint">${escapeHtml(intro)}</p>
+    ${state.error ? `<div class="banner bad">${escapeHtml(state.error)}</div>` : ""}
+    ${state.note ? `<div class="form-note ${escapeHtml(state.noteTone || "")}">${escapeHtml(state.note)}</div>` : ""}`;
+}
+function bbLoading(state, what) {
+  return state.failed ? `<p class="hint">${escapeHtml(what)} could not be fetched.</p>` : `<p class="hint">${escapeHtml(what)} are being fetched&hellip;</p>`;
+}
+
+/* ---------------- Know — space 4 ---------------- */
+let knowState = { list: null, board: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftBody: "", replyTo: null, firstStep: null, firstDraft: "" };
+function renderKnowFace() {
+  let body = "";
+  if (knowState.board) {
+    const b = knowState.board;
+    body = `
+      <h2 class="section-title">${escapeHtml(b.topicName || b.board.name || "A board")}</h2>
+      ${b.topicRules ? `<p class="hint">${escapeHtml(b.topicRules)}</p>` : ""}
+      <div class="item-list">${b.posts.map((p) => {
+        const parent = p.parentPostId ? b.posts.find((q) => q.postId === p.parentPostId) : null;
+        return `
+        <div class="item" ${p.parentPostId ? `style="margin-left:28px"` : ""}>
+          <div class="item-title"><span>${escapeHtml(p.author)}</span>${p.held ? `<span class="badge warn">Held</span>` : ""}</div>
+          ${parent ? `<div class="item-meta">A reply to ${escapeHtml(parent.author)}.</div>` : ""}
+          <p style="white-space:pre-wrap">${escapeHtml(p.body)}</p>
+          ${p.heldWords ? `<div class="item-meta">${escapeHtml(p.heldWords)}</div>` : ""}
+          <div class="item-meta">${escapeHtml(FacesLib.mailDateWords(p.createdAtUnix))}</div>
+          ${!p.parentPostId ? `<div class="item-actions"><button class="btn" data-know-reply="${escapeHtml(p.postId)}">Reply</button></div>` : ""}
+        </div>`;
+      }).join("") || `<p class="hint">No posts stand on this board yet.</p>`}</div>
+      <h2 class="section-title">Speak on this board</h2>
+      ${knowState.replyTo ? `<p class="hint">Replying to ${escapeHtml((b.posts.find((q) => q.postId === knowState.replyTo) || {}).author || "a post")}.</p>
+      <div class="item-actions"><button class="btn" id="know-reply-cancel">Not a reply</button></div>` : ""}
+      <label class="field"><span>Your post</span><textarea id="know-body" rows="4">${escapeHtml(knowState.draftBody)}</textarea></label>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="know-post">Post it</button>
+        <button class="btn" id="know-back">The boards</button>
+      </div>`;
+  } else if (!knowState.list) {
+    body = bbLoading(knowState, "The boards");
+  } else {
+    if (knowState.firstStep && knowState.firstStep.required && knowState.firstStep.ready) {
+      body += `
+      <div class="item">
+        <div class="item-title"><span>Your first words</span></div>
+        <p class="hint">${escapeHtml(FacesLib.FIRST_COMMENT_WORDS)}</p>
+        <label class="field"><span>Your first comment</span><textarea id="know-first-body" rows="3">${escapeHtml(knowState.firstDraft)}</textarea></label>
+        <div class="item-actions" style="margin-top:10px"><button class="btn" id="know-first-post">Post your first comment</button></div>
+      </div>`;
+    }
+    body = knowState.list.boards.length === 0
+      ? `${emptyStateHtml("No boards stand yet — a board is founded when a seed is planted and answered.", "", "compact")}`
+      : `<div class="item-list">${knowState.list.boards.map((b) => `
+        <div class="item" data-know-board="${escapeHtml(b.topicId)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(b.name || b.gift || "A board")}</span></div>
+          <div class="item-meta">Founded by ${escapeHtml(b.inviter)} with ${escapeHtml(b.invitee)}${b.foundedAtUnix ? ` · ${escapeHtml(FacesLib.mailDateWords(b.foundedAtUnix))}` : ""}</div>
+        </div>`).join("")}</div>`;
+  }
+  return bbHead("Know", "The boards and their discussions — what the kingdom has learned, argued in the open.", "Every board below was founded by a seed. Choose one to read it, and speak on it under your own name.", knowState) + body;
+}
+async function loadKnowFace() {
+  if (knowState.loading) return;
+  knowState.loading = true;
+  try {
+    knowState.list = await dp0Faces().boardsList();
+    try { knowState.firstStep = await dp0Faces().joiningFirstComment(); } catch (error) { knowState.firstStep = null; }
+    knowState.failed = false; knowState.error = null;
+  } catch (error) { knowState.failed = true; knowState.error = playCleanError(error); }
+  knowState.loading = false;
+  bbRepaint("know", renderKnowFace, bindKnowFace);
+}
+function bindKnowFace() {
+  document.querySelectorAll("[data-know-board]").forEach((item) => {
+    item.addEventListener("click", async () => {
+      try { knowState.board = await dp0Faces().boardRead(item.getAttribute("data-know-board")); knowState.error = null; }
+      catch (error) { knowState.error = playCleanError(error); }
+      bbRepaint("know", renderKnowFace, bindKnowFace);
+    });
+  });
+  document.getElementById("know-back")?.addEventListener("click", () => { knowState.board = null; knowState.replyTo = null; bbRepaint("know", renderKnowFace, bindKnowFace); loadKnowFace(); });
+  document.querySelectorAll("[data-know-reply]").forEach((item) => {
+    item.addEventListener("click", () => { knowState.replyTo = item.getAttribute("data-know-reply"); bbRepaint("know", renderKnowFace, bindKnowFace); });
+  });
+  document.getElementById("know-reply-cancel")?.addEventListener("click", () => { knowState.replyTo = null; bbRepaint("know", renderKnowFace, bindKnowFace); });
+  document.getElementById("know-first-body")?.addEventListener("input", (e) => { knowState.firstDraft = e.target.value; });
+  document.getElementById("know-first-post")?.addEventListener("click", async () => {
+    const text = (document.getElementById("know-first-body")?.value ?? knowState.firstDraft).trim();
+    if (!text) { knowState.note = "Write your first comment first — the box is empty."; knowState.noteTone = "err"; bbRepaint("know", renderKnowFace, bindKnowFace); return; }
+    knowState.firstDraft = text;
+    try {
+      await dp0Faces().joiningPostFirstComment(text);
+      knowState.firstDraft = ""; knowState.firstStep = null; knowState.note = "Your first comment stands. Your joining is done."; knowState.noteTone = "ok"; knowState.error = null;
+    } catch (error) { knowState.note = playCleanError(error); knowState.noteTone = "err"; }
+    bbRepaint("know", renderKnowFace, bindKnowFace);
+  });
+  document.getElementById("know-body")?.addEventListener("input", (e) => { knowState.draftBody = e.target.value; });
+  document.getElementById("know-post")?.addEventListener("click", async () => {
+    const bodyText = (document.getElementById("know-body")?.value ?? knowState.draftBody).trim();
+    if (!bodyText) { knowState.note = "Write your post first — the box is empty."; knowState.noteTone = "err"; bbRepaint("know", renderKnowFace, bindKnowFace); return; }
+    if (!knowState.board) return;
+    knowState.draftBody = bodyText;
+    try {
+      await dp0Faces().boardPost(knowState.board.board.topicId, bodyText, knowState.replyTo);
+      knowState.replyTo = null;
+      knowState.draftBody = ""; knowState.note = "Posted. Your words stand on the board."; knowState.noteTone = "ok"; knowState.error = null;
+      knowState.board = await dp0Faces().boardRead(knowState.board.board.topicId);
+    } catch (error) { knowState.note = playCleanError(error); knowState.noteTone = "err"; }
+    bbRepaint("know", renderKnowFace, bindKnowFace);
+  });
+  if (FacesLib.loadGate(knowState, !!(knowState.list || knowState.board), Date.now())) loadKnowFace();
+}
+
+/* ---------------- Invite — space 6 ---------------- */
+let inviteState = { standing: null, issued: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftInvitee: "" };
+function renderInviteFace() {
+  let body = "";
+  if (!inviteState.standing) {
+    body = bbLoading(inviteState, "Your invites");
+  } else {
+    body = `
+      <p class="hint">${escapeHtml(inviteState.standing.leftWords)} You have given ${inviteState.standing.invitesUsed} so far.</p>
+      ${inviteState.issued ? `<div class="item"><div class="item-title"><span>An invite for ${escapeHtml(inviteState.issued.invitee)}</span></div>
+        <div class="item-meta">Carry this code to them by hand — it is shown once, and it is theirs alone:</div>
+        <p class="mono" style="white-space:pre-wrap">${escapeHtml(inviteState.issued.code)}</p></div>` : ""}
+      <h2 class="section-title">Give an invite</h2>
+      <label class="field"><span>The name they will stand under</span><input type="text" id="invite-name" value="${escapeHtml(inviteState.draftInvitee)}" /></label>
+      <div class="item-actions" style="margin-top:10px"><button class="btn" id="invite-give">Give the invite</button></div>`;
+  }
+  return bbHead("Invite", "The member's invites — the door you hold open for your own people.", "An invite names one person and carries one code, shown once. The count below is the Core's own count of your giving.", inviteState) + body;
+}
+async function loadInviteFace() {
+  if (inviteState.loading) return;
+  inviteState.loading = true;
+  try { inviteState.standing = await dp0Faces().inviteStanding(); inviteState.failed = false; inviteState.error = null; }
+  catch (error) { inviteState.failed = true; inviteState.error = playCleanError(error); }
+  inviteState.loading = false;
+  bbRepaint("invite", renderInviteFace, bindInviteFace);
+}
+function bindInviteFace() {
+  document.getElementById("invite-name")?.addEventListener("input", (e) => { inviteState.draftInvitee = e.target.value; });
+  document.getElementById("invite-give")?.addEventListener("click", async () => {
+    const name = (document.getElementById("invite-name")?.value ?? inviteState.draftInvitee).trim();
+    if (!name) { inviteState.note = "Write the name they will stand under first — the box is empty."; inviteState.noteTone = "err"; bbRepaint("invite", renderInviteFace, bindInviteFace); return; }
+    inviteState.draftInvitee = name;
+    try {
+      inviteState.issued = await dp0Faces().inviteIssue(name);
+      inviteState.draftInvitee = ""; inviteState.note = "The invite stands. Carry its code to them."; inviteState.noteTone = "ok"; inviteState.error = null;
+      inviteState.standing = await dp0Faces().inviteStanding();
+    } catch (error) { inviteState.note = playCleanError(error); inviteState.noteTone = "err"; }
+    bbRepaint("invite", renderInviteFace, bindInviteFace);
+  });
+  if (FacesLib.loadGate(inviteState, !!inviteState.standing, Date.now())) loadInviteFace();
+}
+
+/* ---------------- Rooms — space 10 ---------------- */
+let roomsState = { list: null, room: null, joined: false, loading: false, failed: false, error: null, note: "", noteTone: "", draftBody: "", draftWorn: "" };
+let roomsHeartbeatTimer = null;
+function stopRoomsHeartbeat() { if (roomsHeartbeatTimer) { clearInterval(roomsHeartbeatTimer); roomsHeartbeatTimer = null; } }
+function startRoomsHeartbeat() {
+  stopRoomsHeartbeat();
+  roomsHeartbeatTimer = setInterval(async () => {
+    if (currentPage() !== "rooms" || !roomsState.room || !roomsState.joined) { stopRoomsHeartbeat(); return; }
+    try {
+      await dp0Faces().roomHeartbeat(roomsState.room.topicId);
+      const fresh = await dp0Faces().roomRead(roomsState.room.topicId);
+      if (fresh && currentPage() === "rooms") { roomsState.room = fresh; bbRepaint("rooms", renderRoomsFace, bindRoomsFace); }
+    } catch (error) { /* a missed heartbeat shows at the next join or read */ }
+  }, 20000);
+}
+function renderRoomsFace() {
+  let body = "";
+  if (roomsState.room) {
+    const r = roomsState.room;
+    const me = roomsState.list ? roomsState.list.member : "";
+    body = `
+      <h2 class="section-title">${escapeHtml(r.name)}</h2>
+      <p class="hint">Host: ${escapeHtml(r.host)} · Door: ${escapeHtml(r.door)} · This room keeps its last ${r.keptStretch} lines.</p>
+      <p class="hint">${escapeHtml(r.slowWords)} ${escapeHtml(r.trollWords)}</p>
+      <p class="hint">Standing here: ${r.presence.map((p) => escapeHtml(p.wornName)).join(", ") || "no one yet"}</p>
+      <div class="item-list">${(r.messages || []).map((m) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(m.wornName)}</span>${m.pinned ? `<span class="badge neutral">Pinned to the board</span>` : ""}</div>
+          <p style="white-space:pre-wrap">${escapeHtml(m.body)}</p>
+          <div class="item-actions">
+            <button class="btn small" data-room-rise="${m.id}">Rise</button>
+            <button class="btn small" data-room-pin="${m.id}">Pin to the board</button>
+          </div>
+        </div>`).join("") || `<p class="hint">No lines stand in the kept stretch yet.</p>`}</div>
+      ${roomsState.joined ? `
+      <h2 class="section-title">Speak in this room</h2>
+      <label class="field"><span>Your line</span><textarea id="room-body" rows="3">${escapeHtml(roomsState.draftBody)}</textarea></label>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="room-post">Speak</button>
+        <button class="btn" id="room-leave">Leave the room</button>
+        <button class="btn" id="room-back">The rooms</button>
+      </div>` : `
+      <h2 class="section-title">Stand in this room</h2>
+      <label class="field"><span>The name you wear here (your own name if left empty)</span><input type="text" id="room-worn" value="${escapeHtml(roomsState.draftWorn)}" /></label>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="room-join">Join the room</button>
+        <button class="btn" id="room-back">The rooms</button>
+      </div>`}
+      ${me === r.host ? `<div class="item-actions" style="margin-top:10px"><button class="btn" id="room-close">Close the room (host)</button></div>` : ""}`;
+  } else if (!roomsState.list) {
+    body = bbLoading(roomsState, "The rooms");
+  } else {
+    body = roomsState.list.rooms.length === 0
+      ? `${emptyStateHtml("No rooms stand open. A room opens beside a board, by that board's host.", "", "compact")}`
+      : `<div class="item-list">${roomsState.list.rooms.map((r) => `
+        <div class="item" data-room-open="${escapeHtml(r.topicId)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(r.name)}</span><span class="badge neutral">${escapeHtml(r.door)}</span></div>
+          <div class="item-meta">Host ${escapeHtml(r.host)} · ${r.presence.length} standing here · ${escapeHtml(r.slowWords)}</div>
+        </div>`).join("")}</div>`;
+  }
+  return bbHead("Rooms", "Chatrooms — many voices in one room, talking as it happens.", FacesLib.ROOMS_INTRO, roomsState) + body;
+}
+async function loadRoomsFace() {
+  if (roomsState.loading) return;
+  roomsState.loading = true;
+  try { roomsState.list = await dp0Faces().roomsList(); roomsState.failed = false; roomsState.error = null; }
+  catch (error) { roomsState.failed = true; roomsState.error = playCleanError(error); }
+  roomsState.loading = false;
+  bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
+}
+function bindRoomsFace() {
+  document.querySelectorAll("[data-room-open]").forEach((item) => {
+    item.addEventListener("click", async () => {
+      try { roomsState.room = await dp0Faces().roomRead(item.getAttribute("data-room-open")); roomsState.joined = false; roomsState.error = null; }
+      catch (error) { roomsState.error = playCleanError(error); }
+      bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
+    });
+  });
+  document.getElementById("room-back")?.addEventListener("click", () => { stopRoomsHeartbeat(); roomsState.room = null; roomsState.joined = false; bbRepaint("rooms", renderRoomsFace, bindRoomsFace); loadRoomsFace(); });
+  document.getElementById("room-worn")?.addEventListener("input", (e) => { roomsState.draftWorn = e.target.value; });
+  document.getElementById("room-body")?.addEventListener("input", (e) => { roomsState.draftBody = e.target.value; });
+  document.getElementById("room-join")?.addEventListener("click", async () => {
+    try {
+      await dp0Faces().roomJoin(roomsState.room.topicId, roomsState.draftWorn);
+      roomsState.joined = true; roomsState.note = "You stand in the room."; roomsState.noteTone = "ok"; roomsState.error = null;
+      roomsState.room = await dp0Faces().roomRead(roomsState.room.topicId);
+      startRoomsHeartbeat();
+    } catch (error) { roomsState.note = playCleanError(error); roomsState.noteTone = "err"; }
+    bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
+  });
+  document.getElementById("room-leave")?.addEventListener("click", async () => {
+    try { await dp0Faces().roomLeave(roomsState.room.topicId); } catch (error) { /* leaving is leaving */ }
+    stopRoomsHeartbeat(); roomsState.joined = false; roomsState.note = "You have left the room."; roomsState.noteTone = "ok";
+    bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
+  });
+  document.getElementById("room-close")?.addEventListener("click", async () => {
+    try { await dp0Faces().roomClose(roomsState.room.topicId); stopRoomsHeartbeat(); roomsState.room = null; roomsState.joined = false; roomsState.list = null; roomsState.note = "The room is closed."; roomsState.noteTone = "ok"; }
+    catch (error) { roomsState.note = playCleanError(error); roomsState.noteTone = "err"; }
+    bbRepaint("rooms", renderRoomsFace, bindRoomsFace); loadRoomsFace();
+  });
+  document.getElementById("room-post")?.addEventListener("click", async () => {
+    const text = (document.getElementById("room-body")?.value ?? roomsState.draftBody).trim();
+    if (!text) { roomsState.note = "Write a line first — the box is empty."; roomsState.noteTone = "err"; bbRepaint("rooms", renderRoomsFace, bindRoomsFace); return; }
+    roomsState.draftBody = text;
+    try {
+      await dp0Faces().roomPost(roomsState.room.topicId, text);
+      roomsState.draftBody = ""; roomsState.note = ""; roomsState.error = null;
+      roomsState.room = await dp0Faces().roomRead(roomsState.room.topicId);
+    } catch (error) { roomsState.note = playCleanError(error); roomsState.noteTone = "err"; }
+    bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
+  });
+  document.querySelectorAll("[data-room-rise]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        const answer = await dp0Faces().roomMark(roomsState.room.topicId, Number(btn.getAttribute("data-room-rise")), "rise");
+        roomsState.note = answer.placed ? `Your Rise stands — this line carries ${answer.rise}.` : "Your Rise is lifted."; roomsState.noteTone = "ok";
+      } catch (error) { roomsState.note = playCleanError(error); roomsState.noteTone = "err"; }
+      bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
+    });
+  });
+  document.querySelectorAll("[data-room-pin]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      try {
+        await dp0Faces().roomPin(roomsState.room.topicId, Number(btn.getAttribute("data-room-pin")));
+        roomsState.note = "Pinned — the line now stands on the board."; roomsState.noteTone = "ok"; roomsState.error = null;
+        roomsState.room = await dp0Faces().roomRead(roomsState.room.topicId);
+      } catch (error) { roomsState.note = playCleanError(error); roomsState.noteTone = "err"; }
+      bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
+    });
+  });
+  if (FacesLib.loadGate(roomsState, !!(roomsState.list || roomsState.room), Date.now())) loadRoomsFace();
+}
+
+
+/* ---------------- Comments everywhere — Run #10, Lane C2 ----------------
+ * One panel shape for the shared comment threads Lane C built
+ * roads for (here: Work posts and the Plaza wall's pictures;
+ * the Herald, Harp, and Forge faces live in the framed rooms,
+ * whose own panels ride the same roads): the thread in the
+ * order the words were spoken, a labelled box to add a word,
+ * and — for the target's owner alone — the held comments with
+ * the release valve. The Core answers the held list only to
+ * the owner, so the panel asks for it and shows the valve only
+ * when the Core answers. An empty box is refused in plain
+ * words, never silence. */
+
+function threadPanelState() {
+  return { open: false, comments: null, held: null, draft: "", note: "", noteTone: "", error: null };
+}
+
+async function loadThreadPanel(panel, surface, first, second) {
+  panel.comments = await dp0Faces().threadComments(surface, first, second);
+  panel.error = null;
+  try { panel.held = await dp0Faces().threadHeldComments(surface, first, second); }
+  catch (error) { panel.held = null; }
+}
+
+function threadPanelHtml(panel, key, surface, first, second) {
+  if (!panel || !panel.open) return "";
+  const held = Array.isArray(panel.held) ? panel.held : null;
+  const list = panel.error
+    ? `<p class="hint">${escapeHtml(panel.error)}</p>`
+    : panel.comments === null
+      ? `<p class="hint">The comments are being fetched&hellip;</p>`
+      : panel.comments.length === 0
+        ? `<p class="hint">${escapeHtml(FacesLib.COMMENTS_EMPTY_WORDS)}</p>`
+        : `<div class="item-list">${panel.comments.map((c) => `
+          <div class="item">
+            <div class="item-title"><span>${escapeHtml(c.author)}</span><span class="badge neutral">${escapeHtml(toLocal(c.at))}</span></div>
+            <p>${escapeHtml(c.held ? `${c.body} (held for the Table)` : c.body)}</p>
+          </div>`).join("")}</div>`;
+  const heldBlock = held && held.length ? `
+    <h3>${escapeHtml(FacesLib.COMMENT_HELD_WORDS)}</h3>
+    <p class="hint">${escapeHtml(FacesLib.COMMENT_HELD_LINE)}</p>
+    <div class="item-list">${held.map((c) => `
+      <div class="item">
+        <div class="item-title"><span>${escapeHtml(c.author)}</span></div>
+        <p>${escapeHtml(c.body)}</p>
+        <div class="item-actions">
+          <button class="btn small" data-thread-place="${escapeHtml(key)}" data-surface="${escapeHtml(surface)}" data-first="${escapeHtml(first)}" data-second="${escapeHtml(second || "")}" data-comment="${escapeHtml(c.id)}" data-place="1">Release — publish this comment</button>
+          <button class="btn small" data-thread-place="${escapeHtml(key)}" data-surface="${escapeHtml(surface)}" data-first="${escapeHtml(first)}" data-second="${escapeHtml(second || "")}" data-comment="${escapeHtml(c.id)}" data-place="0">Refuse — remove this comment</button>
+        </div>
+      </div>`).join("")}</div>` : "";
+  return `
+  <div class="thread-panel">
+    <h3>Comments</h3>
+    <p class="hint">${escapeHtml(FacesLib.COMMENTS_INTRO)}</p>
+    ${list}
+    ${heldBlock}
+    <label class="field"><span>${escapeHtml(FacesLib.COMMENT_BOX_LABEL)}</span><textarea data-thread-draft="${escapeHtml(key)}" rows="3" placeholder="${escapeHtml(FacesLib.COMMENT_BOX_PLACEHOLDER)}">${escapeHtml(panel.draft)}</textarea></label>
+    ${panel.note ? `<div class="form-note ${escapeHtml(panel.noteTone || "")}">${escapeHtml(panel.note)}</div>` : ""}
+    <div class="item-actions" style="margin-top:10px"><button class="btn small" data-thread-post="${escapeHtml(key)}" data-surface="${escapeHtml(surface)}" data-first="${escapeHtml(first)}" data-second="${escapeHtml(second || "")}">Post comment</button></div>
+  </div>`;
+}
+
+function bindThreadPanels(panelFor, repaint) {
+  document.querySelectorAll("[data-thread-open]").forEach((btn) => btn.addEventListener("click", async () => {
+    const key = btn.getAttribute("data-thread-open");
+    const panel = panelFor(key);
+    panel.open = !panel.open;
+    if (panel.open && panel.comments === null && !panel.error) {
+      repaint();
+      try { await loadThreadPanel(panel, btn.getAttribute("data-surface"), btn.getAttribute("data-first"), btn.getAttribute("data-second") || ""); }
+      catch (error) { panel.error = playCleanError(error); }
+    }
+    repaint();
+  }));
+  document.querySelectorAll("[data-thread-draft]").forEach((box) => box.addEventListener("input", (e) => {
+    const panel = panelFor(box.getAttribute("data-thread-draft"));
+    if (panel) panel.draft = e.target.value;
+  }));
+  document.querySelectorAll("[data-thread-post]").forEach((btn) => btn.addEventListener("click", async () => {
+    const key = btn.getAttribute("data-thread-post");
+    const panel = panelFor(key);
+    const box = document.querySelector(`[data-thread-draft="${CSS.escape(key)}"]`);
+    const body = (box ? box.value : panel.draft).trim();
+    if (!body) { panel.note = FacesLib.COMMENT_EMPTY_WORDS; panel.noteTone = "err"; repaint(); return; }
+    panel.draft = body;
+    try {
+      await dp0Faces().threadPostComment(btn.getAttribute("data-surface"), btn.getAttribute("data-first"), btn.getAttribute("data-second") || "", body, null);
+      panel.draft = ""; panel.note = FacesLib.COMMENT_POSTED_WORDS; panel.noteTone = "ok";
+      await loadThreadPanel(panel, btn.getAttribute("data-surface"), btn.getAttribute("data-first"), btn.getAttribute("data-second") || "");
+    } catch (error) { panel.note = playCleanError(error); panel.noteTone = "err"; }
+    repaint();
+  }));
+  document.querySelectorAll("[data-thread-place]").forEach((btn) => btn.addEventListener("click", async () => {
+    const key = btn.getAttribute("data-thread-place");
+    const panel = panelFor(key);
+    const place = btn.getAttribute("data-place") === "1";
+    try {
+      await dp0Faces().threadPlaceComment(btn.getAttribute("data-surface"), btn.getAttribute("data-first"), btn.getAttribute("data-second") || "", btn.getAttribute("data-comment"), place);
+      panel.note = place ? FacesLib.COMMENT_RELEASED_WORDS : FacesLib.COMMENT_REFUSED_WORDS; panel.noteTone = "ok";
+      await loadThreadPanel(panel, btn.getAttribute("data-surface"), btn.getAttribute("data-first"), btn.getAttribute("data-second") || "");
+    } catch (error) { panel.note = playCleanError(error); panel.noteTone = "err"; }
+    repaint();
+  }));
+}
+
+/* ---------------- The Centre — space 33, the moderation seat ----------------
+ * Lane B built the Centre's Core roads and this desk's
+ * view-model shaping (faces.js); this is the rendered room:
+ * the Table's case list with its verdicts, the Dark Side, and
+ * the public ledger. It stands as its own room beside the
+ * member's own Centre page (identity, devices, Kin), reached
+ * from the Centre's detail panel on the butterfly. A member
+ * who may not judge a case sees the plain words that say why
+ * — never dead buttons. */
+
+let centreState = { table: null, dark: null, ledger: null, loading: false, failed: false, error: null, note: "", noteTone: "", expandedDark: false };
+function renderCentreFace() {
+  let body = "";
+  if (!centreState.table) {
+    body = bbLoading(centreState, "The Centre");
+  } else {
+    const t = centreState.table;
+    const seatBlock = t.seated
+      ? `<p class="hint">${escapeHtml(FacesLib.CENTRE_SEATED_WORDS)}</p>
+         <div class="item-actions"><button class="btn" id="centre-seat" data-sit="0">Leave the table</button></div>`
+      : `<p class="hint">${escapeHtml(FacesLib.CENTRE_UNSEATED_WORDS)}</p>
+         <div class="item-actions"><button class="btn" id="centre-seat" data-sit="1">Take your seat</button></div>`;
+    const caseHtml = (c) => {
+      const words = c.kind === "hunt"
+        ? `<p>The words are sealed. The Table judges the act, never shows the thing.</p>`
+        : `<p>${escapeHtml(c.body)}</p>`;
+      const votes = c.votes.length ? `<div class="item-list">${c.votes.map((v) => `
+        <div class="item-meta">${escapeHtml(v.member)} — ${escapeHtml(v.verdict)}${v.groundWords ? ` · ${escapeHtml(v.groundWords)}` : ""}${v.reason ? ` — “${escapeHtml(v.reason)}”` : ""}</div>`).join("")}</div>` : "";
+      let actions = "";
+      if (c.status === "open") {
+        actions = c.judgeBlock
+          ? `<p class="hint">${escapeHtml(c.judgeBlock)}</p>`
+          : `<label class="field"><span>${escapeHtml(FacesLib.CENTRE_REASON_LABEL)}</span><textarea data-centre-reason="${c.id}" rows="2" placeholder="Why this verdict stands"></textarea></label>
+             ${(c.kind === "" || c.kind === "ordinary") ? `<label class="field"><span>${escapeHtml(FacesLib.CENTRE_GROUND_LABEL)} — needed only to remove</span><select data-centre-ground="${c.id}"><option value="">— Choose a ground —</option>${FacesLib.CENTRE_GROUNDS.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("")}</select></label>` : ""}
+             <div class="item-actions">
+               <button class="btn small" data-centre-vote="keep" data-case="${c.id}">Keep — the words stand</button>
+               ${c.canCast ? `<button class="btn small" data-centre-vote="cast" data-case="${c.id}">Cast to the Dark Side — lawful, but behind the gate</button>` : ""}
+               <button class="btn small" data-centre-vote="remove" data-case="${c.id}">Remove — the words are taken down</button>
+             </div>`;
+      }
+      return `
+      <div class="item">
+        <div class="item-title"><span>Case ${c.id}</span><span class="badge neutral">${escapeHtml(c.verdictWords)}</span></div>
+        ${words}
+        <div class="item-meta">Spoken by ${escapeHtml(c.from)} · brought by ${escapeHtml(c.flaggedBy)}</div>
+        ${votes}
+        ${actions}
+      </div>`;
+    };
+    const dark = centreState.dark;
+    const darkBlock = !dark
+      ? `<p class="hint">The Dark Side is being fetched&hellip;</p>`
+      : dark.standing === "lit"
+        ? (dark.items.length === 0
+          ? `<p class="hint">Nothing stands in the dark. The gate has nothing to guard.</p>`
+          : `<div class="item-list">${dark.items.map((item) => `
+            <div class="item">
+              <div class="item-title"><span>${escapeHtml(item.markWords || "Marked red")}</span><span class="badge neutral">Case ${item.caseId}</span></div>
+              <p>${escapeHtml(item.body)}</p>
+              <div class="item-meta">Spoken by ${escapeHtml(item.author)}</div>
+              <div class="item-actions"><button class="btn small" data-centre-flag="${item.id}">Flag — harassment is moderated even here</button></div>
+            </div>`).join("")}</div>`)
+        : `<p class="hint">${escapeHtml(dark.line)}</p>`;
+    body = `
+      <h2 class="section-title">Your seat at the Table</h2>
+      ${seatBlock}
+      <h2 class="section-title">Open cases <span class="count">${t.openCases.length}</span></h2>
+      ${t.openCases.length ? `<div class="item-list">${t.openCases.map(caseHtml).join("")}</div>` : `<p class="hint">${escapeHtml(FacesLib.CENTRE_NO_CASES_WORDS)}</p>`}
+      ${t.decidedCases.length ? `<h2 class="section-title">Decided cases</h2><div class="item-list">${t.decidedCases.map(caseHtml).join("")}</div>` : ""}
+      <h2 class="section-title">The Dark Side</h2>
+      ${darkBlock}
+      <h2 class="section-title">The public ledger</h2>
+      ${centreState.ledger === null ? `<p class="hint">The ledger is being fetched&hellip;</p>`
+        : centreState.ledger.count === 0 ? `<p class="hint">${escapeHtml(FacesLib.CENTRE_LEDGER_EMPTY_WORDS)}</p>`
+        : `<div class="item-list">${centreState.ledger.lines.map((line) => `<div class="item"><div class="item-meta">${escapeHtml(line)}</div></div>`).join("")}</div>`}`;
+  }
+  return bbHead("The Centre — Heaven and Hell", "The moderation seat: where the Table's verdicts land.", FacesLib.CENTRE_INTRO, centreState) + body;
+}
+async function loadCentreFace() {
+  if (centreState.loading) return;
+  centreState.loading = true;
+  try {
+    centreState.table = await dp0Faces().centreTable();
+    try { centreState.dark = await dp0Faces().centreDark(); } catch (error) { centreState.dark = FacesLib.darkSideView(null); }
+    try { centreState.ledger = await dp0Faces().centreLedger(); } catch (error) { centreState.ledger = centreState.table ? centreState.table.ledger : null; }
+    centreState.failed = false; centreState.error = null;
+  } catch (error) { centreState.failed = true; centreState.error = playCleanError(error); }
+  centreState.loading = false;
+  bbRepaint("centre", renderCentreFace, bindCentreFace);
+}
+function bindCentreFace() {
+  document.getElementById("centre-seat")?.addEventListener("click", async (e) => {
+    const sit = e.currentTarget.getAttribute("data-sit") === "1";
+    try {
+      await dp0Faces().centreSeat(sit);
+      centreState.note = sit ? "You sit at the Table. Your verdict counts." : "You have left the Table. The cases and the ledger are still yours to read.";
+      centreState.noteTone = "ok"; centreState.table = null;
+    } catch (error) { centreState.note = playCleanError(error); centreState.noteTone = "err"; }
+    bbRepaint("centre", renderCentreFace, bindCentreFace); loadCentreFace();
+  });
+  document.querySelectorAll("[data-centre-vote]").forEach((btn) => btn.addEventListener("click", async () => {
+    const caseId = Number(btn.getAttribute("data-case"));
+    const verdict = btn.getAttribute("data-centre-vote");
+    const reason = document.querySelector(`[data-centre-reason="${caseId}"]`)?.value || "";
+    let ground = null;
+    if (verdict === "remove") {
+      const groundEl = document.querySelector(`[data-centre-ground="${caseId}"]`);
+      if (groundEl) {
+        if (!groundEl.value) { centreState.note = FacesLib.CENTRE_GROUND_WORDS; centreState.noteTone = "err"; bbRepaint("centre", renderCentreFace, bindCentreFace); return; }
+        ground = FacesLib.centreGroundKey(groundEl.value);
+      }
+    }
+    try {
+      if (verdict === "cast") await dp0Faces().centreVote(caseId, "cast", reason, null);
+      else await dp0Faces().centreVote(caseId, verdict, reason, ground);
+      centreState.note = "Your verdict is spoken. The ledger carries it now."; centreState.noteTone = "ok"; centreState.table = null;
+    } catch (error) { centreState.note = playCleanError(error); centreState.noteTone = "err"; }
+    bbRepaint("centre", renderCentreFace, bindCentreFace); loadCentreFace();
+  }));
+  document.querySelectorAll("[data-centre-flag]").forEach((btn) => btn.addEventListener("click", async () => {
+    try {
+      await dp0Faces().centreFlagDark(Number(btn.getAttribute("data-centre-flag")));
+      centreState.note = "Flagged. The Table will weigh these words again."; centreState.noteTone = "ok";
+      try { centreState.dark = await dp0Faces().centreDark(); } catch (error) { /* the room stands as read */ }
+    } catch (error) { centreState.note = playCleanError(error); centreState.noteTone = "err"; }
+    bbRepaint("centre", renderCentreFace, bindCentreFace);
+  }));
+  if (FacesLib.loadGate(centreState, !!centreState.table, Date.now())) loadCentreFace();
+}
+
+
+/* The Commons business thread (Run #10, Lane C2): the thread
+ * the business page always promised — the first comment founds
+ * it — rendered on the business's own page, on the same
+ * Plaza-backed directory roads Android's DirectoryScreens
+ * uses. A removed or quarantined comment speaks its state in
+ * plain words and shows no body; a collapsed comment keeps its
+ * words behind the reader's own choice; every standing comment
+ * can be flagged — harassment is moderated everywhere. */
+function commonsThreadHtml(b) {
+  const thread = commonsState.thread;
+  if (!thread) return `<p class="hint">The comments are being fetched&hellip;</p>`;
+  const list = !thread.materialized || thread.comments.length === 0
+    ? `<p class="hint">No one has spoken here yet. The first word opens the thread.</p>`
+    : `<div class="item-list">${thread.comments.map((c) => {
+      const expanded = commonsState.expanded.includes(c.postId);
+      const showBody = c.body !== null && (!c.collapsed || expanded);
+      return `
+      <div class="item">
+        ${showBody ? `<p>${escapeHtml(c.body)}</p>` : ""}
+        ${c.stateWords ? `<div class="item-meta">${escapeHtml(c.stateWords)}</div>` : ""}
+        ${c.collapsed && c.body !== null && !expanded ? `<div class="item-actions"><button class="btn small" data-commons-expand="${escapeHtml(c.postId)}">Read the words</button></div>` : ""}
+        <div class="item-meta">${escapeHtml(c.author)} · ${escapeHtml(toLocal(c.at))}</div>
+        ${c.correctionLabel ? `<div class="item-meta">${escapeHtml(c.correctionLabel)}</div>` : ""}
+        ${c.state !== "removed" && c.state !== "quarantined" ? `<div class="item-actions"><button class="btn small" data-commons-flag="${escapeHtml(c.postId)}">Flag</button></div>` : ""}
+      </div>`;
+    }).join("")}</div>`;
+  return `
+    ${list}
+    <label class="field"><span>${escapeHtml(FacesLib.BUSINESS_COMMENT_BOX_LABEL)}</span><textarea id="commons-comment-body" rows="3" placeholder="Say something about this business">${escapeHtml(commonsState.threadDraft)}</textarea></label>
+    <label class="field"><span>This is a correction</span><input type="checkbox" id="commons-comment-correction" ${commonsState.threadCorrection ? "checked" : ""} /></label>
+    ${commonsState.threadNote ? `<div class="form-note ${escapeHtml(commonsState.threadNoteTone || "")}">${escapeHtml(commonsState.threadNote)}</div>` : ""}
+    <div class="item-actions" style="margin-top:10px"><button class="btn" id="commons-comment-post">Post comment</button></div>`;
+}
+async function loadCommonsThread(bizId) {
+  try {
+    commonsState.thread = await dp0Faces().businessComments(bizId);
+    commonsState.threadError = null;
+  } catch (error) {
+    commonsState.thread = { bizId, materialized: false, topicId: null, count: 0, comments: [] };
+    commonsState.threadNote = playCleanError(error); commonsState.threadNoteTone = "err";
+  }
+  bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+}
+
+/* ---------------- Commons — space 14 ---------------- */
+let commonsState = { tree: null, room: null, coverage: null, search: null, biz: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftQuery: "", thread: null, threadError: null, threadDraft: "", threadCorrection: false, threadNote: "", threadNoteTone: "", expanded: [] };
+function renderCommonsFace() {
+  let body = "";
+  if (commonsState.biz) {
+    const b = commonsState.biz;
+    body = b.retired
+      ? `${emptyStateHtml(b.words || "This listing has closed or moved in the directory's sources.", "", "compact")}
+         <div class="item-actions" style="margin-top:10px"><button class="btn" id="commons-back">Back</button></div>`
+      : `<h2 class="section-title">${escapeHtml(b.name)}</h2>
+         <p class="hint">${escapeHtml(b.category)}${b.brand ? ` · ${escapeHtml(b.brand)}` : ""}</p>
+         ${b.address.freeform ? `<p>${escapeHtml(b.address.freeform)}</p>` : ""}
+         ${b.phones.map((p) => `<p class="hint">Phone: ${escapeHtml(p)}</p>`).join("")}
+         ${b.websites.map((w) => `<p class="hint">Web: ${escapeHtml(w)}</p>`).join("")}
+         ${b.anchorWords ? `<p class="hint">${escapeHtml(b.anchorWords)}</p>` : ""}
+         <h2 class="section-title">Comments</h2>
+         <p class="hint">${escapeHtml(FacesLib.BUSINESS_COMMENTS_INTRO)}</p>
+         ${commonsThreadHtml(b)}
+         <div class="item-actions" style="margin-top:10px"><button class="btn" id="commons-back">Back</button></div>`;
+  } else if (commonsState.room) {
+    const r = commonsState.room;
+    body = `
+      <h2 class="section-title">${escapeHtml(r.place ? r.place.name : "A place")}</h2>
+      <p class="hint">${escapeHtml(r.light)} · ${r.memberCount} member${r.memberCount === 1 ? "" : "s"} stand here${r.handsRaised != null ? ` · ${r.handsRaised} hands raised` : ""}</p>
+      ${r.chapter.welcomeWords ? `<p>${escapeHtml(r.chapter.welcomeWords)}</p>` : ""}
+      <p class="hint">Chapter: ${escapeHtml(r.chapter.court || r.chapter.tier)}${r.chapter.steward ? ` · Steward: ${escapeHtml(r.chapter.steward)}` : ""}</p>
+      ${r.businessesCount != null ? `<p class="hint">Businesses under this place: ${r.businessesCount} — search them below, or open the list.</p>
+      <div class="item-actions"><button class="btn" id="commons-bizlist">The businesses here</button></div>` : ""}
+      <div class="item-actions" style="margin-top:10px"><button class="btn" id="commons-back">Back to the places</button></div>
+      ${commonsState.search ? `<div class="item-list">${commonsState.search.businesses.map((s) => `
+        <div class="item" data-commons-biz="${escapeHtml(s.id)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(s.name)}</span></div>
+          <div class="item-meta">${escapeHtml(s.category)}${s.addressWords ? ` · ${escapeHtml(s.addressWords)}` : ""}</div>
+        </div>`).join("") || `<p class="hint">No businesses stand in this list.</p>`}</div>` : ""}`;
+  } else if (!commonsState.tree) {
+    body = bbLoading(commonsState, "The places");
+  } else {
+    const t = commonsState.tree;
+    body = `
+      <h2 class="section-title">${escapeHtml(t.place ? t.place.name : "Earth")}</h2>
+      <p class="hint">${escapeHtml(t.light)} · ${t.memberCount} member${t.memberCount === 1 ? "" : "s"}</p>
+      ${t.ancestors.length ? `<p class="hint">${t.ancestors.map((a) => escapeHtml(a.name)).join(" · ")}</p>` : ""}
+      <div class="item-list">${t.children.map((c) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(c.name)}</span></div>
+          <div class="item-meta">${escapeHtml(c.light || "")}${c.memberCount != null ? ` · ${c.memberCount} members` : ""}</div>
+          <div class="item-actions">
+            <button class="btn small" data-commons-down="${escapeHtml(c.id)}">Places inside</button>
+            <button class="btn small" data-commons-room="${escapeHtml(c.id)}">Its room</button>
+          </div>
+        </div>`).join("") || `<p class="hint">No places stand inside this one.</p>`}</div>
+      <h2 class="section-title">Find a business</h2>
+      ${commonsState.coverage ? `<p class="hint">The directory holds ${commonsState.coverage.total} businesses in its packs.</p>` : ""}
+      <label class="field"><span>Business name</span><input type="text" id="commons-q" value="${escapeHtml(commonsState.draftQuery)}" /></label>
+      <div class="item-actions" style="margin-top:10px"><button class="btn" id="commons-search">Search the directory</button></div>
+      ${commonsState.search ? `<div class="item-list">${commonsState.search.businesses.map((s) => `
+        <div class="item" data-commons-biz="${escapeHtml(s.id)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(s.name)}</span></div>
+          <div class="item-meta">${escapeHtml(s.category)}${s.addressWords ? ` · ${escapeHtml(s.addressWords)}` : ""}</div>
+        </div>`).join("") || `<p class="hint">No business answers to that name.</p>`}</div>` : ""}`;
+  }
+  return bbHead("The Commons", "The common ground — every place's chapter, and every business on the tree.", "Walk the places, stand in a place's room, and find any business in the directory — each with its own page.", commonsState) + body;
+}
+async function loadCommonsFace() {
+  if (commonsState.loading) return;
+  commonsState.loading = true;
+  try {
+    commonsState.tree = await dp0Faces().placesTree("pl:EARTH");
+    try { commonsState.coverage = await dp0Faces().directoryCoverage(); } catch (error) { commonsState.coverage = null; }
+    commonsState.failed = false; commonsState.error = null;
+  } catch (error) { commonsState.failed = true; commonsState.error = playCleanError(error); }
+  commonsState.loading = false;
+  bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+}
+function bindCommonsFace() {
+  const openBiz = async (id) => {
+    try { commonsState.biz = await dp0Faces().businessPage(id); commonsState.error = null; }
+    catch (error) { commonsState.error = playCleanError(error); }
+    commonsState.thread = null; commonsState.threadDraft = ""; commonsState.threadCorrection = false; commonsState.threadNote = ""; commonsState.threadNoteTone = ""; commonsState.expanded = [];
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+    if (commonsState.biz && !commonsState.biz.retired) loadCommonsThread(id);
+  };
+  document.querySelectorAll("[data-commons-biz]").forEach((item) => item.addEventListener("click", () => openBiz(item.getAttribute("data-commons-biz"))));
+  document.querySelectorAll("[data-commons-down]").forEach((btn) => btn.addEventListener("click", async () => {
+    try { commonsState.tree = await dp0Faces().placesTree(btn.getAttribute("data-commons-down")); commonsState.search = null; commonsState.error = null; }
+    catch (error) { commonsState.error = playCleanError(error); }
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  }));
+  document.querySelectorAll("[data-commons-room]").forEach((btn) => btn.addEventListener("click", async () => {
+    try { commonsState.room = await dp0Faces().placeRoom(btn.getAttribute("data-commons-room")); commonsState.search = null; commonsState.error = null; }
+    catch (error) { commonsState.error = playCleanError(error); }
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  }));
+  document.getElementById("commons-bizlist")?.addEventListener("click", async () => {
+    if (!commonsState.room || !commonsState.room.place) return;
+    try { commonsState.search = await dp0Faces().directoryPlace(commonsState.room.place.id); commonsState.error = null; }
+    catch (error) { commonsState.error = playCleanError(error); }
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  });
+  document.getElementById("commons-q")?.addEventListener("input", (e) => { commonsState.draftQuery = e.target.value; });
+  document.getElementById("commons-search")?.addEventListener("click", async () => {
+    const q = (document.getElementById("commons-q")?.value ?? commonsState.draftQuery).trim();
+    commonsState.draftQuery = q;
+    try { commonsState.search = await dp0Faces().directorySearch(q, null); commonsState.error = null; }
+    catch (error) { commonsState.error = playCleanError(error); }
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  });
+  document.getElementById("commons-back")?.addEventListener("click", () => {
+    if (commonsState.biz) { commonsState.biz = null; commonsState.thread = null; } else { commonsState.room = null; commonsState.search = null; }
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  });
+  document.getElementById("commons-comment-body")?.addEventListener("input", (e) => { commonsState.threadDraft = e.target.value; });
+  document.getElementById("commons-comment-correction")?.addEventListener("change", (e) => { commonsState.threadCorrection = e.target.checked; });
+  document.getElementById("commons-comment-post")?.addEventListener("click", async () => {
+    const body = (document.getElementById("commons-comment-body")?.value ?? commonsState.threadDraft).trim();
+    if (!body) { commonsState.threadNote = FacesLib.BUSINESS_COMMENT_EMPTY_WORDS; commonsState.threadNoteTone = "err"; bbRepaint("commons", renderCommonsFace, bindCommonsFace); return; }
+    commonsState.threadDraft = body;
+    try {
+      await dp0Faces().businessPostComment(commonsState.biz.id, body, commonsState.threadCorrection);
+      commonsState.threadDraft = ""; commonsState.threadCorrection = false;
+      commonsState.threadNote = "Your comment stands."; commonsState.threadNoteTone = "ok";
+      commonsState.biz = await dp0Faces().businessPage(commonsState.biz.id);
+      await loadCommonsThread(commonsState.biz.id);
+    } catch (error) { commonsState.threadNote = playCleanError(error); commonsState.threadNoteTone = "err"; }
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  });
+  document.querySelectorAll("[data-commons-flag]").forEach((btn) => btn.addEventListener("click", async () => {
+    try {
+      await dp0Faces().businessMarkComment(commonsState.biz.id, btn.getAttribute("data-commons-flag"), "flag");
+      commonsState.threadNote = "Flagged. The Table will look at these words."; commonsState.threadNoteTone = "ok";
+      await loadCommonsThread(commonsState.biz.id);
+    } catch (error) { commonsState.threadNote = playCleanError(error); commonsState.threadNoteTone = "err"; }
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  }));
+  document.querySelectorAll("[data-commons-expand]").forEach((btn) => btn.addEventListener("click", () => {
+    commonsState.expanded = [...commonsState.expanded, btn.getAttribute("data-commons-expand")];
+    bbRepaint("commons", renderCommonsFace, bindCommonsFace);
+  }));
+  if (FacesLib.loadGate(commonsState, !!(commonsState.tree || commonsState.room || commonsState.biz), Date.now())) loadCommonsFace();
+}
+
+/* ---------------- Shops — space 15 ---------------- */
+let shopsState = { list: null, shop: null, pulse: null, loading: false, failed: false, error: null, note: "", noteTone: "" };
+function renderShopsFace() {
+  let body = "";
+  if (shopsState.shop) {
+    const s = shopsState.shop;
+    body = `
+      <h2 class="section-title">${escapeHtml(s.sign || s.member)}</h2>
+      <p class="hint">Kept by ${escapeHtml(s.member)} · ${s.open ? "Its door stands open." : "Its door is shut."}</p>
+      <div class="item-list">${s.listings.map((l) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(l.title)}</span><span class="badge neutral">${escapeHtml(l.priceWords)}</span></div>
+          ${l.words ? `<p>${escapeHtml(l.words)}</p>` : ""}
+          <div class="item-meta">${escapeHtml(l.kind)}</div>
+        </div>`).join("") || `<p class="hint">Nothing stands on this shop's shelf.</p>`}</div>
+      <div class="item-actions" style="margin-top:10px"><button class="btn" id="shops-back">The shops</button></div>`;
+  } else if (!shopsState.list) {
+    body = bbLoading(shopsState, "The shops");
+  } else {
+    body = `
+      <div class="item-list">${shopsState.list.shops.map((s) => `
+        <div class="item" data-shop-open="${escapeHtml(s.member)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(s.sign || s.member)}</span></div>
+          <div class="item-meta">Kept by ${escapeHtml(s.member)} · ${s.listings.length} listing${s.listings.length === 1 ? "" : "s"}</div>
+        </div>`).join("") || `${emptyStateHtml("No shop's door stands open.", "", "compact")}`}</div>
+      <h2 class="section-title">Pulse</h2>
+      <p class="hint">Announcements from the shops you follow, newest first — nothing boosted, nothing ranked.</p>
+      ${shopsState.pulse ? `<div class="item-list">${shopsState.pulse.announcements.map((a) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(a.title)}</span></div>
+          ${a.words ? `<p>${escapeHtml(a.words)}</p>` : ""}
+          <div class="item-meta">${escapeHtml(a.shop)} · ${escapeHtml(FacesLib.mailDateWords(a.at))}</div>
+        </div>`).join("") || `<p class="hint">No announcements — Pulse carries only the shops you follow.</p>`}</div>` : `<p class="hint">Pulse is being fetched&hellip;</p>`}`;
+  }
+  return bbHead("Shops", "Every member's shop, and Pulse — the announcements of the shops you follow.", "Open a shop to see its shelf. Pulse below is the announcements of the shops you follow, in the order they were spoken.", shopsState) + body;
+}
+async function loadShopsFace() {
+  if (shopsState.loading) return;
+  shopsState.loading = true;
+  try {
+    shopsState.list = await dp0Faces().shopsList();
+    try { shopsState.pulse = await dp0Faces().pulseList(); } catch (error) { shopsState.pulse = { announcements: [] }; }
+    shopsState.failed = false; shopsState.error = null;
+  } catch (error) { shopsState.failed = true; shopsState.error = playCleanError(error); }
+  shopsState.loading = false;
+  bbRepaint("shops", renderShopsFace, bindShopsFace);
+}
+function bindShopsFace() {
+  document.querySelectorAll("[data-shop-open]").forEach((item) => item.addEventListener("click", async () => {
+    try { shopsState.shop = await dp0Faces().shopPage(item.getAttribute("data-shop-open")); shopsState.error = null; }
+    catch (error) { shopsState.error = playCleanError(error); }
+    bbRepaint("shops", renderShopsFace, bindShopsFace);
+  }));
+  document.getElementById("shops-back")?.addEventListener("click", () => { shopsState.shop = null; bbRepaint("shops", renderShopsFace, bindShopsFace); });
+  if (FacesLib.loadGate(shopsState, !!(shopsState.list || shopsState.shop), Date.now())) loadShopsFace();
+}
+
+/* ---------------- Meetings — space 16 ---------------- */
+let meetingsState = { list: null, detail: null, lives: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftName: "", draftMembers: "", draftBody: "" };
+function renderMeetingsFace() {
+  let body = "";
+  if (meetingsState.detail) {
+    const d = meetingsState.detail;
+    body = `
+      <h2 class="section-title">${escapeHtml(d.name)}</h2>
+      <p class="hint">Host: ${escapeHtml(d.host)} · ${escapeHtml(d.stateWords)} · Holds ${d.cap}${d.present != null ? ` · ${d.present} present` : ""}${d.sealed ? " · Sealed" : ""}</p>
+      <p class="hint">In this room: ${d.members.map(escapeHtml).join(", ")}</p>
+      <p class="hint">${escapeHtml(FacesLib.MEETINGS_JOIN_WORDS)}</p>
+      <div class="item-list">${(d.posts || []).map((p) => `
+        <div class="item"><div class="item-title"><span>${escapeHtml(String(p.author || ""))}</span></div>
+        <p style="white-space:pre-wrap">${escapeHtml(String(p.body || ""))}</p></div>`).join("") || `<p class="hint">No words stand in this meeting yet.</p>`}</div>
+      <label class="field"><span>Say something to the meeting</span><textarea id="meet-body" rows="3">${escapeHtml(meetingsState.draftBody)}</textarea></label>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn" id="meet-post">Speak</button>
+        <button class="btn" id="meet-back">The meetings</button>
+      </div>`;
+  } else if (!meetingsState.list) {
+    body = bbLoading(meetingsState, "The meetings");
+  } else {
+    body = `
+      <div class="item-list">${meetingsState.list.rooms.map((r) => `
+        <div class="item" data-meet-open="${escapeHtml(r.id)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(r.name)}</span><span class="badge neutral">${escapeHtml(r.stateWords)}</span></div>
+          <div class="item-meta">Host ${escapeHtml(r.host)} · ${r.members.length} in the room${r.present != null ? ` · ${r.present} present` : ""}</div>
+        </div>`).join("") || `${emptyStateHtml("No meetings stand for you.", "", "compact")}`}</div>
+      <h2 class="section-title">Stand a meeting</h2>
+      <label class="field"><span>Its name</span><input type="text" id="meet-name" value="${escapeHtml(meetingsState.draftName)}" /></label>
+      <label class="field"><span>Members, one name per line</span><textarea id="meet-members" rows="3">${escapeHtml(meetingsState.draftMembers)}</textarea></label>
+      <div class="item-actions" style="margin-top:10px"><button class="btn" id="meet-create">Stand the meeting</button></div>
+      <h2 class="section-title">Lives</h2>
+      ${meetingsState.lives ? `<div class="item-list">${meetingsState.lives.lives.map((l) => `
+        <div class="item"><div class="item-title"><span>${escapeHtml(l.title)}</span><span class="badge ${l.onAir ? "warn" : "neutral"}">${escapeHtml(l.stateWords)}</span></div>
+        <div class="item-meta">Host ${escapeHtml(l.host)}${l.watchers != null ? ` · ${l.watchers} watching` : ""}</div></div>`).join("") || `<p class="hint">No lives stand.</p>`}</div>` : `<p class="hint">The lives are being fetched&hellip;</p>`}
+      <p class="hint">${escapeHtml(FacesLib.MEETINGS_JOIN_WORDS)}</p>`;
+  }
+  return bbHead("Meetings", "Gatherings: rooms of many, and lives. A meeting is never recorded.", "Your meetings and their words stand here; a meeting can be stood up below. Going live and joining a call happen where the call itself can stand.", meetingsState) + body;
+}
+async function loadMeetingsFace() {
+  if (meetingsState.loading) return;
+  meetingsState.loading = true;
+  try {
+    meetingsState.list = await dp0Faces().meetingsList();
+    try { meetingsState.lives = await dp0Faces().livesList(); } catch (error) { meetingsState.lives = { lives: [] }; }
+    meetingsState.failed = false; meetingsState.error = null;
+  } catch (error) { meetingsState.failed = true; meetingsState.error = playCleanError(error); }
+  meetingsState.loading = false;
+  bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace);
+}
+function bindMeetingsFace() {
+  document.querySelectorAll("[data-meet-open]").forEach((item) => item.addEventListener("click", async () => {
+    try { meetingsState.detail = await dp0Faces().meetingDetail(item.getAttribute("data-meet-open")); meetingsState.error = null; }
+    catch (error) { meetingsState.error = playCleanError(error); }
+    bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace);
+  }));
+  document.getElementById("meet-back")?.addEventListener("click", () => { meetingsState.detail = null; bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); loadMeetingsFace(); });
+  document.getElementById("meet-body")?.addEventListener("input", (e) => { meetingsState.draftBody = e.target.value; });
+  document.getElementById("meet-post")?.addEventListener("click", async () => {
+    const text = (document.getElementById("meet-body")?.value ?? meetingsState.draftBody).trim();
+    if (!text) { meetingsState.note = "Write something to the meeting first — the box is empty."; meetingsState.noteTone = "err"; bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); return; }
+    if (!meetingsState.detail) return;
+    meetingsState.draftBody = text;
+    try { meetingsState.detail = await dp0Faces().meetingPost(meetingsState.detail.id, text); meetingsState.draftBody = ""; meetingsState.error = null; }
+    catch (error) { meetingsState.note = playCleanError(error); meetingsState.noteTone = "err"; }
+    bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace);
+  });
+  document.getElementById("meet-name")?.addEventListener("input", (e) => { meetingsState.draftName = e.target.value; });
+  document.getElementById("meet-members")?.addEventListener("input", (e) => { meetingsState.draftMembers = e.target.value; });
+  document.getElementById("meet-create")?.addEventListener("click", async () => {
+    const name = (document.getElementById("meet-name")?.value ?? meetingsState.draftName).trim();
+    if (!name) { meetingsState.note = "Give the meeting a name first — the name box is empty."; meetingsState.noteTone = "err"; bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); return; }
+    meetingsState.draftName = name;
+    const members = (document.getElementById("meet-members")?.value ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
+    try {
+      await dp0Faces().meetingCreate(name, members, null);
+      meetingsState.draftName = ""; meetingsState.draftMembers = ""; meetingsState.note = "The meeting stands."; meetingsState.noteTone = "ok"; meetingsState.error = null;
+      meetingsState.list = null;
+    } catch (error) { meetingsState.note = playCleanError(error); meetingsState.noteTone = "err"; }
+    bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); loadMeetingsFace();
+  });
+  if (FacesLib.loadGate(meetingsState, !!(meetingsState.list || meetingsState.detail), Date.now())) loadMeetingsFace();
+}
+
+/* ---------------- Workbench — space 18 ---------------- */
+let workState = { list: null, mine: null, papers: null, houses: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftKind: "skill", draftTitle: "", draftBody: "", draftPrice: "", draftWhere: "", draftWhen: "", threadPanels: {} };
+function renderWorkbenchFace() {
+  let body = "";
+  if (!workState.list) {
+    body = bbLoading(workState, "The Workbench");
+  } else {
+    body = `
+      <h2 class="section-title">Work — the board</h2>
+      <div class="item-list">${workState.list.posts.map((p) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(p.title)}</span><span class="badge neutral">${escapeHtml(p.state)}</span></div>
+          ${p.body ? `<p>${escapeHtml(p.body)}</p>` : ""}
+          <div class="item-meta">${escapeHtml(p.kind)} · by ${escapeHtml(p.author)}${p.price ? ` · ${escapeHtml(p.price)}` : ""}${p.houseName ? ` · under ${escapeHtml(p.houseName)}` : ""}</div>
+          <div class="item-actions">
+            ${p.state === "open" ? `<button class="btn small" data-work-take="${escapeHtml(p.id)}">Take this work</button>` : ""}
+            <button class="btn small" data-thread-open="work:${escapeHtml(p.id)}" data-surface="work" data-first="${escapeHtml(p.id)}" data-second="">Comments</button>
+          </div>
+          ${threadPanelHtml(workState.threadPanels[`work:${p.id}`], `work:${p.id}`, "work", p.id, "")}
+        </div>`).join("") || `<p class="hint">No work stands on the board.</p>`}</div>
+      <h2 class="section-title">Post work</h2>
+      <label class="field"><span>Kind — a need, a skill, or a shift</span><input type="text" id="work-kind" value="${escapeHtml(workState.draftKind)}" /></label>
+      <label class="field"><span>Title</span><input type="text" id="work-title" value="${escapeHtml(workState.draftTitle)}" /></label>
+      <label class="field"><span>The work, in words</span><textarea id="work-body" rows="3">${escapeHtml(workState.draftBody)}</textarea></label>
+      <label class="field"><span>Price, in words</span><input type="text" id="work-price" value="${escapeHtml(workState.draftPrice)}" /></label>
+      <label class="field"><span>Where</span><input type="text" id="work-where" value="${escapeHtml(workState.draftWhere)}" /></label>
+      <label class="field"><span>When</span><input type="text" id="work-when" value="${escapeHtml(workState.draftWhen)}" /></label>
+      <div class="item-actions" style="margin-top:10px"><button class="btn" id="work-post">Post the work</button></div>
+      <h2 class="section-title">Your work and records</h2>
+      ${workState.mine ? `
+        <div class="item-list">${workState.mine.posts.map((p) => `
+          <div class="item"><div class="item-title"><span>${escapeHtml(p.title)}</span><span class="badge neutral">${escapeHtml(p.state)}</span></div>
+          <div class="item-actions">
+            ${p.state !== "closed" ? `<button class="btn small" data-work-withdraw="${escapeHtml(p.id)}">Withdraw</button>` : ""}
+            <button class="btn small" data-thread-open="work:${escapeHtml(p.id)}" data-surface="work" data-first="${escapeHtml(p.id)}" data-second="">Comments</button>
+          </div>
+          ${threadPanelHtml(workState.threadPanels[`work:${p.id}`], `work:${p.id}`, "work", p.id, "")}
+          </div>`).join("") || `<p class="hint">You have posted no work.</p>`}</div>
+        ${workState.mine.records.length ? `<p class="hint">Records of finished work: ${workState.mine.records.map((r) => escapeHtml(r.title)).join(", ")}</p>` : `<p class="hint">No finished-work records yet.</p>`}` : `<p class="hint">Your work is being fetched&hellip;</p>`}
+      <h2 class="section-title">Papers</h2>
+      ${workState.papers ? `<div class="item-list">${workState.papers.papers.map((p) => `
+        <div class="item"><div class="item-title"><span>${escapeHtml(p.title)}</span>${p.signed ? `<span class="badge neutral">Signed</span>` : ""}</div>
+        <div class="item-meta">${escapeHtml(p.kind)} · ${escapeHtml(p.owner)}${p.other ? ` with ${escapeHtml(p.other)}` : ""}</div></div>`).join("") || `<p class="hint">No papers rest here.</p>`}</div>` : `<p class="hint">The papers are being fetched&hellip;</p>`}
+      <h2 class="section-title">Houses</h2>
+      ${workState.houses ? `<div class="item-list">${workState.houses.houses.map((h) => `
+        <div class="item"><div class="item-title"><span>${escapeHtml(h.name)}</span></div>
+        <div class="item-meta">Kept by ${escapeHtml(h.owner)}${h.hands.length ? ` · hands: ${h.hands.map(escapeHtml).join(", ")}` : ""}</div></div>`).join("") || `<p class="hint">No houses stand.</p>`}</div>` : `<p class="hint">The houses are being fetched&hellip;</p>`}`;
+  }
+  return bbHead("The Workbench", "The member's own makings — Work, Papers and Houses in one room.", "Work is posted and taken here, papers rest here, and houses stand here — the same three the phone draws from this space.", workState) + body;
+}
+async function loadWorkbenchFace() {
+  if (workState.loading) return;
+  workState.loading = true;
+  try {
+    workState.list = await dp0Faces().workList();
+    try { workState.mine = await dp0Faces().workMine(); } catch (error) { workState.mine = { posts: [], records: [] }; }
+    try { workState.papers = await dp0Faces().papersList(); } catch (error) { workState.papers = { papers: [] }; }
+    try { workState.houses = await dp0Faces().housesList(); } catch (error) { workState.houses = { houses: [] }; }
+    workState.failed = false; workState.error = null;
+  } catch (error) { workState.failed = true; workState.error = playCleanError(error); }
+  workState.loading = false;
+  bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace);
+}
+function bindWorkbenchFace() {
+  const keep = () => {
+    workState.draftKind = document.getElementById("work-kind")?.value ?? workState.draftKind;
+    workState.draftTitle = document.getElementById("work-title")?.value ?? workState.draftTitle;
+    workState.draftBody = document.getElementById("work-body")?.value ?? workState.draftBody;
+    workState.draftPrice = document.getElementById("work-price")?.value ?? workState.draftPrice;
+    workState.draftWhere = document.getElementById("work-where")?.value ?? workState.draftWhere;
+    workState.draftWhen = document.getElementById("work-when")?.value ?? workState.draftWhen;
+  };
+  ["work-kind", "work-title", "work-body", "work-price", "work-where", "work-when"].forEach((id) => document.getElementById(id)?.addEventListener("input", keep));
+  document.getElementById("work-post")?.addEventListener("click", async () => {
+    keep();
+    if (!workState.draftTitle.trim()) { workState.note = "Give the work a title first — the Title box is empty."; workState.noteTone = "err"; bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); return; }
+    try {
+      await dp0Faces().workCreate(workState.draftKind.trim(), workState.draftTitle.trim(), workState.draftBody, workState.draftPrice, workState.draftWhere, workState.draftWhen);
+      workState.draftTitle = ""; workState.draftBody = ""; workState.draftPrice = ""; workState.draftWhere = ""; workState.draftWhen = "";
+      workState.note = "Posted. The work stands on the board."; workState.noteTone = "ok"; workState.error = null; workState.list = null;
+    } catch (error) { workState.note = playCleanError(error); workState.noteTone = "err"; }
+    bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); loadWorkbenchFace();
+  });
+  document.querySelectorAll("[data-work-take]").forEach((btn) => btn.addEventListener("click", async () => {
+    try { await dp0Faces().workTake(btn.getAttribute("data-work-take")); workState.note = "Taken — the work is yours to do."; workState.noteTone = "ok"; workState.list = null; }
+    catch (error) { workState.note = playCleanError(error); workState.noteTone = "err"; }
+    bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); loadWorkbenchFace();
+  }));
+  document.querySelectorAll("[data-work-withdraw]").forEach((btn) => btn.addEventListener("click", async () => {
+    try { await dp0Faces().workWithdraw(btn.getAttribute("data-work-withdraw")); workState.note = "Withdrawn."; workState.noteTone = "ok"; workState.list = null; }
+    catch (error) { workState.note = playCleanError(error); workState.noteTone = "err"; }
+    bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); loadWorkbenchFace();
+  }));
+  bindThreadPanels((key) => { if (!workState.threadPanels[key]) workState.threadPanels[key] = threadPanelState(); return workState.threadPanels[key]; }, () => bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace));
+  if (FacesLib.loadGate(workState, !!workState.list, Date.now())) loadWorkbenchFace();
+}
+
+/* ---------------- The Fair — space 21 ---------------- */
+let fairState = { storage: null, compute: null, mine: null, loading: false, failed: false, error: null, note: "", noteTone: "" };
+function renderFairFace() {
+  let body = "";
+  if (!fairState.storage) {
+    body = bbLoading(fairState, "The Fair");
+  } else {
+    body = `
+      <p class="hint">${escapeHtml(FacesLib.FAIR_SEALED_WORDS)}</p>
+      <h2 class="section-title">Storage offered</h2>
+      <div class="item-list">${fairState.storage.offers.map((o) => `
+        <div class="item"><div class="item-title"><span>${escapeHtml(o.member)}</span></div>
+        <div class="item-meta">${o.gibFree} of ${o.gibOffered} GiB free · ${escapeHtml(o.price)} · trickle ${o.trickleGibDay} GiB a day · at least ${o.minMonths} months</div></div>`).join("") || `<p class="hint">No storage stands offered.</p>`}</div>
+      <h2 class="section-title">Compute offered</h2>
+      <div class="item-list">${(fairState.compute ? fairState.compute.offers : []).map((o) => `
+        <div class="item"><div class="item-title"><span>${escapeHtml(o.member)}</span><span class="badge neutral">${escapeHtml(o.klass)}</span></div>
+        <div class="item-meta">${escapeHtml(o.cpu)} · ${o.cores} cores${o.gpu ? ` · ${escapeHtml(o.gpu)}` : ""} · ${escapeHtml(o.price)} · ${escapeHtml(o.windowWords)}</div></div>`).join("") || `<p class="hint">No compute stands offered.</p>`}</div>
+      <h2 class="section-title">Your part in the Fair</h2>
+      ${fairState.mine ? `
+        ${fairState.mine.contracts.map((c) => `<div class="item"><div class="item-title"><span>Storage contract</span><span class="badge neutral">${escapeHtml(c.state)}</span></div>
+          <div class="item-meta">${escapeHtml(c.buyer)} holds with ${escapeHtml(c.holder)} · ${c.gib} GiB · ${escapeHtml(c.price)} · ${c.months} months</div></div>`).join("")}
+        ${fairState.mine.jobs.map((j) => `<div class="item"><div class="item-title"><span>Compute job</span><span class="badge neutral">${escapeHtml(j.state)}</span></div>
+          <div class="item-meta">${escapeHtml(j.buyer)} with ${escapeHtml(j.seller)} · ${escapeHtml(j.klass)} · ${escapeHtml(j.privacy)}</div></div>`).join("")}
+        ${fairState.mine.contracts.length === 0 && fairState.mine.jobs.length === 0 ? `<p class="hint">You hold no contracts and no jobs at the Fair.</p>` : ""}` : `<p class="hint">Your part is being fetched&hellip;</p>`}`;
+  }
+  return bbHead("The Fair", "The market of storage and compute: members sell room and machine-time to members, in the open.", "Browse what stands offered, and see your own contracts and jobs as the Core speaks of them.", fairState) + body;
+}
+async function loadFairFace() {
+  if (fairState.loading) return;
+  fairState.loading = true;
+  try {
+    fairState.storage = await dp0Faces().fairStorageOffers();
+    try { fairState.compute = await dp0Faces().fairComputeOffers(); } catch (error) { fairState.compute = { offers: [] }; }
+    try { fairState.mine = await dp0Faces().fairMine(); } catch (error) { fairState.mine = { contracts: [], jobs: [] }; }
+    fairState.failed = false; fairState.error = null;
+  } catch (error) { fairState.failed = true; fairState.error = playCleanError(error); }
+  fairState.loading = false;
+  bbRepaint("fair", renderFairFace, bindFairFace);
+}
+function bindFairFace() {
+  if (FacesLib.loadGate(fairState, !!fairState.storage, Date.now())) loadFairFace();
+}
+
+/* ---------------- The Wall — space 31 ---------------- */
+let wallState = { shelf: null, loading: false, failed: false, error: null, note: "", noteTone: "" };
+function renderWallFace() {
+  let body = "";
+  if (!wallState.shelf) {
+    body = bbLoading(wallState, "The Wall");
+  } else {
+    body = `<div class="item-list">${wallState.shelf.kits.map((k) => `
+      <div class="item">
+        <div class="item-title"><span>${escapeHtml(k.name)}</span><span class="badge ${k.installed ? "warn" : "neutral"}">${k.installed ? "On your shelf" : "On the Wall"}</span></div>
+        <div class="item-meta">${escapeHtml(k.oneWord)} · version ${escapeHtml(k.version)} · by ${escapeHtml(k.maker)}${k.price ? ` · ${escapeHtml(k.price)}` : ""}</div>
+        ${k.tierWords ? `<div class="item-meta">Trust: ${escapeHtml(k.tierWords)}</div>` : ""}
+        <div class="item-meta">${k.hang ? `Hung in space ${escapeHtml(String(k.hang.space != null ? k.hang.space : k.hang))}.` : "Not hung in any space."}</div>
+        <div class="item-actions">
+          ${k.installed ? `<button class="btn small" data-wall-remove="${escapeHtml(k.id)}">Give it back</button>` : `<button class="btn small" data-wall-install="${escapeHtml(k.id)}">Take it down</button>`}
+        </div>
+      </div>`).join("") || `${emptyStateHtml("No kits stand on the Wall.", "", "compact")}`}</div>`;
+  }
+  return bbHead("The Wall", "The Kit Wall — take a kit down, hang it in a space, give it back.", "Every kit on the Wall stands here with its trust tier in words. Taking a kit down puts it on your shelf; giving it back takes it off.", wallState) + body;
+}
+async function loadWallFace() {
+  if (wallState.loading) return;
+  wallState.loading = true;
+  try { await ensureArrangementLoaded(); wallState.shelf = await dp0Faces().wallShelf(FacesLib.hangMapFromArrangement(window.__MACKSIE_LAYOUT__ || null)); wallState.failed = false; wallState.error = null; }
+  catch (error) { wallState.failed = true; wallState.error = playCleanError(error); }
+  wallState.loading = false;
+  bbRepaint("wall", renderWallFace, bindWallFace);
+}
+function bindWallFace() {
+  document.querySelectorAll("[data-wall-install]").forEach((btn) => btn.addEventListener("click", async () => {
+    try { await dp0Faces().wallInstall(btn.getAttribute("data-wall-install")); wallState.note = "Taken down — the kit stands on your shelf."; wallState.noteTone = "ok"; wallState.shelf = null; }
+    catch (error) { wallState.note = playCleanError(error); wallState.noteTone = "err"; }
+    bbRepaint("wall", renderWallFace, bindWallFace); loadWallFace();
+  }));
+  document.querySelectorAll("[data-wall-remove]").forEach((btn) => btn.addEventListener("click", async () => {
+    try { await dp0Faces().wallRemove(btn.getAttribute("data-wall-remove")); wallState.note = "Given back."; wallState.noteTone = "ok"; wallState.shelf = null; }
+    catch (error) { wallState.note = playCleanError(error); wallState.noteTone = "err"; }
+    bbRepaint("wall", renderWallFace, bindWallFace); loadWallFace();
+  }));
+  if (FacesLib.loadGate(wallState, !!wallState.shelf, Date.now())) loadWallFace();
+}
+
+/* ---------------- Search — one box for the whole butterfly ----------------
+ *
+ * Modules Plan Wave 2: one search across MODULES (the resolved
+ * spaces and their hung kits), APPS (this computer's launcher
+ * enumeration), PEOPLE (the house's Kin list) and FILES (the
+ * member's own files shelf). The pure heart is unifiedSearch in
+ * faces.js: a plain name match, alphabetical inside each group,
+ * no ranking, no guessing. A source that cannot answer stands
+ * as that group's error, in words — never a fake empty. Apps
+ * open through the shell's launcher, exactly as All-Apps opens
+ * them; everything else is a door to its own face.
+ */
+let searchState = { query: "", sources: null, loading: false, failed: false, error: null, note: "", noteTone: "" };
+
+function renderSearchFace() {
+  let body = "";
+  if (!searchState.sources) {
+    body = bbLoading(searchState, "The search lists");
+  } else {
+    const found = FacesLib.unifiedSearch(searchState.sources, searchState.query);
+    body = found.groups.map((group) => {
+      const items = group.error
+        ? `<p class="hint">${escapeHtml(group.error)}</p>`
+        : group.items.length === 0
+          ? `<p class="hint">${searchState.query ? `Nothing under ${escapeHtml(group.kind)} matches that name.` : `Type a name above — ${escapeHtml(group.kind)} are searched by name.`}</p>`
+          : `<div class="item-list">${group.items.map((item) => `
+            <div class="item"><div class="item-title"><span>${escapeHtml(item.label)}</span></div>
+            <div class="item-meta">${escapeHtml(item.detail)}</div>
+            <div class="item-actions">${item.path ? `<button class="btn small" data-search-app="${escapeHtml(item.path)}" data-search-app-name="${escapeHtml(item.label)}">Open this app</button>` : item.route ? `<a class="btn small" href="${escapeHtml(item.route)}">Open</a>` : ""}</div></div>`).join("")}</div>`;
+      return `<h2 class="section-title">${escapeHtml(group.kind)}</h2>${items}`;
+    }).join("");
+  }
+  return bbHead("Search", "One box for the whole butterfly.", "Search finds a module, an app on this computer, a person your house knows, or a file you keep — by name, in alphabetical order inside each group. Nothing is ranked and nothing is guessed.", searchState)
+    + `<label class="module-search"><span>SEARCH BY NAME</span><input id="search-box" type="search" autocomplete="off" placeholder="Type a name" value="${escapeHtml(searchState.query)}" /></label>`
+    + body;
+}
+
+async function loadSearchFace() {
+  if (searchState.loading) return;
+  searchState.loading = true;
+  const sources = { modules: resolvedSpaces(), errors: {} };
+  try {
+    const viaShell = dp0Invoke("launcher_apps", {});
+    if (viaShell) sources.apps = FacesLib.launcherAppsView(await viaShell).apps;
+    else sources.errors.apps = "Apps can only be read inside the desktop shell, so apps are not searched here.";
+  } catch (error) { sources.errors.apps = `The apps on this computer could not be read: ${playCleanError(error)}`; }
+  const rawPeople = Array.isArray(state.kinPeople) ? state.kinPeople : (state.kinPeople && state.kinPeople.people) || null;
+  if (rawPeople) sources.people = FacesLib.kinPeopleView({ people: rawPeople }).people;
+  else sources.errors.people = "Your house's people list has not loaded yet, so people are not searched yet.";
+  try {
+    const list = await dp0Faces().libraryFiles("");
+    sources.files = list.items.map((item) => ({ name: item.name, isFolder: item.isFolder }));
+  } catch (error) { sources.errors.files = `Your files could not be read: ${playCleanError(error)}`; }
+  searchState.sources = sources;
+  searchState.failed = false; searchState.error = null;
+  searchState.loading = false;
+  bbRepaint("search", renderSearchFace, bindSearchFace);
+}
+
+function bindSearchFace() {
+  const box = document.getElementById("search-box");
+  box?.addEventListener("input", () => {
+    searchState.query = box.value;
+    const el = document.getElementById("page");
+    if (el) {
+      el.innerHTML = renderSearchFace();
+      bindSearchFace();
+      const again = document.getElementById("search-box");
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+      dp0AfterRender("search");
+    }
+  });
+  document.querySelectorAll("[data-search-app]").forEach((btn) => btn.addEventListener("click", () => {
+    launchAllApp(btn.getAttribute("data-search-app"), btn.getAttribute("data-search-app-name"));
+  }));
+  if (FacesLib.loadGate(searchState, !!searchState.sources, Date.now())) loadSearchFace();
+  else if (box && !searchState.query) box.focus();
+}
+
+/* ---------------- The module picker — the first run ----------------
+ *
+ * Modules Plan Wave 2: a new member meets the picker ONCE.
+ * Begin blank and pick your rooms, take the house set in one
+ * tap, or skip and arrange later (the house set stands
+ * meanwhile). Every answer rides the arrangement file itself
+ * as `picked` (the faces.js hearts pickerBlankArrangement /
+ * pickerHouseArrangement), so the answer syncs with the
+ * arrangement and the picker never asks twice. The frame
+ * always stands: Talk, the Table, the Wall and Files, and
+ * Dù's post and the Centre, which are never rooms to pick.
+ */
+let pickerState = { arrangement: null, chosen: null, loading: false, failed: false, error: null, note: "", noteTone: "", done: false };
+
+function pickerPickableSpaces() {
+  return FacesLib.SPACES.filter((space) => space.n !== 22 && space.n !== 33 && !FacesLib.PICKER_FRAME_SPACES.includes(space.n));
+}
+
+function pickerChosenSet() {
+  if (!pickerState.chosen) {
+    pickerState.chosen = new Set(pickerPickableSpaces().map((space) => space.n));
+  }
+  return pickerState.chosen;
+}
+
+function renderPickerFace() {
+  let body = "";
+  if (!pickerState.arrangement) {
+    body = bbLoading(pickerState, "Your butterfly");
+  } else if (pickerState.done) {
+    body = `<div class="item"><div class="item-title"><span>Your butterfly stands</span></div><div class="item-meta">Your answer is saved in your arrangement, and it travels with it to your other devices. The Arrange door changes any of it, whenever you like.</div><div class="item-actions"><a class="btn small" href="#/">Go home</a><a class="btn small" href="#/arrange">Arrange my butterfly</a></div></div>`;
+  } else if (!FacesLib.pickerNeeded(pickerState.arrangement)) {
+    body = `<div class="item"><div class="item-title"><span>You have already picked</span></div><div class="item-meta">Your butterfly already stands the way you chose. The Arrange door changes any of it, whenever you like.</div><div class="item-actions"><a class="btn small" href="#/arrange">Arrange my butterfly</a><a class="btn small" href="#/">Go home</a></div></div>`;
+  } else {
+    const chosen = pickerChosenSet();
+    const rows = pickerPickableSpaces().map((space) => `
+      <div class="item"><div class="item-title"><span>${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}</span><span class="badge ${chosen.has(space.n) ? "ok" : "neutral"}">${chosen.has(space.n) ? "Standing" : "Quiet"}</span></div>
+      <div class="item-meta">${escapeHtml(space.line)}</div>
+      <div class="item-actions"><button class="btn small" data-picker-toggle="${space.n}">${chosen.has(space.n) ? "Quiet this room" : "Stand this room"}</button></div></div>`).join("");
+    body = `<div class="item"><div class="item-title"><span>Always standing</span></div><div class="item-meta">${escapeHtml(FacesLib.PICKER_FRAME_WORDS)}</div></div>
+      <div class="item-list">${rows}</div>
+      <div class="item"><div class="item-actions">
+        <button class="btn small" data-picker-begin="1">Begin with these picks</button>
+        <button class="btn small" data-picker-house="1">Take the house set</button>
+        <button class="btn small" data-picker-skip="1">Skip for now — arrange later</button>
+      </div><div class="item-meta">Begin with these picks stands the rooms you left standing and quiets the rest — nothing is removed, and a quiet room still opens. Take the house set stands every room as the house sets it. Skip keeps the house set standing; the picker will not ask again, and the Arrange door changes any of it whenever you like.</div></div>`;
+  }
+  return bbHead("Pick your rooms", "The first run — choose what stands on your butterfly.", FacesLib.PICKER_INTRO, pickerState) + body;
+}
+
+async function loadPickerFace() {
+  if (pickerState.loading) return;
+  pickerState.loading = true;
+  try {
+    pickerState.arrangement = await dp0Faces().arrangementRead();
+    pickerState.failed = false; pickerState.error = null;
+  } catch (error) { pickerState.failed = true; pickerState.error = playCleanError(error); }
+  pickerState.loading = false;
+  bbRepaint("picker", renderPickerFace, bindPickerFace);
+}
+
+async function pickerWrite(next, noteWords) {
+  try {
+    // Wave 3: a picker's answer rewrites the shared
+    // arrangement whole — any per-device copies standing in
+    // it ride through untouched, as they do in every
+    // whole-file write the faces shape.
+    if (pickerState.arrangement && pickerState.arrangement.devices) next.devices = pickerState.arrangement.devices;
+    const saved = await dp0Faces().arrangementWrite(next);
+    pickerState.arrangement = saved;
+    window.__MACKSIE_LAYOUT__ = saved;
+    // And this desk still draws its own effective truth
+    // when it keeps a copy of its own.
+    try {
+      const desk = await dp0Faces().arrangementDeskRead();
+      deskArrangement = desk;
+      window.__MACKSIE_LAYOUT__ = desk.effective;
+    } catch (error) { /* the shared answer stands */ }
+    arrangementLoaded = true;
+    pickerState.done = true;
+    pickerState.note = noteWords; pickerState.noteTone = "ok";
+  } catch (error) {
+    pickerState.note = playCleanError(error); pickerState.noteTone = "err";
+  }
+  bbRepaint("picker", renderPickerFace, bindPickerFace);
+}
+
+function bindPickerFace() {
+  document.querySelectorAll("[data-picker-toggle]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = Number(btn.getAttribute("data-picker-toggle"));
+    const chosen = pickerChosenSet();
+    if (chosen.has(n)) chosen.delete(n); else chosen.add(n);
+    bbRepaint("picker", renderPickerFace, bindPickerFace);
+  }));
+  document.querySelectorAll("[data-picker-begin]").forEach((btn) => btn.addEventListener("click", () => {
+    pickerWrite(FacesLib.pickerBlankArrangement([...pickerChosenSet()]), "Your picks stand — the rooms you chose are standing, the rest sit quiet.");
+  }));
+  document.querySelectorAll("[data-picker-house]").forEach((btn) => btn.addEventListener("click", () => {
+    pickerWrite(FacesLib.pickerHouseArrangement(), "The house set stands — every room as the house sets it.");
+  }));
+  document.querySelectorAll("[data-picker-skip]").forEach((btn) => btn.addEventListener("click", () => {
+    pickerWrite(FacesLib.pickerHouseArrangement(), "Skipped — the house set stands meanwhile, and the Arrange door is there whenever you like.");
+  }));
+  if (FacesLib.loadGate(pickerState, !!pickerState.arrangement, Date.now())) loadPickerFace();
+}
+
+/* ---------------- Arrange my butterfly — the tinker drawer ----------------
+ *
+ * Modules Plan Wave 1: one labelled door, off the everyday
+ * screens. Pick a space; hang a kit from your Wall shelf or
+ * give the hung kit back; quiet or unquiet; pin or unpin.
+ * Every change writes the whole layout file through the
+ * Core's arrangement road (the Core validates the whole file
+ * and refuses a bad write whole — its sentence stands here
+ * when it refuses). Undo is an in-session stack of the earlier
+ * arrangements, written back whole; Reset restores the house
+ * set through the Core's reset road. No counts, no follows,
+ * no rotation — the stack in a space turns only by hand.
+ *
+ * Wave 3: the This desk section at the top — this desk may
+ * keep its OWN copy of the butterfly (the plan's opt-in
+ * per-device copies). While a copy stands, every act here
+ * edits the copy (arrangeSaveTruth routes the write to the
+ * device road, as differences from the shared truth) and
+ * the standing line says so; while none stands, the acts
+ * edit the shared arrangement, as they always have.
+ */
+const ARRANGE_FRAME = { 1: "Talk", 13: "the Table — the house's safety court", 31: "the Wall itself", 32: "Files — sync and backup" };
+let arrangeState = { arrangement: null, desk: null, shelf: null, groupings: null, selected: 23, undo: [], loading: false, failed: false, error: null, note: "", noteTone: "", confirmReset: false, confirmGroupingRemove: null, confirmDeskDrop: false };
+
+function arrangeEntry(n) {
+  return FacesLib.arrangementEntry(arrangeState.arrangement || FacesLib.defaultArrangement(), n);
+}
+
+function renderArrangeFace() {
+  let body = "";
+  if (!arrangeState.arrangement) {
+    body = bbLoading(arrangeState, "Arrange my butterfly");
+  } else {
+    const resolved = resolvedSpaces();
+    const rows = resolved.map((space) => {
+      const entry = arrangeEntry(space.n);
+      const status = space.n === 22 || space.n === 33
+        ? "Never arranged — this space stands as it is."
+        : entry.kit
+          ? `Hangs here: ${(window.__MACKSIE_KITS__ || {})[entry.kit]?.name || entry.kit} · home room behind it${entry.quiet ? " · quiet" : ""}${entry.pinned ? " · pinned" : ""}`
+          : `Home room stands${entry.quiet ? " · quiet" : ""}${entry.pinned ? " · pinned" : ""}${ARRANGE_FRAME[space.n] ? " · house frame" : ""}`;
+      return `<div class="item"><div class="item-title"><span>${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}</span><span class="badge ${arrangeState.selected === space.n ? "warn" : "neutral"}">${arrangeState.selected === space.n ? "Chosen" : "Space"}</span></div><div class="item-meta">${escapeHtml(status)}</div><div class="item-actions"><button class="btn small" data-arrange-pick="${space.n}">Choose this space</button></div></div>`;
+    }).join("");
+    const n = arrangeState.selected;
+    const space = FacesLib.spaceByNumber(n);
+    const entry = arrangeEntry(n);
+    let panel = "";
+    if (n === 22 || n === 33) {
+      panel = `<div class="item"><div class="item-title"><span>${escapeHtml(space.name)}</span></div><div class="item-meta">${n === 22 ? "Dù's post — the fairy lives here. It is never assigned to anything else." : "The Centre is you — your mark, your name, your keys. Nothing is ever hung in it."}</div></div>`;
+    } else {
+      const hangMap = FacesLib.hangMapFromArrangement(arrangeState.arrangement);
+      const shelfKits = (arrangeState.shelf && arrangeState.shelf.kits) || [];
+      const kitButtons = ARRANGE_FRAME[n]
+        ? `<div class="item-meta">This space is part of the house frame (${escapeHtml(ARRANGE_FRAME[n])}) — its home room cannot be unhung. It can be quieted or pinned.</div>`
+        : shelfKits.filter((k) => k.installed).map((k) => {
+            if (entry.kit === k.id) return `<button class="btn small" data-arrange-unhang="${escapeHtml(k.id)}">Give ${escapeHtml(k.name)} back to the Wall</button>`;
+            if (hangMap[k.id] != null) return `<span class="item-meta">${escapeHtml(k.name)} already hangs in space ${escapeHtml(String(hangMap[k.id]))}.</span>`;
+            if (k.homeSpace === n) return `<span class="item-meta">${escapeHtml(k.name)} already lives here — it is this space's home room.</span>`;
+            return `<button class="btn small" data-arrange-hang="${escapeHtml(k.id)}">Hang ${escapeHtml(k.name)} here</button>`;
+          }).join(" ") || `<div class="item-meta">Your Wall shelf is empty — take a kit down at the Wall first.</div>`;
+      panel = `<div class="item"><div class="item-title"><span>${escapeHtml(String(n).padStart(2, "0"))} · ${escapeHtml(space.name)}</span></div>
+        <div class="item-meta">${entry.kit ? `Hangs here: ${escapeHtml((window.__MACKSIE_KITS__ || {})[entry.kit]?.name || entry.kit)}. The home room (${escapeHtml(space.name)}) stays as the first card of this space's stack, one flip behind.` : `The home room stands here: ${escapeHtml(space.line)}`}</div>
+        <div class="item-actions">${kitButtons}</div>
+        <div class="item-actions">
+          <button class="btn small" data-arrange-quiet="1">${entry.quiet ? "Unquiet this space" : "Quiet this space"}</button>
+          <button class="btn small" data-arrange-pin="1">${entry.pinned ? "Unpin this space" : "Pin this space"}</button>
+        </div></div>`;
+    }
+    // Wave 2: the chosen stack space's stack — the home room is
+    // the stack's first card; the member's groupings stand
+    // behind it as cards in the order below, stacked, moved and
+    // taken off by hand here, flipped by hand on the butterfly.
+    let stackPanel = "";
+    if (FacesLib.STACK_SPACES.includes(n)) {
+      const spaceGroupings = FacesLib.groupingsForSpace(arrangeState.groupings || [], n);
+      const stackedIds = entry.stack || [];
+      const stacked = stackedIds.map((id) => spaceGroupings.find((g) => g.id === id) || { id, name: id, missing: true });
+      const unstacked = spaceGroupings.filter((g) => !stackedIds.includes(g.id));
+      stackPanel = `<div class="item"><div class="item-title"><span>This space's stack</span></div>
+        <div class="item-meta">The home room is the stack's first card. Your groupings stand behind it as cards, in the order below — flipped by hand on the butterfly; nothing rotates on its own.</div>
+        ${stacked.map((g, i) => `<div class="item-actions"><span class="item-meta">Card ${i + 2}: ${escapeHtml(g.name)}${g.missing ? " (this grouping is gone — its card is skipped on the butterfly)" : ""}</span><button class="btn small" data-arrange-stack-up="${escapeHtml(g.id)}" ${i === 0 ? "disabled" : ""}>Move up</button><button class="btn small" data-arrange-unstack="${escapeHtml(g.id)}">Take off the stack</button></div>`).join("") || `<div class="item-meta">No groupings are stacked here yet.</div>`}
+        ${unstacked.map((g) => `<div class="item-actions"><span class="item-meta">${escapeHtml(g.name)} — not stacked</span><button class="btn small" data-arrange-stack-add="${escapeHtml(g.id)}">Put on the stack</button></div>`).join("")}
+      </div>`;
+    }
+    // Wave 2: the grouping manager — the member's own groupings
+    // made, renamed, re-filled and removed, over the Core's
+    // groupings roads. A grouping lives in one stack space; its
+    // card stands in that space's stack when it is stacked.
+    const groupingRows = (arrangeState.groupings || []).map((g) => `
+      <div class="item"><div class="item-title"><span>${escapeHtml(g.name)}</span><span class="badge neutral">${escapeHtml(FacesLib.GROUPING_KIND_WORDS[g.space] || "Grouping")}</span></div>
+      <div class="item-meta">Space ${g.space} · ${g.items.length} ${g.items.length === 1 ? "thing" : "things"}</div>
+      <label class="module-search"><span>NAME</span><input id="grouping-name-${escapeHtml(g.id)}" type="text" value="${escapeHtml(g.name)}" /></label>
+      <label class="module-search"><span>THINGS — ONE PER LINE</span><textarea id="grouping-items-${escapeHtml(g.id)}" rows="3">${escapeHtml(g.items.join("\n"))}</textarea></label>
+      <div class="item-actions">
+        <button class="btn small" data-grouping-save="${escapeHtml(g.id)}">Save this grouping</button>
+        ${arrangeState.confirmGroupingRemove === g.id
+          ? `<button class="btn small" data-grouping-remove-yes="${escapeHtml(g.id)}">Yes — remove it</button><button class="btn small" data-grouping-remove-no="1">Keep it</button>`
+          : `<button class="btn small" data-grouping-remove="${escapeHtml(g.id)}">Remove this grouping</button>`}
+      </div></div>`).join("");
+    const groupingManager = `<h2 class="section-title">Your groupings</h2>
+      <p class="hint">${escapeHtml(FacesLib.GROUPING_INTRO)}</p>
+      ${arrangeState.groupings
+        ? `<div class="item-list">${groupingRows || `<p class="hint">No groupings yet — make the first one below.</p>`}</div>`
+        : `<p class="hint">Your groupings could not be fetched.</p>`}
+      <div class="item"><div class="item-title"><span>Make a grouping</span></div>
+      <label class="module-search"><span>NAME</span><input id="grouping-new-name" type="text" placeholder="Name this grouping" /></label>
+      <label class="module-search"><span>WHERE IT LIVES</span><select id="grouping-new-space">
+        <option value="3">Play (space 3) — a Play collection</option>
+        <option value="7">Photos (space 7) — a Photos album</option>
+        <option value="30">All-Apps (space 30) — an All-Apps group</option>
+      </select></label>
+      <label class="module-search"><span>THINGS — ONE PER LINE</span><textarea id="grouping-new-items" rows="3" placeholder="One thing per line"></textarea></label>
+      <div class="item-actions"><button class="btn small" data-grouping-create="1">Make this grouping</button></div></div>`;
+    // Wave 3: the This desk section — which truth this desk
+    // lives under, which truth the acts below are editing
+    // (a standing line, never ambiguous), and the acts to
+    // give this desk its own copy or drop it again.
+    const desk = arrangeState.desk;
+    const deskActs = desk && desk.copy
+      ? (arrangeState.confirmDeskDrop
+        ? `<button class="btn small" data-arrange-desk-drop-yes="1">Yes — drop this desk's copy</button><button class="btn small" data-arrange-desk-drop-no="1">Keep this desk's copy</button>`
+        : `<button class="btn small" data-arrange-desk-drop="1">${escapeHtml(FacesLib.ARRANGEMENT_DEVICE_DROP_WORDS)}</button>`)
+      : desk && desk.key
+        ? `<button class="btn small" data-arrange-desk-make="1">${escapeHtml(FacesLib.ARRANGEMENT_DEVICE_MAKE_WORDS)}</button>`
+        : "";
+    const deskSection = `<div class="item"><div class="item-title"><span>This desk</span>${desk && desk.copy ? `<span class="badge warn">Own copy</span>` : `<span class="badge neutral">Shared</span>`}</div>
+      <div class="item-meta">${escapeHtml(FacesLib.deskStandingWords(desk))}</div>
+      <div class="item-meta">${escapeHtml(FacesLib.arrangeTruthWords(desk))}</div>
+      ${deskActs ? `<div class="item-actions">${deskActs}</div>` : ""}
+      ${desk && !desk.key ? `<div class="item-meta">${escapeHtml(FacesLib.ARRANGEMENT_DEVICE_NONAME_WORDS)}</div>` : ""}
+    </div>`;
+    body = `${deskSection}${panel}${stackPanel}<div class="item"><div class="item-actions">
+      <button class="btn small" data-arrange-undo="1" ${arrangeState.undo.length === 0 ? "disabled" : ""}>Undo the last change</button>
+      ${arrangeState.confirmReset
+        ? `<button class="btn small" data-arrange-reset-yes="1">Yes — reset to the house set</button><button class="btn small" data-arrange-reset-no="1">Keep my arrangement</button>`
+        : `<button class="btn small" data-arrange-reset="1">Reset to the house set</button>`}
+      </div><div class="item-meta">Reset puts the canonical 33 back, exactly as a new member gets them. Undo steps back one change at a time, this session only.</div></div>
+      ${groupingManager}
+      <div class="item-list">${rows}</div>`;
+  }
+  return bbHead("Arrange my butterfly", "The tinker drawer — hang kits, quiet spaces, pin favorites.", FacesLib.ARRANGEMENT_INTRO, arrangeState) + body;
+}
+
+async function loadArrangeFace() {
+  if (arrangeState.loading) return;
+  arrangeState.loading = true;
+  try {
+    // Wave 3: the face edits THIS desk's truth — the
+    // effective arrangement when this desk keeps its own
+    // copy, the shared arrangement when it follows it. The
+    // desk view rides along so the face can always say
+    // which truth it is editing, and writes route by it.
+    const desk = await dp0Faces().arrangementDeskRead();
+    arrangeState.desk = desk;
+    deskArrangement = desk;
+    arrangeState.arrangement = desk.effective;
+    window.__MACKSIE_LAYOUT__ = desk.effective;
+    arrangementLoaded = true;
+    let degraded = false;
+    try {
+      arrangeState.shelf = await dp0Faces().wallShelf(FacesLib.hangMapFromArrangement(arrangeState.arrangement));
+      window.__MACKSIE_KITS__ = FacesLib.kitDirectory(arrangeState.shelf.kits);
+    } catch (error) { arrangeState.shelf = null; degraded = true; }
+    try {
+      const view = await dp0Faces().groupingsRead();
+      arrangeState.groupings = view.groupings;
+      window.__MACKSIE_GROUPING_LIST__ = view.groupings;
+      window.__MACKSIE_GROUPINGS__ = FacesLib.groupingsById(view.groupings);
+    } catch (error) { arrangeState.groupings = null; degraded = true; }
+    arrangeState.failed = degraded; arrangeState.error = null;
+  } catch (error) { arrangeState.failed = true; arrangeState.error = playCleanError(error); }
+  arrangeState.loading = false;
+  bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+}
+
+/** Save one edited truth through the road that owns it:
+ *  when this desk keeps its own copy, the edit lands in
+ *  the copy (as its differences from the shared truth);
+ *  when it follows the shared arrangement, the edit is a
+ *  shared whole-file write, exactly as before Wave 3.
+ *  Answers the truth the face now stands on — this desk's
+ *  effective arrangement, either way. */
+async function arrangeSaveTruth(next) {
+  if (arrangeState.desk && arrangeState.desk.copy) {
+    const desk = await dp0Faces().arrangementDeskWrite(arrangeState.desk.shared, next);
+    arrangeState.desk = desk;
+    deskArrangement = desk;
+    return desk.effective;
+  }
+  const saved = await dp0Faces().arrangementWrite(next);
+  if (arrangeState.desk) {
+    arrangeState.desk.shared = saved;
+    arrangeState.desk.effective = saved;
+    deskArrangement = arrangeState.desk;
+  }
+  return saved;
+}
+
+async function arrangeWrite(next, noteWords) {
+  const previous = arrangeState.arrangement;
+  try {
+    const saved = await arrangeSaveTruth(next);
+    arrangeState.undo.push(previous);
+    if (arrangeState.undo.length > 50) arrangeState.undo.shift();
+    arrangeState.arrangement = saved;
+    window.__MACKSIE_LAYOUT__ = saved;
+    arrangeState.note = noteWords; arrangeState.noteTone = "ok";
+    arrangeState.confirmReset = false;
+    if (arrangeState.shelf) arrangeState.shelf = null;
+  } catch (error) {
+    arrangeState.note = playCleanError(error); arrangeState.noteTone = "err";
+  }
+  bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  loadArrangeFace();
+}
+
+/** One grouping write over the Core's groupings roads: the
+ *  answer replaces the standing list whole, here and in the
+ *  shell's stack state, and the Core's own refusal sentence
+ *  stands in the note when it refuses. */
+async function groupingsWrite(action, noteWords) {
+  try {
+    const view = await action();
+    arrangeState.groupings = view.groupings;
+    window.__MACKSIE_GROUPING_LIST__ = view.groupings;
+    window.__MACKSIE_GROUPINGS__ = FacesLib.groupingsById(view.groupings);
+    arrangeState.note = noteWords; arrangeState.noteTone = "ok";
+    arrangeState.confirmGroupingRemove = null;
+  } catch (error) {
+    arrangeState.note = playCleanError(error); arrangeState.noteTone = "err";
+  }
+  bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+}
+
+/** A grouping's things, from the one-per-line words in its field. */
+function groupingItemsFromText(text) {
+  return String(text || "").split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
+function bindArrangeFace() {
+  document.querySelectorAll("[data-arrange-stack-add]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    const stack = [...(entry.stack || []), btn.getAttribute("data-arrange-stack-add")];
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Stacked — its card stands behind the home room, flipped by hand.");
+  }));
+  document.querySelectorAll("[data-arrange-unstack]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    const stack = (entry.stack || []).filter((id) => id !== btn.getAttribute("data-arrange-unstack"));
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Taken off the stack — the grouping itself still stands below.");
+  }));
+  document.querySelectorAll("[data-arrange-stack-up]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    const stack = [...(entry.stack || [])];
+    const at = stack.indexOf(btn.getAttribute("data-arrange-stack-up"));
+    if (at > 0) { const [moved] = stack.splice(at, 1); stack.splice(at - 1, 0, moved); }
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Moved up — the stack keeps the order you give it.");
+  }));
+  document.querySelectorAll("[data-grouping-create]").forEach((btn) => btn.addEventListener("click", () => {
+    const name = (document.getElementById("grouping-new-name")?.value || "").trim();
+    if (!name) {
+      arrangeState.note = "A grouping needs a name first — type its name, then make it."; arrangeState.noteTone = "err";
+      bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+      return;
+    }
+    const space = Number(document.getElementById("grouping-new-space")?.value || 7);
+    const items = groupingItemsFromText(document.getElementById("grouping-new-items")?.value);
+    const id = FacesLib.groupingIdFor(name, arrangeState.groupings || []);
+    groupingsWrite(() => dp0Faces().groupingsSave({ id, space, name, items }), "Made — stack it from its space's panel above whenever you like.");
+  }));
+  document.querySelectorAll("[data-grouping-save]").forEach((btn) => btn.addEventListener("click", () => {
+    const id = btn.getAttribute("data-grouping-save");
+    const grouping = (arrangeState.groupings || []).find((g) => g.id === id);
+    if (!grouping) return;
+    const name = (document.getElementById(`grouping-name-${id}`)?.value || "").trim();
+    const items = groupingItemsFromText(document.getElementById(`grouping-items-${id}`)?.value);
+    groupingsWrite(() => dp0Faces().groupingsSave({ id, space: grouping.space, name, items }), "Saved.");
+  }));
+  document.querySelectorAll("[data-grouping-remove]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmGroupingRemove = btn.getAttribute("data-grouping-remove");
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-grouping-remove-no]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmGroupingRemove = null;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-grouping-remove-yes]").forEach((btn) => btn.addEventListener("click", () => {
+    const id = btn.getAttribute("data-grouping-remove-yes");
+    groupingsWrite(() => dp0Faces().groupingsRemove(id), "Removed — a stack that named it skips its card, in words.");
+  }));
+  document.querySelectorAll("[data-arrange-pick]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.selected = Number(btn.getAttribute("data-arrange-pick")) || 23;
+    arrangeState.confirmReset = false;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-arrange-hang]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, kit: btn.getAttribute("data-arrange-hang") }), "Hung. The home room stays one flip behind it.");
+  }));
+  document.querySelectorAll("[data-arrange-unhang]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, kit: null }), "Given back — the home room stands in front again.");
+  }));
+  document.querySelectorAll("[data-arrange-quiet]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, quiet: !entry.quiet }), entry.quiet ? "Unquieted." : "Quieted — the name stays, and it still opens.");
+  }));
+  document.querySelectorAll("[data-arrange-pin]").forEach((btn) => btn.addEventListener("click", () => {
+    const n = arrangeState.selected;
+    const entry = arrangeEntry(n);
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, pinned: !entry.pinned }), entry.pinned ? "Unpinned." : "Pinned — it wears your accent and stands in your row.");
+  }));
+  document.querySelectorAll("[data-arrange-undo]").forEach((btn) => btn.addEventListener("click", async () => {
+    const previous = arrangeState.undo.pop();
+    if (!previous) return;
+    try {
+      const saved = await arrangeSaveTruth(previous);
+      arrangeState.arrangement = saved;
+      window.__MACKSIE_LAYOUT__ = saved;
+      arrangeState.note = "Undone."; arrangeState.noteTone = "ok";
+      arrangeState.shelf = null;
+    } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+    loadArrangeFace();
+  }));
+  document.querySelectorAll("[data-arrange-reset]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmReset = true;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-arrange-reset-no]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmReset = false;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-arrange-reset-yes]").forEach((btn) => btn.addEventListener("click", async () => {
+    const previous = arrangeState.arrangement;
+    try {
+      const saved = await dp0Faces().arrangementReset();
+      arrangeState.undo.push(previous);
+      arrangeState.arrangement = saved;
+      window.__MACKSIE_LAYOUT__ = saved;
+      // Reset puts the member's whole file down — this
+      // desk's copy goes with it, and the desk follows the
+      // shared butterfly again. The reload below re-reads
+      // the desk's standing from the Core.
+      arrangeState.desk = null;
+      deskArrangement = null;
+      arrangeState.note = "Reset to the house set — the canonical 33 stand again."; arrangeState.noteTone = "ok";
+      arrangeState.confirmReset = false;
+      arrangeState.shelf = null;
+    } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+    loadArrangeFace();
+  }));
+  document.querySelectorAll("[data-arrange-desk-make]").forEach((btn) => btn.addEventListener("click", async () => {
+    try {
+      const desk = await dp0Faces().arrangementDeskMake();
+      arrangeState.desk = desk;
+      deskArrangement = desk;
+      arrangeState.arrangement = desk.effective;
+      window.__MACKSIE_LAYOUT__ = desk.effective;
+      arrangeState.note = "This desk has its own copy now — what you arrange here stays on this desk, and your other devices keep your butterfly as it is."; arrangeState.noteTone = "ok";
+      arrangeState.confirmDeskDrop = false;
+      arrangeState.shelf = null;
+    } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+    loadArrangeFace();
+  }));
+  document.querySelectorAll("[data-arrange-desk-drop]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmDeskDrop = true;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-arrange-desk-drop-no]").forEach((btn) => btn.addEventListener("click", () => {
+    arrangeState.confirmDeskDrop = false;
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+  }));
+  document.querySelectorAll("[data-arrange-desk-drop-yes]").forEach((btn) => btn.addEventListener("click", async () => {
+    try {
+      const desk = await dp0Faces().arrangementDeskDrop();
+      arrangeState.desk = desk;
+      deskArrangement = desk;
+      arrangeState.arrangement = desk.effective;
+      window.__MACKSIE_LAYOUT__ = desk.effective;
+      arrangeState.note = "Dropped — this desk follows your butterfly again, the same on every device."; arrangeState.noteTone = "ok";
+      arrangeState.confirmDeskDrop = false;
+      arrangeState.shelf = null;
+    } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
+    bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
+    loadArrangeFace();
+  }));
+  if (FacesLib.loadGate(arrangeState, !!arrangeState.arrangement, Date.now())) loadArrangeFace();
+  else if (arrangeState.arrangement && FacesLib.loadGate(arrangeState, !!arrangeState.shelf, Date.now())) loadArrangeFace();
+}
+
+
+/* ---------------- Lantern — the built-in browser ----------------
+ *
+ * Run #3, Lane 4. The audit found no Lantern in code — the name
+ * lived in the Charter and the door-game's wards only — so this
+ * face is the first Lantern room, on the ranking the founder
+ * settled: (1) a native app window first, (2) remote-browser
+ * streaming only as an opt-in, (3) allowed iframes, (4) the
+ * public-pages proxy for public logged-out pages only, and a
+ * signed-in page is never proxied. The pure heart is LanternLib
+ * (dist/lantern.js); the tests pin the ranking and the Tor rules.
+ *
+ * Search: words go to Macksie's own search (the #/search face —
+ * unifiedSearch over spaces, apps, people and files, with the
+ * Commons directory behind it). No web crawler exists in the
+ * trees; Lantern does not pretend one does. In Tor mode, words
+ * go to Ahmia, the onion search provider.
+ *
+ * Tor: an explicit per-window choice below. Its context is
+ * separate and carries no Macksie sign-in; Macksie addresses
+ * refuse it; .onion addresses open only inside it. NO FAKE TOR:
+ * no Tor transport is installed on this computer yet, so the
+ * Tor window says so in plain words (LanternLib.TOR_HONESTY)
+ * and never falls back to a direct connection.
+ */
+let lanternState = { input: "", torMode: false, remoteOptIn: false, plan: null, viewUrl: "", proxied: null, note: "", noteTone: "", loading: false, failed: false, error: null };
+
+function renderLanternFace() {
+  const plan = lanternState.plan;
+  let planHtml = "";
+  if (plan && plan.refused) {
+    planHtml = `<p class="hint">${escapeHtml(plan.refused)}</p>`;
+  } else if (plan) {
+    const rows = plan.steps.map((step, i) => {
+      const first = i === 0 ? " — the first road, the one Lantern takes" : "";
+      const unavailable = step.available === false ? `<div class="item-meta">${escapeHtml(step.whyUnavailable)}</div>` : "";
+      const action = step.how === "macksie-search"
+        ? `<button class="btn small" data-lantern-step="${escapeHtml(step.how)}">Search Macksie</button>`
+        : step.how === "in-app-route"
+          ? `<a class="btn small" href="${escapeHtml(step.route)}">Open</a>`
+          : step.available === false
+            ? ""
+            : `<button class="btn small" data-lantern-step="${escapeHtml(step.how)}" data-lantern-url="${escapeHtml(step.url || "")}">Open this way</button>`;
+      return `<div class="item"><div class="item-title"><span>${i + 1}. ${escapeHtml(step.label)}${first}</span></div>${unavailable}<div class="item-actions">${action}</div></div>`;
+    }).join("");
+    const tryHere = plan.input && plan.input.kind === "url" && !lanternState.torMode && plan.steps[0] && plan.steps[0].how === "native-window"
+      ? `<div class="item"><div class="item-title"><span>Show here, inside Lantern</span></div><div class="item-meta">The iframe road: Lantern cannot know ahead whether this page allows framing. If it refuses, the frame stays blank — the window road above still stands.</div><div class="item-actions"><button class="btn small" data-lantern-step="iframe" data-lantern-url="${escapeHtml(plan.steps[0].url)}">Try showing here</button></div></div>`
+      : "";
+    planHtml = `<h2 class="section-title">How this opens</h2><div class="item-list">${rows}${tryHere}</div>`
+      + (plan.note ? `<p class="hint">${escapeHtml(plan.note)}</p>` : "");
+  }
+  const view = lanternState.viewUrl
+    ? `<h2 class="section-title">Showing here</h2><p class="hint">${escapeHtml(lanternState.viewUrl)} — <a href="#/lantern" data-lantern-close-view>close this view</a> and you are back at the Lantern door. The way out is always this page's own back road: the butterfly home stands one tap up, as everywhere.</p><iframe class="ward-frame" title="Lantern view" src="${escapeHtml(lanternState.viewUrl)}"></iframe>`
+    : "";
+  const proxiedView = lanternState.proxied
+    ? `<h2 class="section-title">Showing here — through the public-pages proxy</h2><p class="hint">${escapeHtml(lanternState.proxied.url)} — carried by your Core as a public, signed-out page: nothing of your sign-in was sent, and the page set no cookies. <a href="#/lantern" data-lantern-close-view>close this view</a> and you are back at the Lantern door.</p><iframe class="ward-frame" title="Lantern proxied view" sandbox="" srcdoc="${escapeHtml(lanternState.proxied.body || "")}"></iframe>`
+    : "";
+  const torBanner = lanternState.torMode ? `<p class="hint">${escapeHtml(LanternLib.TOR_HONESTY)}</p>` : "";
+  return bbHead("Lantern", "The built-in browser.", "Lantern opens the web from inside Macksie. An address opens in its own window first; the other roads — a streamed browser only if you turn it on, a page shown here when it allows framing, and the public-pages proxy for public signed-out pages — stand in that order, in words, before you choose. Words instead of an address search Macksie itself: its spaces, apps, people, files and the Commons directory.", lanternState)
+    + `<form id="lantern-form"><label class="module-search"><span>ADDRESS OR WORDS TO SEARCH</span><input id="lantern-box" type="search" autocomplete="off" placeholder="example.org — or words to search Macksie" value="${escapeHtml(lanternState.input)}" /></label>
+    <div class="item-actions"><button class="btn" type="submit">Open</button></div></form>`
+    + `<label class="hint"><input type="checkbox" id="lantern-tor" ${lanternState.torMode ? "checked" : ""} /> Tor mode for this window — a separate, signed-out window. Macksie addresses refuse Tor mode, .onion addresses open only in it, and no signed-in session ever travels over Tor.</label>`
+    + `<label class="hint"><input type="checkbox" id="lantern-remote" ${lanternState.remoteOptIn ? "checked" : ""} /> Allow the streamed remote browser as a road (off unless you turn it on).</label>`
+    + torBanner
+    + planHtml
+    + view
+    + proxiedView;
+}
+
+function bindLanternFace() {
+  const form = document.getElementById("lantern-form");
+  form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const box = document.getElementById("lantern-box");
+    lanternState.input = box ? box.value : "";
+    lanternState.plan = LanternLib.planOpen(lanternState.input, {
+      torMode: lanternState.torMode,
+      remoteOptIn: lanternState.remoteOptIn,
+      iframeAllowed: null,
+    });
+    lanternState.viewUrl = "";
+    lanternState.proxied = null;
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+  });
+  document.getElementById("lantern-tor")?.addEventListener("change", (event) => {
+    lanternState.torMode = !!event.target.checked;
+    lanternState.plan = null;
+    lanternState.viewUrl = "";
+    lanternState.proxied = null;
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+  });
+  document.getElementById("lantern-remote")?.addEventListener("change", (event) => {
+    lanternState.remoteOptIn = !!event.target.checked;
+  });
+  document.querySelectorAll("[data-lantern-close-view]").forEach((link) => link.addEventListener("click", (event) => {
+    event.preventDefault();
+    lanternState.viewUrl = "";
+    lanternState.proxied = null;
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+  }));
+  document.querySelectorAll("[data-lantern-step]").forEach((btn) => btn.addEventListener("click", () => {
+    const how = btn.getAttribute("data-lantern-step");
+    const url = btn.getAttribute("data-lantern-url") || "";
+    if (how === "macksie-search" && lanternState.plan) {
+      searchState.query = lanternState.plan.steps[0].query || "";
+      searchState.sources = null;
+      location.hash = "#/search";
+      return;
+    }
+    if (how === "native-window" || how === "ahmia") {
+      window.open(url, "_blank");
+      return;
+    }
+    if (how === "iframe") {
+      lanternState.viewUrl = url;
+      const el = document.getElementById("page");
+      if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+      return;
+    }
+    if (how === "proxy") {
+      // The Core's public-pages proxy road (Run #4): the Core
+      // checks the address again itself, sends nothing of the
+      // member's sign-in, and answers with the page or a
+      // plain-words refusal, which is shown where the member
+      // stands.
+      lanternState.note = "Carrying that page through the public-pages proxy…";
+      lanternState.noteTone = "";
+      apiPost("/lantern/proxy", { url }).then((page) => {
+        lanternState.proxied = page;
+        lanternState.note = "";
+        const el = document.getElementById("page");
+        if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+      }).catch((error) => {
+        lanternState.note = String(error && error.message ? error.message : error);
+        lanternState.noteTone = "bad";
+        const el = document.getElementById("page");
+        if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+      });
+      const el = document.getElementById("page");
+      if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+      return;
+    }
+    // remote-stream, tor-onion, tor-clearnet: named roads
+    // whose transport is not built — say so where the member
+    // stands, never fake the opening.
+    lanternState.note = how.startsWith("tor")
+      ? LanternLib.TOR_HONESTY
+      : "That road is named in Lantern's ranking but is not built yet — nothing was opened, and nothing was sent anywhere.";
+    lanternState.noteTone = "bad";
+    const el = document.getElementById("page");
+    if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }
+  }));
+  const box = document.getElementById("lantern-box");
+  if (box && !lanternState.input) box.focus();
+}

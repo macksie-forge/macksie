@@ -1,5 +1,6 @@
 package com.macksie.app.ui.openworld
 import com.macksie.app.ui.theme.MacksieEmptyState
+import com.macksie.app.ui.theme.RoomRow
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -177,45 +178,46 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
                 }
             } else {
                 items(read.stories) { story ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                story.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = GoldPale,
-                                modifier = if (story.link.isNotBlank()) {
-                                    Modifier.clickable {
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(
-                                                    Intent.ACTION_VIEW,
-                                                    Uri.parse(story.link),
-                                                ),
-                                            )
+                    RoomRow {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    story.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = GoldPale,
+                                    modifier = if (story.link.isNotBlank()) {
+                                        Modifier.clickable {
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(
+                                                        Intent.ACTION_VIEW,
+                                                        Uri.parse(story.link),
+                                                    ),
+                                                )
+                                            }
                                         }
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                if (story.dateMs != null) {
-                                    "${story.source} · ${heraldWhen(story.dateMs)}"
-                                } else {
-                                    story.source
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = VioletPale,
-                            )
-                        }
-                        if (story.imageUrl != null) {
-                            Spacer(Modifier.size(12.dp))
-                            RemoteThumbnail(story.imageUrl)
+                                    } else {
+                                        Modifier
+                                    },
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    if (story.dateMs != null) {
+                                        "${story.source} · ${heraldWhen(story.dateMs)}"
+                                    } else {
+                                        story.source
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = VioletPale,
+                                )
+                            }
+                            if (story.imageUrl != null) {
+                                Spacer(Modifier.size(12.dp))
+                                RemoteThumbnail(story.imageUrl)
+                            }
                         }
                     }
                 }
@@ -257,33 +259,34 @@ private fun NewsSection(heraldRepository: HeraldRepository) {
             }
         } else {
             items(shelf, key = { it.url }) { feed ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            feed.name.ifBlank { feed.url },
-                            style = MaterialTheme.typography.titleSmall,
-                            color = GoldPale,
-                        )
-                        Text(
-                            feed.url,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = VioletPale,
-                        )
-                    }
-                    MacksieTextButton(onClick = {
-                        scope.launch {
-                            runCatching { heraldRepository.unshelve(feed.url) }
-                                .onSuccess {
-                                    shelf = it
-                                    message = null
-                                    attempt++
-                                }
+                RoomRow {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                feed.name.ifBlank { feed.url },
+                                style = MaterialTheme.typography.titleSmall,
+                                color = GoldPale,
+                            )
+                            Text(
+                                feed.url,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VioletPale,
+                            )
                         }
-                    }) { Text("✕ Remove") }
+                        MacksieTextButton(onClick = {
+                            scope.launch {
+                                runCatching { heraldRepository.unshelve(feed.url) }
+                                    .onSuccess {
+                                        shelf = it
+                                        message = null
+                                        attempt++
+                                    }
+                            }
+                        }) { Text("✕ Remove") }
+                    }
                 }
             }
         }
@@ -626,8 +629,7 @@ private fun SoapboxSection(
                 items(mine, key = { it.id }) { column ->
                     Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp),
+                            .fillMaxWidth(),
                     ) {
                         Text(
                             column.title,

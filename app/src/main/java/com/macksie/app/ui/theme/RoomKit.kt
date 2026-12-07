@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,6 +99,51 @@ fun Modifier.macksieTile(selected: Boolean = false): Modifier {
     return this
         .background(if (selected) AccentContainer else SurfaceTone, shape)
         .border(1.dp, if (selected) Accent else LineTone, shape)
+}
+
+/**
+ * ROUND 3 (2026-12-07): the room tile as a container. One card for
+ * every room's cards and rows — [macksieTile] plus the room's inner
+ * rhythm (16dp all round, 8dp between its lines) — so a room never
+ * hand-rolls a card again. [selected] is the lavender wash + accent
+ * rim (the chosen feed, the track that is playing).
+ */
+@Composable
+fun RoomPanel(
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .macksieTile(selected)
+            .padding(Space.s4),
+        verticalArrangement = Arrangement.spacedBy(Space.s1),
+        content = content,
+    )
+}
+
+/**
+ * A list row as a tile: the same surface and hairline, a tighter
+ * 12dp/16dp inset, and a 4dp gap above it so rows stack without a
+ * hand-placed Spacer. Rows hold one thing (a story, a notice).
+ */
+@Composable
+fun RoomRow(
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = Space.s1)
+            .macksieTile(selected)
+            .padding(horizontal = Space.s4, vertical = Space.s3),
+        verticalArrangement = Arrangement.spacedBy(Space.s1),
+        content = content,
+    )
 }
 
 /**

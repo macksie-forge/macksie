@@ -1,5 +1,9 @@
 package com.macksie.app.ui.ivy
 import com.macksie.app.ui.theme.MacksieEmptyState
+import com.macksie.app.ui.theme.RoomKit
+import com.macksie.app.ui.theme.RoomRow
+import com.macksie.app.ui.theme.RoomPanel
+import com.macksie.app.ui.theme.Space
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -17,6 +21,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -447,8 +452,11 @@ private fun IvyCommentsPanel(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .padding(16.dp),
+                .background(
+                    MaterialTheme.colorScheme.surface,
+                    RoundedCornerShape(topStart = RoomKit.TILE_RADIUS_DP.dp, topEnd = RoomKit.TILE_RADIUS_DP.dp),
+                )
+                .padding(Space.s4),
         ) {
             Row(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -468,7 +476,7 @@ private fun IvyCommentsPanel(
                 )
                 else -> LazyColumn(modifier = Modifier.height(240.dp)) {
                     items(comments!!, key = { it.commentId }) { comment ->
-                        Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                        RoomRow {
                             Text(
                                 comment.authorIdentity,
                                 style = MaterialTheme.typography.labelMedium,
@@ -503,7 +511,7 @@ private fun IvyCommentsPanel(
                     color = VioletPale,
                 )
                 held.forEach { heldComment ->
-                    Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                    RoomRow {
                         Text(
                             heldComment.authorIdentity,
                             style = MaterialTheme.typography.labelMedium,
@@ -634,11 +642,7 @@ private fun IvyCreatorPanel(
             color = VioletPale,
         )
         page?.page?.items?.forEach { clip ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-            ) {
+            RoomRow {
                 Text(clip.title, style = MaterialTheme.typography.titleSmall, color = GoldPale)
                 Text(
                     "${clip.markCounts.rise} · ${clip.commentCount} · ${clip.durationSeconds}s",
@@ -795,114 +799,116 @@ private fun IvyCreatePanel(
     }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        MacksieTextButton(onClick = onCancel) { Text("Back to the feed") }
-        Text("Add a clip", style = MaterialTheme.typography.headlineSmall, color = GoldBright)
-        Text(
-            "Pick a video from this device, or film a new one — the phone's camera app does the filming, and the clip lands here on the same road in.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = VioletPale,
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MacksieButton(onClick = { videoPicker.launch("video/*") }) {
-                Text(videoName ?: "Pick a video")
-            }
-            MacksieSecondaryButton(onClick = { launchCamera() }) {
-                Text("Film a clip")
-            }
-        }
-        if (videoFile != null) {
+        RoomPanel {
+            MacksieTextButton(onClick = onCancel) { Text("Back to the feed") }
+            Text("Add a clip", style = MaterialTheme.typography.headlineSmall, color = GoldBright)
             Text(
-                "${durationSec}s · ${width}×${height} · ${IvyUpload.formatForDuration(durationSec)}",
-                style = MaterialTheme.typography.bodySmall,
+                "Pick a video from this device, or film a new one — the phone's camera app does the filming, and the clip lands here on the same road in.",
+                style = MaterialTheme.typography.bodyMedium,
                 color = VioletPale,
             )
-        }
-        Spacer(Modifier.height(8.dp))
-        MacksieSecondaryButton(onClick = { coverPicker.launch("image/*") }) {
-            Text(coverFile?.name ?: "Pick a cover frame (optional)")
-        }
-        Spacer(Modifier.height(8.dp))
-        MacksieTextField(singleLine = false,
-            value = caption,
-            onValueChange = { caption = it },
-            label = "Caption — the clip's title and words",
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (audience == "private") {
-                MacksieButton(onClick = { audience = "private" }) { Text("Private") }
-            } else {
-                MacksieSecondaryButton(onClick = { audience = "private" }) { Text("Private") }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MacksieButton(onClick = { videoPicker.launch("video/*") }) {
+                    Text(videoName ?: "Pick a video")
+                }
+                MacksieSecondaryButton(onClick = { launchCamera() }) {
+                    Text("Film a clip")
+                }
+            }
+            if (videoFile != null) {
+                Text(
+                    "${durationSec}s · ${width}×${height} · ${IvyUpload.formatForDuration(durationSec)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VioletPale,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            MacksieSecondaryButton(onClick = { coverPicker.launch("image/*") }) {
+                Text(coverFile?.name ?: "Pick a cover frame (optional)")
+            }
+            Spacer(Modifier.height(8.dp))
+            MacksieTextField(singleLine = false,
+                value = caption,
+                onValueChange = { caption = it },
+                label = "Caption — the clip's title and words",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (audience == "private") {
+                    MacksieButton(onClick = { audience = "private" }) { Text("Private") }
+                } else {
+                    MacksieSecondaryButton(onClick = { audience = "private" }) { Text("Private") }
+                }
+                if (audience == "public") {
+                    MacksieButton(onClick = { audience = "public" }) { Text("Public") }
+                } else {
+                    MacksieSecondaryButton(onClick = { audience = "public" }) { Text("Public") }
+                }
             }
             if (audience == "public") {
-                MacksieButton(onClick = { audience = "public" }) { Text("Public") }
-            } else {
-                MacksieSecondaryButton(onClick = { audience = "public" }) { Text("Public") }
-            }
-        }
-        if (audience == "public") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = attested, onCheckedChange = { attested = it })
-                Text(
-                    "I have the rights or permission to share this video publicly.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-        if (note != null) {
-            Text(note!!, style = MaterialTheme.typography.bodySmall, color = VioletPale)
-        }
-        Spacer(Modifier.height(8.dp))
-        MacksieButton(
-            onClick = {
-                val file = videoFile
-                if (file == null || busy) {
-                    note = "Pick a video first."
-                    return@MacksieButton
-                }
-                val problem = IvyUpload.problem(
-                    caption, file.name, file.length(), durationSec, audience, attested,
-                )
-                if (problem != null) {
-                    note = problem
-                    return@MacksieButton
-                }
-                busy = true
-                note = "Uploading…"
-                scope.launch {
-                    runCatching {
-                        repository.upload(
-                            title = caption.trim(),
-                            description = "",
-                            durationSeconds = durationSec,
-                            audience = audience,
-                            rightsAttested = attested,
-                            file = file,
-                            width = width,
-                            height = height,
-                            cover = coverFile,
-                        )
-                    }.fold(
-                        onSuccess = {
-                            note = if (audience == "public") {
-                                "Your clip stands on the Ivy."
-                            } else {
-                                "Your clip is kept private in your Ivy."
-                            }
-                            busy = false
-                            onDone()
-                        },
-                        onFailure = {
-                            note = it.message ?: "The upload would not stand."
-                            busy = false
-                        },
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = attested, onCheckedChange = { attested = it })
+                    Text(
+                        "I have the rights or permission to share this video publicly.",
+                        style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (busy) "Uploading…" else "Upload clip") }
+            }
+            if (note != null) {
+                Text(note!!, style = MaterialTheme.typography.bodySmall, color = VioletPale)
+            }
+            Spacer(Modifier.height(8.dp))
+            MacksieButton(
+                onClick = {
+                    val file = videoFile
+                    if (file == null || busy) {
+                        note = "Pick a video first."
+                        return@MacksieButton
+                    }
+                    val problem = IvyUpload.problem(
+                        caption, file.name, file.length(), durationSec, audience, attested,
+                    )
+                    if (problem != null) {
+                        note = problem
+                        return@MacksieButton
+                    }
+                    busy = true
+                    note = "Uploading…"
+                    scope.launch {
+                        runCatching {
+                            repository.upload(
+                                title = caption.trim(),
+                                description = "",
+                                durationSeconds = durationSec,
+                                audience = audience,
+                                rightsAttested = attested,
+                                file = file,
+                                width = width,
+                                height = height,
+                                cover = coverFile,
+                            )
+                        }.fold(
+                            onSuccess = {
+                                note = if (audience == "public") {
+                                    "Your clip stands on the Ivy."
+                                } else {
+                                    "Your clip is kept private in your Ivy."
+                                }
+                                busy = false
+                                onDone()
+                            },
+                            onFailure = {
+                                note = it.message ?: "The upload would not stand."
+                                busy = false
+                            },
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (busy) "Uploading…" else "Upload clip") }
+        }
     }
 }
 

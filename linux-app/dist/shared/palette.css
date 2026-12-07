@@ -1,0 +1,43 @@
+:root {
+    /* Macksie Shared Palette — the Midnight Garden (DESIGN.md, 2026-12-01).
+     * ONE source of truth for the landing page, this app, the ward sites,
+     * and the game sites. The old gold system converged to the Garden on
+     * 2026-12-01 (Stage 1a): the --macksie-* names stay as handles, their
+     * values are the Garden's now. */
+
+    /* The midnight stack — deep blue ground, soft surfaces, hairlines. */
+    --macksie-bg:           #FAFAF7;
+    --macksie-bg-soft:      #FFFFFF;
+    --macksie-surface:      #FFFFFF;
+    --macksie-surface-2:    #FFFFFF;
+    --macksie-surface-3:    #FFFFFF;
+
+    /* The signature accent — iris, the wing gradient's working stop. */
+    --macksie-gold:         #5E2B97;
+    --macksie-gold-bright:  #4B2078;
+    --macksie-gold-deep:    #5E2B97;
+    --macksie-gold-dim:     #D8DED9;
+    --macksie-wing:         #9A7B24;   /* run 14: no gradients - flat brass */
+
+    /* Primary text — soft white, never warm parchment. */
+    --macksie-parchment:    #1D2521;
+    --macksie-parchment-dim:#5C6862;
+
+    /* Body text on dark backgrounds. */
+    --macksie-ink:          #1D2521;
+    --macksie-ink-dim:      #5C6862;
+    --macksie-ink-faint:    #5C6862;
+
+    /* The structure — blue-grey hairlines. */
+    --macksie-stroke:       #D8DED9;
+    --macksie-stroke-soft:  #D8DED9;
+
+    /* Semantic. */
+    --macksie-ok:           #1E7B34;
+    --macksie-err:          #B3261E;
+
+    /* Type — Georgia display, sans body, mono for numbers/codes only. */
+    --macksie-serif: Georgia, 'Times New Roman', serif;
+    --macksie-sans:  'Inter', system-ui, -apple-system, sans-serif;
+    --macksie-mono:  ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}

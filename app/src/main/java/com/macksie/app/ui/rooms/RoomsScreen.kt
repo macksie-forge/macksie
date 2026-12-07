@@ -42,7 +42,8 @@ import com.macksie.app.rooms.RoomsWords
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.Starlight
-import com.macksie.app.ui.theme.TabletPanel
+import com.macksie.app.ui.theme.RoomPanel
+import com.macksie.app.ui.theme.RoomRow
 import com.macksie.app.ui.theme.VioletPale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -279,7 +280,7 @@ private fun RoomsListFace(vm: RoomsViewModel) {
             sentence = "No room stands open. A board's host may open the room beside their board below.",
         )
         else -> rooms.forEach { room ->
-            TabletPanel(modifier = Modifier.fillMaxWidth()) {
+            RoomPanel(modifier = Modifier.fillMaxWidth()) {
                 Text(room.name, style = MaterialTheme.typography.titleMedium, color = GoldPale)
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -445,7 +446,7 @@ private fun RoomFace(vm: RoomsViewModel, room: ChatRoom) {
         )
     } else {
         messages.forEach { message ->
-            Column(modifier = Modifier.fillMaxWidth()) {
+            RoomRow(selected = message.pinned) {
                 Text(
                     if (message.pinned) {
                         "${message.wornName} — Pinned to the board"
@@ -464,7 +465,6 @@ private fun RoomFace(vm: RoomsViewModel, room: ChatRoom) {
                     MacksieTextButton(onClick = { vm.pin(message.id) }) { Text("PIN to the board") }
                 }
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
     Spacer(Modifier.height(8.dp))

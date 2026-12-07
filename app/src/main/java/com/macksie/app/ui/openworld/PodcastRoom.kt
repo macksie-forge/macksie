@@ -1,5 +1,7 @@
 package com.macksie.app.ui.openworld
 import com.macksie.app.ui.theme.MacksieEmptyState
+import com.macksie.app.ui.theme.RoomPanel
+import com.macksie.app.ui.theme.Space
 import com.macksie.app.ui.theme.MacksieTextField
 import com.macksie.app.ui.theme.MacksieButton
 import com.macksie.app.ui.theme.MacksieTextButton
@@ -222,7 +224,7 @@ private fun PodcastFeedSection(
         )
     }
     val context = LocalContext.current
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    RoomPanel(modifier = Modifier.padding(vertical = Space.s1)) {
         Row(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -283,7 +285,7 @@ private fun PodcastFeedSection(
                                     }
                                 }
                             }
-                            .padding(vertical = 6.dp),
+                            .padding(vertical = Space.s2),
                     ) {
                         Text(
                             episode.title +

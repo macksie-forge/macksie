@@ -41,7 +41,7 @@ import com.macksie.app.ui.theme.GardenPrimaryButton
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.Starlight
-import com.macksie.app.ui.theme.TabletPanel
+import com.macksie.app.ui.theme.RoomPanel
 import com.macksie.app.ui.theme.VioletPale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -156,7 +156,7 @@ fun MusicScreen(
         when (face) {
             MusicFace.TREE -> {
                 if (lit == false) {
-                    TabletPanel(modifier = Modifier.fillMaxWidth()) {
+                    RoomPanel(modifier = Modifier.fillMaxWidth()) {
                         Text(
                             "This shelf is not set on this house yet. The music folder has no " +
                                 "place in this node's keeping — when the house sets it, the room lights.",
@@ -181,7 +181,7 @@ fun MusicScreen(
                     Spacer(Modifier.height(12.dp))
                     val picked = chosen
                     if (picked != null && !picked.folder) {
-                        TabletPanel(modifier = Modifier.fillMaxWidth()) {
+                        RoomPanel(modifier = Modifier.fillMaxWidth()) {
                             Text(picked.name, style = MaterialTheme.typography.titleMedium, color = GoldBright)
                             Text(
                                 "${LibraryWords.kindWords(picked.kind)} · ${LibraryWords.sizeWords(picked.size)}" +
@@ -225,7 +225,7 @@ fun MusicScreen(
                             }
                         }
                         items(entries, key = { it.path }) { entry ->
-                            TabletPanel(
+                            RoomPanel(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -286,7 +286,7 @@ fun MusicScreen(
                         )
                     }
                 }
-                TabletPanel(modifier = Modifier.fillMaxWidth()) {
+                RoomPanel(modifier = Modifier.fillMaxWidth()) {
                     Text("Bring a song home", style = MaterialTheme.typography.titleMedium, color = GoldBright)
                     Spacer(Modifier.height(4.dp))
                     Text(
