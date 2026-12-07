@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { FiAlertTriangle, FiBookOpen, FiCheck, FiDownload, FiEdit3, FiFileText, FiPlus, FiRadio, FiSend } from "react-icons/fi";
+import { FiAlertTriangle, FiBookOpen, FiCheck, FiDownload, FiEdit3, FiPlus, FiRadio, FiSend } from "react-icons/fi";
 import { coreBlobRequest, coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
