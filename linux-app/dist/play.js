@@ -209,6 +209,22 @@ function formatPlaytime(seconds) {
 
 /** The Kart board, whole: every recorded race on every track, in
  *  the store's order, and every night with its standings. */
+/** A plain human date/time for the board. The keeper writes
+ *  ts as a local ISO string (2026-11-29T20:00:00); this reads
+ *  its parts as written (no timezone shift) and displays them
+ *  as "29 Nov 2026, 20:00". Anything it cannot read stands as
+ *  it came. Display only — the stored board is never touched. */
+function formatBoardDate(ts) {
+  if (typeof ts !== "string") return "";
+  const m = ts.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?)?(?:Z|[+-]\d{2}:?\d{2})?$/);
+  if (!m) return ts;
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const month = months[Number(m[2]) - 1];
+  if (!month) return ts;
+  const date = `${Number(m[3])} ${month} ${m[1]}`;
+  return m[4] === undefined ? date : `${date}, ${m[4]}:${m[5]}`;
+}
+
 function kartBoardView(board) {
   if (!board || typeof board !== "object") return { empty: true, totalRaces: 0, tracks: [], nights: [] };
   const tracks = Object.entries(board.tracks || {}).map(([id, track]) => ({
@@ -298,8 +314,8 @@ function arenaBoardView(board) {
 }
 
 if (typeof window !== "undefined") {
-  window.MacksiePlay = { buildShelf, buildShelves, entryView, shelfEntries, mediaPath, launchRequest, searchLibrary, isKartEntry, parseKartSession, kartSessionFacts, kartJoinRequest, kartBoardSummary, formatRaceTime, formatClock, formatPlaytime, kartBoardView, isArenaEntry, arenaSessionFacts, arenaBoardView };
+  window.MacksiePlay = { buildShelf, buildShelves, entryView, shelfEntries, mediaPath, launchRequest, searchLibrary, isKartEntry, parseKartSession, kartSessionFacts, kartJoinRequest, kartBoardSummary, formatRaceTime, formatBoardDate, formatClock, formatPlaytime, kartBoardView, isArenaEntry, arenaSessionFacts, arenaBoardView };
 }
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { buildShelf, buildShelves, entryView, shelfEntries, mediaPath, launchRequest, searchLibrary, isKartEntry, parseKartSession, kartSessionFacts, kartJoinRequest, kartBoardSummary, formatRaceTime, formatClock, formatPlaytime, kartBoardView, isArenaEntry, arenaSessionFacts, arenaBoardView };
+  module.exports = { buildShelf, buildShelves, entryView, shelfEntries, mediaPath, launchRequest, searchLibrary, isKartEntry, parseKartSession, kartSessionFacts, kartJoinRequest, kartBoardSummary, formatRaceTime, formatBoardDate, formatClock, formatPlaytime, kartBoardView, isArenaEntry, arenaSessionFacts, arenaBoardView };
 }

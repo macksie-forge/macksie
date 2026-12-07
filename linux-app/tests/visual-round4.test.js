@@ -13,7 +13,7 @@ test("Kart board: the keeper writes ts as an ISO date string, and the board carr
   const board = { version: 1, tracks: { t: { display: "T", races: [{ id: "r", ts: "2026-11-29T20:00:00", entries: [] }] } }, nights: [] };
   const view = play.kartBoardView(board);
   assert.equal(view.tracks[0].races[0].ts, "2026-11-29T20:00:00");
-  assert.match(app, /escapeHtml\(race\.ts\)/, "the board prints the date string the keeper wrote");
+  assert.match(app, /escapeHtml\(PlayLib\.formatBoardDate\(race\.ts\)\)/, "the board prints the keeper's date string, formatted for display only");
   assert.doesNotMatch(app, /new Date\(race\.ts/, "no timestamp conversion: the store already holds a date string");
 });
 

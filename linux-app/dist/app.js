@@ -1444,7 +1444,7 @@ function kartBoardFullHtml(board) {
       continue;
     }
     for (const race of track.races) {
-      const when = race.ts ? ` · ${escapeHtml(race.ts)}` : "";
+      const when = race.ts ? ` · ${escapeHtml(PlayLib.formatBoardDate(race.ts))}` : "";
       const laps = race.laps ? ` · ${race.laps} lap${race.laps === 1 ? "" : "s"}` : "";
       const night = race.night ? ` · ${escapeHtml(race.night)}` : "";
       const fastest = race.fastestLap
@@ -2057,7 +2057,7 @@ function renderPlazaWallSection() {
   if (plazaState.wallError) {
     body = `<div class="banner bad">${escapeHtml(plazaState.wallError)}</div>`;
   } else if (!plazaState.wall) {
-    body = `<p class="hint">Fetching the picture wall&hellip;</p>`;
+    body = `<p class="plaza-wall-loading">Fetching the picture wall&hellip;</p>`;
   } else if (plazaState.wall.items.length === 0) {
     body = `${emptyStateHtml(emptyWords, "", "compact")}`;
   } else {
@@ -2137,7 +2137,7 @@ function renderPlaza() {
   const topicOptions = topics.map((t) => `<option value="${escapeHtml(t.topic_id)}">${escapeHtml(t.name)}</option>`).join("");
   const composePanel = `
     <div class="plaza-compose">
-      <button class="btn plaza-compose-toggle" id="plaza-compose-toggle">✏ New Post</button>
+      <button class="btn plaza-compose-toggle" id="plaza-compose-toggle"><svg class="plaza-compose-mark" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 14l.8-3.4L11 2.4a1.4 1.4 0 0 1 2 0l.6.6a1.4 1.4 0 0 1 0 2L5.4 13.2 2 14z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>New Post</button>
       <div class="plaza-compose-panel" id="plaza-compose-panel">
         <div class="card plaza-form-card">
           <h3>Compose a post</h3>
@@ -2799,12 +2799,15 @@ function renderIvy() {
     .ivy-player-info h2 { margin: 0 0 6px; }
     .ivy-upload-form { max-width: 520px; }
     .ivy-feed-switch { display: flex; gap: 6px; margin: 16px 0 8px; flex-wrap: wrap; align-items: center; }
-    .ivy-feed { height: 72vh; overflow-y: auto; scroll-snap-type: y mandatory; border: 1px solid var(--gold-dim); border-radius: 8px; background: #000; }
+    .ivy-feed { height: 72vh; overflow-y: auto; scroll-snap-type: y mandatory; border: 1px solid var(--gold-dim); border-radius: 8px; background: #14101C; }
     .ivy-slide { position: relative; height: 72vh; scroll-snap-align: start; scroll-snap-stop: always; }
-    .ivy-slide-video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
-    .ivy-slide-overlay { position: absolute; left: 0; right: 96px; bottom: 0; padding: 16px; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
-    .ivy-slide-creator { background: none; border: none; color: var(--gold); font-weight: 700; font-size: 1rem; cursor: pointer; padding: 0; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
+    .ivy-slide-video { width: 100%; height: 100%; object-fit: contain; background: #14101C; display: block; }
+    .ivy-slide-overlay { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 56px 96px 16px 16px; color: #fff; text-shadow: 0 1px 3px rgba(20,16,28,0.9); background: linear-gradient(to top, rgba(20,16,28,0.92) 0%, rgba(20,16,28,0.7) 55%, rgba(20,16,28,0) 100%); pointer-events: none; }
+    .ivy-slide-overlay button { pointer-events: auto; }
+    .ivy-slide-creator { background: none; border: none; color: #E6D9F5; font-weight: 700; font-size: 1rem; cursor: pointer; padding: 0; text-shadow: 0 1px 4px rgba(0,0,0,0.8); }
     .ivy-slide-hands { position: absolute; right: 12px; bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .ivy-slide-hands .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .ivy-feed-switch .btn.small { padding: 6px 14px; font-size: 0.85rem; border-radius: 4px; line-height: normal; }
     .ivy-comments-panel { margin-top: 12px; border: 1px solid var(--gold-dim); border-radius: 8px; padding: 14px; background: var(--surface-2); }
     .ivy-comment { padding: 6px 0; border-bottom: 1px solid var(--gold-dim); }
     .ivy-comment-who { color: var(--gold); font-size: 0.8rem; font-weight: 600; }
@@ -2822,7 +2825,7 @@ function renderIvy() {
             <div class="ivy-card-head">${formatBadge(clip.format)}
               <span class="ivy-card-duration">${formatDuration(clip.durationSeconds)}</span></div>
             <div class="ivy-card-title">${escapeHtml(clip.title)}</div>
-            <div class="ivy-card-meta">👍 ${clip.rise} · 💬 ${clip.commentCount}</div>
+            <div class="ivy-card-meta">${clip.rise} rise · ${clip.commentCount} ${clip.commentCount === 1 ? "comment" : "comments"}</div>
           </button>`).join("")
       : "";
     return `${head}${styleBlock}
@@ -2868,11 +2871,11 @@ function renderIvy() {
           <div class="ivy-slide-overlay">
             <button class="ivy-slide-creator" data-ivy-creator="${escapeHtml(clip.creator)}">${escapeHtml(clip.creator)}</button>
             <div>${escapeHtml(clip.caption)}</div>
-            <div class="ivy-card-meta" style="color:#ddd">${formatDuration(clip.durationSeconds)} · ${escapeHtml(clip.format)}</div>
+            <div class="ivy-card-meta" style="color:#E6D9F5">${formatDuration(clip.durationSeconds)} · ${escapeHtml(clip.format)}</div>
           </div>
           <div class="ivy-slide-hands">
-            <button class="btn small" data-ivy-rise="${escapeHtml(clip.videoId)}">${ivyState.risen.has(clip.videoId) ? "👍 Risen" : "👍 Rise"} · ${clip.rise}</button>
-            <button class="btn small" data-ivy-comments="${escapeHtml(clip.videoId)}">💬 ${clip.commentCount}</button>
+            <button class="btn small" data-ivy-rise="${escapeHtml(clip.videoId)}"><svg class="ivy-hand-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${ivyState.risen.has(clip.videoId) ? "Risen" : "Rise"} · ${clip.rise}</button>
+            <button class="btn small" data-ivy-comments="${escapeHtml(clip.videoId)}"><svg class="ivy-hand-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2.5 3h11v7.5H7L4 13v-2.5H2.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>${clip.commentCount}</button>
           </div>
         </section>`).join("") + `</div>`;
     }
