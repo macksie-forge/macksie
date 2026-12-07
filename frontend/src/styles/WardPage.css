@@ -203,3 +203,6 @@
   .ward-boundary { align-items: flex-start; flex-direction: column; }
   .ward-boundary a { margin-left: 0; }
 }
+
+/* round16: phone - the explainer card kept a 16px margin while every card under it uses 10px, so it sat 6px narrower on each side */
+@media (max-width: 760px) { .ward-explainer { margin: 10px; padding: 24px; } }

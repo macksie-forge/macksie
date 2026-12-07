@@ -248,3 +248,8 @@
   }
 }
 .modules-extension-link{display:inline-flex!important;align-items:center;gap:8px;width:fit-content!important;margin-top:12px;color:#5E2B97!important;text-decoration:none;font-size: 0.8125rem}.modules-extension-link:hover{text-decoration:underline}
+
+/* round16: phone tiles - "IN DEVELOPMENT" wraps to two lines and, beside its clock icon, left "DEVELOPMENT" ~3px from the tile border. Stack the icon above the label and centre it. */
+@media (max-width: 650px) {
+  .module-launch-card > small { flex-direction: column; justify-content: flex-end; gap: 3px; text-align: center; }
+}
