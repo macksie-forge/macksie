@@ -309,7 +309,7 @@ export default function DashboardPage() {
                   onChange={(e) => setUploadFile(e.target.files[0] || null)}
                 />
               </label>
-              <label style={{ color: "#5C6862", fontSize: "0.8rem", display: "flex", gap: 6, alignItems: "center" }}>
+              <label className="dash-public-label">
                 <input
                   type="checkbox"
                   checked={uploadPublic}

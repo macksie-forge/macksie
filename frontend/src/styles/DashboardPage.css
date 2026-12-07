@@ -405,3 +405,5 @@
   }
   .dash-card.stat .dash-kv dt { margin-top: 0; font-size: inherit; letter-spacing: 0; }
 }
+
+.dash-public-label { color: var(--m-muted); font-size: 0.8rem; display: flex; gap: 6px; align-items: center; }
