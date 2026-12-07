@@ -377,7 +377,7 @@ async fn pull_from_sibling(
     // depth).
     if let Some(owner) = sync_owner_for(
         &state.identity.identity,
-        state.library.plaza_owner(),
+        state.library.shelf_owner(),
     ) {
         state
             .planner

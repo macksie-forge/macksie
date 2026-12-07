@@ -156,6 +156,15 @@ pub struct CoreConfig {
     #[serde(default)]
     pub backup_member_name: Option<String>,
 
+    /// The Plaza publisher member (run #18 account split): the
+    /// member who may publish/unpublish Plaza pictures on this
+    /// node, when it differs from the shelf owner named by
+    /// `backup_member_name`. Unset or blank (the default) means
+    /// the shelf owner is also the Plaza publisher, exactly as
+    /// before the split.
+    #[serde(default)]
+    pub plaza_member_name: Option<String>,
+
     /// The automatic backup schedule's cadence: how often the
     /// Core's sweep runs this member's backup on its own. Daily
     /// by default — the founder's trickle design assumes a day
@@ -450,6 +459,7 @@ impl Default for CoreConfig {
             backup_holder_port: default_backup_holder_port(),
             backup_quota_bytes_per_member: default_backup_quota_bytes_per_member(),
             backup_member_name: None,
+            plaza_member_name: None,
             backup_interval_seconds: default_backup_interval_seconds(),
             wake_base_url: None,
             wake_auth_token: None,

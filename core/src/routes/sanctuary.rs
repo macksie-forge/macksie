@@ -191,7 +191,7 @@ async fn post_sync_pull(
         &state.planner,
         &state.contacts,
         &state.saves,
-        state.library.plaza_owner(),
+        state.library.shelf_owner(),
     )
     .map(Json)
     .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))

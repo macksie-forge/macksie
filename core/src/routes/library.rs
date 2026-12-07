@@ -89,16 +89,16 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
 }
 
 /// The owner gate for the shelf roads (F1): the signed-in
-/// member must BE the node's owner — the same owner the
-/// Plaza picks answer to, named by `backup_member_name` in
-/// the Core config and read through the store's one source
-/// of truth (`plaza_owner`). A non-owner member is refused
+/// member must BE the node's shelf owner, named by
+/// `backup_member_name` in the Core config and read through
+/// the store's `shelf_owner`. A non-owner member is refused
 /// in plain words; no owner named in the config, no Library
-/// for anyone — the gate fails closed, as the Plaza's does.
+/// for anyone — the gate fails closed. (Run #18: this gate
+/// is the SHELF owner only; the Plaza publisher is a
+/// separate role, see `plaza_member` below.)
 fn owner_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
     let member = session_member(state, headers, now)?;
-    let owner = state.library.plaza_owner().unwrap_or("");
-    if !member.eq_ignore_ascii_case(owner) {
+    if !state.library.is_shelf_owner(&member) {
         return Err(api_error(StatusCode::FORBIDDEN, LIBRARY_OWNER_WORDS));
     }
     Ok(member)
@@ -530,8 +530,7 @@ fn versions_member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64
             VERSIONS_FAMILY_WORDS,
         ));
     }
-    let owner = state.library.plaza_owner().unwrap_or("");
-    if !member.eq_ignore_ascii_case(owner) {
+    if !state.library.is_shelf_owner(&member) {
         return Err(api_error(StatusCode::FORBIDDEN, LIBRARY_OWNER_WORDS));
     }
     Ok((member, now))
@@ -623,15 +622,18 @@ async fn forget_version(
 // every member of the node: that is v1's honest "public",
 // everyone in this house's Macksie world.
 
-/// The Plaza publish gate: member, not family, the owner.
+/// The Plaza publish gate: member, not family, the Plaza
+/// publisher. Run #18 split: the publisher is
+/// `plaza_member_name` when set, else the shelf owner
+/// (`LibraryStore::plaza_publisher`) — NOT necessarily the
+/// shelf owner, whose private shelves stay gated separately.
 fn plaza_member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiError> {
     let now = now()?;
     let member = session_member(state, headers, now)?;
     if state.accounts.is_family(&member) {
         return Err(api_error(StatusCode::FORBIDDEN, PLAZA_FAMILY_WORDS));
     }
-    let owner = state.library.plaza_owner().unwrap_or("");
-    if !member.eq_ignore_ascii_case(owner) {
+    if !state.library.is_plaza_publisher(&member) {
         return Err(api_error(StatusCode::FORBIDDEN, PLAZA_OWNER_WORDS));
     }
     Ok((member, now))
@@ -705,7 +707,7 @@ async fn plaza_bytes(
     // a picture on the wall must not become a side door
     // around the ladder. The owner always sees it sharp.
     if let Some(source) = state.library.plaza_source_path(id) {
-        let owner = state.library.plaza_owner().unwrap_or("");
+        let owner = state.library.shelf_owner().unwrap_or("");
         let is_meet_photo = !owner.is_empty()
             && state
                 .accounts

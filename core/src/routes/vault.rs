@@ -95,7 +95,7 @@ fn no_such_item() -> ApiError {
 /// when none is named, the account named by the first label
 /// of this Core's own identity.
 fn vault_owner(state: &AppState) -> String {
-    if let Some(owner) = state.library.plaza_owner() {
+    if let Some(owner) = state.library.shelf_owner() {
         return owner.to_string();
     }
     state
