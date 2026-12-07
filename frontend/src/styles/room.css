@@ -133,6 +133,12 @@
 .harp-layout { gap: var(--m-s5); margin-top: var(--m-s5); }
 .harp-player { border-color: var(--m-wash-line); border-radius: 16px; box-shadow: 0 8px 24px rgba(59, 26, 102, 0.18); gap: var(--m-s4); padding: var(--m-s4); }
 .harp-episode button { border-radius: 50%; }
+.harp-player { grid-template-columns: minmax(140px, 1fr) minmax(220px, 2fr) auto auto; }
+.harp-player label { display: flex; align-items: center; gap: var(--m-s2); font-size: 0.8125rem; color: #5C6862; }
+.harp-player label select { border: 1px solid var(--m-input-line); border-radius: 6px; background: #fff; padding: var(--m-s1) var(--m-s2); }
+.harp-player > button { justify-self: end; background: #fff; color: #5E2B97; border: 1px solid var(--m-wash-line); border-radius: 8px; padding: var(--m-s2) var(--m-s4); }
+.harp-player > button:hover, .harp-player > button:focus-visible { background: var(--m-wash); border-color: #5E2B97; }
+@media (max-width: 760px) { .harp-player { grid-template-columns: 1fr; } .harp-player > button { justify-self: start; } }
 .harp-owned-tracks article { border-top-color: var(--m-line); padding: var(--m-s3) var(--m-s1); }
 .harp-value { background: var(--m-wash); border: 1px solid var(--m-wash-line); }
 .harp-add-track { gap: var(--m-s3); margin: var(--m-s4) 0; }
