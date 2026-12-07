@@ -1,5 +1,5 @@
 .court-heading {
-  padding: 34px clamp(18px, 4vw, 58px);
+  padding: 34px 16px 26px; /* round 8: aligns with the card grid below */
   display: flex;
   align-items: end;
   gap: 24px;
@@ -421,3 +421,6 @@
 .court-appeals article form textarea{width:100%;resize:vertical;border:1px solid var(--line,#FFFFFF);border-radius:10px;background:#FAFAF7;color:inherit;padding:11px;font:inherit}
 .court-appeals article form button{justify-self:start}
 @media(max-width:720px){.court-appeals article{grid-template-columns:1fr}.court-appeals>header{flex-direction:column}}
+.court-evidence header strong { display: inline-flex; align-items: center; gap: 6px; }
+
+.court-evidence header strong { display: inline-flex; align-items: center; gap: 6px; }

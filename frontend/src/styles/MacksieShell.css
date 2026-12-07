@@ -512,3 +512,16 @@
     gap: 6px;
   }
 }
+
+/* ──────────────────────────────────────────────────────────
+   Embedded mode — a room standing in the desktop shell's frame.
+   No rail, topbar or dock: the shell supplies them. The topbar
+   height the pages subtract from 100vh is zero here.
+   ────────────────────────────────────────────────────────── */
+.m-shell.m-embedded {
+  display: block;
+  padding-bottom: 0;
+  --m-topbar-height: 0px;
+  --m-dock-height: 0px;
+}
+.m-embedded .m-shell-content { min-height: 100vh; }
