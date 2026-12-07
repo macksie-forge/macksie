@@ -6850,7 +6850,13 @@ function dp0Collect(extraRoot) {
   return items;
 }
 
+function dp0KeepsFocus(el) {
+  return !!el && document.contains(el) && document.activeElement === el;
+}
+
 function dp0ApplyFocus(item) {
+  // Round 13 — a quiet pass leaves the marker on a shell control that still holds DOM focus
+  if (dp0.quiet && dp0.focusedEl && dp0KeepsFocus(dp0.focusedEl)) return;
   if (dp0.focusedEl) dp0.focusedEl.classList.remove("bp-focused");
   if (dp0.quiet) { dp0.focusedEl = null; return; } // Round 11 — routine pass, nothing was focused
   dp0.focusedEl = item ? item.el : null;
