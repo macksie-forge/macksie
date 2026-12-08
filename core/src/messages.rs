@@ -14,10 +14,13 @@
 //! 0600, rewritten whole on each send — the right size for two
 //! people talking.
 //!
-//! Deliberately NOT here: live voice or video calls,
-//! transcription, group conversations, read receipts, editing,
-//! and a member's own deletion of words already sent. The record
-//! is append-only — with ONE exception, below.
+//! Deliberately NOT here: transcription, group conversations,
+//! read receipts, editing, and a member's own deletion of words
+//! already sent. The record is append-only — with ONE exception,
+//! below. Live voice and video calls are not this store's either:
+//! they ride their own road (`routes::calls` — /call, /call/respond,
+//! /call/signal, /call/ice), which sets a call up between the pair
+//! and carries none of its media through this record.
 //!
 //! VANISHING (EXPANSION.md §1, the founder's 2026-11-27 pillar):
 //! a sender may give a message a fuse — an hour, a day, or a

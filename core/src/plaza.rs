@@ -1,6 +1,6 @@
 //! Plaza — the public forum primitive from the medieval module vision:
-//! topics founded and ruled by whoever creates them (their own King/Queen,
-//! not one central admin), posts within a topic, and a distinct "troll flag"
+//! topics founded and ruled by whoever creates them (each founder a knight
+//! or dame of their own topic — no kings here, and no one central admin), posts within a topic, and a distinct "troll flag"
 //! signal separate from an ordinary downvote.
 //!
 //! Deliberately narrow, same posture as `value.rs`/`compute.rs`: signed data
