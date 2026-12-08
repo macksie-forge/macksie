@@ -85,6 +85,10 @@ pavucontrol-qt
 ttf-dejavu
 noto-fonts
 noto-fonts-emoji
+# The look (see README, "The look"): Inter is the desktop app's own
+# interface font, Papirus the icon theme the LXQt config selects.
+inter-font
+papirus-icon-theme
 
 # --- Applications ----------------------------------------------------------------------
 firefox
