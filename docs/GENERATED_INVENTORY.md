@@ -96,7 +96,6 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | GET | `/api/v1/centre/ledger` | `core/src/routes/centre.rs:52` | local | none | no |
 | DELETE | `/api/v1/chronicle/events/{event_id}` | `core/src/routes/chronicle.rs:24` | local | bearer | no |
 | GET | `/api/v1/chronicle/export` | `core/src/routes/chronicle.rs:25` | local | bearer | no |
-| GET | `/api/v1/work/{id}/comments/held` | `core/src/routes/comments.rs:85` | local | bearer | no |
 | GET,POST | `/api/v1/com/key` | `core/src/routes/com.rs:40` | local | bearer | no |
 | GET | `/api/v1/com/key/{identity}` | `core/src/routes/com.rs:41` | local | bearer | no |
 | POST | `/api/v1/com/encrypt` | `core/src/routes/com.rs:42` | local | bearer | no |
@@ -114,6 +113,7 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/messages` | `core/src/routes/com.rs:70` | local | bearer | no |
 | POST | `/api/v1/federation/messages` | `core/src/routes/com.rs:71` | local | none | no |
 | POST | `/api/v1/federation/send` | `core/src/routes/com.rs:72` | local | bearer | no |
+| GET | `/api/v1/work/{id}/comments/held` | `core/src/routes/comments.rs:85` | local | bearer | no |
 | GET,POST | `/api/v1/contacts` | `core/src/routes/contacts.rs:30` | local | none | no |
 | POST | `/api/v1/contacts/import` | `core/src/routes/contacts.rs:31` | local | none | no |
 | GET | `/api/v1/contacts/{id}` | `core/src/routes/contacts.rs:32` | local | bearer | no |
@@ -492,19 +492,6 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 
 | Path | Mode | Source |
 |------|------|--------|
-| `{backup_json}\n` | 0600 | `core/src/backup.rs:103` |
-| `device.json` | 0600 | `core/src/backup.rs:156` |
-| `identity.json` | 0600 | `core/src/backup.rs:155` |
-| `loosen directory` | 0700 | `core/src/paths.rs:139` |
-| `\n` | 0600 | `core/src/chronicle.rs:219` |
-| `\n` | 0600 | `core/src/herald.rs:369` |
-| `{}\n` | 0600 | `core/src/places.rs:1092` |
-| `\n` | 0600 | `core/src/sanctuary.rs:200` |
-| `\n` | 0600 | `core/src/sentinel.rs:230` |
-| `new-complete-value` | 0600 | `core/src/paths.rs:176` |
-| `old` | 0600 | `core/src/paths.rs:174` |
-| `private` | 0600 | `core/src/paths.rs:161` |
-| `{recovery_text}\n` | 0600 | `core/src/member_backup.rs:1371` |
 | `(runtime)` | 0600 | `core/src/arrangement.rs:114` |
 | `(runtime)` | 0600 | `core/src/backup.rs:157` |
 | `(runtime)` | 0600 | `core/src/backup.rs:4` |
@@ -561,8 +548,8 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `(runtime)` | 0600 | `core/src/pic.rs:228` |
 | `(runtime)` | 0600 | `core/src/places.rs:77` |
 | `(runtime)` | 0600 | `core/src/planner.rs:50` |
-| `(runtime)` | 0600 | `core/src/sanctuary.rs:2` |
 | `(runtime)` | 0600 | `core/src/sanctuary.rs:216` |
+| `(runtime)` | 0600 | `core/src/sanctuary.rs:2` |
 | `(runtime)` | 0600 | `core/src/saves.rs:29` |
 | `(runtime)` | 0600 | `core/src/sentinel.rs:9` |
 | `(runtime)` | 0600 | `core/src/shop.rs:25` |
@@ -576,6 +563,18 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `(runtime)` | 0700 | `core/src/platform_secret.rs:217` |
 | `(runtime)` | 0700 | `core/src/routes/signup.rs:77` |
 | `(runtime)` | 0700 | `core/src/security_log.rs:164` |
+| `\n` | 0600 | `core/src/chronicle.rs:219` |
+| `\n` | 0600 | `core/src/herald.rs:369` |
+| `\n` | 0600 | `core/src/sanctuary.rs:200` |
+| `\n` | 0600 | `core/src/sentinel.rs:230` |
+| `device.json` | 0600 | `core/src/backup.rs:156` |
+| `identity.json` | 0600 | `core/src/backup.rs:155` |
+| `loosen directory` | 0700 | `core/src/paths.rs:139` |
+| `new-complete-value` | 0600 | `core/src/paths.rs:176` |
+| `old` | 0600 | `core/src/paths.rs:174` |
+| `private` | 0600 | `core/src/paths.rs:161` |
+| `{backup_json}\n` | 0600 | `core/src/backup.rs:103` |
+| `{recovery_text}\n` | 0600 | `core/src/member_backup.rs:1371` |
 | `{serialized}\n` | 0600 | `core/src/crypto.rs:743` |
 | `{text}\n` | 0600 | `core/src/arrangement.rs:491` |
 | `{text}\n` | 0600 | `core/src/bank.rs:616` |
@@ -620,6 +619,7 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `{text}\n` | 0600 | `core/src/teddy.rs:1150` |
 | `{text}\n` | 0600 | `core/src/wall.rs:300` |
 | `{text}\n` | 0600 | `core/src/work.rs:392` |
+| `{}\n` | 0600 | `core/src/places.rs:1092` |
 
 ## Protocol / Schema Versions
 
