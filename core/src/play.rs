@@ -938,11 +938,29 @@ fn parse_rule_entries(block: &str) -> Vec<(String, String)> {
 // ---------------------------------------------------------------------
 
 fn scan_library(root: &Path, table: &SystemTable) -> Library {
+    scan_library_with(
+        root,
+        table,
+        &ScanHost {
+            flatpak_present: bundled_file("es_systems.xml").is_some(),
+            core_present: &core_present,
+        },
+    )
+}
+
+/// What the scan asks of the machine it runs on: whether RetroDECK is
+/// installed and whether a named emulator core stands. A test states
+/// both itself, so it never depends on what the host has installed.
+struct ScanHost<'a> {
+    flatpak_present: bool,
+    core_present: &'a dyn Fn(&str) -> bool,
+}
+
+fn scan_library_with(root: &Path, table: &SystemTable, host: &ScanHost) -> Library {
     let defs = &table.systems;
     let rules = &table.find_rules;
     let bios = bios_filenames(root);
     let avx2 = cpu_has_avx2();
-    let flatpak_present = bundled_file("es_systems.xml").is_some();
     let mut shelves = Vec::new();
     for def in defs.iter() {
         let dir = root.join("roms").join(&def.name);
@@ -979,7 +997,7 @@ fn scan_library(root: &Path, table: &SystemTable) -> Library {
             entry.has_media = media_exists(root, &entry.system, &rel);
         }
         for entry in &mut entries {
-            let reason = dim_reason(root, def, rules, entry, &bios, avx2, flatpak_present);
+            let reason = dim_reason(root, def, rules, entry, &bios, avx2, host);
             match reason {
                 Some(reason) => {
                     entry.state = "dim".to_string();
@@ -1095,7 +1113,7 @@ fn dim_reason(
     entry: &PlayEntry,
     bios: &HashSet<String>,
     avx2: bool,
-    flatpak_present: bool,
+    host: &ScanHost,
 ) -> Option<String> {
     // Hardware truth first: a shelf this desk's processor cannot
     // run at all (Eden and its kin want AVX2; an Ivy Bridge desk
@@ -1152,7 +1170,7 @@ fn dim_reason(
         }
         return None;
     }
-    if !flatpak_present {
+    if !host.flatpak_present {
         return Some("RetroDECK is not on this desk.".to_string());
     }
     // The launch command must resolve and what it names must exist.
@@ -1165,7 +1183,7 @@ fn dim_reason(
         }
     };
     if let Some(core) = core_named_by(&command)
-        && !core_present(&core)
+        && !(host.core_present)(&core)
     {
         return Some("Its emulator core is not on this desk.".to_string());
     }
@@ -2295,6 +2313,15 @@ mod tests {
     /// odyssey2 (o2rom.bin), cdimono1 (the same_cdi machine set).
     /// The bios tree starts out holding the library's real trap: a
     /// cdimono1.zip whose contents are the older cdi200/cdi220b pair.
+    /// The emulator cores the honesty fixture's desk is said to hold.
+    fn honesty_cores() -> [&'static str; 3] {
+        [
+            "gambatte_libretro.so",
+            "o2em_libretro.so",
+            "same_cdi_libretro.so",
+        ]
+    }
+
     fn honesty_library() -> PathBuf {
         let dir = std::env::temp_dir().join(format!("play-honesty-{}", staging_id()));
         let roms = dir.join("roms");
@@ -2312,6 +2339,11 @@ mod tests {
         write_zip(&bios.join("cdimono1.zip"), &["cdi200.rom", "cdi220b.rom"]);
         let custom = dir.join("ES-DE").join("custom_systems");
         std::fs::create_dir_all(&custom).unwrap();
+        // A stand-in emulator the find rules name by absolute path, so the
+        // scan never depends on what the machine running the test has installed.
+        let retroarch = dir.join("bin").join("retroarch");
+        std::fs::create_dir_all(retroarch.parent().unwrap()).unwrap();
+        std::fs::write(&retroarch, b"#!/bin/sh\n").unwrap();
         std::fs::write(
             custom.join("es_systems.xml"),
             r#"<?xml version="1.0"?>
@@ -2348,12 +2380,13 @@ mod tests {
             r#"<?xml version="1.0"?>
 <findRules>
   <emulator name="RETROARCH">
-    <rule type="systempath"><entry>retroarch</entry></rule>
+    <rule type="staticpath"><entry>@RETROARCH@</entry></rule>
   </emulator>
   <core name="RETROARCH">
     <rule type="corepath"><entry>/var/config/retroarch/cores</entry></rule>
   </core>
-</findRules>"#,
+</findRules>"#
+                .replace("@RETROARCH@", &retroarch.to_string_lossy()),
         )
         .unwrap();
         dir
@@ -2362,7 +2395,14 @@ mod tests {
     #[test]
     fn scan_dims_odyssey2_and_cdimono1_for_their_missing_roms() {
         let root = honesty_library();
-        let library = scan_library(&root, &seed_table(&root));
+        let library = scan_library_with(
+            &root,
+            &seed_table(&root),
+            &ScanHost {
+                flatpak_present: true,
+                core_present: &|core| honesty_cores().contains(&core),
+            },
+        );
         // Odyssey2: o2rom.bin is nowhere in the fixture bios tree.
         let o2 = library.shelf("odyssey2").expect("odyssey2 shelf");
         assert_eq!(o2.entries[0].state, "dim");
@@ -2409,7 +2449,14 @@ mod tests {
             &fw.join("cdimono1.zip"),
             &[CDI_SERVO_ROM, CDI_SLAVE_ROM, "cdi220b.rom"],
         );
-        let library = scan_library(&root, &seed_table(&root));
+        let library = scan_library_with(
+            &root,
+            &seed_table(&root),
+            &ScanHost {
+                flatpak_present: true,
+                core_present: &|core| honesty_cores().contains(&core),
+            },
+        );
         let o2 = library.shelf("odyssey2").expect("odyssey2 shelf");
         assert_eq!(
             o2.entries[0].state, "ready",
