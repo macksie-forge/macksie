@@ -14,6 +14,11 @@
 //! the sixty-second sweep — a heartbeat keeps a name standing,
 //! silence lets it go.
 //!
+//! DELIVERY IS PULL, never push: no socket stands open — a face
+//! asks for the room's standing stretch and its presence, and
+//! keeps its own name standing with a heartbeat post. What a
+//! face shows is only ever as fresh as its last ask.
+//!
 //! Room text is EPHEMERAL by default (canon §9): a room keeps
 //! only its last stretch of talk for latecomers, then lets it
 //! go. Canon names no number for the stretch; the house choice
