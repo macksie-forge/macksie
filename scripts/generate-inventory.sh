@@ -163,19 +163,19 @@ EOF
 
 node -e '
 const fs = require("fs");
-const data = fs.readFileSync("web/maxwell-profile/site/assets/wards-data.js", "utf8");
+const data = fs.readFileSync("web/shared/wards-data.js", "utf8");
 const m = data.match(/const MACKSIE_WARDS\s*=\s*(\[[\s\S]*?\]);/);
 if (!m) { console.error("could not find MACKSIE_WARDS"); process.exit(1); }
 const wards = eval(m[1]);
 const testFiles = fs.readdirSync("core/tests");
-const appJs = fs.existsSync("linux-app/dist/app.js")
-    ? fs.readFileSync("linux-app/dist/app.js", "utf8") : "";
 for (const w of wards) {
     const slug = w.slug;
     const backend = (fs.existsSync(`core/src/${slug}.rs`) ||
                      fs.existsSync(`core/src/routes/${slug}.rs`)) ? "yes" : "no";
     const cap = slug.charAt(0).toUpperCase() + slug.slice(1);
-    const desktop = new RegExp(`render${cap}\\b`).test(appJs) ? "yes" : "no";
+    // The desktop app renders the React frontend (build:desktop), so a Ward
+    // has a desktop render when the frontend carries its page.
+    const desktop = fs.existsSync(`frontend/src/pages/${cap}Page.jsx`) ? "yes" : "no";
     const tests = testFiles.some(f => f.includes(slug)) ||
                   testFiles.some(f => {
                       try { return fs.readFileSync(`core/tests/${f}`, "utf8").includes(slug); }

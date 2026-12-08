@@ -48,6 +48,16 @@ files.resource.read
 backup.fragment.store
 backup.restore.assist
 recovery.guardian.participate
+melee.session.create
+melee.session.join
+melee.replay.store
+melee.replay.read
+melee.leaderboard.read
+melee.tournament.create
+melee.tournament.join
+melee.tournament.result
+melee.world.grant
+melee.world.read
 ```
 
 Unknown capabilities fail closed. A future registry can add versioned
