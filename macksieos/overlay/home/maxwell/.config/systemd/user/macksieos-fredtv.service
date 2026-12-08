@@ -1,0 +1,15 @@
+# Install Fred TV (Flatpak dev.fredol.open-tv) once, at login.
+# Fail-soft by design: the script exits 0 whether or not the install
+# worked, and only its stamp file stops future retries.
+[Unit]
+Description=Install Fred TV (Flatpak) once, fail-soft
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!%h/.local/share/macksieos/fredtv-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/macksieos-fredtv.sh
+
+[Install]
+WantedBy=default.target

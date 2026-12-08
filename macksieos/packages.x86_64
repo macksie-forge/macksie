@@ -1,0 +1,100 @@
+# =============================================================================
+# MacksieOS — package list for the live/installer image.
+#
+# The live system IS the installed system (Calamares copies it with
+# unpackfs), so this is one list for both. Packages that only make sense
+# in the live session are marked "# LIVE-ONLY" and are removed from the
+# target during install (see calamares/modules/packages.conf).
+#
+# This file replaces the stock archiso releng profile's packages.x86_64
+# at build time (see build-macksieos-iso.sh).
+# =============================================================================
+
+# --- Base system -------------------------------------------------------------
+base
+linux
+linux-firmware
+sudo
+git
+
+# --- Bootloader (installed system) -------------------------------------------
+grub
+efibootmgr
+dosfstools
+
+# --- Live-boot + install machinery -------------------------------------------
+mkinitcpio-archiso          # live-boot initramfs hooks (harmless on target;
+                            # Calamares' initcpiocfg rewrites the hooks)
+memtest86+-efi              # LIVE-ONLY: boot-menu memory test
+calamares                   # LIVE-ONLY: the graphical installer
+gparted                     # LIVE-ONLY: partition tool on the live desktop
+
+# --- Graphics (X11, modesetting driver) --------------------------------------
+mesa
+vulkan-radeon
+vulkan-intel
+xorg-server
+xorg-xrandr
+xorg-xset
+
+# --- LXQt desktop --------------------------------------------------------------
+lxqt-session
+lxqt-panel
+lxqt-config
+lxqt-notificationd
+lxqt-policykit
+lxqt-archiver
+lxqt-powermanagement
+pcmanfm-qt
+qterminal
+featherpad
+lximage-qt
+screengrab
+openbox
+gvfs
+
+# --- Login manager -------------------------------------------------------------
+lightdm
+lightdm-gtk-greeter
+
+# --- Networking ------------------------------------------------------------------
+networkmanager
+network-manager-applet
+wpa_supplicant
+openssh
+avahi
+nss-mdns
+tailscale
+
+# --- Bluetooth -------------------------------------------------------------------
+bluez
+bluez-utils
+blueman
+
+# --- Audio (PipeWire) --------------------------------------------------------------
+pipewire
+pipewire-pulse
+wireplumber
+pavucontrol-qt
+
+# --- Fonts ---------------------------------------------------------------------------
+ttf-dejavu
+noto-fonts
+noto-fonts-emoji
+
+# --- Applications ----------------------------------------------------------------------
+firefox
+mpv
+ffmpeg
+yt-dlp
+flatpak
+qpdfview
+syncthing
+deskflow
+moonlight-qt
+webkit2gtk-4.1
+
+# --- System helpers -----------------------------------------------------------------------
+zram-generator
+ufw
+fuse3

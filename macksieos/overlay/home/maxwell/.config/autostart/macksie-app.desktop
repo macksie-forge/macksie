@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Macksie
+Comment=Macksie desktop app
+Exec=/home/maxwell/.local/bin/macksie
+Terminal=false

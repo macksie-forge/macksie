@@ -1,0 +1,13 @@
+[Unit]
+Description=MacksieOS first-boot setup (drive tweak, firewall, SSH key)
+After=local-fs.target network-pre.target
+Before=lightdm.service
+ConditionPathExists=!/var/lib/macksieos/firstboot-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/macksieos-firstboot.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
