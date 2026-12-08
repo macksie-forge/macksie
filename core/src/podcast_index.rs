@@ -106,8 +106,7 @@ pub fn parse_credentials_text(text: &str) -> AppResult<PodcastIndexCredentials> 
         return match (parsed.api_key, parsed.api_secret) {
             (Some(key), Some(secret)) => PodcastIndexCredentials::new(key, secret),
             _ => Err(
-                "Podcast Index credentials JSON needs an apiKey and an apiSecret entry"
-                    .to_string(),
+                "Podcast Index credentials JSON needs an apiKey and an apiSecret entry".to_string(),
             ),
         };
     }
@@ -153,11 +152,8 @@ pub fn load_credentials_file(path: &Path) -> AppResult<Option<PodcastIndexCreden
     if !path.exists() {
         return Ok(None);
     }
-    let text = std::fs::read_to_string(path).map_err(|error| {
-        format!(
-            "Could not read the Podcast Index credentials file: {error}"
-        )
-    })?;
+    let text = std::fs::read_to_string(path)
+        .map_err(|error| format!("Could not read the Podcast Index credentials file: {error}"))?;
     parse_credentials_text(&text).map(Some)
 }
 
@@ -171,7 +167,10 @@ pub fn resolve_credentials(
     let env_path = std::env::var("PODCAST_INDEX_CREDENTIALS_FILE")
         .ok()
         .filter(|value| !value.trim().is_empty());
-    if let Some(path) = configured_path.filter(|p| !p.trim().is_empty()).or(env_path.as_deref()) {
+    if let Some(path) = configured_path
+        .filter(|p| !p.trim().is_empty())
+        .or(env_path.as_deref())
+    {
         if let Some(credentials) = load_credentials_file(Path::new(path))? {
             return Ok(Some(credentials));
         }
@@ -255,10 +254,7 @@ pub fn episodes_request(
         credentials,
         "GET",
         "episodes/byfeedid",
-        &[
-            ("id", feed_id.to_string()),
-            ("max", "30".to_string()),
-        ],
+        &[("id", feed_id.to_string()), ("max", "30".to_string())],
         timestamp,
     )
 }
@@ -295,10 +291,7 @@ pub async fn get_json<T: for<'de> Deserialize<'de>>(
         .await
         .map_err(|error| format!("Podcast Index request failed: {error}"))?;
     if !response.status().is_success() {
-        return Err(format!(
-            "Podcast Index returned {}",
-            response.status()
-        ));
+        return Err(format!("Podcast Index returned {}", response.status()));
     }
     if response
         .content_length()
@@ -387,7 +380,10 @@ mod tests {
     fn parse_errors_name_structure_only_never_content() {
         let error = parse_credentials_text("KEY=only-a-key\n").expect_err("missing secret");
         assert!(error.contains("no secret entry"), "got: {error}");
-        assert!(!error.contains("only-a-key"), "error leaked a value: {error}");
+        assert!(
+            !error.contains("only-a-key"),
+            "error leaked a value: {error}"
+        );
         let error = parse_credentials_text("{not json").expect_err("bad json");
         assert!(!error.contains("not json"), "error leaked content: {error}");
     }
@@ -432,18 +428,19 @@ mod tests {
 
     #[test]
     fn submit_feed_request_shape_is_pinned_and_carries_no_secret() {
-        let credentials =
-            PodcastIndexCredentials::new("submit-key".into(), "submit-secret".into())
-                .expect("creds");
+        let credentials = PodcastIndexCredentials::new("submit-key".into(), "submit-secret".into())
+            .expect("creds");
         let request = submit_feed_request(
             &credentials,
             "https://example.com/show/feed.xml",
             1_700_000_000,
         );
         assert_eq!(request.method, "GET");
-        assert!(request
-            .url
-            .starts_with("https://api.podcastindex.org/api/1.0/add/byfeedurl?url="));
+        assert!(
+            request
+                .url
+                .starts_with("https://api.podcastindex.org/api/1.0/add/byfeedurl?url=")
+        );
         assert!(request.url.contains("https%3A%2F%2Fexample.com"));
         assert!(!request.url.contains("submit-secret"));
         for (_, value) in &request.headers {

@@ -7,7 +7,10 @@
 //! refused, graduation in two hands. Lab accounts only; the
 //! whole road runs in tempdirs.
 
-use base64::{Engine as _, engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}};
+use base64::{
+    Engine as _,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use macksie_core::accounts::{self, IssuedSession};
 use ring::{
     rand::SystemRandom,
@@ -36,8 +39,8 @@ const KEY2_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE76dTacHloayTv4Tpd1t
 fn sign(pkcs8_b64: &str, message: &[u8]) -> String {
     let pkcs8 = STANDARD.decode(pkcs8_b64).expect("pkcs8");
     let rng = SystemRandom::new();
-    let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &pkcs8, &rng)
-        .expect("keypair");
+    let pair =
+        EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &pkcs8, &rng).expect("keypair");
     let signature = pair.sign(&rng, message).expect("sign");
     URL_SAFE_NO_PAD.encode(signature.as_ref())
 }
@@ -185,16 +188,32 @@ async fn device_join_and_family_walk_over_http() {
     for (method, path, body) in [
         ("GET", "/api/v1/accounts/devices", None),
         ("GET", "/api/v1/accounts/devices/pending", None),
-        ("POST", "/api/v1/accounts/devices/revoke", Some(json!({ "device_id": "dev-x" }))),
+        (
+            "POST",
+            "/api/v1/accounts/devices/revoke",
+            Some(json!({ "device_id": "dev-x" })),
+        ),
         ("GET", "/api/v1/accounts/family", None),
-        ("POST", "/api/v1/accounts/family/bring-in", Some(json!({ "child_name": "x", "birth_year": 2020, "attestation": true }))),
+        (
+            "POST",
+            "/api/v1/accounts/family/bring-in",
+            Some(json!({ "child_name": "x", "birth_year": 2020, "attestation": true })),
+        ),
     ] {
         let (status, _) = call(&client, base, method, path, None, body).await;
         assert_eq!(status, 401, "tokenless {method} {path}");
     }
 
     // One device stands after activation, and the session rides it.
-    let (status, devices) = call(&client, base, "GET", "/api/v1/accounts/devices", Some(dad_token), None).await;
+    let (status, devices) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/devices",
+        Some(dad_token),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "devices: {devices}");
     let list = devices["devices"].as_array().expect("devices list");
     assert_eq!(list.len(), 1);
@@ -204,18 +223,33 @@ async fn device_join_and_family_walk_over_http() {
 
     // The TV asks to join — no session, a spoken code, ten minutes.
     let (status, join) = call(
-        &client, base, "POST", "/api/v1/door/device-join", None,
+        &client,
+        base,
+        "POST",
+        "/api/v1/door/device-join",
+        None,
         Some(json!({ "device_pubkey": KEY2_SPKI, "class": "tv", "name": "Lounge TV" })),
     )
     .await;
     assert_eq!(status, 200, "join create: {join}");
     let join_id = join["join_id"].as_str().expect("join id").to_string();
     let user_code = join["user_code"].as_str().expect("user code").to_string();
-    let poll_secret = join["poll_secret"].as_str().expect("poll secret").to_string();
+    let poll_secret = join["poll_secret"]
+        .as_str()
+        .expect("poll secret")
+        .to_string();
     assert_eq!(user_code.len(), 8);
 
     // The bench shows it to the member.
-    let (status, pending) = call(&client, base, "GET", "/api/v1/accounts/devices/pending", Some(dad_token), None).await;
+    let (status, pending) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/devices/pending",
+        Some(dad_token),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     let bench = pending["pending"].as_array().expect("bench");
     assert_eq!(bench.len(), 1);
@@ -224,7 +258,11 @@ async fn device_join_and_family_walk_over_http() {
 
     // The TV polls: still waiting.
     let (status, poll) = call(
-        &client, base, "POST", "/api/v1/door/device-join/poll", None,
+        &client,
+        base,
+        "POST",
+        "/api/v1/door/device-join/poll",
+        None,
         Some(json!({ "join_id": join_id, "poll_secret": poll_secret })),
     )
     .await;
@@ -235,7 +273,11 @@ async fn device_join_and_family_walk_over_http() {
     let signed_bytes = format!("macksie-device-join-v1\n{join_id}\n{KEY2_SPKI}\n{user_code}");
     let wrong = sign(KEY2_PKCS8, signed_bytes.as_bytes());
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/accounts/devices/approve", Some(dad_token),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/devices/approve",
+        Some(dad_token),
         Some(json!({ "user_code": user_code, "signature": wrong })),
     )
     .await;
@@ -244,7 +286,11 @@ async fn device_join_and_family_walk_over_http() {
     // The real grant: dad's device key signs the join.
     let right = sign(KEY1_PKCS8, signed_bytes.as_bytes());
     let (status, granted) = call(
-        &client, base, "POST", "/api/v1/accounts/devices/approve", Some(dad_token),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/devices/approve",
+        Some(dad_token),
         Some(json!({ "user_code": user_code, "signature": right })),
     )
     .await;
@@ -255,57 +301,105 @@ async fn device_join_and_family_walk_over_http() {
 
     // The poll yields the TV's session — exactly once.
     let (status, poll) = call(
-        &client, base, "POST", "/api/v1/door/device-join/poll", None,
+        &client,
+        base,
+        "POST",
+        "/api/v1/door/device-join/poll",
+        None,
         Some(json!({ "join_id": join_id, "poll_secret": poll_secret })),
     )
     .await;
     assert_eq!(status, 200);
     assert_eq!(poll["status"], "approved");
-    let tv_access = poll["access_token"].as_str().expect("tv access").to_string();
-    let tv_refresh = poll["refresh_token"].as_str().expect("tv refresh").to_string();
+    let tv_access = poll["access_token"]
+        .as_str()
+        .expect("tv access")
+        .to_string();
+    let tv_refresh = poll["refresh_token"]
+        .as_str()
+        .expect("tv refresh")
+        .to_string();
     assert_eq!(poll["device_id"], tv_device_id);
     let (status, poll) = call(
-        &client, base, "POST", "/api/v1/door/device-join/poll", None,
+        &client,
+        base,
+        "POST",
+        "/api/v1/door/device-join/poll",
+        None,
         Some(json!({ "join_id": join_id, "poll_secret": poll_secret })),
     )
     .await;
     assert_eq!(status, 200);
     assert_eq!(poll["status"], "approved");
-    assert!(poll["access_token"].is_null(), "the session is delivered exactly once");
+    assert!(
+        poll["access_token"].is_null(),
+        "the session is delivered exactly once"
+    );
 
     // /me on the new device.
-    let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&tv_access), None).await;
+    let (status, me) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&tv_access),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "tv /me: {me}");
     assert_eq!(me["account_name"], "labdad");
 
     // The TV refreshes with its own key.
     let (status, rotated) = refresh(&client, base, &tv_refresh, KEY2_PKCS8).await;
     assert_eq!(status, 200, "tv refresh: {rotated}");
-    let tv_refresh = rotated["refresh_token"].as_str().expect("rotated refresh").to_string();
+    let tv_refresh = rotated["refresh_token"]
+        .as_str()
+        .expect("rotated refresh")
+        .to_string();
 
     // Revoke the TV: its refresh dies in plain 401.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/accounts/devices/revoke", Some(dad_token),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/devices/revoke",
+        Some(dad_token),
         Some(json!({ "device_id": tv_device_id })),
     )
     .await;
     assert_eq!(status, 200);
     let (status, _) = refresh(&client, base, &tv_refresh, KEY2_PKCS8).await;
     assert_eq!(status, 401, "a revoked device's refresh answers 401");
-    let (status, _) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&tv_access), None).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&tv_access),
+        None,
+    )
+    .await;
     assert_eq!(status, 401, "a revoked device's access is dead too");
 
     // ---- The family walk ----
     // Without the attestation word, no child is born.
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/accounts/family/bring-in", Some(dad_token),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/family/bring-in",
+        Some(dad_token),
         Some(json!({ "child_name": "labkid", "birth_year": 2019, "attestation": false })),
     )
     .await;
     assert_eq!(status, 400, "unattested bring-in: {refusal}");
 
     let (status, brought) = call(
-        &client, base, "POST", "/api/v1/accounts/family/bring-in", Some(dad_token),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/family/bring-in",
+        Some(dad_token),
         Some(json!({ "child_name": "labkid", "birth_year": 2019, "attestation": true })),
     )
     .await;
@@ -314,14 +408,22 @@ async fn device_join_and_family_walk_over_http() {
 
     // The child walks the door with their own code.
     let (status, begun) = call(
-        &client, base, "POST", "/api/v1/accounts/activate", None,
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/activate",
+        None,
         Some(json!({ "username": "labkid", "code": kid_code })),
     )
     .await;
     assert_eq!(status, 200, "kid activate: {begun}");
     let ticket = begun["ticket"].as_str().expect("ticket").to_string();
     let (status, completed) = call(
-        &client, base, "POST", "/api/v1/accounts/activate/complete", None,
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/activate/complete",
+        None,
         Some(json!({
             "ticket": ticket,
             "password": "correct horse battery",
@@ -331,20 +433,43 @@ async fn device_join_and_family_walk_over_http() {
     )
     .await;
     assert_eq!(status, 200, "kid complete: {completed}");
-    let kid_token = completed["access_token"].as_str().expect("kid access").to_string();
+    let kid_token = completed["access_token"]
+        .as_str()
+        .expect("kid access")
+        .to_string();
 
     // Dad sees the child; the child sees their own link.
-    let (status, view) = call(&client, base, "GET", "/api/v1/accounts/family", Some(dad_token), None).await;
+    let (status, view) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/family",
+        Some(dad_token),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(view["children"].as_array().expect("children").len(), 1);
     assert_eq!(view["children"][0]["linked_parents"], json!(["labdad"]));
-    let (status, view) = call(&client, base, "GET", "/api/v1/accounts/family", Some(&kid_token), None).await;
+    let (status, view) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/family",
+        Some(&kid_token),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(view["own_link"]["birth_year"], 2019);
 
     // A kid is refused at a bond road.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/bond/ask", Some(&kid_token),
+        &client,
+        base,
+        "POST",
+        "/api/v1/bond/ask",
+        Some(&kid_token),
         Some(json!({ "to": "labdad" })),
     )
     .await;
@@ -353,13 +478,21 @@ async fn device_join_and_family_walk_over_http() {
     // Mom appends her link; a third parent refuses.
     let mom_token = mom.access_token.as_str();
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/accounts/family/link", Some(mom_token),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/family/link",
+        Some(mom_token),
         Some(json!({ "child": "labkid", "attestation": true })),
     )
     .await;
     assert_eq!(status, 200);
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/accounts/family/link", Some(third.access_token.as_str()),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/family/link",
+        Some(third.access_token.as_str()),
         Some(json!({ "child": "labkid", "attestation": true })),
     )
     .await;
@@ -367,20 +500,39 @@ async fn device_join_and_family_walk_over_http() {
 
     // Graduation in two hands.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/accounts/family/graduate", Some(dad_token),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/family/graduate",
+        Some(dad_token),
         Some(json!({ "child": "labkid" })),
     )
     .await;
     assert_eq!(status, 200);
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/accounts/family/graduate/accept", Some(&kid_token),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/family/graduate/accept",
+        Some(&kid_token),
         None,
     )
     .await;
     assert_eq!(status, 200);
-    let (status, view) = call(&client, base, "GET", "/api/v1/accounts/family", Some(&kid_token), None).await;
+    let (status, view) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/family",
+        Some(&kid_token),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert!(view["own_link"].is_null(), "the link is gone after graduation");
+    assert!(
+        view["own_link"].is_null(),
+        "the link is gone after graduation"
+    );
 }
 
 /// The website device face's CORS allowance, on the wire: a
@@ -437,7 +589,11 @@ async fn website_face_cors_over_http() {
     assert_eq!(acao(&response).as_deref(), Some(face));
 
     // Another origin gains nothing, on the refusal or the 200.
-    for origin in ["https://www.macksie.com", "http://macksie.com", "https://evil.example"] {
+    for origin in [
+        "https://www.macksie.com",
+        "http://macksie.com",
+        "https://evil.example",
+    ] {
         let response = client
             .get(format!("{base}/api/v1/accounts/me"))
             .header("Origin", origin)
@@ -459,7 +615,10 @@ async fn website_face_cors_over_http() {
 
     // A preflight to a face road: 204 with the exact allowance.
     let response = client
-        .request(reqwest::Method::OPTIONS, format!("{base}/api/v1/accounts/devices"))
+        .request(
+            reqwest::Method::OPTIONS,
+            format!("{base}/api/v1/accounts/devices"),
+        )
         .header("Origin", face)
         .header("Access-Control-Request-Method", "GET")
         .send()
@@ -474,7 +633,10 @@ async fn website_face_cors_over_http() {
             .and_then(|value| value.to_str().ok())
             .map(str::to_string)
     };
-    assert_eq!(header("access-control-allow-methods").as_deref(), Some("GET, POST"));
+    assert_eq!(
+        header("access-control-allow-methods").as_deref(),
+        Some("GET, POST")
+    );
     assert_eq!(
         header("access-control-allow-headers").as_deref(),
         Some("authorization, content-type")
@@ -484,7 +646,10 @@ async fn website_face_cors_over_http() {
     // A preflight to a road outside the set is not intercepted
     // and gains no grant.
     let response = client
-        .request(reqwest::Method::OPTIONS, format!("{base}/api/v1/accounts/family"))
+        .request(
+            reqwest::Method::OPTIONS,
+            format!("{base}/api/v1/accounts/family"),
+        )
         .header("Origin", face)
         .header("Access-Control-Request-Method", "GET")
         .send()
@@ -495,7 +660,10 @@ async fn website_face_cors_over_http() {
 
     // A preflight from another origin is not intercepted either.
     let response = client
-        .request(reqwest::Method::OPTIONS, format!("{base}/api/v1/accounts/devices"))
+        .request(
+            reqwest::Method::OPTIONS,
+            format!("{base}/api/v1/accounts/devices"),
+        )
         .header("Origin", "https://evil.example")
         .header("Access-Control-Request-Method", "GET")
         .send()

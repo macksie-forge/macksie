@@ -75,7 +75,9 @@ async fn spawn_core(dir: &Path) -> RunningCore {
 }
 
 fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -> String {
-    let ticket = store.begin_activation(name, code, now).expect("begin activation");
+    let ticket = store
+        .begin_activation(name, code, now)
+        .expect("begin activation");
     let pubkey = base64::engine::general_purpose::STANDARD.encode([7u8; 32]);
     store
         .complete_activation(
@@ -100,7 +102,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -155,7 +159,15 @@ async fn notifications_of_kind(
     token: &str,
     kind: &str,
 ) -> Vec<Value> {
-    let (status, list) = call(client, base, "GET", "/api/v1/notifications", Some(token), None).await;
+    let (status, list) = call(
+        client,
+        base,
+        "GET",
+        "/api/v1/notifications",
+        Some(token),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "notifications list: {list}");
     list.as_array()
         .expect("notifications array")
@@ -241,7 +253,10 @@ async fn ivy_comment_notifies_the_video_owner_once() {
     )
     .await;
     assert_eq!(status, 200, "comment: {comment}");
-    let comment_id = comment["comment_id"].as_str().expect("comment id").to_string();
+    let comment_id = comment["comment_id"]
+        .as_str()
+        .expect("comment id")
+        .to_string();
 
     // The owner (the node's identity, read on the local road)
     // hears exactly once; the summary names the actor and never
@@ -251,13 +266,26 @@ async fn ivy_comment_notifies_the_video_owner_once() {
     assert_eq!(mine[0]["owner"], "vidowner.macksie.local");
     assert_eq!(mine[0]["source_identity"], "fan1");
     assert_eq!(mine[0]["summary"], "fan1 commented on your video");
-    assert!(!mine[0]["summary"].as_str().expect("summary").contains("secret words"));
+    assert!(
+        !mine[0]["summary"]
+            .as_str()
+            .expect("summary")
+            .contains("secret words")
+    );
     assert_eq!(mine[0]["payload"]["video_id"], video_id);
     assert_eq!(mine[0]["payload"]["comment_id"], comment_id);
 
     // The actor and an uninvolved third member hear nothing.
-    assert!(notifications_of_kind(&client, base, &fan, "comment").await.is_empty());
-    assert!(notifications_of_kind(&client, base, &bystander, "comment").await.is_empty());
+    assert!(
+        notifications_of_kind(&client, base, &fan, "comment")
+            .await
+            .is_empty()
+    );
+    assert!(
+        notifications_of_kind(&client, base, &bystander, "comment")
+            .await
+            .is_empty()
+    );
 
     // A second, distinct comment is a second event.
     let (status, _) = call(
@@ -270,7 +298,12 @@ async fn ivy_comment_notifies_the_video_owner_once() {
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(notifications_of_kind(&client, base, &node, "comment").await.len(), 2);
+    assert_eq!(
+        notifications_of_kind(&client, base, &node, "comment")
+            .await
+            .len(),
+        2
+    );
 }
 
 // ---------------------------------------------------------------------
@@ -338,7 +371,12 @@ async fn ivy_mark_and_like_notify_the_owner_only_on_placement() {
     .await;
     assert_eq!(status, 200);
     assert_eq!(marked["placed"], true);
-    assert_eq!(notifications_of_kind(&client, base, &node, "mark").await.len(), 1);
+    assert_eq!(
+        notifications_of_kind(&client, base, &node, "mark")
+            .await
+            .len(),
+        1
+    );
 
     // A different member's placement is a different event.
     let (status, _) = call(
@@ -351,7 +389,12 @@ async fn ivy_mark_and_like_notify_the_owner_only_on_placement() {
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(notifications_of_kind(&client, base, &node, "mark").await.len(), 2);
+    assert_eq!(
+        notifications_of_kind(&client, base, &node, "mark")
+            .await
+            .len(),
+        2
+    );
 
     // A like is a Rise through the same toggle, under its own
     // kind: placement notifies once; the withdrawing second
@@ -366,12 +409,25 @@ async fn ivy_mark_and_like_notify_the_owner_only_on_placement() {
     let (status, liked) = call(&client, base, "POST", &like_path, Some(&fan), None).await;
     assert_eq!(status, 200);
     assert_eq!(liked["placed"], false);
-    assert_eq!(notifications_of_kind(&client, base, &node, "like").await.len(), 1);
+    assert_eq!(
+        notifications_of_kind(&client, base, &node, "like")
+            .await
+            .len(),
+        1
+    );
 
     // Neither actor nor bystander holds any of these.
     for token in [&fan, &other, &bystander] {
-        assert!(notifications_of_kind(&client, base, token, "mark").await.is_empty());
-        assert!(notifications_of_kind(&client, base, token, "like").await.is_empty());
+        assert!(
+            notifications_of_kind(&client, base, token, "mark")
+                .await
+                .is_empty()
+        );
+        assert!(
+            notifications_of_kind(&client, base, token, "like")
+                .await
+                .is_empty()
+        );
     }
 }
 
@@ -418,11 +474,24 @@ async fn ivy_follow_notifies_the_creator_and_refollow_notifies_again() {
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(notifications_of_kind(&client, base, &maker, "follow").await.len(), 1);
+    assert_eq!(
+        notifications_of_kind(&client, base, &maker, "follow")
+            .await
+            .len(),
+        1
+    );
 
     // The actor and a bystander hear nothing.
-    assert!(notifications_of_kind(&client, base, &fan, "follow").await.is_empty());
-    assert!(notifications_of_kind(&client, base, &bystander, "follow").await.is_empty());
+    assert!(
+        notifications_of_kind(&client, base, &fan, "follow")
+            .await
+            .is_empty()
+    );
+    assert!(
+        notifications_of_kind(&client, base, &bystander, "follow")
+            .await
+            .is_empty()
+    );
 
     // Unfollow notifies no one; a re-follow after it is a new
     // follow record and notifies again.
@@ -436,7 +505,12 @@ async fn ivy_follow_notifies_the_creator_and_refollow_notifies_again() {
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(notifications_of_kind(&client, base, &maker, "follow").await.len(), 1);
+    assert_eq!(
+        notifications_of_kind(&client, base, &maker, "follow")
+            .await
+            .len(),
+        1
+    );
     let (status, _) = call(
         &client,
         base,
@@ -447,7 +521,12 @@ async fn ivy_follow_notifies_the_creator_and_refollow_notifies_again() {
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(notifications_of_kind(&client, base, &maker, "follow").await.len(), 2);
+    assert_eq!(
+        notifications_of_kind(&client, base, &maker, "follow")
+            .await
+            .len(),
+        2
+    );
 }
 
 // ---------------------------------------------------------------------
@@ -498,7 +577,10 @@ async fn bring_in(
     )
     .await;
     assert_eq!(status, 200, "kid complete {child}: {completed}");
-    completed["access_token"].as_str().expect("kid access token").to_string()
+    completed["access_token"]
+        .as_str()
+        .expect("kid access token")
+        .to_string()
 }
 
 #[tokio::test]
@@ -524,14 +606,25 @@ async fn friend_request_and_completed_acceptance_notify_the_kids() {
     )
     .await;
     assert_eq!(status, 200, "request: {connection}");
-    let connection_id = connection["id"].as_str().expect("connection id").to_string();
+    let connection_id = connection["id"]
+        .as_str()
+        .expect("connection id")
+        .to_string();
     let asked = notifications_of_kind(&client, base, &kidb, "friend_request").await;
     assert_eq!(asked.len(), 1, "{asked:?}");
     assert_eq!(asked[0]["summary"], "kida asked to be friends");
     assert_eq!(asked[0]["payload"]["from"], "kida");
     // The asker and an uninvolved member hear nothing.
-    assert!(notifications_of_kind(&client, base, &kida, "friend_request").await.is_empty());
-    assert!(notifications_of_kind(&client, base, &parentb, "friend_request").await.is_empty());
+    assert!(
+        notifications_of_kind(&client, base, &kida, "friend_request")
+            .await
+            .is_empty()
+    );
+    assert!(
+        notifications_of_kind(&client, base, &parentb, "friend_request")
+            .await
+            .is_empty()
+    );
 
     // A repeat ask is refused by the store: no duplicate.
     let (status, _) = call(
@@ -544,7 +637,12 @@ async fn friend_request_and_completed_acceptance_notify_the_kids() {
     )
     .await;
     assert_eq!(status, 400);
-    assert_eq!(notifications_of_kind(&client, base, &kidb, "friend_request").await.len(), 1);
+    assert_eq!(
+        notifications_of_kind(&client, base, &kidb, "friend_request")
+            .await
+            .len(),
+        1
+    );
 
     // One side's parental yes is not yet a friendship: the
     // requester hears nothing yet.
@@ -559,7 +657,11 @@ async fn friend_request_and_completed_acceptance_notify_the_kids() {
     .await;
     assert_eq!(status, 200, "approve a: {connection}");
     assert_eq!(connection["state"], "pending");
-    assert!(notifications_of_kind(&client, base, &kida, "friend_accepted").await.is_empty());
+    assert!(
+        notifications_of_kind(&client, base, &kida, "friend_accepted")
+            .await
+            .is_empty()
+    );
 
     // The other side's yes completes it: the original requester
     // hears exactly once, naming the completing parent.
@@ -576,11 +678,22 @@ async fn friend_request_and_completed_acceptance_notify_the_kids() {
     assert_eq!(connection["state"], "friends");
     let accepted = notifications_of_kind(&client, base, &kida, "friend_accepted").await;
     assert_eq!(accepted.len(), 1, "{accepted:?}");
-    assert_eq!(accepted[0]["summary"], "parentb accepted your friend request");
+    assert_eq!(
+        accepted[0]["summary"],
+        "parentb accepted your friend request"
+    );
     assert_eq!(accepted[0]["payload"]["from"], "parentb");
     // The asked kid and the approving parent hold no such entry.
-    assert!(notifications_of_kind(&client, base, &kidb, "friend_accepted").await.is_empty());
-    assert!(notifications_of_kind(&client, base, &parentb, "friend_accepted").await.is_empty());
+    assert!(
+        notifications_of_kind(&client, base, &kidb, "friend_accepted")
+            .await
+            .is_empty()
+    );
+    assert!(
+        notifications_of_kind(&client, base, &parentb, "friend_accepted")
+            .await
+            .is_empty()
+    );
 
     // Approving a standing friendship is refused: no duplicate.
     let (status, _) = call(
@@ -593,7 +706,12 @@ async fn friend_request_and_completed_acceptance_notify_the_kids() {
     )
     .await;
     assert_eq!(status, 400);
-    assert_eq!(notifications_of_kind(&client, base, &kida, "friend_accepted").await.len(), 1);
+    assert_eq!(
+        notifications_of_kind(&client, base, &kida, "friend_accepted")
+            .await
+            .len(),
+        1
+    );
 }
 
 // ---------------------------------------------------------------------
@@ -628,7 +746,15 @@ async fn found_board(
     )
     .await;
     assert_eq!(status, 200, "plant: {planted}");
-    let (status, pending) = call(client, base, "GET", "/api/v1/seeds/pending", Some(guest), None).await;
+    let (status, pending) = call(
+        client,
+        base,
+        "GET",
+        "/api/v1/seeds/pending",
+        Some(guest),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "pending: {pending}");
     let seeds = pending["seeds"].as_array().expect("seeds").clone();
     assert_eq!(seeds.len(), 3);
@@ -649,7 +775,10 @@ async fn found_board(
     assert_eq!(status, 200, "boards: {boards}");
     let boards = boards["boards"].as_array().expect("boards").clone();
     assert_eq!(boards.len(), 3);
-    boards[0]["topic_id"].as_str().expect("topic id").to_string()
+    boards[0]["topic_id"]
+        .as_str()
+        .expect("topic id")
+        .to_string()
 }
 
 #[tokio::test]
@@ -714,7 +843,12 @@ async fn room_mark_notifies_the_line_author_only_on_placement() {
     let marks = notifications_of_kind(&client, base, &host, "mark").await;
     assert_eq!(marks.len(), 1, "{marks:?}");
     assert_eq!(marks[0]["summary"], "roomguest gave your message a mark");
-    assert!(!marks[0]["summary"].as_str().expect("summary").contains("secret words"));
+    assert!(
+        !marks[0]["summary"]
+            .as_str()
+            .expect("summary")
+            .contains("secret words")
+    );
     assert_eq!(marks[0]["payload"]["topic_id"], topic);
     assert_eq!(marks[0]["payload"]["message_id"], message_id);
     assert_eq!(marks[0]["payload"]["mark"], "rise");
@@ -734,7 +868,12 @@ async fn room_mark_notifies_the_line_author_only_on_placement() {
         assert_eq!(status, 200);
         assert_eq!(marked["placed"], expected);
     }
-    assert_eq!(notifications_of_kind(&client, base, &host, "mark").await.len(), 1);
+    assert_eq!(
+        notifications_of_kind(&client, base, &host, "mark")
+            .await
+            .len(),
+        1
+    );
     let (status, _) = call(
         &client,
         base,
@@ -745,7 +884,12 @@ async fn room_mark_notifies_the_line_author_only_on_placement() {
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(notifications_of_kind(&client, base, &host, "mark").await.len(), 2);
+    assert_eq!(
+        notifications_of_kind(&client, base, &host, "mark")
+            .await
+            .len(),
+        2
+    );
 
     // A mark on your own line notifies no one: the guest posts
     // and marks their own line, and holds no mark notification.
@@ -771,6 +915,14 @@ async fn room_mark_notifies_the_line_author_only_on_placement() {
     .await;
     assert_eq!(status, 200);
     assert_eq!(marked["placed"], true);
-    assert!(notifications_of_kind(&client, base, &guest, "mark").await.is_empty());
-    assert!(notifications_of_kind(&client, base, &third, "mark").await.is_empty());
+    assert!(
+        notifications_of_kind(&client, base, &guest, "mark")
+            .await
+            .is_empty()
+    );
+    assert!(
+        notifications_of_kind(&client, base, &third, "mark")
+            .await
+            .is_empty()
+    );
 }

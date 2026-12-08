@@ -287,7 +287,8 @@ impl BusinessIndex {
         let entries = std::fs::read_dir(dir)
             .map_err(|error| format!("Could not read {}: {error}", dir.display()))?;
         for entry in entries {
-            let entry = entry.map_err(|error| format!("Could not read the packs shelf: {error}"))?;
+            let entry =
+                entry.map_err(|error| format!("Could not read the packs shelf: {error}"))?;
             let name = entry.file_name().to_string_lossy().to_string();
             if name.starts_with("biz-") && name.ends_with(".mbk-biz.gz") {
                 files.push(entry.path());
@@ -295,10 +296,7 @@ impl BusinessIndex {
         }
         files.sort();
         if files.is_empty() {
-            return Err(format!(
-                "No business packs stand in {}",
-                dir.display()
-            ));
+            return Err(format!("No business packs stand in {}", dir.display()));
         }
         let mut index = Self {
             records: Vec::new(),
@@ -360,13 +358,9 @@ impl BusinessIndex {
             match serde_json::from_str::<PackBizLine>(line) {
                 Ok(record) => raw.push(record),
                 Err(error) => {
-                    let value: serde_json::Value =
-                        serde_json::from_str(line).map_err(|_| {
-                            format!(
-                                "Could not parse business pack line {}: {error}",
-                                index + 1
-                            )
-                        })?;
+                    let value: serde_json::Value = serde_json::from_str(line).map_err(|_| {
+                        format!("Could not parse business pack line {}: {error}", index + 1)
+                    })?;
                     if value.get("format").is_some() {
                         header = value;
                         continue;
@@ -438,9 +432,7 @@ impl BusinessIndex {
                     .and_then(|anchor| anchor.m.clone())
                     .unwrap_or_default(),
                 anchor_distance: anchor.as_ref().and_then(|anchor| anchor.d),
-                anchor_gazetteer: anchor
-                    .and_then(|anchor| anchor.g)
-                    .unwrap_or_default(),
+                anchor_gazetteer: anchor.and_then(|anchor| anchor.g).unwrap_or_default(),
                 retired: line.r.unwrap_or(false),
                 pack: pack_index,
             };
@@ -543,7 +535,10 @@ impl BusinessIndex {
 
     /// The true pack count of businesses standing under a place.
     pub fn count_under(&self, place_id: &str) -> usize {
-        self.by_place.get(place_id).map(|list| list.len()).unwrap_or(0)
+        self.by_place
+            .get(place_id)
+            .map(|list| list.len())
+            .unwrap_or(0)
     }
 
     /// Name search over the normalized-name index: every query
@@ -568,8 +563,7 @@ impl BusinessIndex {
             matched = Some(match matched {
                 None => hits,
                 Some(previous) => {
-                    let hit_set: std::collections::HashSet<usize> =
-                        hits.iter().copied().collect();
+                    let hit_set: std::collections::HashSet<usize> = hits.iter().copied().collect();
                     previous
                         .into_iter()
                         .filter(|position| hit_set.contains(position))
@@ -751,14 +745,16 @@ impl DirectoryStore {
     ) -> AppResult<u64> {
         Self::guard_speaker(accounts, founder)?;
         let mut data = self.lock()?;
-        data.threads.entry(biz_id.to_string()).or_insert(ThreadRecord {
-            topic_id: topic_id.to_string(),
-            founded_by: founder.to_string(),
-            founded_at_unix: now,
-            name: name_snapshot.to_string(),
-            gers: gers_snapshot.to_string(),
-            last_comment_at_unix: now,
-        });
+        data.threads
+            .entry(biz_id.to_string())
+            .or_insert(ThreadRecord {
+                topic_id: topic_id.to_string(),
+                founded_by: founder.to_string(),
+                founded_at_unix: now,
+                name: name_snapshot.to_string(),
+                gers: gers_snapshot.to_string(),
+                last_comment_at_unix: now,
+            });
         if let Some(thread) = data.threads.get_mut(biz_id) {
             thread.last_comment_at_unix = now;
         }
@@ -1018,7 +1014,10 @@ mod tests {
         assert!(stub.retired);
         assert!(index.businesses_under(CRESTVIEW).iter().all(|b| !b.retired));
         assert_eq!(index.packs()[0].overture_release, "2026-11-18.0");
-        assert_eq!(index.attribution(), "© Overture Maps Foundation, places theme.");
+        assert_eq!(
+            index.attribution(),
+            "© Overture Maps Foundation, places theme."
+        );
     }
 
     #[test]
@@ -1064,13 +1063,22 @@ mod tests {
         assert_eq!(second, 2);
         assert!(store.is_correction("post-2").expect("correction"));
         assert_eq!(store.comment_count("biz:US:FL:1").expect("count"), 2);
-        assert_eq!(store.correction_count("biz:US:FL:1").expect("corrections"), 1);
+        assert_eq!(
+            store.correction_count("biz:US:FL:1").expect("corrections"),
+            1
+        );
         // The Hunt's hold, then a Keep verdict lifts it.
         store.hold_comment("post-2").expect("hold");
-        let (_, held) = store.comment_by_post("post-2").expect("read").expect("comment");
+        let (_, held) = store
+            .comment_by_post("post-2")
+            .expect("read")
+            .expect("comment");
         assert!(held.held && held.quarantined);
         store.apply_verdict("post-2", true).expect("keep");
-        let (_, kept) = store.comment_by_post("post-2").expect("read").expect("comment");
+        let (_, kept) = store
+            .comment_by_post("post-2")
+            .expect("read")
+            .expect("comment");
         assert!(!kept.held && !kept.quarantined && !kept.removed);
         // A Remove verdict takes the comment out of the count.
         store.apply_verdict("post-2", false).expect("remove");

@@ -183,7 +183,9 @@ impl DeviceJoinStore {
     }
 
     fn save(&self, joins: &[JoinRecord]) -> Result<(), String> {
-        let Some(path) = &self.path else { return Ok(()) };
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
         let text = serde_json::to_string_pretty(joins)
             .map_err(|error| format!("The join list would not write: {error}"))?;
         let tmp = path.with_extension("json.tmp");
@@ -233,7 +235,9 @@ impl DeviceJoinStore {
             .filter(|join| join.status == "pending" && !join.expired(now))
             .count();
         if standing >= JOIN_PENDING_MAX {
-            return Err("Too many devices are waiting to join — let some expire and try again.".to_string());
+            return Err(
+                "Too many devices are waiting to join — let some expire and try again.".to_string(),
+            );
         }
         // Codes must be unambiguous among standing joins.
         let mut code = user_code()?;
@@ -420,10 +424,12 @@ mod tests {
         let now = 10_000;
         let created = store.create(KEY, "tv", "Lounge TV", now).expect("create");
         assert_eq!(created.user_code.len(), 8);
-        assert!(created
-            .user_code
-            .chars()
-            .all(|c| CODE_ALPHABET.contains(&(c as u8))));
+        assert!(
+            created
+                .user_code
+                .chars()
+                .all(|c| CODE_ALPHABET.contains(&(c as u8)))
+        );
         let pending = store.pending(now);
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].class, "tv");
@@ -432,7 +438,16 @@ mod tests {
             .expect("poll");
         assert_eq!(outcome.status, "pending");
         store
-            .mark_approved(&created.join_id, "dame", "dev-abc", "acc", "ref", "fam", 1, 2)
+            .mark_approved(
+                &created.join_id,
+                "dame",
+                "dev-abc",
+                "acc",
+                "ref",
+                "fam",
+                1,
+                2,
+            )
             .expect("approve");
         let outcome = store
             .poll(&created.join_id, &created.poll_secret, now)

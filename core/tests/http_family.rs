@@ -78,10 +78,7 @@ fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -
     let ticket = store
         .begin_activation(name, code, now)
         .expect("begin activation");
-    let pubkey = base64::Engine::encode(
-        &base64::engine::general_purpose::STANDARD,
-        [7u8; 32],
-    );
+    let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
     let session = store
         .complete_activation(
             &ticket,
@@ -104,7 +101,9 @@ fn seed_member(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -209,50 +208,81 @@ async fn the_family_version_over_http() {
     // ---- The friend road (§3) ----
     // Kin need no friendship, and no adult stands on this road.
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/family/friends/request", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/friends/request",
+        Some(&kida),
         Some(json!({ "other": "kidc" })),
     )
     .await;
     assert_eq!(status, 400, "kin request: {refusal}");
     assert!(refusal.to_string().contains("already family"), "{refusal}");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/family/friends/request", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/friends/request",
+        Some(&kida),
         Some(json!({ "other": "adult" })),
     )
     .await;
     assert_eq!(status, 400, "a kid cannot ask an adult");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/family/friends/request", Some(&adult),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/friends/request",
+        Some(&adult),
         Some(json!({ "other": "kida" })),
     )
     .await;
     assert_eq!(status, 400, "an adult cannot ask a kid");
 
     let (status, connection) = call(
-        &client, base, "POST", "/api/v1/family/friends/request", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/friends/request",
+        Some(&kida),
         Some(json!({ "other": "kidb" })),
     )
     .await;
     assert_eq!(status, 200, "request: {connection}");
     assert_eq!(connection["state"], "pending");
-    let connection_id = connection["id"].as_str().expect("connection id").to_string();
+    let connection_id = connection["id"]
+        .as_str()
+        .expect("connection id")
+        .to_string();
 
     // A parent linked to neither side learns nothing.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/family/friends/approve", Some(&adult),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/friends/approve",
+        Some(&adult),
         Some(json!({ "id": connection_id })),
     )
     .await;
     assert_eq!(status, 404, "a stranger parent approves nothing");
     // A kid cannot approve, and cannot end.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/family/friends/approve", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/friends/approve",
+        Some(&kida),
         Some(json!({ "id": connection_id })),
     )
     .await;
     assert_eq!(status, 404, "a kid holds no approval hand");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/family/friends/end", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/friends/end",
+        Some(&kida),
         Some(json!({ "id": connection_id })),
     )
     .await;
@@ -260,7 +290,11 @@ async fn the_family_version_over_http() {
 
     // One side says yes: not yet friends.
     let (status, connection) = call(
-        &client, base, "POST", "/api/v1/family/friends/approve", Some(&parenta),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/friends/approve",
+        Some(&parenta),
         Some(json!({ "id": connection_id })),
     )
     .await;
@@ -271,7 +305,12 @@ async fn the_family_version_over_http() {
 
     // The other kid reads the pending request with its sides.
     let (status, view) = call(
-        &client, base, "GET", "/api/v1/family/friends", Some(&kidb), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/friends",
+        Some(&kidb),
+        None,
     )
     .await;
     assert_eq!(status, 200);
@@ -281,7 +320,11 @@ async fn the_family_version_over_http() {
 
     // The other side says yes: friends.
     let (status, connection) = call(
-        &client, base, "POST", "/api/v1/family/friends/approve", Some(&parentb),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/friends/approve",
+        Some(&parentb),
         Some(json!({ "id": connection_id })),
     )
     .await;
@@ -290,59 +333,102 @@ async fn the_family_version_over_http() {
 
     // A parent reads the queue (now empty) and the contacts.
     let (status, view) = call(
-        &client, base, "GET", "/api/v1/family/friends", Some(&parenta), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/friends",
+        Some(&parenta),
+        None,
     )
     .await;
     assert_eq!(status, 200);
     assert!(view["approvals"].as_array().expect("queue").is_empty());
     let contacts = view["contacts"].as_array().expect("contacts");
-    assert_eq!(contacts.len(), 2, "both of household A's kids stand here: {view}");
+    assert_eq!(
+        contacts.len(),
+        2,
+        "both of household A's kids stand here: {view}"
+    );
     let kida_contacts = contacts
         .iter()
         .find(|entry| entry["child"] == "kida")
         .expect("kida contacts");
-    assert_eq!(kida_contacts["friends"].as_array().expect("friends").len(), 1);
+    assert_eq!(
+        kida_contacts["friends"].as_array().expect("friends").len(),
+        1
+    );
     assert_eq!(kida_contacts["friends"][0]["b"], "kidb");
 
     // ---- Talk, held to the kid's whole world (§§2–3) ----
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/talk", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/talk",
+        Some(&kida),
         Some(json!({ "to": "kidb", "body": "hello from a" })),
     )
     .await;
     assert_eq!(status, 200, "friend to friend stands");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/talk", Some(&kidc),
+        &client,
+        base,
+        "POST",
+        "/api/v1/talk",
+        Some(&kidc),
         Some(json!({ "to": "kida", "body": "hello sister" })),
     )
     .await;
     assert_eq!(status, 200, "kin to kin stands");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/talk", Some(&parenta),
+        &client,
+        base,
+        "POST",
+        "/api/v1/talk",
+        Some(&parenta),
         Some(json!({ "to": "kida", "body": "hello from your parent" })),
     )
     .await;
     assert_eq!(status, 200, "a linked parent reaches their child");
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/talk", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/talk",
+        Some(&kida),
         Some(json!({ "to": "kidd", "body": "hello stranger" })),
     )
     .await;
     assert_eq!(status, 403, "kid to stranger kid: {refusal}");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/talk", Some(&adult),
+        &client,
+        base,
+        "POST",
+        "/api/v1/talk",
+        Some(&adult),
         Some(json!({ "to": "kida", "body": "hello kid" })),
     )
     .await;
     assert_eq!(status, 403, "an unrelated adult has no channel to a kid");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/talk", Some(&parentb),
+        &client,
+        base,
+        "POST",
+        "/api/v1/talk",
+        Some(&parentb),
         Some(json!({ "to": "kida", "body": "hello from the other house" })),
     )
     .await;
-    assert_eq!(status, 403, "the other household's parent has no channel either");
+    assert_eq!(
+        status, 403,
+        "the other household's parent has no channel either"
+    );
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/talk", Some(&parenta),
+        &client,
+        base,
+        "POST",
+        "/api/v1/talk",
+        Some(&parenta),
         Some(json!({ "to": "adult", "body": "grown-ups as before" })),
     )
     .await;
@@ -353,31 +439,54 @@ async fn the_family_version_over_http() {
     // letter is a 403 and an allowed one meets the plain
     // not-set words of a lab house with no mail tied.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/mail/send", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/mail/send",
+        Some(&kida),
         Some(json!({ "to": "kidb@macksie.com", "subject": "hi", "body": "hello" })),
     )
     .await;
-    assert_eq!(status, 400, "a friend's letter passes the gate (mail itself is not tied)");
+    assert_eq!(
+        status, 400,
+        "a friend's letter passes the gate (mail itself is not tied)"
+    );
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/mail/send", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/mail/send",
+        Some(&kida),
         Some(json!({ "to": "kidd@macksie.com", "subject": "hi", "body": "hello" })),
     )
     .await;
     assert_eq!(status, 403, "no letter to a stranger kid");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/mail/send", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/mail/send",
+        Some(&kida),
         Some(json!({ "to": "someone@outside.example", "subject": "hi", "body": "hello" })),
     )
     .await;
     assert_eq!(status, 403, "no letters outside the kingdom for a kid");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/mail/send", Some(&adult),
+        &client,
+        base,
+        "POST",
+        "/api/v1/mail/send",
+        Some(&adult),
         Some(json!({ "to": "kida@macksie.com", "subject": "hi", "body": "hello" })),
     )
     .await;
     assert_eq!(status, 403, "no letter from an unrelated adult to a kid");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/mail/send", Some(&parenta),
+        &client,
+        base,
+        "POST",
+        "/api/v1/mail/send",
+        Some(&parenta),
         Some(json!({ "to": "kida@macksie.com", "subject": "hi", "body": "hello" })),
     )
     .await;
@@ -385,7 +494,11 @@ async fn the_family_version_over_http() {
 
     // ---- Reports: THIS FEELS BAD (§5) ----
     let (status, report) = call(
-        &client, base, "POST", "/api/v1/family/reports", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/reports",
+        Some(&kida),
         Some(json!({ "subject_kind": "member", "subject_ref": "kidb", "why": "mean" })),
     )
     .await;
@@ -394,14 +507,22 @@ async fn the_family_version_over_http() {
     let report_id = report["id"].as_str().expect("report id").to_string();
     // The tap alone, with no why, is a complete report too.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/family/reports", Some(&kidb),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/reports",
+        Some(&kidb),
         Some(json!({ "subject_kind": "talk", "subject_ref": "kida" })),
     )
     .await;
     assert_eq!(status, 200, "the tap alone stands");
     // A grown-up cannot tap it.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/family/reports", Some(&adult),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/reports",
+        Some(&adult),
         Some(json!({ "subject_kind": "other", "subject_ref": "x", "why": "none" })),
     )
     .await;
@@ -410,25 +531,44 @@ async fn the_family_version_over_http() {
     // Parents read their own kids' reports; a stranger parent
     // reads nothing.
     let (status, view) = call(
-        &client, base, "GET", "/api/v1/family/reports", Some(&parenta), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/reports",
+        Some(&parenta),
+        None,
     )
     .await;
     assert_eq!(status, 200);
     assert_eq!(view["made"].as_array().expect("made").len(), 1, "{view}");
     assert_eq!(view["made"][0]["reporter"], "kida");
     let (status, view) = call(
-        &client, base, "GET", "/api/v1/family/reports", Some(&parentb), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/reports",
+        Some(&parentb),
+        None,
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(view["made"].as_array().expect("made").len(), 1, "kidb's tap: {view}");
+    assert_eq!(
+        view["made"].as_array().expect("made").len(),
+        1,
+        "kidb's tap: {view}"
+    );
     assert_eq!(
         view["about"].as_array().expect("about").len(),
         1,
         "the report about kidb stands in the about pile: {view}"
     );
     let (status, view) = call(
-        &client, base, "GET", "/api/v1/family/reports", Some(&adult), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/reports",
+        Some(&adult),
+        None,
     )
     .await;
     assert_eq!(status, 200);
@@ -437,27 +577,44 @@ async fn the_family_version_over_http() {
 
     // The stones move by the Table's hand only.
     let (status, refusal) = call(
-        &client, base, "POST", &format!("/api/v1/family/reports/{report_id}/state"),
-        Some(&parenta), Some(json!({ "state": "looking" })),
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/family/reports/{report_id}/state"),
+        Some(&parenta),
+        Some(json!({ "state": "looking" })),
     )
     .await;
     assert_eq!(status, 403, "no seat, no move: {refusal}");
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/table/seat", Some(&parenta),
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/seat",
+        Some(&parenta),
         Some(json!({ "sit": true })),
     )
     .await;
     assert_eq!(status, 200, "take a seat at the Table");
     let (status, moved) = call(
-        &client, base, "POST", &format!("/api/v1/family/reports/{report_id}/state"),
-        Some(&parenta), Some(json!({ "state": "looking" })),
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/family/reports/{report_id}/state"),
+        Some(&parenta),
+        Some(json!({ "state": "looking" })),
     )
     .await;
     assert_eq!(status, 200, "the seated hand moves the stone: {moved}");
     assert_eq!(moved["state"], "looking");
     // The kid reads their own stone, moved.
     let (status, view) = call(
-        &client, base, "GET", "/api/v1/family/reports", Some(&kida), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/reports",
+        Some(&kida),
+        None,
     )
     .await;
     assert_eq!(status, 200);
@@ -465,7 +622,12 @@ async fn the_family_version_over_http() {
 
     // ---- The dashboard (§1.2) ----
     let (status, dash) = call(
-        &client, base, "GET", "/api/v1/family/dashboard?child=kida", Some(&parenta), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/dashboard?child=kida",
+        Some(&parenta),
+        None,
     )
     .await;
     assert_eq!(status, 200, "dashboard: {dash}");
@@ -482,19 +644,36 @@ async fn the_family_version_over_http() {
     );
     // An unlinked parent and an unrelated adult learn nothing.
     let (status, _) = call(
-        &client, base, "GET", "/api/v1/family/dashboard?child=kida", Some(&parentb), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/dashboard?child=kida",
+        Some(&parentb),
+        None,
     )
     .await;
-    assert_eq!(status, 404, "the other household's parent reads no dashboard");
+    assert_eq!(
+        status, 404,
+        "the other household's parent reads no dashboard"
+    );
     let (status, _) = call(
-        &client, base, "GET", "/api/v1/family/dashboard?child=kida", Some(&adult), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/dashboard?child=kida",
+        Some(&adult),
+        None,
     )
     .await;
     assert_eq!(status, 404, "a stranger reads no dashboard");
 
     // ---- Drawer pins by a parent's hand (§2, space 30) ----
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/family/pins", Some(&parentb),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/pins",
+        Some(&parentb),
         Some(json!({ "child": "kida", "pins": { "30": "org.example.messages" } })),
     )
     .await;
@@ -508,22 +687,39 @@ async fn the_family_version_over_http() {
     assert_eq!(saved["pins"]["30"], "org.example.messages");
     // The same shape the own-pins road refuses is refused here.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/family/pins", Some(&parenta),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/pins",
+        Some(&parenta),
         Some(json!({ "child": "kida", "pins": { "33": "org.example.messages" } })),
     )
     .await;
     assert_eq!(status, 400, "no pin stands on the centre");
     // The kid reads their own pins, changed by the parent's hand.
     let (status, me) = call(
-        &client, base, "GET", "/api/v1/accounts/me", Some(&kida), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&kida),
+        None,
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(me["pins"]["30"], "org.example.messages", "the kid's pins: {me}");
+    assert_eq!(
+        me["pins"]["30"], "org.example.messages",
+        "the kid's pins: {me}"
+    );
     assert_eq!(me["pins"]["7"], "com.example.maps");
     // And the dashboard carries the same pins.
     let (status, dash) = call(
-        &client, base, "GET", "/api/v1/family/dashboard?child=kida", Some(&parenta), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/dashboard?child=kida",
+        Some(&parenta),
+        None,
     )
     .await;
     assert_eq!(status, 200);
@@ -531,20 +727,33 @@ async fn the_family_version_over_http() {
 
     // ---- The end: one parent, instantly (§3, §9.3) ----
     let (status, ended) = call(
-        &client, base, "POST", "/api/v1/family/friends/end", Some(&parentb),
+        &client,
+        base,
+        "POST",
+        "/api/v1/family/friends/end",
+        Some(&parentb),
         Some(json!({ "id": connection_id })),
     )
     .await;
     assert_eq!(status, 200, "end: {ended}");
     assert_eq!(ended["state"], "ended");
     let (status, view) = call(
-        &client, base, "GET", "/api/v1/family/friends", Some(&kida), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/family/friends",
+        Some(&kida),
+        None,
     )
     .await;
     assert_eq!(status, 200);
     assert!(view["friends"].as_array().expect("friends").is_empty());
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/talk", Some(&kida),
+        &client,
+        base,
+        "POST",
+        "/api/v1/talk",
+        Some(&kida),
         Some(json!({ "to": "kidb", "body": "are you still there" })),
     )
     .await;
@@ -568,14 +777,23 @@ async fn the_family_version_over_http() {
     for seed in &seeds {
         let seed_id = seed["seed_id"].as_str().expect("seed id");
         let (status, answered) = call(
-            &client, base, "POST", &format!("/api/v1/seeds/{seed_id}/answer"), Some(&kidd),
+            &client,
+            base,
+            "POST",
+            &format!("/api/v1/seeds/{seed_id}/answer"),
+            Some(&kidd),
             Some(json!({ "kind": "text", "body": "my answer stays in the family" })),
         )
         .await;
         assert_eq!(status, 200, "kid answer: {answered}");
     }
     let (status, boards) = call(
-        &client, base, "GET", "/api/v1/seeds/boards", Some(&kidd), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/seeds/boards",
+        Some(&kidd),
+        None,
     )
     .await;
     assert_eq!(status, 200);
@@ -584,7 +802,12 @@ async fn the_family_version_over_http() {
         "a kid's answers found no public boards: {boards}"
     );
     let (status, entry) = call(
-        &client, base, "GET", "/api/v1/seeds/entry-state", Some(&kidd), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/seeds/entry-state",
+        Some(&kidd),
+        None,
     )
     .await;
     assert_eq!(status, 200);

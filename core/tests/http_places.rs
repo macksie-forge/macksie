@@ -135,7 +135,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -302,7 +304,13 @@ async fn places_the_lit_path_over_http() {
         .collect();
     assert_eq!(
         chain,
-        vec!["Earth", "North America", "United States", "Florida", "Okaloosa County"]
+        vec![
+            "Earth",
+            "North America",
+            "United States",
+            "Florida",
+            "Okaloosa County"
+        ]
     );
     // An unknown id is one plain refusal.
     let (status, _) = call(
@@ -378,7 +386,15 @@ async fn places_the_lit_path_over_http() {
     assert_eq!(status, 403);
 
     // Mine answers bob's places and his leaf.
-    let (status, mine) = call(&client, base, "GET", "/api/v1/places/mine", Some(&bob), None).await;
+    let (status, mine) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/places/mine",
+        Some(&bob),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(mine["home"], CRESTVIEW);
     assert_eq!(mine["leaf"], format!("{CRESTVIEW}/@bob"));
@@ -500,7 +516,10 @@ async fn places_petitions_and_raised_hands_over_http() {
     .await;
     assert_eq!(status, 403);
     assert!(
-        refused["error"].as_str().unwrap_or("").contains("family version"),
+        refused["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("family version"),
         "{refused}"
     );
 

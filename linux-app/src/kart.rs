@@ -16,11 +16,7 @@
 //! The note and the board are read, never written, from here — the
 //! launcher and the board's keeper are their only writers.
 
-use std::{
-    fs,
-    path::PathBuf,
-    process::Command,
-};
+use std::{fs, path::PathBuf, process::Command};
 
 #[derive(serde::Serialize)]
 pub struct KartSession {
@@ -96,12 +92,10 @@ pub async fn kart_host(mode: String) -> Result<String, String> {
                 .to_string(),
         );
     }
-    let output = tokio::task::spawn_blocking(move || {
-        Command::new(&launcher).arg(&mode).output()
-    })
-    .await
-    .map_err(|error| format!("The host launcher could not run: {error}"))?
-    .map_err(|error| format!("The host launcher could not run: {error}"))?;
+    let output = tokio::task::spawn_blocking(move || Command::new(&launcher).arg(&mode).output())
+        .await
+        .map_err(|error| format!("The host launcher could not run: {error}"))?
+        .map_err(|error| format!("The host launcher could not run: {error}"))?;
     let words = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),
@@ -134,12 +128,10 @@ pub async fn kart_close(mode: String) -> Result<String, String> {
                 .to_string(),
         );
     }
-    let output = tokio::task::spawn_blocking(move || {
-        Command::new(&launcher).arg(&mode).output()
-    })
-    .await
-    .map_err(|error| format!("The host launcher could not run: {error}"))?
-    .map_err(|error| format!("The host launcher could not run: {error}"))?;
+    let output = tokio::task::spawn_blocking(move || Command::new(&launcher).arg(&mode).output())
+        .await
+        .map_err(|error| format!("The host launcher could not run: {error}"))?
+        .map_err(|error| format!("The host launcher could not run: {error}"))?;
     let words = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),

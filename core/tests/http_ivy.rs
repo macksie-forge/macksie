@@ -150,7 +150,13 @@ fn mp4(tag: &str) -> Vec<u8> {
 /// Upload one public clip through the owner's local road. The Core's
 /// own identity is the author — the node's clips, as Ivy has always
 /// worked — with distinct bytes and a distinct title per clip.
-async fn upload_public(client: &reqwest::Client, base: &str, node: &str, title: &str, payload: &[u8]) -> Value {
+async fn upload_public(
+    client: &reqwest::Client,
+    base: &str,
+    node: &str,
+    title: &str,
+    payload: &[u8],
+) -> Value {
     let (status, value) = call(
         client,
         base,
@@ -192,7 +198,14 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
     let second_bytes = mp4("clip-two-bytes-0123456789");
     let first = upload_public(&client, base, &node, "first", &first_bytes).await;
     let second = upload_public(&client, base, &node, "second", &second_bytes).await;
-    let third = upload_public(&client, base, &node, "third", &mp4("clip-three-bytes-0123456")).await;
+    let third = upload_public(
+        &client,
+        base,
+        &node,
+        "third",
+        &mp4("clip-three-bytes-0123456"),
+    )
+    .await;
     let (status, _) = call(
         &client,
         base,
@@ -209,14 +222,25 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
     assert_eq!(status, 200);
 
     // The creator identity is the node's own; read it off a clip.
-    let creator = first["author_identity"].as_str().expect("author").to_string();
+    let creator = first["author_identity"]
+        .as_str()
+        .expect("author")
+        .to_string();
     let first_id = first["video_id"].as_str().expect("first id").to_string();
     let second_id = second["video_id"].as_str().expect("second id").to_string();
     assert_eq!(second["width"], 720);
     assert_eq!(second["height"], 1280);
 
     // Latest: newest first, all three public clips, private absent.
-    let (status, feed) = call(&client, base, "GET", "/api/v1/ivy/feed/latest?limit=2", None, None).await;
+    let (status, feed) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/ivy/feed/latest?limit=2",
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     let items = feed["items"].as_array().expect("items");
     assert_eq!(items.len(), 2);
@@ -238,7 +262,10 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
     // in the feed's total order (created-at, then video id, newest
     // first) — uploads inside one second tie-break by id by design.
     let walked: Vec<&Value> = items.iter().chain(items2.iter()).collect();
-    let mut walked_ids: Vec<&str> = walked.iter().map(|item| item["video_id"].as_str().expect("id")).collect();
+    let mut walked_ids: Vec<&str> = walked
+        .iter()
+        .map(|item| item["video_id"].as_str().expect("id"))
+        .collect();
     let mut expected_ids: Vec<&str> = vec![
         first["video_id"].as_str().expect("id"),
         second["video_id"].as_str().expect("id"),
@@ -246,17 +273,30 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
     ];
     walked_ids.sort();
     expected_ids.sort();
-    assert_eq!(walked_ids, expected_ids, "pages cover each clip exactly once");
+    assert_eq!(
+        walked_ids, expected_ids,
+        "pages cover each clip exactly once"
+    );
     let mut ordered = walked.clone();
     ordered.sort_by(|a, b| {
-        b["created_at_unix"].as_u64().cmp(&a["created_at_unix"].as_u64())
+        b["created_at_unix"]
+            .as_u64()
+            .cmp(&a["created_at_unix"].as_u64())
             .then_with(|| b["video_id"].as_str().cmp(&a["video_id"].as_str()))
     });
     assert_eq!(walked, ordered, "the walk stands in the feed's total order");
 
     // Following: empty until the fan follows the creator, then the
     // same newest-first river of exactly that creator's clips.
-    let (status, feed) = call(&client, base, "GET", "/api/v1/ivy/feed/following", Some(&fan), None).await;
+    let (status, feed) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/ivy/feed/following",
+        Some(&fan),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(feed["items"].as_array().expect("items").len(), 0);
     let (status, follows) = call(
@@ -270,15 +310,39 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
     .await;
     assert_eq!(status, 200, "follow: {follows}");
     assert_eq!(follows["follows"].as_array().expect("follows").len(), 1);
-    let (status, feed) = call(&client, base, "GET", "/api/v1/ivy/feed/following", Some(&fan), None).await;
+    let (status, feed) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/ivy/feed/following",
+        Some(&fan),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(feed["items"].as_array().expect("items").len(), 3);
     // No token, no Following feed.
-    let (status, _) = call(&client, base, "GET", "/api/v1/ivy/feed/following", None, None).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/ivy/feed/following",
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, 401);
 
     // Creator page: the creator's clips plus the follower count.
-    let (status, page) = call(&client, base, "GET", &format!("/api/v1/ivy/creators/{creator}"), None, None).await;
+    let (status, page) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/ivy/creators/{creator}"),
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(page["follower_count"], 1);
     assert_eq!(page["items"].as_array().expect("items").len(), 3);
@@ -351,14 +415,27 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
     assert_eq!(comments[0]["body"], "nice clip");
     assert_eq!(comments[1]["body"], "agreed");
     // Speaking without a session is refused.
-    let (status, _) = call(&client, base, "POST", &comments_path, None, Some(json!({ "body": "anon" }))).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        &comments_path,
+        None,
+        Some(json!({ "body": "anon" })),
+    )
+    .await;
     assert_eq!(status, 401);
 
     // Streaming: the whole clip, a middle range, a suffix range (the
     // next-clip preload shape: ask the following clip for its head),
     // and an unsatisfiable range.
     let stream_path = format!("/api/v1/ivy/public/videos/{first_id}/stream");
-    let response = client.get(format!("{base}{stream_path}")).bearer_auth(&node).send().await.expect("stream");
+    let response = client
+        .get(format!("{base}{stream_path}"))
+        .bearer_auth(&node)
+        .send()
+        .await
+        .expect("stream");
     assert_eq!(response.status(), 200);
     assert_eq!(response.headers()["accept-ranges"], "bytes");
     assert_eq!(response.bytes().await.expect("bytes"), &first_bytes[..]);
@@ -375,7 +452,10 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
         response.headers()["content-range"],
         format!("bytes 5-9/{}", first_bytes.len())
     );
-    assert_eq!(response.bytes().await.expect("range bytes"), &first_bytes[5..10]);
+    assert_eq!(
+        response.bytes().await.expect("range bytes"),
+        &first_bytes[5..10]
+    );
 
     // Preload-shaped: the NEXT clip in the feed, head bytes only.
     let next_stream = format!("/api/v1/ivy/public/videos/{second_id}/stream");
@@ -387,7 +467,10 @@ async fn ivy_feeds_comments_marks_follows_and_ranges_over_http() {
         .await
         .expect("preload");
     assert_eq!(response.status(), 206);
-    assert_eq!(response.bytes().await.expect("head bytes"), &second_bytes[0..4]);
+    assert_eq!(
+        response.bytes().await.expect("head bytes"),
+        &second_bytes[0..4]
+    );
 
     let response = client
         .get(format!("{base}{stream_path}"))
@@ -498,6 +581,9 @@ async fn ivy_publish_and_cover_over_http() {
     assert_eq!(response.status(), 200);
     assert_eq!(response.headers()["content-type"], "image/png");
     let cover = response.bytes().await.expect("cover bytes");
-    assert!(!cover.windows(4).any(|w| w == b"tEXt"), "cover metadata stripped");
+    assert!(
+        !cover.windows(4).any(|w| w == b"tEXt"),
+        "cover metadata stripped"
+    );
     assert!(cover.len() < png.len());
 }

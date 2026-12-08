@@ -98,7 +98,9 @@ fn seed_member(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -167,7 +169,10 @@ async fn found_board(client: &reqwest::Client, base: &str, knight: &str, dame: &
     assert_eq!(status, 200, "{boards}");
     let boards = boards["boards"].as_array().expect("boards").clone();
     assert_eq!(boards.len(), 3, "{boards:?}");
-    boards[0]["topic_id"].as_str().expect("topic id").to_string()
+    boards[0]["topic_id"]
+        .as_str()
+        .expect("topic id")
+        .to_string()
 }
 
 #[tokio::test]
@@ -215,7 +220,10 @@ async fn rooms_over_http_doors_stretch_pin_report_and_family() {
     .await;
     assert_eq!(status, 403, "{refused}");
     assert!(
-        refused["error"].as_str().unwrap_or("").contains("family version has no chatrooms"),
+        refused["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("family version has no chatrooms"),
         "{refused}"
     );
     let (status, listed) = call(&client, &core.url, "GET", "/api/v1/rooms", &pip, None).await;
@@ -275,7 +283,10 @@ async fn rooms_over_http_doors_stretch_pin_report_and_family() {
     .await;
     assert_eq!(status, 403, "{refused}");
     assert!(
-        refused["error"].as_str().unwrap_or("").contains("Troll costumes"),
+        refused["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("Troll costumes"),
         "{refused}"
     );
 
@@ -312,7 +323,9 @@ async fn rooms_over_http_doors_stretch_pin_report_and_family() {
     let messages = read["messages"].as_array().expect("messages").clone();
     assert_eq!(messages.len(), 50, "the stretch keeps its bound");
     assert!(
-        !messages.iter().any(|m| m["body"] == json!("The answer is forty-two.")),
+        !messages
+            .iter()
+            .any(|m| m["body"] == json!("The answer is forty-two.")),
         "the fallen line must be absent, not hidden: {read}"
     );
     assert_eq!(messages[0]["body"], json!("stretch line 5"));
@@ -363,7 +376,10 @@ async fn rooms_over_http_doors_stretch_pin_report_and_family() {
     .await;
     assert_eq!(status, 400, "{refused}");
     assert!(
-        refused["error"].as_str().unwrap_or("").contains("Slow mode"),
+        refused["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("Slow mode"),
         "{refused}"
     );
     let (status, _) = call(
@@ -390,18 +406,35 @@ async fn rooms_over_http_doors_stretch_pin_report_and_family() {
     .await;
     assert_eq!(status, 200, "{report}");
     assert_eq!(report["flagged_by"], json!("dame"));
-    assert!(report["body"].as_str().unwrap_or("").contains("stretch line 54"), "{report}");
+    assert!(
+        report["body"]
+            .as_str()
+            .unwrap_or("")
+            .contains("stretch line 54"),
+        "{report}"
+    );
     let (status, table) = call(&client, &core.url, "GET", "/api/v1/table", &knight, None).await;
     assert_eq!(status, 200, "{table}");
     let cases = table["cases"].as_array().expect("cases").clone();
     assert!(
-        cases.iter().any(|case| case["body"].as_str().unwrap_or("").contains("stretch line 54")),
+        cases.iter().any(|case| case["body"]
+            .as_str()
+            .unwrap_or("")
+            .contains("stretch line 54")),
         "the reported stretch stands before the Table: {table}"
     );
     let _ = answer_id;
 
     // The host closes the public room and opens the invited one.
-    let (status, _) = call(&client, &core.url, "POST", &format!("{room}/close"), &knight, Some(json!({}))).await;
+    let (status, _) = call(
+        &client,
+        &core.url,
+        "POST",
+        &format!("{room}/close"),
+        &knight,
+        Some(json!({})),
+    )
+    .await;
     assert_eq!(status, 200);
     let (status, opened) = call(
         &client,
@@ -441,7 +474,15 @@ async fn rooms_over_http_doors_stretch_pin_report_and_family() {
     // Pin to the board: a line in the invited room becomes a
     // standing board post with its author attached, read back
     // through the boards roads.
-    let (status, _) = call(&client, &core.url, "POST", &format!("{room}/join"), &knight, Some(json!({}))).await;
+    let (status, _) = call(
+        &client,
+        &core.url,
+        "POST",
+        &format!("{room}/join"),
+        &knight,
+        Some(json!({})),
+    )
+    .await;
     assert_eq!(status, 200);
     let (status, line) = call(
         &client,
@@ -508,14 +549,24 @@ async fn rooms_over_http_doors_stretch_pin_report_and_family() {
             .as_array()
             .expect("posts")
             .iter()
-            .any(|post| post["body"] == json!("Keep this one: the gate code is on the board.")
-                && post["author"] == json!("dame")),
+            .any(
+                |post| post["body"] == json!("Keep this one: the gate code is on the board.")
+                    && post["author"] == json!("dame")
+            ),
         "the pinned line stands on the board with its author: {board}"
     );
 
     // Members-only: costumes allowed in the room at large still
     // never stand as members behind this door.
-    let (status, _) = call(&client, &core.url, "POST", &format!("{room}/close"), &knight, Some(json!({}))).await;
+    let (status, _) = call(
+        &client,
+        &core.url,
+        "POST",
+        &format!("{room}/close"),
+        &knight,
+        Some(json!({})),
+    )
+    .await;
     assert_eq!(status, 200);
     let (status, opened) = call(
         &client,
@@ -548,13 +599,32 @@ async fn rooms_over_http_doors_stretch_pin_report_and_family() {
     .await;
     assert_eq!(status, 403, "{refused}");
     assert!(
-        refused["error"].as_str().unwrap_or("").contains("members only"),
+        refused["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("members only"),
         "{refused}"
     );
     // Heartbeat and leave round out presence.
-    let (status, beat) = call(&client, &core.url, "POST", &format!("{room}/heartbeat"), &dame, Some(json!({}))).await;
+    let (status, beat) = call(
+        &client,
+        &core.url,
+        "POST",
+        &format!("{room}/heartbeat"),
+        &dame,
+        Some(json!({})),
+    )
+    .await;
     assert_eq!(status, 200, "{beat}");
-    let (status, left) = call(&client, &core.url, "POST", &format!("{room}/leave"), &dame, Some(json!({}))).await;
+    let (status, left) = call(
+        &client,
+        &core.url,
+        "POST",
+        &format!("{room}/leave"),
+        &dame,
+        Some(json!({})),
+    )
+    .await;
     assert_eq!(status, 200, "{left}");
     assert_eq!(left["presence"].as_array().expect("presence").len(), 0);
 }

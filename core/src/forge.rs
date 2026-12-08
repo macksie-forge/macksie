@@ -931,7 +931,10 @@ pub fn pkt_line(payload: &str) -> Vec<u8> {
 fn new_git_token() -> AppResult<String> {
     let mut bytes = [0_u8; 32];
     fill(&mut bytes).map_err(|error| format!("Could not draw randomness: {error}"))?;
-    Ok(format!("{GIT_TOKEN_PREFIX}{}", URL_SAFE_NO_PAD.encode(bytes)))
+    Ok(format!(
+        "{GIT_TOKEN_PREFIX}{}",
+        URL_SAFE_NO_PAD.encode(bytes)
+    ))
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -1466,9 +1469,11 @@ mod tests {
         // Near-misses resolve to nobody: a wrong token, a
         // session-shaped token, an empty string.
         assert!(store.authenticate_git_token("mgt_wrong", 201).is_none());
-        assert!(store
-            .authenticate_git_token("some-session-token", 201)
-            .is_none());
+        assert!(
+            store
+                .authenticate_git_token("some-session-token", 201)
+                .is_none()
+        );
         assert!(store.authenticate_git_token("", 201).is_none());
 
         // Another member sees none of it and cannot revoke it —

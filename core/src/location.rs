@@ -260,9 +260,7 @@ mod tests {
         store.set_sharing("dame", false).expect("off");
         assert!(!store.sharing("dame"));
         assert_eq!(store.own_position("dame"), None);
-        assert!(store
-            .visible_positions(&["dame".to_string()])
-            .is_empty());
+        assert!(store.visible_positions(&["dame".to_string()]).is_empty());
 
         // The file itself holds nothing: the coordinates are gone,
         // not merely unlisted.

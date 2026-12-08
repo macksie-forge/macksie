@@ -597,8 +597,7 @@ impl BankStore {
         let mut config: serde_json::Value = if config_path.exists() {
             let text = fs::read_to_string(&config_path)
                 .map_err(|error| format!("Could not read core.json: {error}"))?;
-            serde_json::from_str(&text)
-                .map_err(|error| format!("Invalid core.json: {error}"))?
+            serde_json::from_str(&text).map_err(|error| format!("Invalid core.json: {error}"))?
         } else {
             serde_json::json!({})
         };
@@ -653,13 +652,10 @@ impl BankStore {
         // none — sheet §4.3): it is read from the primary even on a
         // cycle the fallback answered, and a failure keeps the last
         // good price, marked stale when it lands in a cache.
-        let price_now = get_json(
-            http,
-            &format!("{}/api/v1/prices", self.config.primary_base),
-        )
-        .await
-        .ok()
-        .and_then(|view| parse_price(&view));
+        let price_now = get_json(http, &format!("{}/api/v1/prices", self.config.primary_base))
+            .await
+            .ok()
+            .and_then(|view| parse_price(&view));
 
         let mut data = self.data.lock().expect("bank store lock");
         if let Some(price) = price_now {
@@ -721,9 +717,7 @@ impl BankStore {
         // latched once and never auto-cleared.
         let mut newly_latched = Vec::new();
         let mut latches_changed = false;
-        if data.latches.multisig_due.is_none()
-            && multisig_met(cache.balance_sats, value)
-        {
+        if data.latches.multisig_due.is_none() && multisig_met(cache.balance_sats, value) {
             data.latches.multisig_due = Some(LatchRecord {
                 at: now,
                 balance_sats: cache.balance_sats,
@@ -962,8 +956,7 @@ pub fn set_address(base_dir: Option<&Path>, address: &str) -> AppResult<()> {
     let mut config: serde_json::Value = if config_path.exists() {
         let text = fs::read_to_string(&config_path)
             .map_err(|error| format!("Could not read core.json: {error}"))?;
-        serde_json::from_str(&text)
-            .map_err(|error| format!("Invalid core.json: {error}"))?
+        serde_json::from_str(&text).map_err(|error| format!("Invalid core.json: {error}"))?
     } else {
         serde_json::json!({})
     };
@@ -1063,7 +1056,10 @@ mod tests {
         hits: Arc<AtomicUsize>,
     }
 
-    fn scripted(script: &Script, reply: &Arc<Mutex<Reply>>) -> (StatusCode, Json<serde_json::Value>) {
+    fn scripted(
+        script: &Script,
+        reply: &Arc<Mutex<Reply>>,
+    ) -> (StatusCode, Json<serde_json::Value>) {
         script.hits.fetch_add(1, Ordering::SeqCst);
         match &*reply.lock().unwrap() {
             Reply::Json(value) => (StatusCode::OK, Json(value.clone())),
@@ -1155,7 +1151,10 @@ mod tests {
         let mut float_sum = esplora(6000, 1000, 2500);
         float_sum["chain_stats"]["funded_txo_sum"] = serde_json::json!(6000.5);
         assert_eq!(parse_address_view(&float_sum), None);
-        assert_eq!(parse_price(&serde_json::json!({ "USD": 60_000 })), Some(60_000.0));
+        assert_eq!(
+            parse_price(&serde_json::json!({ "USD": 60_000 })),
+            Some(60_000.0)
+        );
         assert_eq!(parse_price(&serde_json::json!({ "USD": "60000" })), None);
         assert_eq!(parse_price(&serde_json::json!({ "USD": 0 })), None);
         assert_eq!(parse_price(&serde_json::json!({})), None);
@@ -1183,7 +1182,11 @@ mod tests {
 
         let report = store.poll_once(&reqwest::Client::new(), T_NOV28).await;
         assert_eq!(report.outcome, PollOutcome::Unconfigured);
-        assert_eq!(script.hits.load(Ordering::SeqCst), 0, "no address, no fetch");
+        assert_eq!(
+            script.hits.load(Ordering::SeqCst),
+            0,
+            "no address, no fetch"
+        );
         assert_eq!(
             store.view(T_NOV28),
             serde_json::json!({ "ok": true, "configured": false })
@@ -1220,7 +1223,10 @@ mod tests {
         assert_eq!(view["accrual_days"], 0);
         assert_eq!(view["multisig_due"], false);
         assert_eq!(view["split_due"], false);
-        assert!(dir.path().join(CACHE_FILE).exists(), "the reading is cached");
+        assert!(
+            dir.path().join(CACHE_FILE).exists(),
+            "the reading is cached"
+        );
     }
 
     #[tokio::test]
@@ -1321,7 +1327,10 @@ mod tests {
         let store = store_in(dir.path(), &base, &base);
         store.poll_once(&http, T_NOV28).await;
         store.poll_once(&http, T_NOV28 + 600).await;
-        assert!(store.accrual_rows().is_empty(), "a day closes tomorrow, not today");
+        assert!(
+            store.accrual_rows().is_empty(),
+            "a day closes tomorrow, not today"
+        );
 
         // The pot grows on the 29th; the first poll of the 29th
         // closes the 28th at its last standing reading (5000).
@@ -1470,7 +1479,11 @@ mod tests {
             100,
             None,
             0,
-            &[("a".to_string(), 1), ("b".to_string(), 1), ("c".to_string(), 1)],
+            &[
+                ("a".to_string(), 1),
+                ("b".to_string(), 1),
+                ("c".to_string(), 1),
+            ],
             T_NOV28,
         );
         assert_eq!(table.shares.len(), 3);
@@ -1491,7 +1504,10 @@ mod tests {
         assert_eq!(script_hash.len(), 62);
         assert!(validate_bank_address(&script_hash).is_ok());
         assert!(validate_bank_address("hello").is_err());
-        assert!(validate_bank_address("bc1qbxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh").is_err(), "'b' is not bech32");
+        assert!(
+            validate_bank_address("bc1qbxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh").is_err(),
+            "'b' is not bech32"
+        );
         // Run #14: the one address value also feeds the tip
         // lines, and the founder's wallet may hand back any
         // standard shape — Taproot and legacy stand beside
@@ -1499,10 +1515,22 @@ mod tests {
         let taproot = format!("bc1p{}", "q".repeat(58));
         assert_eq!(taproot.len(), 62);
         assert!(validate_bank_address(&taproot).is_ok());
-        assert!(validate_bank_address("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa").is_ok(), "a legacy address is a standard shape");
-        assert!(validate_bank_address("3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy").is_ok(), "a script-hash legacy address is a standard shape");
-        assert!(validate_bank_address("1A1zP1").is_err(), "too short to be a legacy address");
-        assert!(validate_bank_address("bc1q").is_err(), "too short to be a SegWit address");
+        assert!(
+            validate_bank_address("1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa").is_ok(),
+            "a legacy address is a standard shape"
+        );
+        assert!(
+            validate_bank_address("3J98t1WpEZ73CNmQviecrnyiWrnqRhWNLy").is_ok(),
+            "a script-hash legacy address is a standard shape"
+        );
+        assert!(
+            validate_bank_address("1A1zP1").is_err(),
+            "too short to be a legacy address"
+        );
+        assert!(
+            validate_bank_address("bc1q").is_err(),
+            "too short to be a SegWit address"
+        );
         assert!(validate_bank_address("").is_err());
     }
 
@@ -1512,7 +1540,10 @@ mod tests {
         let config = crate::config::CoreConfig::default();
         let store = load_bank_store(Some(dir.path()), &config).expect("bank store");
         assert_eq!(store.address(), None);
-        assert_eq!(bank_info_json(store.address().as_deref())["address"], serde_json::Value::Null);
+        assert_eq!(
+            bank_info_json(store.address().as_deref())["address"],
+            serde_json::Value::Null
+        );
         store.set_address_live(Some(ADDR)).expect("set live");
         assert_eq!(store.address().as_deref(), Some(ADDR));
         let info = bank_info_json(store.address().as_deref());

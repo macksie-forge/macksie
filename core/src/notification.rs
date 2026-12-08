@@ -85,7 +85,10 @@ impl NotificationStore {
         } else {
             Vec::new()
         };
-        Ok(Self { path, items: Mutex::new(items) })
+        Ok(Self {
+            path,
+            items: Mutex::new(items),
+        })
     }
 
     pub fn push(
@@ -97,7 +100,15 @@ impl NotificationStore {
         payload: Value,
         created_at_unix: u64,
     ) -> AppResult<Notification> {
-        self.push_with_key(owner, kind, source_identity, summary, payload, created_at_unix, None)
+        self.push_with_key(
+            owner,
+            kind,
+            source_identity,
+            summary,
+            payload,
+            created_at_unix,
+            None,
+        )
     }
 
     /// Push, unless an entry for this owner already carries
@@ -115,7 +126,15 @@ impl NotificationStore {
         created_at_unix: u64,
         dedupe_key: &str,
     ) -> AppResult<Notification> {
-        self.push_with_key(owner, kind, source_identity, summary, payload, created_at_unix, Some(dedupe_key.to_string()))
+        self.push_with_key(
+            owner,
+            kind,
+            source_identity,
+            summary,
+            payload,
+            created_at_unix,
+            Some(dedupe_key.to_string()),
+        )
     }
 
     fn push_with_key(
@@ -140,9 +159,13 @@ impl NotificationStore {
             read: false,
             dedupe_key,
         };
-        let mut items = self.items.lock().map_err(|_| "Something went wrong with your notifications. Please try again.".to_string())?;
+        let mut items = self.items.lock().map_err(|_| {
+            "Something went wrong with your notifications. Please try again.".to_string()
+        })?;
         if let Some(key) = &notification.dedupe_key {
-            if let Some(existing) = items.iter().find(|n| &n.owner == &notification.owner && n.dedupe_key.as_deref() == Some(key.as_str())) {
+            if let Some(existing) = items.iter().find(|n| {
+                &n.owner == &notification.owner && n.dedupe_key.as_deref() == Some(key.as_str())
+            }) {
                 return Ok(existing.clone());
             }
         }
@@ -155,7 +178,9 @@ impl NotificationStore {
                 if to_drop > 0 && n.owner == owner {
                     to_drop -= 1;
                     false
-                } else { true }
+                } else {
+                    true
+                }
             });
         }
         self.save(&items)?;
@@ -163,13 +188,23 @@ impl NotificationStore {
     }
 
     pub fn list(&self) -> AppResult<Vec<Notification>> {
-        Ok(self.items.lock().map_err(|_| "Something went wrong with your notifications. Please try again.".to_string())?.clone())
+        Ok(self
+            .items
+            .lock()
+            .map_err(|_| {
+                "Something went wrong with your notifications. Please try again.".to_string()
+            })?
+            .clone())
     }
 
     /// Caller's own notifications, newest first.
     pub fn list_for_owner(&self, owner: &str) -> AppResult<Vec<Notification>> {
         let owner = normalize_owner(owner);
-        let mut out: Vec<Notification> = self.list()?.into_iter().filter(|n| n.owner == owner).collect();
+        let mut out: Vec<Notification> = self
+            .list()?
+            .into_iter()
+            .filter(|n| n.owner == owner)
+            .collect();
         out.reverse();
         Ok(out)
     }
@@ -177,11 +212,19 @@ impl NotificationStore {
     /// Node-local reading: the node's own identity plus legacy ownerless.
     pub fn list_local(&self, node_identity: &str) -> AppResult<Vec<Notification>> {
         let node = normalize_owner(node_identity);
-        Ok(self.list()?.into_iter().filter(|n| n.owner == node || n.owner.is_empty()).collect())
+        Ok(self
+            .list()?
+            .into_iter()
+            .filter(|n| n.owner == node || n.owner.is_empty())
+            .collect())
     }
 
     fn visible_to(owner_field: &str, owner: &str, local: bool, node: &str) -> bool {
-        if local { owner_field == node || owner_field.is_empty() } else { owner_field == owner }
+        if local {
+            owner_field == node || owner_field.is_empty()
+        } else {
+            owner_field == owner
+        }
     }
 
     pub fn mark_read(&self, id: &str) -> AppResult<Notification> {
@@ -194,10 +237,24 @@ impl NotificationStore {
     pub fn mark_read_local(&self, id: &str, node_identity: &str) -> AppResult<Notification> {
         self.mark_read_scoped(id, "", true, &normalize_owner(node_identity))
     }
-    fn mark_read_scoped(&self, id: &str, owner: &str, local: bool, node: &str) -> AppResult<Notification> {
-        let mut items = self.items.lock().map_err(|_| "Something went wrong with your notifications. Please try again.".to_string())?;
+    fn mark_read_scoped(
+        &self,
+        id: &str,
+        owner: &str,
+        local: bool,
+        node: &str,
+    ) -> AppResult<Notification> {
+        let mut items = self.items.lock().map_err(|_| {
+            "Something went wrong with your notifications. Please try again.".to_string()
+        })?;
         // Unscoped legacy path: owner=="" && !local means any (only used where caller already authorized as node).
-        let notification = items.iter_mut().find(|n| n.id == id && ( (!local && owner.is_empty()) || Self::visible_to(&n.owner.clone(), owner, local, node) ))
+        let notification = items
+            .iter_mut()
+            .find(|n| {
+                n.id == id
+                    && ((!local && owner.is_empty())
+                        || Self::visible_to(&n.owner.clone(), owner, local, node))
+            })
             .ok_or_else(no_such_notification)?;
         notification.read = true;
         let updated = notification.clone();
@@ -214,9 +271,19 @@ impl NotificationStore {
     pub fn dismiss_local(&self, id: &str, node_identity: &str) -> AppResult<Notification> {
         self.dismiss_scoped(id, "", true, &normalize_owner(node_identity))
     }
-    fn dismiss_scoped(&self, id: &str, owner: &str, local: bool, node: &str) -> AppResult<Notification> {
-        let mut items = self.items.lock().map_err(|_| "Something went wrong with your notifications. Please try again.".to_string())?;
-        let pos = items.iter().position(|n| n.id == id && Self::visible_to(&n.owner, owner, local, node))
+    fn dismiss_scoped(
+        &self,
+        id: &str,
+        owner: &str,
+        local: bool,
+        node: &str,
+    ) -> AppResult<Notification> {
+        let mut items = self.items.lock().map_err(|_| {
+            "Something went wrong with your notifications. Please try again.".to_string()
+        })?;
+        let pos = items
+            .iter()
+            .position(|n| n.id == id && Self::visible_to(&n.owner, owner, local, node))
             .ok_or_else(no_such_notification)?;
         let removed = items.remove(pos);
         let snapshot = items.clone();
@@ -226,13 +293,25 @@ impl NotificationStore {
     }
 
     fn save(&self, items: &[Notification]) -> AppResult<()> {
-        let parent = self.path.parent().ok_or_else(|| format!("Invalid path: {}", self.path.display()))?;
-        fs::create_dir_all(parent).map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
-        let text = serde_json::to_string_pretty(&NotificationFile { items: items.to_vec() })
-            .map_err(|e| format!("Could not serialize: {e}"))?;
-        let mut file = OpenOptions::new().create(true).truncate(true).write(true).mode(0o600).open(&self.path)
+        let parent = self
+            .path
+            .parent()
+            .ok_or_else(|| format!("Invalid path: {}", self.path.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
+        let text = serde_json::to_string_pretty(&NotificationFile {
+            items: items.to_vec(),
+        })
+        .map_err(|e| format!("Could not serialize: {e}"))?;
+        let mut file = OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .mode(0o600)
+            .open(&self.path)
             .map_err(|e| format!("Could not open {}: {e}", self.path.display()))?;
-        file.write_all(format!("{text}\n").as_bytes()).map_err(|e| format!("Could not write {}: {e}", self.path.display()))?;
+        file.write_all(format!("{text}\n").as_bytes())
+            .map_err(|e| format!("Could not write {}: {e}", self.path.display()))?;
         fs::set_permissions(&self.path, fs::Permissions::from_mode(0o600))
             .map_err(|e| format!("Could not secure {}: {e}", self.path.display()))
     }
@@ -245,11 +324,20 @@ mod tests {
     use tempfile::tempdir;
     fn store() -> (tempfile::TempDir, NotificationStore) {
         let dir = tempdir().expect("tempdir");
-        let s = NotificationStore::load_from_path(dir.path().join("notifications.json")).expect("store");
+        let s = NotificationStore::load_from_path(dir.path().join("notifications.json"))
+            .expect("store");
         (dir, s)
     }
     fn push(s: &NotificationStore, owner: &str, summary: &str, at: u64) -> Notification {
-        s.push(owner, "reminder".into(), owner.into(), summary.into(), json!({}), at).expect("push")
+        s.push(
+            owner,
+            "reminder".into(),
+            owner.into(),
+            summary.into(),
+            json!({}),
+            at,
+        )
+        .expect("push")
     }
     #[test]
     fn push_list_owner_scoping_and_newest_first() {
@@ -277,14 +365,21 @@ mod tests {
         assert!(s.list_for_owner("knight").expect("mine").is_empty());
         // local mark-read works for legacy, member mark-read does not
         assert!(s.mark_read_for_owner("old1", "knight").is_err());
-        assert!(s.mark_read_local("old1", "knight").expect("local read").read);
+        assert!(
+            s.mark_read_local("old1", "knight")
+                .expect("local read")
+                .read
+        );
     }
     #[test]
     fn read_and_dismiss_are_owner_scoped_no_oracle() {
         let (_d, s) = store();
         let n = push(&s, "knight", "mine", 100);
         let err = s.mark_read_for_owner(&n.id, "dame").unwrap_err();
-        assert_eq!(err, "That notification is no longer there. It may have been removed already.");
+        assert_eq!(
+            err,
+            "That notification is no longer there. It may have been removed already."
+        );
         let err2 = s.mark_read_for_owner("no-such-id", "dame").unwrap_err();
         assert_eq!(err, err2);
         assert!(s.dismiss_for_owner(&n.id, "dame").is_err());
@@ -299,15 +394,55 @@ mod tests {
     #[test]
     fn push_once_is_exactly_once_per_owner_and_key() {
         let (_d, s) = store();
-        let a = s.push_once("knight", "talk".into(), "dame".into(), "New message from dame".into(), json!({}), 100, "talk:msg-1").expect("first");
-        let b = s.push_once("knight", "talk".into(), "dame".into(), "New message from dame".into(), json!({}), 101, "talk:msg-1").expect("retry");
+        let a = s
+            .push_once(
+                "knight",
+                "talk".into(),
+                "dame".into(),
+                "New message from dame".into(),
+                json!({}),
+                100,
+                "talk:msg-1",
+            )
+            .expect("first");
+        let b = s
+            .push_once(
+                "knight",
+                "talk".into(),
+                "dame".into(),
+                "New message from dame".into(),
+                json!({}),
+                101,
+                "talk:msg-1",
+            )
+            .expect("retry");
         assert_eq!(a.id, b.id);
         assert_eq!(s.list_for_owner("knight").expect("list").len(), 1);
         // Same key, another owner: a separate entry (keys are per-owner).
-        let c = s.push_once("dame", "talk".into(), "knight".into(), "New message from knight".into(), json!({}), 102, "talk:msg-1").expect("other owner");
+        let c = s
+            .push_once(
+                "dame",
+                "talk".into(),
+                "knight".into(),
+                "New message from knight".into(),
+                json!({}),
+                102,
+                "talk:msg-1",
+            )
+            .expect("other owner");
         assert_ne!(a.id, c.id);
         // A different key is a different event.
-        let e = s.push_once("knight", "talk".into(), "dame".into(), "New message from dame".into(), json!({}), 103, "talk:msg-2").expect("second event");
+        let e = s
+            .push_once(
+                "knight",
+                "talk".into(),
+                "dame".into(),
+                "New message from dame".into(),
+                json!({}),
+                103,
+                "talk:msg-2",
+            )
+            .expect("second event");
         assert_ne!(a.id, e.id);
         assert_eq!(s.list_for_owner("knight").expect("list").len(), 2);
         // Plain push never dedupes.
@@ -319,7 +454,9 @@ mod tests {
     #[test]
     fn push_prunes_to_newest_300_per_owner() {
         let (_d, s) = store();
-        for i in 0..305 { push(&s, "knight", &format!("n{i}"), 100 + i as u64); }
+        for i in 0..305 {
+            push(&s, "knight", &format!("n{i}"), 100 + i as u64);
+        }
         push(&s, "dame", "hers", 999);
         let mine = s.list_for_owner("knight").expect("list");
         assert_eq!(mine.len(), 300);

@@ -299,9 +299,7 @@ impl VaultKeyIndex {
         let entry = guard
             .recipient_wrapped_ceks
             .iter()
-            .find(|e| {
-                e.file_id == file_id && e.recipient_exchange_public_key_base64 == own_public
-            })
+            .find(|e| e.file_id == file_id && e.recipient_exchange_public_key_base64 == own_public)
             .ok_or_else(|| format!("No recipient-wrapped CEK for file {file_id}"))?;
 
         unwrap_cek(
@@ -319,10 +317,7 @@ impl VaultKeyIndex {
     /// is this member's vault identity on this Core: shares are
     /// wrapped to its public half and opened with its private
     /// half, both through this index only.
-    pub fn member_exchange_keypair(
-        &self,
-        member: &str,
-    ) -> Result<([u8; 32], [u8; 32]), String> {
+    pub fn member_exchange_keypair(&self, member: &str) -> Result<([u8; 32], [u8; 32]), String> {
         {
             let guard = self
                 .data
@@ -527,15 +522,16 @@ mod tests {
         // a share: the opening road must not mint one.
         assert!(index.member_exchange_private("dame").is_none());
 
-        let (dame_private, dame_public) =
-            index.member_exchange_keypair("dame").expect("dame pair");
-        let (again_private, again_public) =
-            index.member_exchange_keypair("dame").expect("dame pair again");
+        let (dame_private, dame_public) = index.member_exchange_keypair("dame").expect("dame pair");
+        let (again_private, again_public) = index
+            .member_exchange_keypair("dame")
+            .expect("dame pair again");
         assert!(dame_private == again_private && dame_public == again_public);
         assert!(index.member_exchange_private("dame").is_some());
 
-        let (_other_private, other_public) =
-            index.member_exchange_keypair("scarlett").expect("scarlett pair");
+        let (_other_private, other_public) = index
+            .member_exchange_keypair("scarlett")
+            .expect("scarlett pair");
         assert!(dame_public != other_public);
     }
 
@@ -771,14 +767,26 @@ mod tests {
             let index = VaultKeyIndex::load_or_create(path.clone()).expect("create");
             index
                 .store_recipient_wrapped_cek(
-                    "file-1", &cek, "bob.example", "device-b", &bob_public,
-                    &issuer_private, "grant-bob", 1_700_000_000,
+                    "file-1",
+                    &cek,
+                    "bob.example",
+                    "device-b",
+                    &bob_public,
+                    &issuer_private,
+                    "grant-bob",
+                    1_700_000_000,
                 )
                 .expect("grant to bob");
             index
                 .store_recipient_wrapped_cek(
-                    "file-1", &cek, "carol.example", "device-c", &carol_public,
-                    &issuer_private, "grant-carol", 1_700_000_000,
+                    "file-1",
+                    &cek,
+                    "carol.example",
+                    "device-c",
+                    &carol_public,
+                    &issuer_private,
+                    "grant-carol",
+                    1_700_000_000,
                 )
                 .expect("grant to carol");
         }
@@ -802,7 +810,11 @@ mod tests {
             .remove_recipient_cek_for_grant("grant-bob")
             .expect("revoke bob");
         let index = VaultKeyIndex::load_or_create(path.clone()).expect("second reload");
-        assert!(index.unwrap_recipient_cek("file-1", &bob_private, &issuer_public).is_err());
+        assert!(
+            index
+                .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
+                .is_err()
+        );
         let unwrapped = index
             .unwrap_recipient_cek("file-1", &carol_private, &issuer_public)
             .expect("carol still unwraps after bob's revocation");
@@ -810,7 +822,6 @@ mod tests {
 
         let _ = std::fs::remove_file(&path);
     }
-
 
     // -----------------------------------------------------------------
     // Lane B second pass (2026-12-03): the sharing surface audited for
@@ -886,12 +897,24 @@ mod tests {
         let (bob_private, bob_public) = lab_device();
         let (carol_private, carol_public) = lab_device();
         grant_one(
-            &index, "file-1", &cek, &issuer_private, "bob.example", "device-1",
-            &bob_public, "grant-bob",
+            &index,
+            "file-1",
+            &cek,
+            &issuer_private,
+            "bob.example",
+            "device-1",
+            &bob_public,
+            "grant-bob",
         );
         grant_one(
-            &index, "file-1", &cek, &issuer_private, "carol.example", "device-1",
-            &carol_public, "grant-carol",
+            &index,
+            "file-1",
+            &cek,
+            &issuer_private,
+            "carol.example",
+            "device-1",
+            &carol_public,
+            "grant-carol",
         );
         let unwrapped = index
             .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
@@ -914,18 +937,32 @@ mod tests {
         let (bob_private, bob_public) = lab_device();
         let (dave_private, dave_public) = lab_device();
         grant_one(
-            &index, "file-1", &cek, &issuer_private, "bob.example", "device-b",
-            &bob_public, "grant-bob-1",
+            &index,
+            "file-1",
+            &cek,
+            &issuer_private,
+            "bob.example",
+            "device-b",
+            &bob_public,
+            "grant-bob-1",
         );
         index
             .remove_recipient_cek_for_grant("grant-bob-1")
             .expect("revoke");
-        assert!(index
-            .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
-            .is_err());
+        assert!(
+            index
+                .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
+                .is_err()
+        );
         grant_one(
-            &index, "file-1", &cek, &issuer_private, "bob.example", "device-b",
-            &bob_public, "grant-bob-2",
+            &index,
+            "file-1",
+            &cek,
+            &issuer_private,
+            "bob.example",
+            "device-b",
+            &bob_public,
+            "grant-bob-2",
         );
         let unwrapped = index
             .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
@@ -935,12 +972,20 @@ mod tests {
             .remove_recipient_cek_for_grant("grant-bob-2")
             .expect("revoke again");
         grant_one(
-            &index, "file-1", &cek, &issuer_private, "dave.example", "device-d",
-            &dave_public, "grant-dave",
+            &index,
+            "file-1",
+            &cek,
+            &issuer_private,
+            "dave.example",
+            "device-d",
+            &dave_public,
+            "grant-dave",
         );
-        assert!(index
-            .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
-            .is_err());
+        assert!(
+            index
+                .unwrap_recipient_cek("file-1", &bob_private, &issuer_public)
+                .is_err()
+        );
         let unwrapped = index
             .unwrap_recipient_cek("file-1", &dave_private, &issuer_public)
             .expect("dave unwraps after the grant moved to him");
@@ -957,12 +1002,24 @@ mod tests {
         let (issuer_private, issuer_public) = lab_device();
         let (bob_private, bob_public) = lab_device();
         grant_one(
-            &index, "file-1", &cek, &issuer_private, "bob.example", "device-b",
-            &bob_public, "grant-old",
+            &index,
+            "file-1",
+            &cek,
+            &issuer_private,
+            "bob.example",
+            "device-b",
+            &bob_public,
+            "grant-old",
         );
         grant_one(
-            &index, "file-1", &cek, &issuer_private, "bob.example", "device-b",
-            &bob_public, "grant-new",
+            &index,
+            "file-1",
+            &cek,
+            &issuer_private,
+            "bob.example",
+            "device-b",
+            &bob_public,
+            "grant-new",
         );
         index
             .remove_recipient_cek_for_grant("grant-old")
@@ -985,18 +1042,33 @@ mod tests {
         let (eve_private, _eve_public) = lab_device();
         let (_other_private, other_public) = lab_device();
         grant_one(
-            &index, "file-1", &cek, &issuer_private, "bob.example", "device-b",
-            &bob_public, "grant-bob",
+            &index,
+            "file-1",
+            &cek,
+            &issuer_private,
+            "bob.example",
+            "device-b",
+            &bob_public,
+            "grant-bob",
         );
-        assert!(index
-            .unwrap_recipient_cek("file-1", &eve_private, &issuer_public)
-            .is_err(), "no grant, no unwrap");
-        assert!(index
-            .unwrap_recipient_cek("file-2", &bob_private, &issuer_public)
-            .is_err(), "a grant on one file opens no other file");
-        assert!(index
-            .unwrap_recipient_cek("file-1", &bob_private, &other_public)
-            .is_err(), "the wrong sender key opens nothing");
+        assert!(
+            index
+                .unwrap_recipient_cek("file-1", &eve_private, &issuer_public)
+                .is_err(),
+            "no grant, no unwrap"
+        );
+        assert!(
+            index
+                .unwrap_recipient_cek("file-2", &bob_private, &issuer_public)
+                .is_err(),
+            "a grant on one file opens no other file"
+        );
+        assert!(
+            index
+                .unwrap_recipient_cek("file-1", &bob_private, &other_public)
+                .is_err(),
+            "the wrong sender key opens nothing"
+        );
     }
 
     #[test]
@@ -1037,5 +1109,4 @@ mod tests {
             thread.join().expect("holder thread");
         }
     }
-
 }

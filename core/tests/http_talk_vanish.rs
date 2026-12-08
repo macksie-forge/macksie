@@ -74,10 +74,7 @@ fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -
     let ticket = store
         .begin_activation(name, code, now)
         .expect("begin activation");
-    let pubkey = base64::Engine::encode(
-        &base64::engine::general_purpose::STANDARD,
-        [7u8; 32],
-    );
+    let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
     let session = store
         .complete_activation(
             &ticket,
@@ -100,7 +97,9 @@ fn seed_member(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 

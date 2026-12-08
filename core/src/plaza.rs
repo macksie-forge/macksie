@@ -178,7 +178,15 @@ impl SignedPost {
         created_at_unix: u64,
         keys: &DeviceKeys,
     ) -> AppResult<Self> {
-        Self::signed_labeled(topic_id, author_identity, body, None, false, created_at_unix, keys)
+        Self::signed_labeled(
+            topic_id,
+            author_identity,
+            body,
+            None,
+            false,
+            created_at_unix,
+            keys,
+        )
     }
 
     pub fn signed_labeled(
@@ -199,14 +207,20 @@ impl SignedPost {
         if language.as_deref().is_some_and(|value| {
             value.is_empty()
                 || value.len() > 35
-                || !value.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                || !value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
                 || value.starts_with('-')
                 || value.ends_with('-')
         }) {
             return Err("Language must be a valid short BCP-47-style label".to_string());
         }
         let mut post = Self {
-            protocol_version: if language.is_some() || adult_content { PLAZA_POST_PROTOCOL_VERSION } else { PLAZA_PROTOCOL_VERSION },
+            protocol_version: if language.is_some() || adult_content {
+                PLAZA_POST_PROTOCOL_VERSION
+            } else {
+                PLAZA_PROTOCOL_VERSION
+            },
             post_id: Uuid::new_v4().to_string(),
             topic_id,
             parent_post_id: None,
@@ -260,18 +274,29 @@ impl SignedPost {
             protocol_version: self.protocol_version,
             post_id: &self.post_id,
             topic_id: &self.topic_id,
-            parent_post_id: if self.protocol_version >= PLAZA_POST_REPLY_PROTOCOL_VERSION { self.parent_post_id.as_deref() } else { None },
+            parent_post_id: if self.protocol_version >= PLAZA_POST_REPLY_PROTOCOL_VERSION {
+                self.parent_post_id.as_deref()
+            } else {
+                None
+            },
             author_identity: &self.author_identity,
             body: &self.body,
-            language: if self.protocol_version >= PLAZA_POST_PROTOCOL_VERSION { self.language.as_deref() } else { None },
-            adult_content: self.protocol_version >= PLAZA_POST_PROTOCOL_VERSION && self.adult_content,
+            language: if self.protocol_version >= PLAZA_POST_PROTOCOL_VERSION {
+                self.language.as_deref()
+            } else {
+                None
+            },
+            adult_content: self.protocol_version >= PLAZA_POST_PROTOCOL_VERSION
+                && self.adult_content,
             created_at_unix: self.created_at_unix,
         })
         .map_err(|error| format!("Could not serialize post proof: {error}"))
     }
 }
 
-fn is_false(value: &bool) -> bool { !*value }
+fn is_false(value: &bool) -> bool {
+    !*value
+}
 
 /// A distinct "this is trolling" signal — separate from an ordinary
 /// downvote, tracked publicly, played for fun rather than punishment (per
@@ -550,7 +575,15 @@ impl PlazaStore {
         created_at_unix: u64,
         keys: &DeviceKeys,
     ) -> AppResult<SignedPost> {
-        self.create_post_labeled(topic_id, author_identity, body, None, false, created_at_unix, keys)
+        self.create_post_labeled(
+            topic_id,
+            author_identity,
+            body,
+            None,
+            false,
+            created_at_unix,
+            keys,
+        )
     }
 
     pub fn create_post_labeled(
@@ -697,12 +730,7 @@ impl PlazaStore {
     /// and names the placer on the post; refusing keeps the
     /// hold and names the refuser. Either way the act is
     /// attributed on the record itself.
-    pub fn place_post(
-        &self,
-        post_id: &str,
-        member: &str,
-        place: bool,
-    ) -> AppResult<SignedPost> {
+    pub fn place_post(&self, post_id: &str, member: &str, place: bool) -> AppResult<SignedPost> {
         let mut posts = self
             .posts
             .lock()

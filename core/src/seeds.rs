@@ -16,11 +16,7 @@
 //! layer — the routes take member names from the request until then
 //! (documented in `routes/seeds.rs`).
 
-use crate::{
-    crypto::DeviceKeys,
-    error::AppResult,
-    plaza::PlazaStore,
-};
+use crate::{crypto::DeviceKeys, error::AppResult, plaza::PlazaStore};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
@@ -149,7 +145,10 @@ pub struct SeedSet {
 
 impl SeedSet {
     pub fn answered_count(&self) -> usize {
-        self.seeds.iter().filter(|seed| seed.answer.is_some()).count()
+        self.seeds
+            .iter()
+            .filter(|seed| seed.answer.is_some())
+            .count()
     }
 
     pub fn is_entered(&self) -> bool {
@@ -259,7 +258,9 @@ impl SeedStore {
             .map_err(|_| "Seeds lock failed".to_string())?;
         if let Some(existing) = sets.iter().find(|set| set.invitee == invitee) {
             if existing.is_entered() {
-                return Err(format!("{invitee} has already entered; the door is behind them"));
+                return Err(format!(
+                    "{invitee} has already entered; the door is behind them"
+                ));
             }
             return Err(format!(
                 "{invitee} already holds an open set of seeds; one invitation, one planting"
@@ -478,9 +479,7 @@ impl SeedStore {
             let index = sets
                 .iter()
                 .position(|set| set.invitee == member && !set.is_entered())
-                .ok_or_else(|| {
-                    format!("No open set of seeds waits for {member}")
-                })?;
+                .ok_or_else(|| format!("No open set of seeds waits for {member}"))?;
             let set = &mut sets[index];
             let seed_index = set
                 .seeds
@@ -511,22 +510,24 @@ impl SeedStore {
         // A family set founds none of them (see `answer_family`):
         // the boards list stands empty and the set still enters.
         let mut boards = working.boards.clone();
-        for seed in if family_only { &[][..] } else { &working.seeds[..] } {
+        for seed in if family_only {
+            &[][..]
+        } else {
+            &working.seeds[..]
+        } {
             if boards.iter().any(|board| board.gift == seed.gift) {
                 continue;
             }
-            found_board(&working, seed, plaza, keys, answered_at_unix).and_then(
-                |topic_id| {
-                    boards.push(SeedBoard {
-                        gift: seed.gift,
-                        topic_id,
-                    });
-                    // Persist each founded board at once, so a failure
-                    // further down the gifts resumes instead of
-                    // re-founding.
-                    self.record_boards(&working.set_id, &boards)
-                },
-            )?;
+            found_board(&working, seed, plaza, keys, answered_at_unix).and_then(|topic_id| {
+                boards.push(SeedBoard {
+                    gift: seed.gift,
+                    topic_id,
+                });
+                // Persist each founded board at once, so a failure
+                // further down the gifts resumes instead of
+                // re-founding.
+                self.record_boards(&working.set_id, &boards)
+            })?;
         }
 
         let mut sets = self
@@ -591,13 +592,7 @@ fn found_board(
         }
     };
 
-    let topic = plaza.create_topic(
-        name,
-        &set.inviter,
-        BOARD_RULES.to_string(),
-        now,
-        keys,
-    )?;
+    let topic = plaza.create_topic(name, &set.inviter, BOARD_RULES.to_string(), now, keys)?;
     let seed_body = format!("{}\n\n{}", seed.declaration, seed.question);
     plaza.create_post(topic.topic_id.clone(), &set.inviter, seed_body, now, keys)?;
     let answer = seed
@@ -685,58 +680,216 @@ pub struct Placement {
 // founding TIME declaration: "I mend what breaks, I carry what is
 // heavy, I come when I am called."
 const TIME_KEEPING_WORDS: &[&str] = &[
-    "mend", "mends", "mending", "carry", "carries", "carrying", "tend", "tends", "tending",
-    "watch", "watches", "watching", "stay", "stays", "staying", "hold", "holds", "holding",
-    "keep", "keeps", "keeping", "guard", "guards", "guarding", "care", "cares", "caring",
-    "listen", "listens", "listening", "serve", "serves", "serving", "wait", "waits", "waiting",
-    "called", "sit", "sits", "sitting",
+    "mend",
+    "mends",
+    "mending",
+    "carry",
+    "carries",
+    "carrying",
+    "tend",
+    "tends",
+    "tending",
+    "watch",
+    "watches",
+    "watching",
+    "stay",
+    "stays",
+    "staying",
+    "hold",
+    "holds",
+    "holding",
+    "keep",
+    "keeps",
+    "keeping",
+    "guard",
+    "guards",
+    "guarding",
+    "care",
+    "cares",
+    "caring",
+    "listen",
+    "listens",
+    "listening",
+    "serve",
+    "serves",
+    "serving",
+    "wait",
+    "waits",
+    "waiting",
+    "called",
+    "sit",
+    "sits",
+    "sitting",
 ];
 const TIME_MAKING_WORDS: &[&str] = &[
-    "build", "builds", "building", "built", "make", "makes", "making", "made", "start",
-    "starts", "starting", "plant", "plants", "planting", "open", "opens", "opening", "raise",
-    "raises", "raising", "create", "creates", "creating", "grow", "grows", "growing", "launch",
-    "launches", "write", "writes", "writing", "teach", "teaches", "teaching",
+    "build", "builds", "building", "built", "make", "makes", "making", "made", "start", "starts",
+    "starting", "plant", "plants", "planting", "open", "opens", "opening", "raise", "raises",
+    "raising", "create", "creates", "creating", "grow", "grows", "growing", "launch", "launches",
+    "write", "writes", "writing", "teach", "teaches", "teaching",
 ];
 
 // DRAFT. The founding TALENT declaration: "Machines, games, broken
 // things — I take them apart, and they work again."
 const TALENT_HANDS_WORDS: &[&str] = &[
-    "fix", "fixes", "fixing", "fixed", "repair", "repairs", "repairing", "build", "builds",
-    "building", "built", "make", "makes", "making", "made", "hands", "hand", "craft",
-    "machine", "machines", "engine", "engines", "motor", "motors", "car", "cars", "truck",
-    "trucks", "wood", "metal", "tool", "tools", "cook", "cooks", "cooking", "bake", "bakes",
-    "baking", "sew", "sews", "sewing", "paint", "paints", "painting", "garden", "gardens",
-    "gardening", "weld", "welds", "solder", "apart",
+    "fix",
+    "fixes",
+    "fixing",
+    "fixed",
+    "repair",
+    "repairs",
+    "repairing",
+    "build",
+    "builds",
+    "building",
+    "built",
+    "make",
+    "makes",
+    "making",
+    "made",
+    "hands",
+    "hand",
+    "craft",
+    "machine",
+    "machines",
+    "engine",
+    "engines",
+    "motor",
+    "motors",
+    "car",
+    "cars",
+    "truck",
+    "trucks",
+    "wood",
+    "metal",
+    "tool",
+    "tools",
+    "cook",
+    "cooks",
+    "cooking",
+    "bake",
+    "bakes",
+    "baking",
+    "sew",
+    "sews",
+    "sewing",
+    "paint",
+    "paints",
+    "painting",
+    "garden",
+    "gardens",
+    "gardening",
+    "weld",
+    "welds",
+    "solder",
+    "apart",
 ];
 const TALENT_WORDS_WORDS: &[&str] = &[
-    "write", "writes", "writing", "written", "sing", "sings", "singing", "song", "songs",
-    "speak", "speaks", "speaking", "tell", "tells", "telling", "story", "stories", "teach",
-    "teaches", "teaching", "read", "reads", "reading", "book", "books", "poem", "poems",
-    "poetry", "music", "language", "languages", "translate", "translates", "voice",
+    "write",
+    "writes",
+    "writing",
+    "written",
+    "sing",
+    "sings",
+    "singing",
+    "song",
+    "songs",
+    "speak",
+    "speaks",
+    "speaking",
+    "tell",
+    "tells",
+    "telling",
+    "story",
+    "stories",
+    "teach",
+    "teaches",
+    "teaching",
+    "read",
+    "reads",
+    "reading",
+    "book",
+    "books",
+    "poem",
+    "poems",
+    "poetry",
+    "music",
+    "language",
+    "languages",
+    "translate",
+    "translates",
+    "voice",
 ];
 const TALENT_NUMBERS_WORDS: &[&str] = &[
-    "count", "counts", "counting", "number", "numbers", "math", "code", "codes", "coding",
-    "program", "programs", "programming", "computer", "computers", "system", "systems",
-    "data", "measure", "measures", "measuring", "budget", "budgets", "plan", "plans",
-    "planning", "organize", "organizes", "organizing", "schedule", "schedules", "ledger",
-    "accounting", "reckon", "reckons", "reckoning",
+    "count",
+    "counts",
+    "counting",
+    "number",
+    "numbers",
+    "math",
+    "code",
+    "codes",
+    "coding",
+    "program",
+    "programs",
+    "programming",
+    "computer",
+    "computers",
+    "system",
+    "systems",
+    "data",
+    "measure",
+    "measures",
+    "measuring",
+    "budget",
+    "budgets",
+    "plan",
+    "plans",
+    "planning",
+    "organize",
+    "organizes",
+    "organizing",
+    "schedule",
+    "schedules",
+    "ledger",
+    "accounting",
+    "reckon",
+    "reckons",
+    "reckoning",
 ];
 
 // DRAFT. The founding TREASURE declaration: "Three dollars of my
 // own coin — real coin, on the chain — is planted first."
 const TREASURE_COIN_WORDS: &[&str] = &[
-    "coin", "coins", "bitcoin", "btc", "sats", "sat", "money", "dollar", "dollars", "cash",
-    "gold", "silver", "fund", "funds", "savings", "save", "saved", "saving",
+    "coin", "coins", "bitcoin", "btc", "sats", "sat", "money", "dollar", "dollars", "cash", "gold",
+    "silver", "fund", "funds", "savings", "save", "saved", "saving",
 ];
 const TREASURE_MADE_WORDS: &[&str] = &[
-    "made", "make", "makes", "built", "build", "builds", "carved", "carve", "painted",
-    "paint", "drew", "drawn", "written", "wrote", "grown", "grew", "baked", "sewn", "crafted",
-    "craft", "handmade", "forged", "cooked", "sew",
+    "made", "make", "makes", "built", "build", "builds", "carved", "carve", "painted", "paint",
+    "drew", "drawn", "written", "wrote", "grown", "grew", "baked", "sewn", "crafted", "craft",
+    "handmade", "forged", "cooked", "sew",
 ];
 const TREASURE_HOURS_WORDS: &[&str] = &[
-    "hour", "hours", "time", "day", "days", "week", "weeks", "month", "months", "year",
-    "years", "morning", "mornings", "evening", "evenings", "weekend", "weekends", "saturday",
-    "saturdays", "sunday", "sundays",
+    "hour",
+    "hours",
+    "time",
+    "day",
+    "days",
+    "week",
+    "weeks",
+    "month",
+    "months",
+    "year",
+    "years",
+    "morning",
+    "mornings",
+    "evening",
+    "evenings",
+    "weekend",
+    "weekends",
+    "saturday",
+    "saturdays",
+    "sunday",
+    "sundays",
 ];
 
 /// Count how many distinct list words appear as whole tokens in
@@ -778,14 +931,14 @@ fn pick_lean<'a>(text: &str, kinds: &[(&'a str, &[&str])]) -> &'a str {
 /// making leans right (the wing of making), per the design.
 fn lean_space(gift: Gift, lean: &str) -> u32 {
     match (gift, lean) {
-        (Gift::Time, "keeping") => 1, // TALK — the care wing's first space
-        (Gift::Time, _) => 17,        // the making wing's first cell
-        (Gift::Talent, "hands") => 18, // the Forge side of the right wing
-        (Gift::Talent, "words") => 2, // MAIL — letters are words
-        (Gift::Talent, _) => 19,      // the Bank/Tablet side
+        (Gift::Time, "keeping") => 1,   // TALK — the care wing's first space
+        (Gift::Time, _) => 17,          // the making wing's first cell
+        (Gift::Talent, "hands") => 18,  // the Forge side of the right wing
+        (Gift::Talent, "words") => 2,   // MAIL — letters are words
+        (Gift::Talent, _) => 19,        // the Bank/Tablet side
         (Gift::Treasure, "coin") => 20, // the Bank side
         (Gift::Treasure, "made") => 18, // the Forge side (dedupes with hands)
-        (Gift::Treasure, _) => 5,     // hours — the care wing (Benevolence)
+        (Gift::Treasure, _) => 5,       // hours — the care wing (Benevolence)
     }
 }
 
@@ -839,7 +992,10 @@ pub fn compute_placement(set: &SeedSet, tongue: Option<&str>, placed_at_unix: u6
     let leaning = vec![
         pick_lean(
             &answer_text(Gift::Time),
-            &[("keeping", TIME_KEEPING_WORDS), ("making", TIME_MAKING_WORDS)],
+            &[
+                ("keeping", TIME_KEEPING_WORDS),
+                ("making", TIME_MAKING_WORDS),
+            ],
         )
         .to_string(),
         pick_lean(
@@ -912,8 +1068,7 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     }
     let text = fs::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
-    serde_json::from_str(&text)
-        .map_err(|error| format!("Invalid file {}: {error}", path.display()))
+    serde_json::from_str(&text).map_err(|error| format!("Invalid file {}: {error}", path.display()))
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
@@ -923,8 +1078,8 @@ fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
     fs::create_dir_all(parent)
         .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
 
-    let text =
-        serde_json::to_string_pretty(data).map_err(|error| format!("Could not serialize: {error}"))?;
+    let text = serde_json::to_string_pretty(data)
+        .map_err(|error| format!("Could not serialize: {error}"))?;
 
     let mut file = OpenOptions::new()
         .create(true)
@@ -1005,10 +1160,7 @@ mod tests {
         assert!(rig.seeds.plant("knight", "dame", doubled, 10).is_err());
 
         assert!(rig.seeds.plant("knight", "knight", drafts(), 10).is_err());
-        assert_eq!(
-            rig.seeds.entry_state("dame").unwrap(),
-            EntryState::Unseeded
-        );
+        assert_eq!(rig.seeds.entry_state("dame").unwrap(), EntryState::Unseeded);
     }
 
     #[test]
@@ -1043,10 +1195,7 @@ mod tests {
     fn the_door_opens_on_the_third_answer() {
         let rig = rig();
         let set = rig.seeds.plant("knight", "dame", drafts(), 10).unwrap();
-        assert_eq!(
-            rig.seeds.entry_state("dame").unwrap(),
-            EntryState::Seeded
-        );
+        assert_eq!(rig.seeds.entry_state("dame").unwrap(), EntryState::Seeded);
 
         // A stranger cannot answer dame's seeds.
         assert!(
@@ -1123,10 +1272,7 @@ mod tests {
             .unwrap();
         assert_eq!(third.state, EntryState::Entered);
         assert_eq!(third.set.boards.len(), 3);
-        assert_eq!(
-            rig.seeds.entry_state("dame").unwrap(),
-            EntryState::Entered
-        );
+        assert_eq!(rig.seeds.entry_state("dame").unwrap(), EntryState::Entered);
 
         // Three boards, named for the gifts; seed first, answer second.
         let topics = rig.plaza.list_topics().unwrap();
@@ -1190,11 +1336,11 @@ mod tests {
         store.plant("knight", "dame", drafts(), 10).unwrap();
         drop(store);
         let reloaded = SeedStore::load_from_path(path).expect("seeds reload");
+        assert_eq!(reloaded.entry_state("dame").unwrap(), EntryState::Seeded);
         assert_eq!(
-            reloaded.entry_state("dame").unwrap(),
-            EntryState::Seeded
+            reloaded.pending_for("dame").unwrap().unwrap().seeds.len(),
+            3
         );
-        assert_eq!(reloaded.pending_for("dame").unwrap().unwrap().seeds.len(), 3);
     }
 
     #[test]

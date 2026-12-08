@@ -85,7 +85,9 @@ fn parse_gift(raw: &str) -> Result<Gift, String> {
         "time" => Ok(Gift::Time),
         "talent" => Ok(Gift::Talent),
         "treasure" => Ok(Gift::Treasure),
-        other => Err(format!("Unknown gift '{other}'; the gifts are time, talent, treasure")),
+        other => Err(format!(
+            "Unknown gift '{other}'; the gifts are time, talent, treasure"
+        )),
     }
 }
 
@@ -124,8 +126,8 @@ async fn plant_seeds(
     }
     let mut drafts = Vec::with_capacity(request.seeds.len());
     for draft in &request.seeds {
-        let gift = parse_gift(&draft.gift)
-            .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+        let gift =
+            parse_gift(&draft.gift).map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
         drafts.push(SeedDraft {
             gift,
             declaration: draft.declaration.clone(),
@@ -139,10 +141,7 @@ async fn plant_seeds(
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }
 
-async fn entry_state(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn entry_state(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     let entry = state
@@ -206,10 +205,7 @@ async fn pending_seeds(
     }
 }
 
-async fn member_boards(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn member_boards(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     match state.seeds.completed_for(&member) {
@@ -225,8 +221,8 @@ async fn answer_seed(
     Path(seed_id): Path<String>,
     Json(request): Json<AnswerRequest>,
 ) -> ApiResult<Value> {
-    let kind = parse_kind(&request.kind)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let kind =
+        parse_kind(&request.kind).map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     // The tongue shades the placement's centre; read it at the
@@ -261,8 +257,7 @@ async fn answer_seed(
             )
         }
     };
-    let outcome = answer(family_only)
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let outcome = answer(family_only).map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     Ok(Json(json!({
         "state": outcome.state,
         "answered": outcome.set.answered_count(),

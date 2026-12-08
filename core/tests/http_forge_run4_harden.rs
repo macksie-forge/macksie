@@ -30,7 +30,9 @@ fn now_unix() -> u64 {
 }
 
 fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -> String {
-    let ticket = store.begin_activation(name, code, now).expect("begin activation");
+    let ticket = store
+        .begin_activation(name, code, now)
+        .expect("begin activation");
     let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
     let session = store
         .complete_activation(
@@ -114,7 +116,10 @@ async fn git_token_caps_cross_member_and_general_api_refusals() {
     assert_eq!(status, 200, "80-letter label stands");
     let (status, body) = mint_token(&client, base, &knight, &"l".repeat(81)).await;
     assert_eq!(status, 400, "81-letter label refuses: {body}");
-    assert!(body["error"].as_str().unwrap_or("").contains("80"), "{body}");
+    assert!(
+        body["error"].as_str().unwrap_or("").contains("80"),
+        "{body}"
+    );
 
     // Cap: 20 tokens per member. One is already minted above.
     let mut first_id = String::new();
@@ -129,12 +134,23 @@ async fn git_token_caps_cross_member_and_general_api_refusals() {
     }
     let (status, body) = mint_token(&client, base, &knight, "one too many").await;
     assert_eq!(status, 400, "the 21st token refuses: {body}");
-    assert!(body["error"].as_str().unwrap_or("").contains("20"), "{body}");
+    assert!(
+        body["error"].as_str().unwrap_or("").contains("20"),
+        "{body}"
+    );
 
     // Cross-member: dame's list is empty, and revoking knight's
     // token id from dame's session answers the same sentence as
     // an id that does not exist at all (no oracle).
-    let (status, listed) = call(&client, base, "GET", "/api/v1/forge/git-tokens", Some(&dame), None).await;
+    let (status, listed) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/forge/git-tokens",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(listed["tokens"].as_array().map(Vec::len), Some(0));
 
@@ -158,10 +174,21 @@ async fn git_token_caps_cross_member_and_general_api_refusals() {
     .await;
     assert_eq!(status_cross, 404);
     assert_eq!(status_ghost, 404);
-    assert_eq!(cross["error"], ghost["error"], "one no-oracle sentence for both");
+    assert_eq!(
+        cross["error"], ghost["error"],
+        "one no-oracle sentence for both"
+    );
 
     // Knight's token still stands after dame's revoke attempt.
-    let (status, listed) = call(&client, base, "GET", "/api/v1/forge/git-tokens", Some(&knight), None).await;
+    let (status, listed) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/forge/git-tokens",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(listed["tokens"].as_array().map(Vec::len), Some(20));
 
@@ -178,7 +205,15 @@ async fn git_token_caps_cross_member_and_general_api_refusals() {
     }
 
     // The node token is not a member session on the Forge face.
-    let (status, _) = call(&client, base, "GET", "/api/v1/forge/repos", Some(&core.token()), None).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/forge/repos",
+        Some(&core.token()),
+        None,
+    )
+    .await;
     assert_eq!(status, 401, "node token is not a Forge session");
 }
 
@@ -211,11 +246,17 @@ async fn revoked_and_cross_member_git_tokens_stop_at_the_transport() {
     let refs = "/api/v1/forge/git/knight/vault.git/info/refs?service=git-upload-pack";
     // The token works as Basic (name + token) and as Bearer.
     for request in [
-        client.get(format!("{base}{refs}")).basic_auth("knight", Some(&plain)),
+        client
+            .get(format!("{base}{refs}"))
+            .basic_auth("knight", Some(&plain)),
         client.get(format!("{base}{refs}")).bearer_auth(&plain),
     ] {
         let response = request.send().await.expect("info/refs");
-        assert_eq!(response.status(), StatusCode::OK, "token opens the transport");
+        assert_eq!(
+            response.status(),
+            StatusCode::OK,
+            "token opens the transport"
+        );
     }
     // Under someone else's name the same token refuses, and
     // dame's session token under knight's name refuses too.
@@ -225,7 +266,11 @@ async fn revoked_and_cross_member_git_tokens_stop_at_the_transport() {
         .send()
         .await
         .expect("cross-name info/refs");
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "a token spends only under its owner's name");
+    assert_eq!(
+        response.status(),
+        StatusCode::UNAUTHORIZED,
+        "a token spends only under its owner's name"
+    );
     let response = client
         .get(format!("{base}{refs}"))
         .basic_auth("knight", Some(&dame))
@@ -251,7 +296,11 @@ async fn revoked_and_cross_member_git_tokens_stop_at_the_transport() {
         .send()
         .await
         .expect("revoked info/refs");
-    assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "a revoked token is dead");
+    assert_eq!(
+        response.status(),
+        StatusCode::UNAUTHORIZED,
+        "a revoked token is dead"
+    );
 
     // And a real git clone with the revoked token fails. The
     // git client is blocking process IO, so it runs on the
@@ -309,7 +358,15 @@ async fn repo_roads_not_found_discipline_and_input_rules() {
     assert_eq!(status, 404, "file of an unknown repo");
 
     // Bad names refuse at 400 with plain words.
-    for name in ["../evil", "a b", ".hidden", "x.git", "a..b", "", &"n".repeat(65)] {
+    for name in [
+        "../evil",
+        "a b",
+        ".hidden",
+        "x.git",
+        "a..b",
+        "",
+        &"n".repeat(65),
+    ] {
         let (status, body) = call(
             &client,
             base,
@@ -357,11 +414,38 @@ async fn repo_roads_not_found_discipline_and_input_rules() {
     )
     .await;
     assert_eq!(status, 400, "duplicate name: {body}");
-    let (status, body) = call(&client, base, "GET", "/api/v1/forge/repos/knight/described", Some(&dame), None).await;
-    assert_eq!(status, 404, "private repo is no-oracle to another member: {body}");
-    let (status, _) = call(&client, base, "DELETE", "/api/v1/forge/repos/knight/described", Some(&dame), None).await;
+    let (status, body) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/forge/repos/knight/described",
+        Some(&dame),
+        None,
+    )
+    .await;
+    assert_eq!(
+        status, 404,
+        "private repo is no-oracle to another member: {body}"
+    );
+    let (status, _) = call(
+        &client,
+        base,
+        "DELETE",
+        "/api/v1/forge/repos/knight/described",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 404, "another member cannot delete it");
-    let (status, _) = call(&client, base, "GET", "/api/v1/forge/repos/knight/described", Some(&knight), None).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/forge/repos/knight/described",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "and it still stands for its owner");
 
     // Malformed JSON / missing fields / wrong content type /
@@ -374,7 +458,11 @@ async fn repo_roads_not_found_discipline_and_input_rules() {
         .send()
         .await
         .expect("malformed");
-    assert!(malformed.status().is_client_error(), "malformed JSON: {}", malformed.status());
+    assert!(
+        malformed.status().is_client_error(),
+        "malformed JSON: {}",
+        malformed.status()
+    );
     let (status, _) = call(
         &client,
         base,
@@ -434,9 +522,16 @@ async fn file_read_cap_and_path_and_ref_discipline() {
                 .stdin(std::process::Stdio::null())
                 .output()
                 .expect("git");
-            assert!(output.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&output.stderr));
+            assert!(
+                output.status.success(),
+                "git {args:?}: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
         };
-        run(&["clone", "--quiet", &clone_url, work.to_str().unwrap()], scratch.path());
+        run(
+            &["clone", "--quiet", &clone_url, work.to_str().unwrap()],
+            scratch.path(),
+        );
         run(&["config", "user.email", "knight@example.com"], &work);
         run(&["config", "user.name", "Knight"], &work);
         std::fs::write(work.join("small.txt"), "small and readable\n").expect("small file");
@@ -471,7 +566,10 @@ async fn file_read_cap_and_path_and_ref_discipline() {
     )
     .await;
     assert_eq!(status, 400, "over-cap file refuses: {body}");
-    assert!(body["error"].as_str().unwrap_or("").contains("524288"), "{body}");
+    assert!(
+        body["error"].as_str().unwrap_or("").contains("524288"),
+        "{body}"
+    );
 
     // A missing file is a 400-class plain refusal (the store's
     // one shape for unreadable paths), never a 500.

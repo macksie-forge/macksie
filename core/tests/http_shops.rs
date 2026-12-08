@@ -229,17 +229,45 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
 
     // Tokenless: every new road refuses.
     for (method, path, body) in [
-        ("POST", "/api/v1/accounts/shop", Some(json!({ "shop": null }))),
-        ("POST", "/api/v1/accounts/pulse-follows", Some(json!({ "follows": [] }))),
+        (
+            "POST",
+            "/api/v1/accounts/shop",
+            Some(json!({ "shop": null })),
+        ),
+        (
+            "POST",
+            "/api/v1/accounts/pulse-follows",
+            Some(json!({ "follows": [] })),
+        ),
         ("GET", "/api/v1/shops", None),
-        ("POST", "/api/v1/shops/order", Some(json!({ "shop": "dame", "listing_id": "mug", "words": "" }))),
-        ("POST", "/api/v1/shops/order/answer", Some(json!({ "order_id": 1, "answer": "agreed" }))),
+        (
+            "POST",
+            "/api/v1/shops/order",
+            Some(json!({ "shop": "dame", "listing_id": "mug", "words": "" })),
+        ),
+        (
+            "POST",
+            "/api/v1/shops/order/answer",
+            Some(json!({ "order_id": 1, "answer": "agreed" })),
+        ),
         ("GET", "/api/v1/shops/mine", None),
-        ("POST", "/api/v1/shops/announce", Some(json!({ "title": "t", "words": "w" }))),
+        (
+            "POST",
+            "/api/v1/shops/announce",
+            Some(json!({ "title": "t", "words": "w" })),
+        ),
         ("GET", "/api/v1/pulse", None),
-        ("POST", "/api/v1/table/conduct", Some(json!({ "kind": "warning", "subject": "mabel", "reason": "r", "cited": [] }))),
+        (
+            "POST",
+            "/api/v1/table/conduct",
+            Some(json!({ "kind": "warning", "subject": "mabel", "reason": "r", "cited": [] })),
+        ),
         ("POST", "/api/v1/table/knock", Some(json!({ "words": "w" }))),
-        ("POST", "/api/v1/boards/place", Some(json!({ "post_id": "x", "place": true }))),
+        (
+            "POST",
+            "/api/v1/boards/place",
+            Some(json!({ "post_id": "x", "place": true })),
+        ),
     ] {
         let (status, _) = call(&client, base, method, path, None, body).await;
         assert_eq!(status, 401, "tokenless {method} {path} answered {status}");
@@ -255,7 +283,11 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
         ],
     });
     let (status, body) = call(
-        &client, base, "POST", "/api/v1/accounts/shop", Some(&dame),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/shop",
+        Some(&dame),
         Some(json!({ "shop": dame_shop })),
     )
     .await;
@@ -263,16 +295,33 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     // A refused shop writes nothing: an over-long sign is
     // refused whole, and the standing shop is untouched.
     let (status, body) = call(
-        &client, base, "POST", "/api/v1/accounts/shop", Some(&dame),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/shop",
+        Some(&dame),
         Some(json!({ "shop": { "sign": "x".repeat(61), "open": true, "listings": [] } })),
     )
     .await;
     assert_eq!(status, 400, "an over-long sign refuses: {body}");
-    let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&dame), None).await;
+    let (status, me) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert_eq!(me["shop"]["sign"], "Dame's Shelf", "the refused shop wrote nothing: {me}");
-    assert_eq!(me["shop"]["listings"][1]["printful"], "Macksie Tee — Gildan 5000",
-        "the keeper's own face carries her note");
+    assert_eq!(
+        me["shop"]["sign"], "Dame's Shelf",
+        "the refused shop wrote nothing: {me}"
+    );
+    assert_eq!(
+        me["shop"]["listings"][1]["printful"], "Macksie Tee — Gildan 5000",
+        "the keeper's own face carries her note"
+    );
     assert_eq!(me["warning"], Value::Null);
     assert_eq!(me["demotion"], Value::Null);
 
@@ -286,10 +335,16 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     .await;
     assert_eq!(status, 200);
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/accounts/shop", Some(&mabel),
-        Some(json!({ "shop": { "sign": "Mabel's Stall", "open": false, "listings": [
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/shop",
+        Some(&mabel),
+        Some(
+            json!({ "shop": { "sign": "Mabel's Stall", "open": false, "listings": [
             { "id": "jam", "title": "Jam", "words": "Plum.", "price_cents": 300, "kind": "thing" }
-        ] } })),
+        ] } }),
+        ),
     )
     .await;
     assert_eq!(status, 200);
@@ -299,13 +354,34 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     let (status, body) = call(&client, base, "GET", "/api/v1/shops", Some(&knight), None).await;
     assert_eq!(status, 200);
     let text = body.to_string();
-    assert!(text.contains("Dame's Shelf") && text.contains("Knight's Forge"), "{body}");
-    assert!(!text.contains("Mabel's Stall"), "a shut shop is not on the street: {body}");
-    assert!(!text.contains("Gildan"), "the note never reaches the street: {body}");
-    let (status, body) = call(&client, base, "GET", "/api/v1/shops?member=mabel", Some(&knight), None).await;
+    assert!(
+        text.contains("Dame's Shelf") && text.contains("Knight's Forge"),
+        "{body}"
+    );
+    assert!(
+        !text.contains("Mabel's Stall"),
+        "a shut shop is not on the street: {body}"
+    );
+    assert!(
+        !text.contains("Gildan"),
+        "the note never reaches the street: {body}"
+    );
+    let (status, body) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/shops?member=mabel",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(body["open"], false);
-    assert_eq!(body["listings"], json!([]), "the shutter is the shutter: {body}");
+    assert_eq!(
+        body["listings"],
+        json!([]),
+        "the shutter is the shutter: {body}"
+    );
 
     // ----- orders -----
     // One's own shop, a shut shop, and a missing listing all
@@ -317,31 +393,50 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     ] {
         let token = if shop == "dame" { &dame } else { &knight };
         let (status, body) = call(
-            &client, base, "POST", "/api/v1/shops/order", Some(token),
+            &client,
+            base,
+            "POST",
+            "/api/v1/shops/order",
+            Some(token),
             Some(json!({ "shop": shop, "listing_id": listing, "words": "One, please." })),
         )
         .await;
         assert_eq!(status, 400, "{why} refuses: {body}");
     }
     let (status, order) = call(
-        &client, base, "POST", "/api/v1/shops/order", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/shops/order",
+        Some(&knight),
         Some(json!({ "shop": "dame", "listing_id": "shirt", "words": "One, in my size." })),
     )
     .await;
     assert_eq!(status, 200, "knight asks for the tee: {order}");
     assert_eq!(order["state"], "asked");
-    assert!(order.get("printful").is_none(), "the buyer's answer carries no note: {order}");
+    assert!(
+        order.get("printful").is_none(),
+        "the buyer's answer carries no note: {order}"
+    );
     let order_id = order["id"].as_u64().expect("order id");
     // The buyer cannot answer; the seller can, and her answer
     // carries her fulfillment reminder.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/shops/order/answer", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/shops/order/answer",
+        Some(&knight),
         Some(json!({ "order_id": order_id, "answer": "agreed" })),
     )
     .await;
     assert_eq!(status, 400, "the buyer does not answer");
     let (status, answered) = call(
-        &client, base, "POST", "/api/v1/shops/order/answer", Some(&dame),
+        &client,
+        base,
+        "POST",
+        "/api/v1/shops/order/answer",
+        Some(&dame),
         Some(json!({ "order_id": order_id, "answer": "agreed" })),
     )
     .await;
@@ -349,7 +444,11 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     assert_eq!(answered["state"], "agreed");
     assert_eq!(answered["printful"], "Macksie Tee — Gildan 5000");
     let (status, done) = call(
-        &client, base, "POST", "/api/v1/shops/order/answer", Some(&dame),
+        &client,
+        base,
+        "POST",
+        "/api/v1/shops/order/answer",
+        Some(&dame),
         Some(json!({ "order_id": order_id, "answer": "done" })),
     )
     .await;
@@ -357,17 +456,43 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     assert_eq!(done["state"], "done");
     // The two noticeboards: dame's in-box carries the note,
     // knight's out-box never does.
-    let (status, mine) = call(&client, base, "GET", "/api/v1/shops/mine", Some(&dame), None).await;
+    let (status, mine) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/shops/mine",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert_eq!(mine["orders_in"][0]["printful"], "Macksie Tee — Gildan 5000");
-    let (status, mine) = call(&client, base, "GET", "/api/v1/shops/mine", Some(&knight), None).await;
+    assert_eq!(
+        mine["orders_in"][0]["printful"],
+        "Macksie Tee — Gildan 5000"
+    );
+    let (status, mine) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/shops/mine",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert!(!mine.to_string().contains("Gildan"), "the buyer's board is clean: {mine}");
+    assert!(
+        !mine.to_string().contains("Gildan"),
+        "the buyer's board is clean: {mine}"
+    );
     assert_eq!(mine["orders_out"][0]["state"], "done");
 
     // ----- the Pulse -----
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/accounts/pulse-follows", Some(&mabel),
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/pulse-follows",
+        Some(&mabel),
         Some(json!({ "follows": ["dame", "knight", "troll:bramble"] })),
     )
     .await;
@@ -379,14 +504,22 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     .await;
     assert_eq!(status, 200);
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/shops/announce", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/shops/announce",
+        Some(&knight),
         Some(json!({ "title": "Songs, free this week", "words": "Ask and receive." })),
     )
     .await;
     assert_eq!(status, 200);
     // A shut shop does not announce.
     let (status, body) = call(
-        &client, base, "POST", "/api/v1/shops/announce", Some(&mabel),
+        &client,
+        base,
+        "POST",
+        "/api/v1/shops/announce",
+        Some(&mabel),
         Some(json!({ "title": "Jam soon", "words": "When the plums land." })),
     )
     .await;
@@ -399,15 +532,27 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
         .iter()
         .map(|a| a["title"].as_str().expect("title"))
         .collect();
-    assert_eq!(titles, vec!["Songs, free this week", "Mugs are back"], "newest first: {pulse}");
+    assert_eq!(
+        titles,
+        vec!["Songs, free this week", "Mugs are back"],
+        "newest first: {pulse}"
+    );
     let (status, pulse) = call(&client, base, "GET", "/api/v1/pulse", Some(&dame), None).await;
     assert_eq!(status, 200);
-    assert_eq!(pulse["announcements"], json!([]), "following nobody is an empty river");
+    assert_eq!(
+        pulse["announcements"],
+        json!([]),
+        "following nobody is an empty river"
+    );
 
     // ----- the Table sits -----
     for token in [&knight, &dame] {
         let (status, _) = call(
-            &client, base, "POST", "/api/v1/table/seat", Some(token),
+            &client,
+            base,
+            "POST",
+            "/api/v1/table/seat",
+            Some(token),
             Some(json!({ "sit": true })),
         )
         .await;
@@ -418,13 +563,25 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     // One removal is not a pattern: the warning refuses.
     remove_mabels_words(&client, base, &mabel, &knight, &dame, "First judged words.").await;
     let (status, body) = call(
-        &client, base, "POST", "/api/v1/table/conduct", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/conduct",
+        Some(&knight),
         Some(json!({ "kind": "warning", "subject": "mabel", "reason": "A pattern.", "cited": [] })),
     )
     .await;
     assert_eq!(status, 400, "one removal is not a pattern: {body}");
     assert!(body.to_string().contains("two decided removals"), "{body}");
-    let second = remove_mabels_words(&client, base, &mabel, &knight, &dame, "Second judged words.").await;
+    let second = remove_mabels_words(
+        &client,
+        base,
+        &mabel,
+        &knight,
+        &dame,
+        "Second judged words.",
+    )
+    .await;
     let _ = second;
     // The warning opens and decides; /me shows it plainly.
     let (status, warning) = call(
@@ -437,9 +594,20 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     assert_eq!(warning["message_id"], 0);
     let warning_id = warning["id"].as_u64().expect("warning id");
     decide_remove(&client, base, warning_id, &knight, &dame, None).await;
-    let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&mabel), None).await;
+    let (status, me) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&mabel),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert_eq!(me["warning"]["case_id"], warning_id, "the warning stands on her face: {me}");
+    assert_eq!(
+        me["warning"]["case_id"], warning_id,
+        "the warning stands on her face: {me}"
+    );
     assert_eq!(me["demotion"], Value::Null);
     // Demotion before a further removal refuses: warned, but
     // not yet continued.
@@ -449,7 +617,8 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     )
     .await;
     assert_eq!(status, 400, "no continuation yet: {body}");
-    let third = remove_mabels_words(&client, base, &mabel, &knight, &dame, "Third judged words.").await;
+    let third =
+        remove_mabels_words(&client, base, &mabel, &knight, &dame, "Third judged words.").await;
     // The citations are enforced on the wire too.
     let (status, body) = call(
         &client, base, "POST", "/api/v1/table/conduct", Some(&knight),
@@ -465,15 +634,30 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     assert_eq!(status, 200, "the demotion opens: {demotion}");
     let demotion_id = demotion["id"].as_u64().expect("demotion id");
     decide_remove(&client, base, demotion_id, &knight, &dame, None).await;
-    let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&mabel), None).await;
+    let (status, me) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&mabel),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert_eq!(me["demotion"]["case_id"], demotion_id, "the mask stands on her face: {me}");
+    assert_eq!(
+        me["demotion"]["case_id"], demotion_id,
+        "the mask stands on her face: {me}"
+    );
     assert_eq!(me["demotion"]["warning_case_id"], warning_id);
 
     // The appeal restores her: the subject speaks it, a fresh
     // panel lifts the mask.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/table/appeal", Some(&mabel),
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/appeal",
+        Some(&mabel),
         Some(json!({ "case_id": demotion_id })),
     )
     .await;
@@ -486,9 +670,21 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
         .await;
         assert_eq!(status, 200, "appeal vote: {appealed}");
     }
-    let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&mabel), None).await;
+    let (status, me) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&mabel),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert_eq!(me["demotion"], Value::Null, "the appeal lifted the mask: {me}");
+    assert_eq!(
+        me["demotion"],
+        Value::Null,
+        "the appeal lifted the mask: {me}"
+    );
 
     // A second demotion — the warning still stands in the
     // ledger, the continuation still stands — and this one
@@ -501,7 +697,15 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     assert_eq!(status, 200, "the second demotion opens: {demotion}");
     let demotion_id = demotion["id"].as_u64().expect("demotion id");
     decide_remove(&client, base, demotion_id, &knight, &dame, None).await;
-    let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&mabel), None).await;
+    let (status, me) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&mabel),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(me["demotion"]["case_id"], demotion_id);
 
@@ -522,7 +726,11 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     for seed in planted["seeds"].as_array().expect("seeds") {
         let seed_id = seed["seed_id"].as_str().expect("seed id");
         let (status, _) = call(
-            &client, base, "POST", &format!("/api/v1/seeds/{seed_id}/answer"), Some(&pia),
+            &client,
+            base,
+            "POST",
+            &format!("/api/v1/seeds/{seed_id}/answer"),
+            Some(&pia),
             Some(json!({ "kind": "text", "body": "My answer, spoken plainly." })),
         )
         .await;
@@ -530,57 +738,113 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     }
     let (status, boards) = call(&client, base, "GET", "/api/v1/boards", Some(&knight), None).await;
     assert_eq!(status, 200);
-    let topic_id = boards["boards"][0]["topic_id"].as_str().expect("a founded board").to_string();
+    let topic_id = boards["boards"][0]["topic_id"]
+        .as_str()
+        .expect("a founded board")
+        .to_string();
 
     // Demoted, mabel's new board post is born held: she reads
     // it herself, marked; knight does not read it at all.
     let (status, post) = call(
-        &client, base, "POST", &format!("/api/v1/boards/{topic_id}"), Some(&mabel),
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/boards/{topic_id}"),
+        Some(&mabel),
         Some(json!({ "body": "Words from behind the mask." })),
     )
     .await;
     assert_eq!(status, 200, "mabel posts: {post}");
     assert_eq!(post["held"], true, "born held: {post}");
     let post_id = post["post_id"].as_str().expect("post id").to_string();
-    let (status, board) = call(&client, base, "GET", &format!("/api/v1/boards/{topic_id}"), Some(&knight), None).await;
+    let (status, board) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/boards/{topic_id}"),
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert!(
         !board.to_string().contains("Words from behind the mask."),
         "held words are withheld from other readers: {board}"
     );
-    let (status, board) = call(&client, base, "GET", &format!("/api/v1/boards/{topic_id}"), Some(&mabel), None).await;
+    let (status, board) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/boards/{topic_id}"),
+        Some(&mabel),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert!(board.to_string().contains("Words from behind the mask."), "the author reads her own held words: {board}");
+    assert!(
+        board.to_string().contains("Words from behind the mask."),
+        "the author reads her own held words: {board}"
+    );
     // Placement is a seated member's act: mabel does not sit.
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/boards/place", Some(&mabel),
+        &client,
+        base,
+        "POST",
+        "/api/v1/boards/place",
+        Some(&mabel),
         Some(json!({ "post_id": post_id, "place": true })),
     )
     .await;
     assert_eq!(status, 403, "the unseated do not place");
     let (status, placed) = call(
-        &client, base, "POST", "/api/v1/boards/place", Some(&dame),
+        &client,
+        base,
+        "POST",
+        "/api/v1/boards/place",
+        Some(&dame),
         Some(json!({ "post_id": post_id, "place": true })),
     )
     .await;
     assert_eq!(status, 200, "dame places the post: {placed}");
     assert_eq!(placed["held"], false);
     assert_eq!(placed["placed_by"], "dame");
-    let (status, board) = call(&client, base, "GET", &format!("/api/v1/boards/{topic_id}"), Some(&knight), None).await;
+    let (status, board) = call(
+        &client,
+        base,
+        "GET",
+        &format!("/api/v1/boards/{topic_id}"),
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert!(board.to_string().contains("Words from behind the mask."), "placed words stand in the open: {board}");
-    assert!(board.to_string().contains("\"placed_by\":\"dame\""), "the placer is named: {board}");
+    assert!(
+        board.to_string().contains("Words from behind the mask."),
+        "placed words stand in the open: {board}"
+    );
+    assert!(
+        board.to_string().contains("\"placed_by\":\"dame\""),
+        "the placer is named: {board}"
+    );
 
     // ----- the knock -----
     // No one knocks for another: knight wears no mask.
     let (status, body) = call(
-        &client, base, "POST", "/api/v1/table/knock", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/knock",
+        Some(&knight),
         Some(json!({ "words": "Let me back." })),
     )
     .await;
     assert_eq!(status, 400, "knight wears no mask: {body}");
     let (status, restoration) = call(
-        &client, base, "POST", "/api/v1/table/knock", Some(&mabel),
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/knock",
+        Some(&mabel),
         Some(json!({ "words": "I have learned the road. Let me back." })),
     )
     .await;
@@ -590,16 +854,35 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
     // Remove lifts the mask — the restoration case judges the
     // demotion itself, so removal is the merciful verdict.
     decide_remove(&client, base, restoration_id, &knight, &dame, None).await;
-    let (status, me) = call(&client, base, "GET", "/api/v1/accounts/me", Some(&mabel), None).await;
+    let (status, me) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&mabel),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert_eq!(me["demotion"], Value::Null, "the knock lifted the mask: {me}");
+    assert_eq!(
+        me["demotion"],
+        Value::Null,
+        "the knock lifted the mask: {me}"
+    );
     // And unmasked, her next board post stands in the open at
     // its birth.
     let (status, post) = call(
-        &client, base, "POST", &format!("/api/v1/boards/{topic_id}"), Some(&mabel),
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/boards/{topic_id}"),
+        Some(&mabel),
         Some(json!({ "body": "Words in the open again." })),
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(post["held"], false, "restored words are born standing: {post}");
+    assert_eq!(
+        post["held"], false,
+        "restored words are born standing: {post}"
+    );
 }

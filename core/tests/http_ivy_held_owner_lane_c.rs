@@ -27,7 +27,9 @@ fn now_unix() -> u64 {
 }
 
 fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -> String {
-    let ticket = store.begin_activation(name, code, now).expect("begin activation");
+    let ticket = store
+        .begin_activation(name, code, now)
+        .expect("begin activation");
     let pubkey = base64::engine::general_purpose::STANDARD.encode([7u8; 32]);
     let session = store
         .complete_activation(
@@ -169,13 +171,22 @@ async fn owner_places_or_refuses_held_comments_over_http() {
         .await;
         assert_eq!(status, 200, "comment: {comment}");
         assert_eq!(comment["held"], true, "born held: {comment}");
-        held_ids.push(comment["comment_id"].as_str().expect("comment id").to_string());
+        held_ids.push(
+            comment["comment_id"]
+                .as_str()
+                .expect("comment id")
+                .to_string(),
+        );
     }
 
     // Nobody but the author reads them in the ordinary list.
     let (status, list) = call(&client, base, "GET", &comments_path, Some(&bystander), None).await;
     assert_eq!(status, 200);
-    assert_eq!(list.as_array().expect("list").len(), 0, "held words hidden: {list}");
+    assert_eq!(
+        list.as_array().expect("list").len(),
+        0,
+        "held words hidden: {list}"
+    );
 
     // The held list is the owner's alone: the author and a bystander
     // both get the answer a missing clip would give.
@@ -190,7 +201,10 @@ async fn owner_places_or_refuses_held_comments_over_http() {
     assert!(held.iter().all(|c| c["held"] == true));
 
     // A non-owner cannot place one either.
-    let place_one = format!("/api/v1/ivy/videos/{video_id}/comments/{}/place", held_ids[0]);
+    let place_one = format!(
+        "/api/v1/ivy/videos/{video_id}/comments/{}/place",
+        held_ids[0]
+    );
     let (status, _) = call(
         &client,
         base,
@@ -218,7 +232,10 @@ async fn owner_places_or_refuses_held_comments_over_http() {
     assert_eq!(held.as_array().expect("held array").len(), 1);
 
     // The owner places the second: it stands for every reader.
-    let place_two = format!("/api/v1/ivy/videos/{video_id}/comments/{}/place", held_ids[1]);
+    let place_two = format!(
+        "/api/v1/ivy/videos/{video_id}/comments/{}/place",
+        held_ids[1]
+    );
     let (status, placed) = call(
         &client,
         base,

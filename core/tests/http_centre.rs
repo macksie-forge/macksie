@@ -244,7 +244,15 @@ async fn vote(
     if let Some(ground) = ground {
         body["ground"] = json!(ground);
     }
-    call(client, base, "POST", "/api/v1/table/vote", Some(token), Some(body)).await
+    call(
+        client,
+        base,
+        "POST",
+        "/api/v1/table/vote",
+        Some(token),
+        Some(body),
+    )
+    .await
 }
 
 /// The two seated judges speak the same verdict; the second
@@ -342,11 +350,17 @@ async fn cleared_words_stand_stamped_and_in_the_public_ledger() {
     )
     .await;
     assert_eq!(decided["status"], "kept", "{decided}");
-    assert_eq!(decided["weighed_and_cleared"], true, "the Centre's stamp: {decided}");
+    assert_eq!(
+        decided["weighed_and_cleared"], true,
+        "the Centre's stamp: {decided}"
+    );
 
     // The words stand in Talk, untouched.
     let listing = talk_listing(&client, base, &flagger).await;
-    assert_eq!(listed_body(&listing, message_id), "A perfectly ordinary hello.");
+    assert_eq!(
+        listed_body(&listing, message_id),
+        "A perfectly ordinary hello."
+    );
 
     // The verdict stands in the public ledger, readable by a
     // member who neither sat nor spoke in the case.
@@ -403,10 +417,22 @@ async fn cast_words_leave_talk_and_stand_marked_red_behind_the_gate() {
 
     // Gone from Talk: the listing withholds the words.
     let listing = talk_listing(&client, base, &flagger).await;
-    assert_eq!(listed_body(&listing, message_id), "", "cast words leave Talk");
+    assert_eq!(
+        listed_body(&listing, message_id),
+        "",
+        "cast words leave Talk"
+    );
 
     // The dark room, unlifted: it answers, and names nothing.
-    let (status, room) = call(&client, base, "GET", "/api/v1/centre/dark", Some(&judge), None).await;
+    let (status, room) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/centre/dark",
+        Some(&judge),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "the dark answer: {room}");
     assert_eq!(room["standing"], "dark");
     assert_eq!(room["items"].as_array().expect("items").len(), 0);
@@ -462,7 +488,15 @@ async fn a_child_never_reaches_the_dark_side_and_harassment_is_moderated_there()
     .await;
 
     // An opted-in adult finds the room lit, the item red.
-    let (status, room) = call(&client, base, "GET", "/api/v1/centre/dark", Some(&judge), None).await;
+    let (status, room) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/centre/dark",
+        Some(&judge),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "the lit room: {room}");
     assert_eq!(room["standing"], "lit");
     let items = room["items"].as_array().expect("items").clone();
@@ -474,8 +508,15 @@ async fn a_child_never_reaches_the_dark_side_and_harassment_is_moderated_there()
     // The child: the room does not exist, on every road, and
     // the answers are byte-identical whether the item stands
     // or not — no oracle.
-    let (kid_room_status, kid_room) =
-        call(&client, base, "GET", "/api/v1/centre/dark", Some(&kid), None).await;
+    let (kid_room_status, kid_room) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/centre/dark",
+        Some(&kid),
+        None,
+    )
+    .await;
     assert_eq!(kid_room_status, 404, "the child's room: {kid_room}");
     let (kid_flag_status, kid_flag) = call(
         &client,
@@ -542,7 +583,15 @@ async fn a_child_never_reaches_the_dark_side_and_harassment_is_moderated_there()
         Some("targeted_harassment"),
     )
     .await;
-    let (status, room) = call(&client, base, "GET", "/api/v1/centre/dark", Some(&judge), None).await;
+    let (status, room) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/centre/dark",
+        Some(&judge),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(
         room["items"].as_array().expect("items").len(),
@@ -591,11 +640,21 @@ async fn an_illegality_verdict_removes_the_words_from_everywhere() {
     let case = case_in(&state, case_id).clone();
     assert_eq!(case["body"], "", "the snapshot is scrubbed: {case}");
     assert!(
-        case["content_hash"].as_str().is_some_and(|hash| !hash.is_empty()),
+        case["content_hash"]
+            .as_str()
+            .is_some_and(|hash| !hash.is_empty()),
         "the hash stands: {case}"
     );
     // Not in the Dark Side.
-    let (status, room) = call(&client, base, "GET", "/api/v1/centre/dark", Some(&judge), None).await;
+    let (status, room) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/centre/dark",
+        Some(&judge),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(room["items"].as_array().expect("items").len(), 0);
     assert!(!room.to_string().contains(secret), "{room}");
@@ -736,7 +795,12 @@ async fn held_ivy_comments_flow_in_and_the_verdicts_land() {
         .await;
         assert_eq!(status, 200, "comment: {comment}");
         assert_eq!(comment["held"], true, "born held: {comment}");
-        comment_ids.push(comment["comment_id"].as_str().expect("comment id").to_string());
+        comment_ids.push(
+            comment["comment_id"]
+                .as_str()
+                .expect("comment id")
+                .to_string(),
+        );
     }
     let state = table_state(&client, base, &judgeone).await;
     let ivy_cases: Vec<&Value> = state["cases"]

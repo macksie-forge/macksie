@@ -183,9 +183,7 @@ impl Paper {
     /// live grant. Everyone else may not — and may not learn
     /// that the paper stands at all (the no-oracle shape).
     pub fn visible_to(&self, member: &str, now: u64) -> bool {
-        self.owner == member
-            || self.is_party(member)
-            || self.live_grant_for(member, now).is_some()
+        self.owner == member || self.is_party(member) || self.live_grant_for(member, now).is_some()
     }
 }
 
@@ -424,7 +422,10 @@ impl PapersStore {
             created_at: now,
             text_hash: sha256_hex(text.as_bytes()),
         };
-        let mut data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         data.papers.push(paper.clone());
         self.save(&data)?;
         Ok(paper)
@@ -499,7 +500,10 @@ impl PapersStore {
             created_at: now,
             text_hash: sha256_hex(text.as_bytes()),
         };
-        let mut data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         data.papers.push(paper.clone());
         self.save(&data)?;
         Ok(paper)
@@ -516,7 +520,10 @@ impl PapersStore {
     ) -> AppResult<Vec<Paper>> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         let mut papers: Vec<Paper> = data
             .papers
             .iter()
@@ -548,7 +555,10 @@ impl PapersStore {
             .house(house_id)?
             .filter(|house| crate::houses::is_house_member(house, &caller))
             .ok_or_else(|| "No such house.".to_string())?;
-        let data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         let mut papers: Vec<Paper> = data
             .papers
             .iter()
@@ -579,7 +589,10 @@ impl PapersStore {
         let _ = now;
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         let Some(paper) = data.papers.iter().find(|paper| paper.id == id) else {
             return Ok(None);
         };
@@ -608,7 +621,10 @@ impl PapersStore {
     ) -> AppResult<Option<Paper>> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         Ok(data
             .papers
             .iter()
@@ -639,7 +655,10 @@ impl PapersStore {
         if days == 0 || days > GRANT_DAYS_MAX {
             return Err("A grant is for 1 to 365 days.".to_string());
         }
-        let mut data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         let paper = Self::paper_mut(&mut data, id)?;
         if paper.owner != caller {
             return Err(no_such_paper());
@@ -673,7 +692,10 @@ impl PapersStore {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
         let member = normalize(member);
-        let mut data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         let paper = Self::paper_mut(&mut data, id)?;
         if paper.owner != caller {
             return Err(no_such_paper());
@@ -712,7 +734,10 @@ impl PapersStore {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
         check_text(text)?;
-        let mut data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         let paper = Self::paper_mut(&mut data, id)?;
         if paper.kind == PaperKind::Agreement {
             // A party is told plainly why the words stand; a
@@ -760,7 +785,10 @@ impl PapersStore {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
         let pubkey = pubkey.trim().to_string();
-        let mut data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         let paper = Self::paper_mut(&mut data, id)?;
         if !paper.is_party(&caller) {
             return Err(no_such_paper());
@@ -812,7 +840,10 @@ impl PapersStore {
         let _ = now;
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let data = self.inner.lock().map_err(|_| "Papers lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Papers lock failed".to_string())?;
         let Some(paper) = data.papers.iter().find(|paper| paper.id == id) else {
             return Ok(None);
         };
@@ -869,12 +900,8 @@ mod tests {
         let rng = SystemRandom::new();
         let pkcs8 = EcdsaKeyPair::generate_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &rng)
             .expect("generate pkcs8");
-        let pair = EcdsaKeyPair::from_pkcs8(
-            &ECDSA_P256_SHA256_ASN1_SIGNING,
-            pkcs8.as_ref(),
-            &rng,
-        )
-        .expect("keypair");
+        let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, pkcs8.as_ref(), &rng)
+            .expect("keypair");
         let mut spki = SPKI_HEADER.to_vec();
         spki.extend_from_slice(pair.public_key().as_ref());
         LabKey {
@@ -929,14 +956,22 @@ mod tests {
     fn private_paper_validation_and_hash() {
         let (_adir, accounts) = accounts_with(&["knight"]);
         let (_dir, store) = store();
-        assert!(store
-            .create_private(&accounts, "knight", "  ", "Words.", 100)
-            .is_err());
-        assert!(store
-            .create_private(&accounts, "knight", &"x".repeat(121), "Words.", 100)
-            .is_err());
+        assert!(
+            store
+                .create_private(&accounts, "knight", "  ", "Words.", 100)
+                .is_err()
+        );
+        assert!(
+            store
+                .create_private(&accounts, "knight", &"x".repeat(121), "Words.", 100)
+                .is_err()
+        );
         let big = "x".repeat(TEXT_MAX_BYTES + 1);
-        assert!(store.create_private(&accounts, "knight", "Big", &big, 100).is_err());
+        assert!(
+            store
+                .create_private(&accounts, "knight", "Big", &big, 100)
+                .is_err()
+        );
         let paper = store
             .create_private(&accounts, "knight", "The deed", "The exact words.", 100)
             .expect("paper");
@@ -966,23 +1001,35 @@ mod tests {
             .create_private(&accounts, "knight", "The deed", "Words.", 100)
             .expect("paper");
         // Ungranted: only the owner reads it.
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "dame", 100)
-            .expect("view")
-            .is_none());
-        assert!(store
-            .list_for_caller(&accounts, "dame", 100)
-            .expect("list")
-            .is_empty());
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "dame", 100)
+                .expect("view")
+                .is_none()
+        );
+        assert!(
+            store
+                .list_for_caller(&accounts, "dame", 100)
+                .expect("list")
+                .is_empty()
+        );
         // The grant checks: a member who does not stand, a span
         // outside 1 to 365 days, and a non-owner granting.
-        assert!(store
-            .grant(&accounts, &paper.id, "knight", "nobody", 7, 100)
-            .is_err());
-        assert!(store.grant(&accounts, &paper.id, "knight", "dame", 0, 100).is_err());
-        assert!(store
-            .grant(&accounts, &paper.id, "knight", "dame", 366, 100)
-            .is_err());
+        assert!(
+            store
+                .grant(&accounts, &paper.id, "knight", "nobody", 7, 100)
+                .is_err()
+        );
+        assert!(
+            store
+                .grant(&accounts, &paper.id, "knight", "dame", 0, 100)
+                .is_err()
+        );
+        assert!(
+            store
+                .grant(&accounts, &paper.id, "knight", "dame", 366, 100)
+                .is_err()
+        );
         let error = store
             .grant(&accounts, &paper.id, "dame", "sage", 7, 100)
             .unwrap_err();
@@ -1001,30 +1048,40 @@ mod tests {
             .expect("granted view");
         let shown = paper_json(&view, "dame", 200);
         assert_eq!(shown["granted"], true);
-        assert_eq!(shown["grants"], Value::Null, "the list is the owner's to see");
+        assert_eq!(
+            shown["grants"],
+            Value::Null,
+            "the list is the owner's to see"
+        );
         let owner_shown = paper_json(&view, "knight", 200);
         assert_eq!(owner_shown["grants"][0]["member"], "dame");
         let dame_list = store.list_for_caller(&accounts, "dame", 200).expect("list");
         assert_eq!(dame_list.len(), 1);
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "sage", 200)
-            .expect("view")
-            .is_none());
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "sage", 200)
+                .expect("view")
+                .is_none()
+        );
         // The grant's clock runs out: at its end it reads as no
         // grant at all.
         let end = 100 + 7 * DAY_SECONDS;
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "dame", end)
-            .expect("view")
-            .is_none());
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "dame", end)
+                .expect("view")
+                .is_none()
+        );
         // A fresh grant, then the revoke: the grant ends now.
         store
             .grant(&accounts, &paper.id, "knight", "dame", 30, 300)
             .expect("grant again");
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "dame", 400)
-            .expect("view")
-            .is_some());
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "dame", 400)
+                .expect("view")
+                .is_some()
+        );
         let error = store
             .revoke_grant(&accounts, &paper.id, "knight", "sage", 400)
             .unwrap_err();
@@ -1032,10 +1089,12 @@ mod tests {
         store
             .revoke_grant(&accounts, &paper.id, "knight", "dame", 400)
             .expect("revoke");
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "dame", 400)
-            .expect("view")
-            .is_none());
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "dame", 400)
+                .expect("view")
+                .is_none()
+        );
     }
 
     #[test]
@@ -1044,14 +1103,25 @@ mod tests {
         let (_dir, store) = store();
         // An agreement needs a second member who stands, and
         // who is not the maker.
-        assert!(store
-            .create_agreement(&accounts, "knight", "knight", "Terms", "Words.", 100)
-            .is_err());
-        assert!(store
-            .create_agreement(&accounts, "knight", "nobody", "Terms", "Words.", 100)
-            .is_err());
+        assert!(
+            store
+                .create_agreement(&accounts, "knight", "knight", "Terms", "Words.", 100)
+                .is_err()
+        );
+        assert!(
+            store
+                .create_agreement(&accounts, "knight", "nobody", "Terms", "Words.", 100)
+                .is_err()
+        );
         let paper = store
-            .create_agreement(&accounts, "knight", "dame", "Terms", "The exact terms.", 100)
+            .create_agreement(
+                &accounts,
+                "knight",
+                "dame",
+                "Terms",
+                "The exact terms.",
+                100,
+            )
             .expect("agreement");
         assert_eq!(paper.other.as_deref(), Some("dame"));
         assert!(!paper.is_signed());
@@ -1069,14 +1139,18 @@ mod tests {
             .unwrap_err();
         assert!(error.contains("cannot be granted"), "{error}");
         // Both parties read it forever; a third member cannot.
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "dame", 9_999_999)
-            .expect("view")
-            .is_some());
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "sage", 200)
-            .expect("view")
-            .is_none());
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "dame", 9_999_999)
+                .expect("view")
+                .is_some()
+        );
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "sage", 200)
+                .expect("view")
+                .is_none()
+        );
     }
 
     #[test]
@@ -1118,7 +1192,10 @@ mod tests {
                 110,
             )
             .unwrap_err();
-        assert!(error.contains("not one of your live device keys"), "{error}");
+        assert!(
+            error.contains("not one of your live device keys"),
+            "{error}"
+        );
         // The caller's own key, signing a different hash, refuses.
         let other_hash = sha256_hex("Different words.".as_bytes());
         let error = store
@@ -1174,10 +1251,12 @@ mod tests {
 
         // Verify: the hash matches the words, and both stored
         // signatures verify. A third member gets no answer.
-        assert!(store
-            .verify(&accounts, &paper.id, "sage", 200)
-            .expect("verify")
-            .is_none());
+        assert!(
+            store
+                .verify(&accounts, &paper.id, "sage", 200)
+                .expect("verify")
+                .is_none()
+        );
         let report = store
             .verify(&accounts, &paper.id, "knight", 200)
             .expect("verify")
@@ -1235,7 +1314,10 @@ mod tests {
                 240,
             )
             .unwrap_err();
-        assert!(error.contains("not one of your live device keys"), "{error}");
+        assert!(
+            error.contains("not one of your live device keys"),
+            "{error}"
+        );
     }
 
     #[test]
@@ -1254,9 +1336,7 @@ mod tests {
         let paper = store
             .create_private(&accounts, "knight", "The deed", "Words.", 100)
             .expect("paper");
-        let error = store
-            .list_for_caller(&accounts, "kid", 100)
-            .unwrap_err();
+        let error = store.list_for_caller(&accounts, "kid", 100).unwrap_err();
         assert_eq!(error, FAMILY_WORDS);
         let error = store
             .paper_for_caller(&accounts, &paper.id, "kid", 100)
@@ -1275,8 +1355,7 @@ mod tests {
         store
             .create_agreement(&accounts, "knight", "dame", "Terms", "Words.", 100)
             .expect("agreement");
-        let reloaded =
-            PapersStore::load_from_path(dir.path().join("papers.json")).expect("reload");
+        let reloaded = PapersStore::load_from_path(dir.path().join("papers.json")).expect("reload");
         let list = reloaded
             .list_for_caller(&accounts, "dame", 200)
             .expect("list");
@@ -1328,7 +1407,10 @@ mod tests {
                 "{member} reads under their grant"
             );
             assert_eq!(
-                store.list_for_caller(&accounts, member, 200).expect("list").len(),
+                store
+                    .list_for_caller(&accounts, member, 200)
+                    .expect("list")
+                    .len(),
                 1,
                 "{member}'s list holds this paper and no other"
             );
@@ -1336,10 +1418,12 @@ mod tests {
         store
             .revoke_grant(&accounts, &paper.id, "knight", "sage", 300)
             .expect("revoke sage");
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "sage", 300)
-            .expect("view")
-            .is_none());
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "sage", 300)
+                .expect("view")
+                .is_none()
+        );
         for member in ["dame", "rook"] {
             assert!(
                 store
@@ -1370,24 +1454,33 @@ mod tests {
         store
             .grant(&accounts, &paper.id, "knight", "sage", 7, 200)
             .expect("grant sage");
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "dame", 300)
-            .expect("view")
-            .is_none(), "the revoked member stays locked out");
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "sage", 300)
-            .expect("view")
-            .is_some(), "the new holder reads");
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "dame", 300)
+                .expect("view")
+                .is_none(),
+            "the revoked member stays locked out"
+        );
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "sage", 300)
+                .expect("view")
+                .is_some(),
+            "the new holder reads"
+        );
         store
             .revoke_grant(&accounts, &paper.id, "knight", "sage", 300)
             .expect("revoke sage");
         store
             .grant(&accounts, &paper.id, "knight", "dame", 7, 300)
             .expect("re-grant dame");
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "dame", 400)
-            .expect("view")
-            .is_some(), "the re-grant restores the same member's read");
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "dame", 400)
+                .expect("view")
+                .is_some(),
+            "the re-grant restores the same member's read"
+        );
     }
 
     #[test]
@@ -1405,10 +1498,13 @@ mod tests {
             .grant(&accounts, &paper.id, "knight", "dame", 1, 100)
             .expect("grant");
         let end = 100 + DAY_SECONDS;
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "dame", end)
-            .expect("view")
-            .is_none(), "expired reads as no grant");
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "dame", end)
+                .expect("view")
+                .is_none(),
+            "expired reads as no grant"
+        );
         let error = store
             .revoke_grant(&accounts, &paper.id, "knight", "dame", end)
             .unwrap_err();
@@ -1416,10 +1512,13 @@ mod tests {
         store
             .grant(&accounts, &paper.id, "knight", "dame", 7, end)
             .expect("renewal after expiry");
-        assert!(store
-            .paper_for_caller(&accounts, &paper.id, "dame", end + 100)
-            .expect("view")
-            .is_some(), "the renewal restores the read");
+        assert!(
+            store
+                .paper_for_caller(&accounts, &paper.id, "dame", end + 100)
+                .expect("view")
+                .is_some(),
+            "the renewal restores the read"
+        );
     }
 
     #[test]
@@ -1433,10 +1532,8 @@ mod tests {
         let (_dir, store) = store();
         let (_hdir, houses) = {
             let dir = tempdir().expect("tempdir");
-            let houses = crate::houses::HousesStore::load_from_path(
-                dir.path().join("houses.json"),
-            )
-            .expect("houses");
+            let houses = crate::houses::HousesStore::load_from_path(dir.path().join("houses.json"))
+                .expect("houses");
             (dir, houses)
         };
         let house = houses
@@ -1458,10 +1555,13 @@ mod tests {
             .expect("housed paper");
         // No direct grant stands, yet the hand reads it through
         // the drawer — and a non-member reads nothing either way.
-        assert!(store
-            .house_paper_for_member(&accounts, &houses, &paper.id, "dame", 200)
-            .expect("drawer read")
-            .is_some(), "the house seat reads without a direct grant");
+        assert!(
+            store
+                .house_paper_for_member(&accounts, &houses, &paper.id, "dame", 200)
+                .expect("drawer read")
+                .is_some(),
+            "the house seat reads without a direct grant"
+        );
         assert_eq!(
             store
                 .list_for_house(&accounts, &houses, "dame", &house.id, 200)
@@ -1469,13 +1569,19 @@ mod tests {
                 .len(),
             1
         );
-        assert!(store
-            .house_paper_for_member(&accounts, &houses, &paper.id, "sage", 200)
-            .expect("drawer read")
-            .is_none(), "no seat, no read");
-        assert!(store
-            .list_for_house(&accounts, &houses, "sage", &house.id, 200)
-            .is_err(), "the drawer itself is no-oracle to a non-member");
+        assert!(
+            store
+                .house_paper_for_member(&accounts, &houses, &paper.id, "sage", 200)
+                .expect("drawer read")
+                .is_none(),
+            "no seat, no read"
+        );
+        assert!(
+            store
+                .list_for_house(&accounts, &houses, "sage", &house.id, 200)
+                .is_err(),
+            "the drawer itself is no-oracle to a non-member"
+        );
         // Grant + revoke a direct grant to the hand: the drawer
         // read stands through both — the house seat wins.
         store
@@ -1484,10 +1590,13 @@ mod tests {
         store
             .revoke_grant(&accounts, &paper.id, "knight", "dame", 300)
             .expect("revoke direct grant");
-        assert!(store
-            .house_paper_for_member(&accounts, &houses, &paper.id, "dame", 300)
-            .expect("drawer read")
-            .is_some(), "revoking the direct grant does not lock out the house seat");
+        assert!(
+            store
+                .house_paper_for_member(&accounts, &houses, &paper.id, "dame", 300)
+                .expect("drawer read")
+                .is_some(),
+            "revoking the direct grant does not lock out the house seat"
+        );
         // An agreement in the drawer: the hand who is not a party
         // reads nothing through the drawer.
         let agreement = store
@@ -1502,10 +1611,13 @@ mod tests {
                 100,
             )
             .expect("housed agreement");
-        assert!(store
-            .house_paper_for_member(&accounts, &houses, &agreement.id, "dame", 200)
-            .expect("drawer read")
-            .is_none(), "agreements never read through the drawer seat");
+        assert!(
+            store
+                .house_paper_for_member(&accounts, &houses, &agreement.id, "dame", 200)
+                .expect("drawer read")
+                .is_none(),
+            "agreements never read through the drawer seat"
+        );
         let drawer = store
             .list_for_house(&accounts, &houses, "dame", &house.id, 200)
             .expect("drawer list");
@@ -1514,5 +1626,4 @@ mod tests {
             "the agreement stays out of the non-party's drawer list"
         );
     }
-
 }

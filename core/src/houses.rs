@@ -161,7 +161,10 @@ impl HousesStore {
             hands: Vec::new(),
             created_at: now,
         };
-        let mut data = self.inner.lock().map_err(|_| "Houses lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Houses lock failed".to_string())?;
         data.houses.push(house.clone());
         self.save(&data)?;
         Ok(house)
@@ -170,7 +173,10 @@ impl HousesStore {
     /// Every house the caller owns or is a hand in, oldest first.
     pub fn houses_for(&self, caller: &str) -> AppResult<Vec<House>> {
         let caller = normalize(caller);
-        let data = self.inner.lock().map_err(|_| "Houses lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Houses lock failed".to_string())?;
         Ok(data
             .houses
             .iter()
@@ -183,7 +189,10 @@ impl HousesStore {
     /// look the house's other rooms use before they ask their
     /// own membership question.
     pub fn house(&self, id: &str) -> AppResult<Option<House>> {
-        let data = self.inner.lock().map_err(|_| "Houses lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Houses lock failed".to_string())?;
         Ok(data.houses.iter().find(|house| house.id == id).cloned())
     }
 
@@ -192,7 +201,10 @@ impl HousesStore {
     /// the house's no-oracle shape, so the two are one answer.
     pub fn house_for_member(&self, id: &str, caller: &str) -> AppResult<Option<House>> {
         let caller = normalize(caller);
-        let data = self.inner.lock().map_err(|_| "Houses lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Houses lock failed".to_string())?;
         Ok(data
             .houses
             .iter()
@@ -224,7 +236,10 @@ impl HousesStore {
         if !accounts.member_exists(&member) {
             return Err(format!("No member named '{member}' stands in this house."));
         }
-        let mut data = self.inner.lock().map_err(|_| "Houses lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Houses lock failed".to_string())?;
         let house = data
             .houses
             .iter_mut()
@@ -281,9 +296,11 @@ mod tests {
         let (_adir, accounts) = accounts_with(&["knight", "dame", "sage"]);
         let (_dir, houses) = store();
         assert!(houses.create_house(&accounts, "knight", "  ", 100).is_err());
-        assert!(houses
-            .create_house(&accounts, "knight", &"x".repeat(81), 100)
-            .is_err());
+        assert!(
+            houses
+                .create_house(&accounts, "knight", &"x".repeat(81), 100)
+                .is_err()
+        );
         let house = houses
             .create_house(&accounts, "knight", "Knight's Shirts", 100)
             .expect("house");
@@ -293,14 +310,18 @@ mod tests {
         // learn that it stands.
         assert_eq!(houses.houses_for("knight").expect("list").len(), 1);
         assert!(houses.houses_for("sage").expect("list").is_empty());
-        assert!(houses
-            .house_for_member(&house.id, "sage")
-            .expect("view")
-            .is_none());
-        assert!(houses
-            .house_for_member(&house.id, "knight")
-            .expect("view")
-            .is_some());
+        assert!(
+            houses
+                .house_for_member(&house.id, "sage")
+                .expect("view")
+                .is_none()
+        );
+        assert!(
+            houses
+                .house_for_member(&house.id, "knight")
+                .expect("view")
+                .is_some()
+        );
     }
 
     #[test]
@@ -311,9 +332,11 @@ mod tests {
             .create_house(&accounts, "knight", "Knight's Shirts", 100)
             .expect("house");
         // A member who does not stand cannot be named.
-        assert!(houses
-            .set_hand(&accounts, &house.id, "knight", "ghost", "add", 110)
-            .is_err());
+        assert!(
+            houses
+                .set_hand(&accounts, &house.id, "knight", "ghost", "add", 110)
+                .is_err()
+        );
         // The owner cannot be added as a hand, nor removed.
         let error = houses
             .set_hand(&accounts, &house.id, "knight", "knight", "add", 110)
@@ -347,13 +370,17 @@ mod tests {
             .expect("remove hand");
         assert!(house.hands.is_empty());
         // Removing a hand who is not one refuses plainly.
-        assert!(houses
-            .set_hand(&accounts, &house.id, "knight", "dame", "remove", 131)
-            .is_err());
+        assert!(
+            houses
+                .set_hand(&accounts, &house.id, "knight", "dame", "remove", 131)
+                .is_err()
+        );
         // A word that is not an action refuses plainly.
-        assert!(houses
-            .set_hand(&accounts, &house.id, "knight", "dame", "invite", 132)
-            .is_err());
+        assert!(
+            houses
+                .set_hand(&accounts, &house.id, "knight", "dame", "invite", 132)
+                .is_err()
+        );
     }
 
     #[test]
@@ -361,7 +388,9 @@ mod tests {
         let (dir, accounts) = accounts_with(&["knight", "kid"]);
         accounts.set_family("kid", true, 100).expect("mark family");
         let houses = HousesStore::load_from_path(dir.path().join("houses.json")).expect("store");
-        let error = houses.create_house(&accounts, "kid", "Kid Shirts", 100).unwrap_err();
+        let error = houses
+            .create_house(&accounts, "kid", "Kid Shirts", 100)
+            .unwrap_err();
         assert_eq!(error, FAMILY_WORDS);
         let house = houses
             .create_house(&accounts, "knight", "Knight's Shirts", 100)
@@ -376,10 +405,13 @@ mod tests {
                 .mode();
             assert_eq!(mode & 0o777, 0o600);
         }
-        let reloaded =
-            HousesStore::load_from_path(dir.path().join("houses.json")).expect("reload");
+        let reloaded = HousesStore::load_from_path(dir.path().join("houses.json")).expect("reload");
         assert_eq!(
-            reloaded.house(&house.id).expect("look").expect("house").name,
+            reloaded
+                .house(&house.id)
+                .expect("look")
+                .expect("house")
+                .name,
             "Knight's Shirts"
         );
     }

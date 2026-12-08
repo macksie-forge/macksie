@@ -131,12 +131,7 @@ async fn share(client: &reqwest::Client, base: &str, token: &str, on: bool) -> (
     (status, body)
 }
 
-async fn publish(
-    client: &reqwest::Client,
-    base: &str,
-    token: &str,
-    body: Value,
-) -> (u16, Value) {
+async fn publish(client: &reqwest::Client, base: &str, token: &str, body: Value) -> (u16, Value) {
     let response = client
         .post(format!("{base}/api/v1/location/publish"))
         .bearer_auth(token)
@@ -278,8 +273,14 @@ async fn the_location_circle_over_http() {
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(people_names(&circle(&client, base, &knight).await), ["dame"]);
-    assert_eq!(people_names(&circle(&client, base, &dame).await), ["knight"]);
+    assert_eq!(
+        people_names(&circle(&client, base, &knight).await),
+        ["dame"]
+    );
+    assert_eq!(
+        people_names(&circle(&client, base, &dame).await),
+        ["knight"]
+    );
     assert_eq!(
         people_names(&circle(&client, base, &mabel).await),
         Vec::<String>::new(),

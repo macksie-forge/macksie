@@ -1003,16 +1003,18 @@ mod tests {
         // An ELF binary claiming to be a PDF.
         let mut elf = vec![0x7F, b'E', b'L', b'F'];
         elf.extend_from_slice(&[0; 32]);
-        assert!(store
-            .save(
-                "doc.pdf".to_string(),
-                "application/pdf".to_string(),
-                &elf,
-                None,
-                Visibility::Private,
-                "desktop".to_string(),
-            )
-            .is_err());
+        assert!(
+            store
+                .save(
+                    "doc.pdf".to_string(),
+                    "application/pdf".to_string(),
+                    &elf,
+                    None,
+                    Visibility::Private,
+                    "desktop".to_string(),
+                )
+                .is_err()
+        );
         // Nothing rested from any of the refusals.
         assert!(store.list().expect("list").is_empty());
     }
@@ -1031,12 +1033,28 @@ mod tests {
         let cases: Vec<(String, String, Vec<u8>)> = vec![
             ("a.jpg".into(), "image/jpeg".into(), honest_jpeg()),
             ("a.png".into(), "image/png".into(), honest_png()),
-            ("a.gif".into(), "image/gif".into(), b"GIF89a\x01\x00\x01\x00\x00\x00\x00".to_vec()),
-            ("a.pdf".into(), "application/pdf".into(), b"%PDF-1.4\nbody".to_vec()),
+            (
+                "a.gif".into(),
+                "image/gif".into(),
+                b"GIF89a\x01\x00\x01\x00\x00\x00\x00".to_vec(),
+            ),
+            (
+                "a.pdf".into(),
+                "application/pdf".into(),
+                b"%PDF-1.4\nbody".to_vec(),
+            ),
             ("a.mp3".into(), "audio/mpeg".into(), mp3),
-            ("a.ogg".into(), "audio/ogg".into(), b"OggS\x00\x02fake-opus".to_vec()),
+            (
+                "a.ogg".into(),
+                "audio/ogg".into(),
+                b"OggS\x00\x02fake-opus".to_vec(),
+            ),
             ("a.wav".into(), "audio/wav".into(), wav),
-            ("a.flac".into(), "audio/flac".into(), b"fLaC\x00\x00\x00\x22".to_vec()),
+            (
+                "a.flac".into(),
+                "audio/flac".into(),
+                b"fLaC\x00\x00\x00\x22".to_vec(),
+            ),
             ("a.zip".into(), "application/zip".into(), zip),
             ("a.txt".into(), "text/plain".into(), b"plain words".to_vec()),
             // An honest generic claim: a .bin may be anything,
@@ -1118,16 +1136,18 @@ mod tests {
                 "desktop".to_string(),
             )
             .expect("real ogg passes");
-        assert!(store
-            .save(
-                "clip2.ogv".to_string(),
-                "video/ogg".to_string(),
-                b"not ogg at all, honestly",
-                None,
-                Visibility::Private,
-                "desktop".to_string(),
-            )
-            .is_err());
+        assert!(
+            store
+                .save(
+                    "clip2.ogv".to_string(),
+                    "video/ogg".to_string(),
+                    b"not ogg at all, honestly",
+                    None,
+                    Visibility::Private,
+                    "desktop".to_string(),
+                )
+                .is_err()
+        );
     }
 
     #[test]
@@ -1667,6 +1687,9 @@ mod tests {
 
         assert_eq!(reloaded.len(), 1);
         assert_eq!(reloaded[0].file_id, stored.file_id);
-        assert!(reloaded[0].gallery_worthy, "gallery_worthy must survive reload");
+        assert!(
+            reloaded[0].gallery_worthy,
+            "gallery_worthy must survive reload"
+        );
     }
 }

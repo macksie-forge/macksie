@@ -60,7 +60,9 @@ async fn spawn_core(dir: &Path) -> RunningCore {
 }
 
 fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -> String {
-    let ticket = store.begin_activation(name, code, now).expect("begin activation");
+    let ticket = store
+        .begin_activation(name, code, now)
+        .expect("begin activation");
     let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
     store
         .complete_activation(
@@ -85,7 +87,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -114,7 +118,15 @@ async fn call(
 }
 
 async fn notifications(client: &reqwest::Client, base: &str, token: &str) -> Vec<Value> {
-    let (status, list) = call(client, base, "GET", "/api/v1/notifications", Some(token), None).await;
+    let (status, list) = call(
+        client,
+        base,
+        "GET",
+        "/api/v1/notifications",
+        Some(token),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{list}");
     list.as_array().expect("notifications array").clone()
 }
@@ -283,7 +295,15 @@ async fn found_board(
     )
     .await;
     assert_eq!(status, 200, "{planted}");
-    let (status, pending) = call(client, base, "GET", "/api/v1/seeds/pending", Some(dame), None).await;
+    let (status, pending) = call(
+        client,
+        base,
+        "GET",
+        "/api/v1/seeds/pending",
+        Some(dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{pending}");
     let seeds = pending["seeds"].as_array().expect("seeds").clone();
     assert_eq!(seeds.len(), 3);
@@ -305,7 +325,10 @@ async fn found_board(
     let boards = boards["boards"].as_array().expect("boards").clone();
     assert_eq!(boards.len(), 3, "{boards:?}");
     (
-        boards[0]["topic_id"].as_str().expect("topic id").to_string(),
+        boards[0]["topic_id"]
+            .as_str()
+            .expect("topic id")
+            .to_string(),
         boards[0]["name"].as_str().expect("board name").to_string(),
     )
 }
@@ -388,7 +411,15 @@ async fn room_post_notifies_standing_members_except_poster() {
 
     // Sage leaves; dame posts. Standing knight is notified,
     // the poster is not, and sage (no longer standing) is not.
-    let (status, _left) = call(&client, base, "POST", &format!("{room}/leave"), Some(&sage), None).await;
+    let (status, _left) = call(
+        &client,
+        base,
+        "POST",
+        &format!("{room}/leave"),
+        Some(&sage),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     let (status, posted) = call(
         &client,

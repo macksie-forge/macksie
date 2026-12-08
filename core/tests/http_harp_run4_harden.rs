@@ -177,7 +177,11 @@ async fn playlist_lifecycle_and_track_delete_cleanup_over_http() {
 
     let (status, queue) = call(&client, &core, "GET", "/api/v1/harp/queue", None).await;
     assert_eq!(status, 200);
-    assert_eq!(queue["track_ids"].as_array().map(Vec::len), Some(0), "queue cleaned: {queue}");
+    assert_eq!(
+        queue["track_ids"].as_array().map(Vec::len),
+        Some(0),
+        "queue cleaned: {queue}"
+    );
 
     let (status, view) = call(
         &client,
@@ -327,9 +331,15 @@ async fn unknown_ids_404_and_bad_bodies_4xx_never_500() {
         None,
     )
     .await;
-    assert_eq!(status, 400, "remove a track that is not in the playlist: {body}");
+    assert_eq!(
+        status, 400,
+        "remove a track that is not in the playlist: {body}"
+    );
     assert!(
-        body["error"].as_str().unwrap_or("").contains("not in playlist"),
+        body["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("not in playlist"),
         "{body}"
     );
 
@@ -341,7 +351,10 @@ async fn unknown_ids_404_and_bad_bodies_4xx_never_500() {
         Some(json!({ "track_ids": [real] })),
     )
     .await;
-    assert_eq!(status, 400, "reorder must name exactly the held tracks: {body}");
+    assert_eq!(
+        status, 400,
+        "reorder must name exactly the held tracks: {body}"
+    );
 
     // A giant reorder payload against the empty playlist: a
     // plain refusal, and the playlist is untouched afterwards.
@@ -364,7 +377,11 @@ async fn unknown_ids_404_and_bad_bodies_4xx_never_500() {
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(view["track_ids"].as_array().map(Vec::len), Some(0), "no partial write");
+    assert_eq!(
+        view["track_ids"].as_array().map(Vec::len),
+        Some(0),
+        "no partial write"
+    );
 
     // Validation refusals on create roads.
     for (path, body) in [
@@ -513,7 +530,11 @@ async fn foreign_owned_playlists_and_tracks_answer_404_no_oracle() {
     // The owner's own list does not show the foreign playlist.
     let (status, mine) = call(&client, &core, "GET", "/api/v1/harp/playlists", None).await;
     assert_eq!(status, 200);
-    assert_eq!(mine.as_array().map(Vec::len), Some(0), "foreign playlist hidden: {mine}");
+    assert_eq!(
+        mine.as_array().map(Vec::len),
+        Some(0),
+        "foreign playlist hidden: {mine}"
+    );
 
     // Every road onto it answers 404 — the same as a missing id.
     for (method, path, body) in [
@@ -572,5 +593,9 @@ async fn foreign_owned_playlists_and_tracks_answer_404_no_oracle() {
         .iter()
         .filter_map(|track| track["title"].as_str())
         .collect();
-    assert_eq!(titles, vec!["Not yours"], "the foreign track is untouched: {tracks}");
+    assert_eq!(
+        titles,
+        vec!["Not yours"],
+        "the foreign track is untouched: {tracks}"
+    );
 }

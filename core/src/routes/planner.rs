@@ -173,7 +173,9 @@ async fn list_detail(
         .iter()
         .map(|item| item_json(item, habit, &today))
         .collect();
-    Ok(Json(json!({ "list": list_json(&list, open), "items": items })))
+    Ok(Json(
+        json!({ "list": list_json(&list, open), "items": items }),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -344,7 +346,10 @@ struct EditItemRequest {
 }
 
 fn double_option<'de, D, T>(de: D) -> Result<Option<Option<T>>, D::Error>
-where D: serde::Deserializer<'de>, T: serde::Deserialize<'de> {
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de>,
+{
     Option::<T>::deserialize(de).map(Some)
 }
 
@@ -357,17 +362,27 @@ async fn edit_item(
     Json(request): Json<EditItemRequest>,
 ) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
-    let item = state.planner.edit_item(
-        &member, &id,
-        request.words.as_deref(),
-        request.due_at,
-        request.remind_at,
-        request.repeat.as_deref(),
-        request.weekdays.as_deref(),
-        now,
-    ).map_err(store_error)?;
-    let list = state.planner.list_for_owner(&item.list_id, &member).map_err(server_error)?
+    let item = state
+        .planner
+        .edit_item(
+            &member,
+            &id,
+            request.words.as_deref(),
+            request.due_at,
+            request.remind_at,
+            request.repeat.as_deref(),
+            request.weekdays.as_deref(),
+            now,
+        )
+        .map_err(store_error)?;
+    let list = state
+        .planner
+        .list_for_owner(&item.list_id, &member)
+        .map_err(server_error)?
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, crate::planner::no_such_list()))?;
-    let today = state.planner.resolve_day(&member, now, None).map_err(server_error)?;
+    let today = state
+        .planner
+        .resolve_day(&member, now, None)
+        .map_err(server_error)?;
     Ok(Json(item_json(&item, list.kind == "habits", &today)))
 }

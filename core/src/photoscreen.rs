@@ -72,7 +72,7 @@ pub fn screen_photo(bytes: &[u8]) -> ScreenReading {
             return ScreenReading {
                 readable: false,
                 flags: Vec::new(),
-            }
+            };
         }
     };
     ScreenReading {
@@ -222,8 +222,7 @@ fn words_flag(pixels: &[[u8; 3]], w: usize, h: usize) -> Option<String> {
     let luma: Vec<u16> = pixels
         .iter()
         .map(|pixel| {
-            ((pixel[0] as u32 * 299 + pixel[1] as u32 * 587 + pixel[2] as u32 * 114) / 1000)
-                as u16
+            ((pixel[0] as u32 * 299 + pixel[1] as u32 * 587 + pixel[2] as u32 * 114) / 1000) as u16
         })
         .collect();
     let mut density = [0f32; 9];

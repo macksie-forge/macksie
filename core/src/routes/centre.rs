@@ -126,10 +126,7 @@ fn no_room() -> ApiError {
 /// has not opted in finds it dark and nameless inside; an
 /// opted-in adult reads what stands there, every item
 /// wearing its red mark.
-async fn dark_room(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn dark_room(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     match dark_gate(&state, &member) {
@@ -193,8 +190,7 @@ async fn flag_dark_item(
                 .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
                 .into_iter()
                 .find(|case| {
-                    case.message_id == message_id
-                        && case.status == crate::table::CaseStatus::Open
+                    case.message_id == message_id && case.status == crate::table::CaseStatus::Open
                 });
             match open {
                 Some(case) => case,
@@ -213,9 +209,7 @@ async fn flag_dark_item(
                     let comment = state
                         .ivy
                         .comment_by_id(&item.source_id)
-                        .map_err(|error| {
-                            api_error(StatusCode::INTERNAL_SERVER_ERROR, error)
-                        })?
+                        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
                         .ok_or_else(no_room)?;
                     (comment.video_id, Some(item.source_id.clone()))
                 }
@@ -241,10 +235,7 @@ async fn flag_dark_item(
 /// decided at the Table, in the order the world's judgement
 /// happened — who, what, when, and the verdict spoken. Any
 /// member reads the whole of it; that is what public means.
-async fn public_ledger(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn public_ledger(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let _member = session_member(&state, &headers, now)?;
     let ledger = state

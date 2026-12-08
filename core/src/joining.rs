@@ -162,8 +162,8 @@ fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
                 .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
         }
     }
-    let bytes =
-        serde_json::to_vec_pretty(data).map_err(|error| format!("Could not serialize joining: {error}"))?;
+    let bytes = serde_json::to_vec_pretty(data)
+        .map_err(|error| format!("Could not serialize joining: {error}"))?;
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(true);
     #[cfg(unix)]
@@ -202,7 +202,9 @@ mod tests {
         let done = store.complete_step("newcomer", "c9", 12).expect("complete");
         assert_eq!(done.first_comment_id.as_deref(), Some("c9"));
         assert!(!store.step_pending("newcomer").expect("pending"));
-        store.mark_new_join("newcomer", 13).expect("remark after done");
+        store
+            .mark_new_join("newcomer", 13)
+            .expect("remark after done");
         assert!(!store.step_pending("newcomer").expect("still done"));
     }
 }
