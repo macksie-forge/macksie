@@ -1243,6 +1243,7 @@ impl TableStore {
     /// ask while one waits, and the court refuses it here too.
     /// Opening the case writes the ledger's line, like every
     /// case.
+    #[allow(clippy::too_many_arguments)]
     pub fn flag_photo(
         &self,
         owner: &str,
@@ -1920,6 +1921,7 @@ impl TableStore {
     /// it, the ledger writes it, and carrying the quarantine
     /// out on the Talk record is the routes' step. A message
     /// already before the Hunt refuses a second calling.
+    #[allow(clippy::too_many_arguments)]
     pub fn hunt_flag(
         &self,
         message_id: u64,

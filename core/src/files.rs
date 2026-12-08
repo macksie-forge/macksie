@@ -434,6 +434,7 @@ impl FileStore {
     /// Like `save()`, but also sets the `gallery_worthy` flag on the
     /// stored file. Used by the Bridge vault/save route when a game
     /// client marks an upload as destined for the Manor wall display.
+    #[allow(clippy::too_many_arguments)]
     pub fn save_gallery(
         &self,
         file_name: String,

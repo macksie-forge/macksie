@@ -396,6 +396,7 @@ impl SeedStore {
     /// founding fails, the boards founded so far are kept on the set
     /// and calling `answer` again (any seed of the set) resumes the
     /// founding where it stopped.
+    #[allow(clippy::too_many_arguments)]
     pub fn answer(
         &self,
         member: &str,
@@ -426,6 +427,7 @@ impl SeedStore {
     /// completes and the member still enters; the boards list
     /// simply stands empty, because a family-only board is not
     /// a Plaza surface and none is founded in the child's name.
+    #[allow(clippy::too_many_arguments)]
     pub fn answer_family(
         &self,
         member: &str,
@@ -450,6 +452,7 @@ impl SeedStore {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn answer_inner(
         &self,
         member: &str,

@@ -132,6 +132,7 @@ fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
 /// Best-effort social notification (Run #8): a failed push never
 /// fails the action, a member is never notified of their own act,
 /// and summaries/payloads carry ids and names only.
+#[allow(clippy::too_many_arguments)]
 fn notify_once(
     state: &AppState,
     owner: &str,

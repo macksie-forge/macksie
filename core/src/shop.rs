@@ -161,6 +161,7 @@ impl ShopStore {
     /// stood the shop, its door, and the listing up (they hold
     /// the accounts record); the store snapshots what the ask
     /// was for and keeps the words within their bound.
+    #[allow(clippy::too_many_arguments)]
     pub fn place_order(
         &self,
         shop: &str,

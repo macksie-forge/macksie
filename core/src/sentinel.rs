@@ -95,6 +95,7 @@ impl SentinelStore {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn record_report(
         &self,
         reporter_identity: &str,

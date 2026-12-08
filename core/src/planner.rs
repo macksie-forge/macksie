@@ -633,6 +633,7 @@ impl PlannerStore {
 
     /// Add an item to one of the caller's lists. Another
     /// member's list answers with the no-oracle sentence.
+    #[allow(clippy::too_many_arguments)]
     pub fn add_item(
         &self,
         caller: &str,

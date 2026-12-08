@@ -207,6 +207,7 @@ pub fn sync_owner_for(identity: &str, served_member: Option<&str>) -> Option<Str
 /// authorized against the *sibling* cache, not the trusted-device list —
 /// siblings are this identity's other Cores (learned from the Directory),
 /// while trusted devices are what this Core's own owner has paired.
+#[allow(clippy::too_many_arguments)]
 pub fn handle_pull(
     request: &SyncPullRequest,
     cache: &SiblingCache,
@@ -229,6 +230,7 @@ pub fn handle_pull(
 /// Messages, trusted devices, and revocations are the
 /// identity's own and are served exactly as in
 /// `handle_pull`.
+#[allow(clippy::too_many_arguments)]
 pub fn handle_pull_served(
     request: &SyncPullRequest,
     cache: &SiblingCache,
@@ -253,6 +255,7 @@ pub fn handle_pull_served(
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn handle_pull_as(
     request: &SyncPullRequest,
     cache: &SiblingCache,

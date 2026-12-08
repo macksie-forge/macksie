@@ -73,6 +73,7 @@ fn now() -> Result<u64, ApiError> {
 /// push never fails the mark that caused it, and a member is
 /// never notified of their own act. Summaries and payloads
 /// carry ids and names only — never the line's words.
+#[allow(clippy::too_many_arguments)]
 fn notify_once(
     state: &AppState,
     owner: &str,

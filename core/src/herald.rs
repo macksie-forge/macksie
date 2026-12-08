@@ -75,6 +75,7 @@ struct PublicationProof<'a> {
 }
 
 impl Publication {
+    #[allow(clippy::too_many_arguments)]
     fn signed(
         publication_id: String,
         kind: PublicationKind,
@@ -191,6 +192,7 @@ impl HeraldStore {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn create_draft(
         &self,
         kind: PublicationKind,
@@ -225,6 +227,7 @@ impl HeraldStore {
         Ok(publication)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn update_draft(
         &self,
         publication_id: &str,

@@ -1549,6 +1549,7 @@ impl BenevolenceStore {
     /// One standing hearth per org per place; a fallen hearth
     /// does not block the org being raised again (§6.4). The
     /// hearth starts UNPROVEN.
+    #[allow(clippy::too_many_arguments)]
     pub fn raise_hearth(
         &self,
         accounts: &AccountsStore,
@@ -1804,6 +1805,7 @@ impl BenevolenceStore {
         Ok(out)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn light_gift(
         &self,
         accounts: &AccountsStore,
@@ -4949,6 +4951,7 @@ mod tests {
     /// Post a hearth card as its steward, answer it as
     /// `answerer`, accept, and close with both keys. Returns
     /// the closed act and the completing close's lines.
+    #[allow(clippy::too_many_arguments)]
     fn close_hearth_card(
         store: &BenevolenceStore,
         accounts: &AccountsStore,

@@ -382,6 +382,7 @@ impl PapersStore {
     /// the house's owner and hands may rest a paper in its
     /// drawer — anyone else learns nothing (the no-oracle
     /// answer).
+    #[allow(clippy::too_many_arguments)]
     pub fn create_private_housed(
         &self,
         accounts: &AccountsStore,

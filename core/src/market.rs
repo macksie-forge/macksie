@@ -426,6 +426,7 @@ impl MarketStore {
     /// declared free GiB is the seller's Core's own reading of
     /// its held-market shelf: offered minus what the standing
     /// contracts already reserve.
+    #[allow(clippy::too_many_arguments)]
     pub fn publish_offer(
         &self,
         accounts: &AccountsStore,
@@ -545,6 +546,7 @@ impl MarketStore {
     /// names `replaces_id` re-replicates a lost copy: the
     /// lost contract must be the buyer's own and stand LOST,
     /// and the lineage rides the new record.
+    #[allow(clippy::too_many_arguments)]
     pub fn propose_contract(
         &self,
         accounts: &AccountsStore,
@@ -1130,6 +1132,7 @@ pub fn pick_challenge(chunk_count: usize, seed: u64) -> Option<(u64, String)> {
 /// a tampered chunk fails on either check. The outcome is
 /// logged into the contract's proof record. Returns whether
 /// the proof was answered.
+#[allow(clippy::too_many_arguments)]
 pub fn run_challenge_round(
     store: &MarketStore,
     contract_id: &str,

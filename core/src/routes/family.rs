@@ -81,6 +81,7 @@ fn member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiErr
 /// push never fails the friend action that caused it, and no
 /// one is notified of their own act. Summaries and payloads
 /// carry names only — never content bodies.
+#[allow(clippy::too_many_arguments)]
 fn notify_once(
     state: &AppState,
     owner: &str,
