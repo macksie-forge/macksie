@@ -11,6 +11,11 @@
 
 set -uo pipefail
 
+# Byte-order collation: glob expansion and sort(1) order depend on the
+# locale (en_US ignores punctuation, C/POSIX on CI does not), which made
+# the output differ between a developer machine and CI.
+export LC_ALL=C
+
 cd "$(dirname "$0")/.."
 
 OUTPUT_FILE="${1:-docs/GENERATED_INVENTORY.md}"
