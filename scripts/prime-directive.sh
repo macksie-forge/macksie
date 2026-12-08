@@ -44,7 +44,7 @@ if [ -d "$LAB_DIR" ] && [ -n "$(find "$LAB_DIR" -mindepth 1 -maxdepth 1 -print -
 fi
 mkdir -p "$LAB_DIR"
 
-CORE_BIN="$REPO_ROOT/core/target/release/macksie-core"
+CORE_BIN="$REPO_ROOT/target/release/macksie-core"
 DIRECTORY_BIN="$REPO_ROOT/directory/target/release/macksie-directory"
 
 declare -a NODE_PIDS=()
@@ -678,7 +678,7 @@ criterion_5_continuity() {
   # The drill is a deterministic three-peer simulator that runs the same
   # ledger + replicator code the Cores will use, driven here as a real
   # process (not just unit tests) so the sweep proves it end to end.
-  local drill_bin="$REPO_ROOT/core/target/release/macksie-continuity-demo"
+  local drill_bin="$REPO_ROOT/target/release/macksie-continuity-demo"
   if [ ! -x "$drill_bin" ]; then
     gap "continuity drill binary not built (owner: P7)"
     note "run: cargo build --release --bin macksie-continuity-demo in core/"

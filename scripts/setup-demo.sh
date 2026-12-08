@@ -17,7 +17,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CORE_BIN="$REPO_ROOT/core/target/release/macksie-core"
+CORE_BIN="$REPO_ROOT/target/release/macksie-core"
 
 # ── idempotency guard ──────────────────────────────────────────────
 DEMO_MARKER="/tmp/macksie-demo-active"

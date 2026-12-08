@@ -17,7 +17,7 @@ CLOUDINIT_DIR="/tmp/${VM_NAME}-cloudinit"
 CLOUDINIT_ISO="/tmp/${VM_NAME}-seed.iso"
 SSH_KEY=$(cat ~/.ssh/id_ed25519.pub)
 PACKAGE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BINARY_PATH="${PACKAGE_DIR}/../../core/target/release/macksie-core"
+BINARY_PATH="${PACKAGE_DIR}/../../target/release/macksie-core"
 
 cleanup() {
     echo ""

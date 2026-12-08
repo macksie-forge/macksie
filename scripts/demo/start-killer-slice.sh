@@ -36,7 +36,7 @@ echo ""
 # ── Step 1: verify dependencies ───────────────────────────────────
 echo "[1/6] Checking dependencies..."
 
-CORE_BIN="$REPO_ROOT/core/target/release/macksie-core"
+CORE_BIN="$REPO_ROOT/target/release/macksie-core"
 if [ ! -x "$CORE_BIN" ]; then
   echo "    Building macksie-core (release)..."
   ( cd "$REPO_ROOT/core" && cargo build --release --quiet )

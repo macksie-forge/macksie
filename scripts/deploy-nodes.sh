@@ -18,7 +18,7 @@ main() {
 
     tar \
         -C "$ROOT" \
-        --exclude='./core/target' \
+        --exclude='./core/target' --exclude='./target' \
         --exclude='./nodes/data' \
         -cf - core nodes |
         ssh "$SERVER" "tar -xf - -C '$REMOTE'" ||

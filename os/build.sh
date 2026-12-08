@@ -108,17 +108,17 @@ say "install ISO verified: $FEDORA_ISO"
 
 # ---- macksie-core release binary ----------------------------------------------
 CORE_BIN=""
-if [ -x "$ROOT/core/target/release/macksie-core" ]; then
-    CORE_BIN="$ROOT/core/target/release/macksie-core"
-elif [ -x "$ROOT/core/target/x86_64-unknown-linux-gnu/release/macksie-core" ]; then
-    CORE_BIN="$ROOT/core/target/x86_64-unknown-linux-gnu/release/macksie-core"
-elif [ -x "$HERE/../core/target/release/macksie-core" ]; then
-    CORE_BIN="$HERE/../core/target/release/macksie-core"
+if [ -x "$ROOT/target/release/macksie-core" ]; then
+    CORE_BIN="$ROOT/target/release/macksie-core"
+elif [ -x "$ROOT/target/x86_64-unknown-linux-gnu/release/macksie-core" ]; then
+    CORE_BIN="$ROOT/target/x86_64-unknown-linux-gnu/release/macksie-core"
+elif [ -x "$HERE/../target/release/macksie-core" ]; then
+    CORE_BIN="$HERE/../target/release/macksie-core"
 fi
 if [ -z "$CORE_BIN" ]; then
     say "no macksie-core release build found — building (cargo build --release)..."
     (cd "$ROOT/core" && cargo build --release)
-    CORE_BIN="$ROOT/core/target/release/macksie-core"
+    CORE_BIN="$ROOT/target/release/macksie-core"
 fi
 say "bundling macksie-core from $CORE_BIN"
 CORE_VERSION="$("$CORE_BIN" --version 2>/dev/null || echo "$CORE_BIN")"

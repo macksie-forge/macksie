@@ -68,7 +68,7 @@ done
 
 CORE_BIN="${MACKSIE_CORE:-}"
 if [ -z "$CORE_BIN" ]; then
-    for cand in "$ROOT/core/target/release/macksie-core" "$HOME/.local/bin/macksie-core"; do
+    for cand in "$ROOT/target/release/macksie-core" "$HOME/.local/bin/macksie-core"; do
         [ -x "$cand" ] && { CORE_BIN="$cand"; break; }
     done
 fi
