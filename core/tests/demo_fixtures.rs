@@ -42,9 +42,18 @@ impl DemoDirectory {
             .to_path_buf();
         let directory_bin = repo_root.join("directory/target/release/macksie-directory");
         if !directory_bin.exists() {
-            panic!(
-                "macksie-directory binary not found at {}. \
-                 Run `cargo build --release` in the directory/ crate first.",
+            // The Directory is its own workspace and a fresh clone (or CI
+            // runner) has no prebuilt binary, so build it on first use.
+            let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
+            let status = Command::new(cargo)
+                .args(["build", "--release", "--manifest-path"])
+                .arg(repo_root.join("directory/Cargo.toml"))
+                .status()
+                .expect("run cargo to build the Directory");
+            assert!(status.success(), "building the Directory crate failed");
+            assert!(
+                directory_bin.exists(),
+                "macksie-directory binary not found at {} after building the directory/ crate",
                 directory_bin.display()
             );
         }
