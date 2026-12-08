@@ -159,10 +159,10 @@ pub async fn device_name() -> Result<String, String> {
             return Ok(name.to_string());
         }
     }
-    if let Ok(name) = std::env::var("HOSTNAME") {
-        if !name.trim().is_empty() {
-            return Ok(name.trim().to_string());
-        }
+    if let Ok(name) = std::env::var("HOSTNAME")
+        && !name.trim().is_empty()
+    {
+        return Ok(name.trim().to_string());
     }
     Ok("This computer".to_string())
 }
