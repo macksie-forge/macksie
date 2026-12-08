@@ -1,6 +1,6 @@
 import test from "node:test"; import assert from "node:assert/strict"; import fs from "node:fs";
 const css = (n) => fs.readFileSync(new URL(`../src/styles/${n}.css`, import.meta.url), "utf8");
-const tail = (n, marker) => css(n).split("round 15:")[1] ?? assert.fail(`${n}: round 15 phone rule missing`);
+const tail = (n) => css(n).split("round 15:")[1] ?? assert.fail(`${n}: round 15 phone rule missing`);
 test("round 15 herald: RSS desk and list collapse to one shrinkable column on a phone", () => {
   const t = tail("HeraldPage");
   assert.match(t, /max-width: 760px/);
