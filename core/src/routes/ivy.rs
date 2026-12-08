@@ -145,6 +145,7 @@ fn require_unfrozen(state: &AppState, member: &str) -> Result<(), crate::server:
 /// push never fails the action that caused it, and a member is
 /// never notified of their own act. Summaries and payloads
 /// carry ids and names only — never content bodies.
+#[allow(clippy::too_many_arguments)]
 fn notify_once(
     state: &AppState,
     owner: &str,

@@ -116,6 +116,7 @@ impl NotificationStore {
     /// nothing is written. The check and the write hold the
     /// same lock, so concurrent producers of the same event
     /// still land exactly one entry.
+    #[allow(clippy::too_many_arguments)]
     pub fn push_once(
         &self,
         owner: &str,
@@ -137,6 +138,7 @@ impl NotificationStore {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn push_with_key(
         &self,
         owner: &str,

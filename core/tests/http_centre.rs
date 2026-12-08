@@ -257,6 +257,7 @@ async fn vote(
 
 /// The two seated judges speak the same verdict; the second
 /// voice decides it.
+#[allow(clippy::too_many_arguments)]
 async fn decide(
     client: &reqwest::Client,
     base: &str,

@@ -586,6 +586,7 @@ impl PlazaStore {
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn create_post_labeled(
         &self,
         topic_id: String,

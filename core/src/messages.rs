@@ -422,6 +422,7 @@ impl MessageStore {
         self.send_inner(from, to, body, None, true, None, None, sent_at_unix)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn send_inner(
         &self,
         from: &str,

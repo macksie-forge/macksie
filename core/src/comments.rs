@@ -81,6 +81,7 @@ struct CommentProof<'a> {
 }
 
 impl ThreadComment {
+    #[allow(clippy::too_many_arguments)]
     fn signed(
         surface: String,
         target_id: String,

@@ -1308,6 +1308,7 @@ impl HarpStore {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn update_download(
         &self,
         download_id: &str,

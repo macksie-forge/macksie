@@ -496,6 +496,7 @@ impl IvyStore {
         Ok(path)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn create_video(
         &self,
         title: String,

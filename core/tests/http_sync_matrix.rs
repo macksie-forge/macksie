@@ -188,6 +188,7 @@ async fn download(client: &reqwest::Client, base: &str, token: &str, path: &str)
 
 /// Upload to A, verify A's bytes by hash, deliver the landed file
 /// to B's root (the sync's byte delivery), rescan B, verify B.
+#[allow(clippy::too_many_arguments)]
 async fn round_trip(
     client: &reqwest::Client,
     a: &RunningCore,

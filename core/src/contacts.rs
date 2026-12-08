@@ -376,6 +376,7 @@ impl ContactsStore {
         self.save(&data)?;
         Ok(out)
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn edit_partial(
         &self,
         caller: &str,
