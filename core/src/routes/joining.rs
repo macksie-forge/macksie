@@ -156,7 +156,14 @@ async fn post_first_comment(
     // its bounds and its signature, on the welcome post.
     let comment = state
         .plaza
-        .create_comment(post_id, None, &member, request.body, now, &state.device_keys)
+        .create_comment(
+            post_id,
+            None,
+            &member,
+            request.body,
+            now,
+            &state.device_keys,
+        )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     let record = state
         .joining

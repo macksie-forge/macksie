@@ -187,7 +187,9 @@ async fn the_field_over_http() {
         (
             "POST",
             "/api/v1/game/stones",
-            Some(json!({ "kind": "time", "note": "an hour", "lat": HOME.0, "lon": HOME.1, "accuracy_m": 8.0, "dwell_seconds": 200 })),
+            Some(
+                json!({ "kind": "time", "note": "an hour", "lat": HOME.0, "lon": HOME.1, "accuracy_m": 8.0, "dwell_seconds": 200 }),
+            ),
         ),
         (
             "POST",
@@ -196,7 +198,10 @@ async fn the_field_over_http() {
         ),
     ] {
         let (status, body_out) = call(&client, base, method, path, Some(&kid), body).await;
-        assert_eq!(status, 403, "family road {path} answered {status}: {body_out}");
+        assert_eq!(
+            status, 403,
+            "family road {path} answered {status}: {body_out}"
+        );
     }
 
     // The Sentry flag gates the place-games: knight has not
@@ -247,7 +252,10 @@ async fn the_field_over_http() {
     )
     .await;
     assert_eq!(status, 200, "plant answered {planted}");
-    let stone_id = planted["stone"]["id"].as_str().expect("stone id").to_string();
+    let stone_id = planted["stone"]["id"]
+        .as_str()
+        .expect("stone id")
+        .to_string();
 
     // The near map shows the stone to another member — kind
     // and distance, never the note, never the planter.
@@ -266,7 +274,10 @@ async fn the_field_over_http() {
     assert_eq!(status, 200);
     assert_eq!(near["stones"].as_array().expect("stones").len(), 1);
     let near_text = near.to_string();
-    assert!(!near_text.contains("an hour of my hands"), "note leaked: {near_text}");
+    assert!(
+        !near_text.contains("an hour of my hands"),
+        "note leaked: {near_text}"
+    );
     assert!(!near_text.contains("knight"), "planter leaked: {near_text}");
 
     // Too far refuses; within 33 paces the gift passes, signed.
@@ -292,10 +303,21 @@ async fn the_field_over_http() {
     assert_eq!(status, 200, "open answered {opened}");
     assert_eq!(opened["gift"]["planter"], "knight");
     assert_eq!(opened["gift"]["note"], "an hour of my hands");
-    assert!(opened["gift"]["lat"].is_null(), "the taken stone keeps no spot");
+    assert!(
+        opened["gift"]["lat"].is_null(),
+        "the taken stone keeps no spot"
+    );
 
     // The planter's own view names the opener; the pouch is full.
-    let (status, mine) = call(&client, base, "GET", "/api/v1/game/mine", Some(&knight), None).await;
+    let (status, mine) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/game/mine",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(mine["pouch"], 3);
     assert_eq!(mine["planted"][0]["opened_by"], "dame");
@@ -341,7 +363,15 @@ async fn the_field_over_http() {
     )
     .await;
     assert_eq!(status, 200);
-    let (_, view) = call(&client, base, "GET", "/api/v1/game/rendezvous", Some(&dame), None).await;
+    let (_, view) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/game/rendezvous",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(view["rendezvous"]["standing"], "asked_in");
     let (status, _) = call(
         &client,
@@ -369,7 +399,15 @@ async fn the_field_over_http() {
         .await;
         assert_eq!(status, 200);
     }
-    let (_, view) = call(&client, base, "GET", "/api/v1/game/rendezvous", Some(&knight), None).await;
+    let (_, view) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/game/rendezvous",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(view["rendezvous"]["standing"], "together");
     let compass = &view["rendezvous"]["compass"];
     assert_eq!(compass["band"], "a good walk");
@@ -391,11 +429,30 @@ async fn the_field_over_http() {
     )
     .await;
     assert_eq!(status, 200);
-    let (_, view) = call(&client, base, "GET", "/api/v1/game/rendezvous", Some(&knight), None).await;
+    let (_, view) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/game/rendezvous",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(view["rendezvous"]["standing"], "none");
     assert_eq!(view["rendezvous"]["ended"], "left");
-    let (_, view) = call(&client, base, "GET", "/api/v1/game/rendezvous", Some(&knight), None).await;
-    assert!(view["rendezvous"]["ended"].is_null(), "the ended word is spoken once");
+    let (_, view) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/game/rendezvous",
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert!(
+        view["rendezvous"]["ended"].is_null(),
+        "the ended word is spoken once"
+    );
 
     // The Bloom: two anonymous tokens stay dark; the third flowers.
     for n in [11u64, 22] {
@@ -414,7 +471,10 @@ async fn the_field_over_http() {
         &client,
         base,
         "GET",
-        &format!("/api/v1/game/bloom?lat={}&lon={}&radius_m=1000", HOME.0, HOME.1),
+        &format!(
+            "/api/v1/game/bloom?lat={}&lon={}&radius_m=1000",
+            HOME.0, HOME.1
+        ),
         Some(&mabel),
         None,
     )
@@ -434,7 +494,10 @@ async fn the_field_over_http() {
         &client,
         base,
         "GET",
-        &format!("/api/v1/game/bloom?lat={}&lon={}&radius_m=1000", HOME.0, HOME.1),
+        &format!(
+            "/api/v1/game/bloom?lat={}&lon={}&radius_m=1000",
+            HOME.0, HOME.1
+        ),
         Some(&mabel),
         None,
     )

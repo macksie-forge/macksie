@@ -57,7 +57,10 @@ fn old_planner_file_without_stamps_or_tombstones_loads_with_zero() {
     let planner = PlannerStore::load_from_path(path).expect("old file loads");
     let lists = planner.lists_for("labmember", "2026-01-05").expect("lists");
     assert_eq!(lists.len(), 1);
-    assert_eq!(lists[0].0.updated_at, 0, "unstamped records load with updated_at 0");
+    assert_eq!(
+        lists[0].0.updated_at, 0,
+        "unstamped records load with updated_at 0"
+    );
     let items = planner.items_of("list-1").expect("items");
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].updated_at, 0);
@@ -72,7 +75,9 @@ fn old_planner_file_without_stamps_or_tombstones_loads_with_zero() {
     assert_eq!(slice.lists.len(), 1);
     assert_eq!(slice.items.len(), 1);
     assert!(slice.tombstones.is_empty());
-    let later = planner.slice_for_owner("labmember", 5).expect("later slice");
+    let later = planner
+        .slice_for_owner("labmember", 5)
+        .expect("later slice");
     assert!(later.lists.is_empty());
     assert!(later.items.is_empty());
 }
@@ -84,20 +89,39 @@ fn store_level_merge_moves_data_and_refuses_other_members() {
     let a = store(&dir_a, "a.json");
     let b = store(&dir_b, "b.json");
 
-    let list = a.create_list("labmember", "Bills", "list", 1000).expect("list");
+    let list = a
+        .create_list("labmember", "Bills", "list", 1000)
+        .expect("list");
     a.add_item("labmember", &list.id, "pay rent", None, None, None, 1000)
         .expect("item");
-    let other = a.create_list("othermember", "Secrets", "list", 1000).expect("other list");
-    a.add_item("othermember", &other.id, "not yours", None, None, None, 1000)
-        .expect("other item");
+    let other = a
+        .create_list("othermember", "Secrets", "list", 1000)
+        .expect("other list");
+    a.add_item(
+        "othermember",
+        &other.id,
+        "not yours",
+        None,
+        None,
+        None,
+        1000,
+    )
+    .expect("other item");
 
     // slice_for_owner serves only the mapped owner's entries.
     let slice = a.slice_for_owner("labmember", 0).expect("slice");
     assert_eq!(slice.lists.len(), 1);
     assert_eq!(slice.items.len(), 1);
     b.merge_slice(slice, "labmember.test").expect("merge");
-    assert_eq!(b.lists_for("labmember", "2026-01-05").expect("lists").len(), 1);
-    assert!(b.lists_for("othermember", "2026-01-05").expect("lists").is_empty());
+    assert_eq!(
+        b.lists_for("labmember", "2026-01-05").expect("lists").len(),
+        1
+    );
+    assert!(
+        b.lists_for("othermember", "2026-01-05")
+            .expect("lists")
+            .is_empty()
+    );
 
     // A slice addressed to a different identity merges nothing
     // for labmember: merging labmember's slice under
@@ -106,9 +130,18 @@ fn store_level_merge_moves_data_and_refuses_other_members() {
     let dir_c = TempDir::new().expect("tempdir c");
     let c = store(&dir_c, "c.json");
     let slice = a.slice_for_owner("labmember", 0).expect("slice");
-    c.merge_slice(slice, "othermember.test").expect("merge wrong identity");
-    assert!(c.lists_for("labmember", "2026-01-05").expect("lists").is_empty());
-    assert!(c.lists_for("othermember", "2026-01-05").expect("lists").is_empty());
+    c.merge_slice(slice, "othermember.test")
+        .expect("merge wrong identity");
+    assert!(
+        c.lists_for("labmember", "2026-01-05")
+            .expect("lists")
+            .is_empty()
+    );
+    assert!(
+        c.lists_for("othermember", "2026-01-05")
+            .expect("lists")
+            .is_empty()
+    );
 }
 
 #[test]
@@ -117,12 +150,17 @@ fn tombstone_only_slice_deletes_and_records() {
     let dir_b = TempDir::new().expect("tempdir b");
     let a = store(&dir_a, "a.json");
     let b = store(&dir_b, "b.json");
-    let list = a.create_list("labmember", "Bills", "list", 1000).expect("list");
+    let list = a
+        .create_list("labmember", "Bills", "list", 1000)
+        .expect("list");
     let item = a
         .add_item("labmember", &list.id, "pay rent", None, None, None, 1000)
         .expect("item");
-    b.merge_slice(a.slice_for_owner("labmember", 0).expect("slice"), "labmember.test")
-        .expect("merge");
+    b.merge_slice(
+        a.slice_for_owner("labmember", 0).expect("slice"),
+        "labmember.test",
+    )
+    .expect("merge");
     a.remove_item("labmember", &item.id, 6000).expect("remove");
 
     // Even a hand-carried tombstone-only slice deletes B's copy
@@ -137,7 +175,8 @@ fn tombstone_only_slice_deletes_and_records() {
             deleted_at: 6000,
         }],
     };
-    b.merge_slice(tombstones_only, "labmember.test").expect("merge tombstone");
+    b.merge_slice(tombstones_only, "labmember.test")
+        .expect("merge tombstone");
     assert!(b.items_of(&list.id).expect("items").is_empty());
     let onward = b.slice_for_owner("labmember", 0).expect("onward slice");
     assert_eq!(onward.tombstones.len(), 1);
@@ -175,7 +214,8 @@ fn first_sync_serves_legacy_unstamped_state_and_it_merges() {
 
     // And the first-sync slice lands on a fresh node.
     let b = store(&dir, "b.json");
-    b.merge_slice(slice, "labmember.test").expect("merge first slice");
+    b.merge_slice(slice, "labmember.test")
+        .expect("merge first slice");
     let lists = b.lists_for("labmember", "2026-01-05").expect("b lists");
     assert_eq!(lists.len(), 1);
     assert_eq!(lists[0].0.name, "Bills");

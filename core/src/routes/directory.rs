@@ -124,10 +124,12 @@ fn member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiErr
 
 /// The shelved index, or the one plain not-shelved sentence.
 fn shelved(state: &AppState) -> Result<&BusinessIndex, ApiError> {
-    state
-        .directory_index
-        .as_deref()
-        .ok_or_else(|| api_error(StatusCode::SERVICE_UNAVAILABLE, crate::directory::NOT_SHELVED))
+    state.directory_index.as_deref().ok_or_else(|| {
+        api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            crate::directory::NOT_SHELVED,
+        )
+    })
 }
 
 /// The name a place stands under, read from the World Pack
@@ -206,7 +208,12 @@ fn summary_json(state: &AppState, record: &BusinessRecord) -> Result<Value, ApiE
 /// A page of a sorted list, cut by the directory's pagination
 /// idiom (§4): `?limit=` (default 50, max 200) and `?before=`
 /// the last id of the previous page, in the list's sort order.
-fn paginate<T: Clone>(items: &[T], id_of: impl Fn(&T) -> String, limit: usize, before: Option<&str>) -> Vec<T> {
+fn paginate<T: Clone>(
+    items: &[T],
+    id_of: impl Fn(&T) -> String,
+    limit: usize,
+    before: Option<&str>,
+) -> Vec<T> {
     let start = match before {
         Some(before) => items
             .iter()
@@ -229,10 +236,7 @@ fn page_limit(query: &HashMap<String, String>) -> usize {
 
 /// The honesty surface: what the directory holds, from which
 /// release, and what it is — the counts are the packs' own.
-async fn coverage(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn coverage(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let (_member, _now) = member(&state, &headers)?;
     let index = shelved(&state)?;
     let regions: Vec<Value> = index
@@ -555,7 +559,10 @@ async fn read_comments(
             "comments": [],
         })));
     };
-    let posts = state.plaza.list_posts(&thread.topic_id).map_err(server_error)?;
+    let posts = state
+        .plaza
+        .list_posts(&thread.topic_id)
+        .map_err(server_error)?;
     let collapsed_ids = state.table.collapsed_ids().map_err(server_error)?;
     let mut comments: Vec<Value> = Vec::new();
     for post in &posts {
@@ -587,12 +594,7 @@ async fn read_comments(
     let total = comments.len();
     let page = paginate(
         &comments,
-        |comment| {
-            comment["post_id"]
-                .as_str()
-                .unwrap_or_default()
-                .to_string()
-        },
+        |comment| comment["post_id"].as_str().unwrap_or_default().to_string(),
         page_limit(&query),
         query.get("before").map(|value| value.as_str()),
     );
@@ -661,7 +663,13 @@ async fn post_comment(
     };
     let post = state
         .plaza
-        .create_post(topic_id.clone(), &member, request.body.clone(), now, &state.device_keys)
+        .create_post(
+            topic_id.clone(),
+            &member,
+            request.body.clone(),
+            now,
+            &state.device_keys,
+        )
         .map_err(bad_request)?;
     let post = if state.accounts.demotion(&member).is_some() {
         state.plaza.hold_post(&post.post_id).map_err(server_error)?
@@ -794,8 +802,7 @@ async fn mark_comment(
                 .map_err(server_error)?
                 .into_iter()
                 .find(|case| {
-                    case.message_id == namespaced
-                        && case.status == crate::table::CaseStatus::Open
+                    case.message_id == namespaced && case.status == crate::table::CaseStatus::Open
                 });
             let case = match open {
                 Some(case) => case,
@@ -869,7 +876,10 @@ async fn mark_comment(
                         // the comment's body leaves every read
                         // at once, and the posting account
                         // stands frozen until the review.
-                        state.directory.hold_comment(&post_id).map_err(server_error)?;
+                        state
+                            .directory
+                            .hold_comment(&post_id)
+                            .map_err(server_error)?;
                         state
                             .accounts
                             .set_frozen(&post.author_identity, hunt.case.id, &member, now)

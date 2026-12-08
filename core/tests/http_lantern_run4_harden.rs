@@ -184,24 +184,54 @@ async fn redirects_into_refused_targets_and_loops_refuse() {
 
     // The start address is allowed (loopback lab fixture); the
     // redirect targets are not, and every hop is re-checked.
-    let (status, body) = proxy(&client, &core, Some(&token), &format!("{fixture}/redir-private")).await;
-    assert_eq!(status, 403, "redirect into the private LAN must refuse: {body}");
+    let (status, body) = proxy(
+        &client,
+        &core,
+        Some(&token),
+        &format!("{fixture}/redir-private"),
+    )
+    .await;
+    assert_eq!(
+        status, 403,
+        "redirect into the private LAN must refuse: {body}"
+    );
     assert!(
-        body["error"].as_str().unwrap_or("").contains("own addresses"),
+        body["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("own addresses"),
         "{body}"
     );
 
-    let (status, body) = proxy(&client, &core, Some(&token), &format!("{fixture}/redir-auth")).await;
-    assert_eq!(status, 403, "redirect into a signed-in-looking path must refuse: {body}");
+    let (status, body) = proxy(
+        &client,
+        &core,
+        Some(&token),
+        &format!("{fixture}/redir-auth"),
+    )
+    .await;
+    assert_eq!(
+        status, 403,
+        "redirect into a signed-in-looking path must refuse: {body}"
+    );
     assert!(
         body["error"].as_str().unwrap_or("").contains("signed-in"),
         "{body}"
     );
 
-    let (status, body) = proxy(&client, &core, Some(&token), &format!("{fixture}/redir-loop")).await;
+    let (status, body) = proxy(
+        &client,
+        &core,
+        Some(&token),
+        &format!("{fixture}/redir-loop"),
+    )
+    .await;
     assert_eq!(status, 403, "a redirect loop must give up plainly: {body}");
     assert!(
-        body["error"].as_str().unwrap_or("").contains("kept sending"),
+        body["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("kept sending"),
         "{body}"
     );
 }
@@ -216,15 +246,27 @@ async fn chunked_oversize_and_the_timeout_refuse() {
 
     // 3 MiB streamed in chunks, no Content-Length: refused at
     // the 2 MiB cap while reading, not carried truncated.
-    let (status, body) = proxy(&client, &core, Some(&token), &format!("{fixture}/chunked-big")).await;
+    let (status, body) = proxy(
+        &client,
+        &core,
+        Some(&token),
+        &format!("{fixture}/chunked-big"),
+    )
+    .await;
     assert_eq!(status, 403, "chunked oversize: {body}");
-    assert!(body["error"].as_str().unwrap_or("").contains("too large"), "{body}");
+    assert!(
+        body["error"].as_str().unwrap_or("").contains("too large"),
+        "{body}"
+    );
 
     // A page that answers after 13 s meets the 10 s timeout.
     let started = std::time::Instant::now();
     let (status, body) = proxy(&client, &core, Some(&token), &format!("{fixture}/slow")).await;
     assert_eq!(status, 403, "slow page: {body}");
-    assert!(body["error"].as_str().unwrap_or("").contains("too long"), "{body}");
+    assert!(
+        body["error"].as_str().unwrap_or("").contains("too long"),
+        "{body}"
+    );
     assert!(
         started.elapsed() < Duration::from_secs(13),
         "the proxy gave up before the page answered"
@@ -243,7 +285,13 @@ async fn bad_bodies_and_wrong_credentials_refuse_in_the_4xx_range() {
     // No credential, and a garbage credential: 401.
     let (status, _) = proxy(&client, &core, None, &format!("{fixture}/public")).await;
     assert_eq!(status, 401, "no credential refuses");
-    let (status, _) = proxy(&client, &core, Some("mgt_not-a-real-git-token"), &format!("{fixture}/public")).await;
+    let (status, _) = proxy(
+        &client,
+        &core,
+        Some("mgt_not-a-real-git-token"),
+        &format!("{fixture}/public"),
+    )
+    .await;
     assert_eq!(status, 401, "a Forge git token is not a Lantern credential");
 
     // Missing field, malformed JSON, wrong content type: 4xx.
@@ -254,7 +302,11 @@ async fn bad_bodies_and_wrong_credentials_refuse_in_the_4xx_range() {
         .send()
         .await
         .expect("missing field");
-    assert!(response.status().is_client_error(), "missing url field: {}", response.status());
+    assert!(
+        response.status().is_client_error(),
+        "missing url field: {}",
+        response.status()
+    );
     let response = client
         .post(format!("{}/api/v1/lantern/proxy", core.url))
         .bearer_auth(&token)
@@ -263,7 +315,11 @@ async fn bad_bodies_and_wrong_credentials_refuse_in_the_4xx_range() {
         .send()
         .await
         .expect("malformed");
-    assert!(response.status().is_client_error(), "malformed JSON: {}", response.status());
+    assert!(
+        response.status().is_client_error(),
+        "malformed JSON: {}",
+        response.status()
+    );
     let response = client
         .post(format!("{}/api/v1/lantern/proxy", core.url))
         .bearer_auth(&token)
@@ -272,7 +328,11 @@ async fn bad_bodies_and_wrong_credentials_refuse_in_the_4xx_range() {
         .send()
         .await
         .expect("wrong type");
-    assert!(response.status().is_client_error(), "wrong content type: {}", response.status());
+    assert!(
+        response.status().is_client_error(),
+        "wrong content type: {}",
+        response.status()
+    );
 
     // An empty address and a very long one: plain refusals,
     // never a 500.
@@ -280,7 +340,10 @@ async fn bad_bodies_and_wrong_credentials_refuse_in_the_4xx_range() {
     assert!((400..500).contains(&status), "empty url: {status} {body}");
     let long = format!("https://{}.example.org/", "a".repeat(8000));
     let (status, body) = proxy(&client, &core, Some(&token), &long).await;
-    assert!((400..500).contains(&status), "8000-char url: {status} {body}");
+    assert!(
+        (400..500).contains(&status),
+        "8000-char url: {status} {body}"
+    );
 
     // Alternate spellings of loopback and private space refuse
     // even with the lab allowance on (it opens literals on

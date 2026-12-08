@@ -103,7 +103,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -170,15 +172,26 @@ async fn empty_wall_and_family_refusals_over_http() {
         let (status, board) =
             call(&client, base, "GET", "/api/v1/play/kart", Some(token), None).await;
         assert_eq!(status, 200, "{board}");
-        assert_eq!(board["unlit"], "Kingdom Kart has no board on this node yet.");
+        assert_eq!(
+            board["unlit"],
+            "Kingdom Kart has no board on this node yet."
+        );
     }
 
     // A family member is refused at all three Wall roads, GET
     // included, in the one sentence.
     for (method, path, body) in [
         ("GET", "/api/v1/wall", None),
-        ("POST", "/api/v1/wall/install", Some(json!({ "kit": "road" }))),
-        ("POST", "/api/v1/wall/remove", Some(json!({ "kit": "road" }))),
+        (
+            "POST",
+            "/api/v1/wall/install",
+            Some(json!({ "kit": "road" })),
+        ),
+        (
+            "POST",
+            "/api/v1/wall/remove",
+            Some(json!({ "kit": "road" })),
+        ),
     ] {
         let (status, refusal) = call(&client, base, method, path, Some(&kiddo), body).await;
         assert_eq!(status, 403, "{method} {path}: {refusal}");
@@ -334,7 +347,15 @@ async fn kart_board_passes_the_store_through() {
     )
     .await;
     let client = reqwest::Client::new();
-    let (status, board) = call(&client, &core.url, "GET", "/api/v1/play/kart", Some(&knight), None).await;
+    let (status, board) = call(
+        &client,
+        &core.url,
+        "GET",
+        "/api/v1/play/kart",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{board}");
     // The store's own words, passed through faithfully — the
     // Core adds nothing and renames nothing.

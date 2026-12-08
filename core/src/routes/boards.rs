@@ -39,7 +39,10 @@ use std::sync::Arc;
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/boards", get(list_boards))
-        .route("/api/v1/boards/{topic_id}", get(read_board).post(post_to_board))
+        .route(
+            "/api/v1/boards/{topic_id}",
+            get(read_board).post(post_to_board),
+        )
         .route("/api/v1/boards/place", post(place_post))
         .with_state(state)
 }
@@ -109,7 +112,13 @@ fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
 
 /// One founded board as both routes speak of it: the gift, the
 /// Plaza topic it lives in, and the pair whose seed founded it.
-fn board_json(set: &SeedSet, gift: &crate::seeds::Gift, topic_id: &str, name: Option<&str>, founded_at_unix: Option<u64>) -> Value {
+fn board_json(
+    set: &SeedSet,
+    gift: &crate::seeds::Gift,
+    topic_id: &str,
+    name: Option<&str>,
+    founded_at_unix: Option<u64>,
+) -> Value {
     json!({
         "gift": gift,
         "topic_id": topic_id,
@@ -120,18 +129,17 @@ fn board_json(set: &SeedSet, gift: &crate::seeds::Gift, topic_id: &str, name: Op
     })
 }
 
-async fn list_boards(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn list_boards(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     let topics = state
         .plaza
         .list_topics()
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    let by_id: HashMap<&str, &crate::plaza::SignedTopic> =
-        topics.iter().map(|topic| (topic.topic_id.as_str(), topic)).collect();
+    let by_id: HashMap<&str, &crate::plaza::SignedTopic> = topics
+        .iter()
+        .map(|topic| (topic.topic_id.as_str(), topic))
+        .collect();
     let sets = state
         .seeds
         .all_completed()
@@ -173,9 +181,8 @@ async fn read_board(
             break;
         }
     }
-    let (set, board) = founding.ok_or_else(|| {
-        api_error(StatusCode::NOT_FOUND, "No board stands under that name.")
-    })?;
+    let (set, board) = founding
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No board stands under that name."))?;
     let topics = state
         .plaza
         .list_topics()
@@ -259,7 +266,14 @@ async fn post_to_board(
     let post = match &parent_post_id {
         Some(parent_id) => state
             .plaza
-            .create_post_reply(topic_id, parent_id.clone(), &member, request.body, now, &state.device_keys)
+            .create_post_reply(
+                topic_id,
+                parent_id.clone(),
+                &member,
+                request.body,
+                now,
+                &state.device_keys,
+            )
             .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
         None => state
             .plaza

@@ -231,7 +231,10 @@ pub fn admit(room: &ChatRoom, member: &str, worn_name: &str) -> AppResult<()> {
             if member == room.host || room.invited.iter().any(|held| held == member) {
                 Ok(())
             } else {
-                Err("This room is for the invited only, and your name is not on its list.".to_string())
+                Err(
+                    "This room is for the invited only, and your name is not on its list."
+                        .to_string(),
+                )
             }
         }
     }
@@ -298,9 +301,7 @@ impl ChatRoomStore {
         now: u64,
     ) -> AppResult<ChatRoom> {
         if slow_seconds > SLOW_MAX_SECONDS {
-            return Err(format!(
-                "Slow mode is at most {SLOW_MAX_SECONDS} seconds."
-            ));
+            return Err(format!("Slow mode is at most {SLOW_MAX_SECONDS} seconds."));
         }
         if door == RoomDoor::Invited && invited_in.is_empty() {
             return Err(
@@ -431,7 +432,12 @@ impl ChatRoomStore {
             .data
             .lock()
             .map_err(|_| "Chatrooms lock failed".to_string())?;
-        Ok(data.rooms.iter().filter(|room| room.open).cloned().collect())
+        Ok(data
+            .rooms
+            .iter()
+            .filter(|room| room.open)
+            .cloned()
+            .collect())
     }
 
     /// Stand in a room under a worn name. The door decides
@@ -635,12 +641,9 @@ impl ChatRoomStore {
         if !room.messages.iter().any(|held| held.id == message_id) {
             return Err("No such line stands in this room's stretch.".to_string());
         }
-        let standing = room
-            .marks
-            .iter()
-            .position(|held| {
-                held.message_id == message_id && held.member == member && held.mark == mark
-            });
+        let standing = room.marks.iter().position(|held| {
+            held.message_id == message_id && held.member == member && held.mark == mark
+        });
         let placed = match standing {
             Some(index) => {
                 room.marks.remove(index);
@@ -789,7 +792,10 @@ mod tests {
                 "Time",
                 "knight",
                 door,
-                &invited.iter().map(|name| name.to_string()).collect::<Vec<_>>(),
+                &invited
+                    .iter()
+                    .map(|name| name.to_string())
+                    .collect::<Vec<_>>(),
                 trolls,
                 slow,
                 100,
@@ -821,9 +827,20 @@ mod tests {
         assert!(admit(&room, "linz", "linz").is_err());
         // An invited-only room with no list cannot open.
         let (_dir, store) = fresh_store();
-        assert!(store
-            .open_room("topic-1", "Time", "knight", RoomDoor::Invited, &[], false, 0, 100)
-            .is_err());
+        assert!(
+            store
+                .open_room(
+                    "topic-1",
+                    "Time",
+                    "knight",
+                    RoomDoor::Invited,
+                    &[],
+                    false,
+                    0,
+                    100
+                )
+                .is_err()
+        );
     }
 
     #[test]
@@ -833,7 +850,12 @@ mod tests {
         store.join("topic-1", "knight", "knight", 100).unwrap();
         for index in 0..(KEPT_STRETCH + 5) {
             store
-                .post("topic-1", "knight", &format!("line {index}"), 100 + index as u64)
+                .post(
+                    "topic-1",
+                    "knight",
+                    &format!("line {index}"),
+                    100 + index as u64,
+                )
                 .unwrap();
         }
         let room = store.room("topic-1").unwrap().unwrap();
@@ -842,7 +864,10 @@ mod tests {
         assert!(!room.messages.iter().any(|held| held.body == "line 0"));
         // The store itself, reopened, holds the same truth.
         let reopened = ChatRoomStore::load_from_path(_dir.path().join(ROOMS_FILE)).unwrap();
-        assert_eq!(reopened.room("topic-1").unwrap().unwrap().messages.len(), KEPT_STRETCH);
+        assert_eq!(
+            reopened.room("topic-1").unwrap().unwrap().messages.len(),
+            KEPT_STRETCH
+        );
     }
 
     #[test]
@@ -885,7 +910,10 @@ mod tests {
             assert!(placed);
             let _ = rise;
         }
-        assert_eq!(store.rise_count("topic-1", line.id).unwrap(), PIN_RISE_THRESHOLD);
+        assert_eq!(
+            store.rise_count("topic-1", line.id).unwrap(),
+            PIN_RISE_THRESHOLD
+        );
         let (placed, rise) = store
             .toggle_mark("topic-1", "dame", line.id, Mark::Rise)
             .unwrap();
@@ -899,7 +927,9 @@ mod tests {
         open(&store, RoomDoor::Public, &[], false, 0);
         store.join("topic-1", "knight", "knight", 100).unwrap();
         store.post("topic-1", "knight", "first words", 100).unwrap();
-        store.post("topic-1", "knight", "second words", 101).unwrap();
+        store
+            .post("topic-1", "knight", "second words", 101)
+            .unwrap();
         let (author, snapshot, report_no) = store.report_stretch("topic-1", None, None).unwrap();
         assert_eq!(author, "knight");
         assert!(snapshot.contains("first words") && snapshot.contains("second words"));

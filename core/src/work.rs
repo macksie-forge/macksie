@@ -41,8 +41,7 @@ pub const WORK_FILE: &str = "work.json";
 pub const WORK_RECORDS_FILE: &str = "work-records.jsonl";
 
 /// The prev-hash the first record in a chain carries.
-pub const GENESIS_HASH: &str =
-    "0000000000000000000000000000000000000000000000000000000000000000";
+pub const GENESIS_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 /// The one plain sentence a family account is answered with on
 /// every Work Board road (MEETINGS-AND-WORK §5, KIDS-MODE §6:
@@ -339,8 +338,7 @@ pub fn post_visible(post: &WorkPost, caller: &str) -> bool {
     match post.state {
         WorkState::Open => true,
         WorkState::Taken | WorkState::Closed | WorkState::Withdrawn => {
-            post.author == caller
-                || post.taken_by.as_deref() == Some(caller.as_str())
+            post.author == caller || post.taken_by.as_deref() == Some(caller.as_str())
         }
     }
 }
@@ -355,9 +353,8 @@ pub fn load_work_store(base_dir: Option<&Path>) -> AppResult<WorkStore> {
 impl WorkStore {
     pub fn load_from_paths(posts_path: PathBuf, records_path: PathBuf) -> AppResult<Self> {
         let data: WorkData = if posts_path.exists() {
-            let bytes = std::fs::read(&posts_path).map_err(|error| {
-                format!("Could not read {}: {error}", posts_path.display())
-            })?;
+            let bytes = std::fs::read(&posts_path)
+                .map_err(|error| format!("Could not read {}: {error}", posts_path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the work store: {error}"))?
         } else {
@@ -365,9 +362,8 @@ impl WorkStore {
         };
         let mut records: Vec<WorkRecord> = Vec::new();
         if records_path.exists() {
-            let text = std::fs::read_to_string(&records_path).map_err(|error| {
-                format!("Could not read {}: {error}", records_path.display())
-            })?;
+            let text = std::fs::read_to_string(&records_path)
+                .map_err(|error| format!("Could not read {}: {error}", records_path.display()))?;
             for (index, line) in text.lines().enumerate() {
                 let line = line.trim();
                 if line.is_empty() {
@@ -415,16 +411,13 @@ impl WorkStore {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        let mut file = options.open(&self.records_path).map_err(|error| {
-            format!("Could not open {}: {error}", self.records_path.display())
-        })?;
+        let mut file = options
+            .open(&self.records_path)
+            .map_err(|error| format!("Could not open {}: {error}", self.records_path.display()))?;
         file.write_all(format!("{line}\n").as_bytes())
-            .map_err(|error| {
-                format!("Could not write {}: {error}", self.records_path.display())
-            })?;
-        file.sync_all().map_err(|error| {
-            format!("Could not sync {}: {error}", self.records_path.display())
-        })?;
+            .map_err(|error| format!("Could not write {}: {error}", self.records_path.display()))?;
+        file.sync_all()
+            .map_err(|error| format!("Could not sync {}: {error}", self.records_path.display()))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -551,7 +544,10 @@ impl WorkStore {
             created_at: now,
             closed_at: None,
         };
-        let mut inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         inner.data.posts.push(post.clone());
         self.save_posts(&inner.data)?;
         Ok(post)
@@ -561,11 +557,7 @@ impl WorkStore {
     /// for all, and the caller's own taken, closed, and withdrawn
     /// posts where they are a party. `kind` narrows the list when
     /// it names a kind; a word that names no kind refuses plainly.
-    pub fn list_visible(
-        &self,
-        caller: &str,
-        kind_raw: Option<&str>,
-    ) -> AppResult<Vec<WorkPost>> {
+    pub fn list_visible(&self, caller: &str, kind_raw: Option<&str>) -> AppResult<Vec<WorkPost>> {
         let kind = match kind_raw {
             None => None,
             Some(raw) => Some(
@@ -573,7 +565,10 @@ impl WorkStore {
                     .ok_or_else(|| "A work post is a need, a skill, or a shift.".to_string())?,
             ),
         };
-        let inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         let mut posts: Vec<WorkPost> = inner
             .data
             .posts
@@ -590,7 +585,10 @@ impl WorkStore {
     /// does not stand OR the caller may not see it — the house's
     /// no-oracle shape, so the two are one answer.
     pub fn post_for_caller(&self, id: &str, caller: &str) -> AppResult<Option<WorkPost>> {
-        let inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         Ok(inner
             .data
             .posts
@@ -602,7 +600,10 @@ impl WorkStore {
     /// The caller's own posts, in every state, newest first.
     pub fn posts_by(&self, caller: &str) -> AppResult<Vec<WorkPost>> {
         let caller = normalize(caller);
-        let inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         let mut posts: Vec<WorkPost> = inner
             .data
             .posts
@@ -633,7 +634,10 @@ impl WorkStore {
     ) -> AppResult<WorkPost> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let mut inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         let post = Self::post_mut(&mut inner, id)?;
         if !post_visible(post, &caller) {
             return Err("No such work post.".to_string());
@@ -646,7 +650,7 @@ impl WorkStore {
             WorkState::Taken => return Err("This post is already taken.".to_string()),
             WorkState::Closed => return Err("This work is already closed.".to_string()),
             WorkState::Withdrawn => {
-                return Err("This post was withdrawn, so it cannot be taken.".to_string())
+                return Err("This post was withdrawn, so it cannot be taken.".to_string());
             }
         }
         post.state = WorkState::Taken;
@@ -682,25 +686,24 @@ impl WorkStore {
                 if raw.chars().count() > RECEIPT_MAX_CHARS {
                     return Err("A receipt note is at most 200 letters.".to_string());
                 }
-                if raw.is_empty() {
-                    None
-                } else {
-                    Some(raw)
-                }
+                if raw.is_empty() { None } else { Some(raw) }
             }
         };
-        let mut inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         let post = Self::post_mut(&mut inner, id)?;
         if !post_visible(post, &caller) {
             return Err("No such work post.".to_string());
         }
         match post.state {
             WorkState::Open => {
-                return Err("Work must be taken before it can be closed.".to_string())
+                return Err("Work must be taken before it can be closed.".to_string());
             }
             WorkState::Closed => return Err("This work is already closed.".to_string()),
             WorkState::Withdrawn => {
-                return Err("This post was withdrawn, so it cannot be closed.".to_string())
+                return Err("This post was withdrawn, so it cannot be closed.".to_string());
             }
             WorkState::Taken => {}
         }
@@ -712,10 +715,7 @@ impl WorkStore {
             if pending == caller {
                 // The same key turned twice is not two keys.
                 let post = post.clone();
-                return Ok(CloseOutcome {
-                    post,
-                    record: None,
-                });
+                return Ok(CloseOutcome { post, record: None });
             }
             // The other key turns: the close completes. The
             // record is built from the post's own fields, copied
@@ -772,10 +772,7 @@ impl WorkStore {
             }
             let post = post.clone();
             self.save_posts(&inner.data)?;
-            Ok(CloseOutcome {
-                post,
-                record: None,
-            })
+            Ok(CloseOutcome { post, record: None })
         }
     }
 
@@ -790,7 +787,10 @@ impl WorkStore {
     ) -> AppResult<WorkPost> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let mut inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let mut inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         let post = Self::post_mut(&mut inner, id)?;
         if !post_visible(post, &caller) {
             return Err("No such work post.".to_string());
@@ -800,12 +800,8 @@ impl WorkStore {
         }
         match post.state {
             WorkState::Open | WorkState::Taken => {}
-            WorkState::Closed => {
-                return Err("Closed work cannot be withdrawn.".to_string())
-            }
-            WorkState::Withdrawn => {
-                return Err("This post is already withdrawn.".to_string())
-            }
+            WorkState::Closed => return Err("Closed work cannot be withdrawn.".to_string()),
+            WorkState::Withdrawn => return Err("This post is already withdrawn.".to_string()),
         }
         post.state = WorkState::Withdrawn;
         post.close_pending_by = None;
@@ -819,7 +815,10 @@ impl WorkStore {
     /// look other rooms use when a post is named as a source
     /// (the Ledger names one on an invoice, W3).
     pub fn post_by_id(&self, id: &str) -> AppResult<Option<WorkPost>> {
-        let inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         Ok(inner.data.posts.iter().find(|post| post.id == id).cloned())
     }
 
@@ -829,7 +828,10 @@ impl WorkStore {
     /// member may still read a person's acts through
     /// `records_for`, as the Board's law has always stood.
     pub fn records_for_house(&self, house_id: &str) -> AppResult<Vec<WorkRecord>> {
-        let inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         let mut records: Vec<WorkRecord> = inner
             .records
             .iter()
@@ -845,7 +847,10 @@ impl WorkStore {
     /// never a number, never a score.
     pub fn records_for(&self, member: &str) -> AppResult<Vec<WorkRecord>> {
         let member = normalize(member);
-        let inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         let mut records: Vec<WorkRecord> = inner
             .records
             .iter()
@@ -858,13 +863,19 @@ impl WorkStore {
 
     /// Every record in the chain, in chain order.
     pub fn all_records(&self) -> AppResult<Vec<WorkRecord>> {
-        let inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         Ok(inner.records.clone())
     }
 
     /// Whether the chain as it stands verifies, link by link.
     pub fn verify_records(&self) -> AppResult<bool> {
-        let inner = self.inner.lock().map_err(|_| "Work lock failed".to_string())?;
+        let inner = self
+            .inner
+            .lock()
+            .map_err(|_| "Work lock failed".to_string())?;
         Ok(verify_records(&inner.records))
     }
 }
@@ -914,45 +925,63 @@ mod tests {
         let (_adir, accounts) = accounts_with(&["knight"]);
         let (_dir, store) = store();
         // A bad kind, an empty title, and a long title all refuse.
-        assert!(store
-            .create_post(&accounts, "knight", "chore", "X", "", "", "", "", 100)
-            .is_err());
-        assert!(store
-            .create_post(&accounts, "knight", "need", "  ", "", "", "", "", 100)
-            .is_err());
-        assert!(store
-            .create_post(
-                &accounts,
-                "knight",
-                "need",
-                &"x".repeat(81),
-                "",
-                "",
-                "",
-                "",
-                100
-            )
-            .is_err());
+        assert!(
+            store
+                .create_post(&accounts, "knight", "chore", "X", "", "", "", "", 100)
+                .is_err()
+        );
+        assert!(
+            store
+                .create_post(&accounts, "knight", "need", "  ", "", "", "", "", 100)
+                .is_err()
+        );
+        assert!(
+            store
+                .create_post(
+                    &accounts,
+                    "knight",
+                    "need",
+                    &"x".repeat(81),
+                    "",
+                    "",
+                    "",
+                    "",
+                    100
+                )
+                .is_err()
+        );
         // A long price refuses; a free-form price and an empty
         // price (a gift) both stand exactly as written.
-        assert!(store
-            .create_post(
-                &accounts,
-                "knight",
-                "need",
-                "Gate",
-                "",
-                &"x".repeat(81),
-                "",
-                "",
-                100
-            )
-            .is_err());
+        assert!(
+            store
+                .create_post(
+                    &accounts,
+                    "knight",
+                    "need",
+                    "Gate",
+                    "",
+                    &"x".repeat(81),
+                    "",
+                    "",
+                    100
+                )
+                .is_err()
+        );
         let priced = post_need(&store, &accounts);
         assert_eq!(priced.price, "20 dollars");
         assert_eq!(priced.state, WorkState::Open);
         let gift = store
-            .create_post(&accounts, "knight", "skill", "I mend fences", "", "", "", "", 100)
+            .create_post(
+                &accounts,
+                "knight",
+                "skill",
+                "I mend fences",
+                "",
+                "",
+                "",
+                "",
+                100,
+            )
             .expect("gift post");
         assert_eq!(gift.price, "");
         assert_eq!(gift.kind, WorkKind::Skill);
@@ -1012,7 +1041,11 @@ mod tests {
         assert!(store.verify_records().expect("verify"));
 
         // A second close on closed work refuses.
-        assert!(store.close(&accounts, &post.id, "knight", None, 150).is_err());
+        assert!(
+            store
+                .close(&accounts, &post.id, "knight", None, 150)
+                .is_err()
+        );
         assert!(store.close(&accounts, &post.id, "dame", None, 150).is_err());
     }
 
@@ -1044,7 +1077,10 @@ mod tests {
             .expect("second key");
         let record = done.record.expect("record");
         assert_eq!(record.poster, "knight");
-        assert_eq!(record.worker, "knight", "a skill post's author did the work");
+        assert_eq!(
+            record.worker, "knight",
+            "a skill post's author did the work"
+        );
     }
 
     #[test]
@@ -1066,8 +1102,12 @@ mod tests {
                 )
                 .expect("post");
             store.take(&accounts, &post.id, "dame", 200).expect("take");
-            store.close(&accounts, &post.id, "knight", None, 210).expect("one");
-            store.close(&accounts, &post.id, "dame", None, 220).expect("two");
+            store
+                .close(&accounts, &post.id, "knight", None, 210)
+                .expect("one");
+            store
+                .close(&accounts, &post.id, "dame", None, 220)
+                .expect("two");
         }
         let records = store.all_records().expect("records");
         assert_eq!(records.len(), 3);
@@ -1132,7 +1172,9 @@ mod tests {
         for value in [&stored, &view] {
             let object = value.as_object().expect("object");
             assert!(
-                !object.keys().any(|key| key.to_lowercase().contains("standing")),
+                !object
+                    .keys()
+                    .any(|key| key.to_lowercase().contains("standing")),
                 "a Work Record carries no standing: {object:?}"
             );
         }
@@ -1144,19 +1186,38 @@ mod tests {
         let (_dir, store) = store();
         let post = post_need(&store, &accounts);
         // Open posts are visible to all; only the author withdraws.
-        assert!(store.post_for_caller(&post.id, "sage").expect("view").is_some());
+        assert!(
+            store
+                .post_for_caller(&post.id, "sage")
+                .expect("view")
+                .is_some()
+        );
         assert!(store.withdraw(&accounts, &post.id, "dame", 110).is_err());
         store.take(&accounts, &post.id, "dame", 120).expect("take");
         // A taken post is visible only to its parties.
-        assert!(store.post_for_caller(&post.id, "sage").expect("view").is_none());
-        assert!(store.post_for_caller(&post.id, "dame").expect("view").is_some());
+        assert!(
+            store
+                .post_for_caller(&post.id, "sage")
+                .expect("view")
+                .is_none()
+        );
+        assert!(
+            store
+                .post_for_caller(&post.id, "dame")
+                .expect("view")
+                .is_some()
+        );
         let withdrawn = store
             .withdraw(&accounts, &post.id, "knight", 130)
             .expect("withdraw");
         assert_eq!(withdrawn.state, WorkState::Withdrawn);
         // Withdrawn work can neither be taken nor closed.
         assert!(store.take(&accounts, &post.id, "sage", 140).is_err());
-        assert!(store.close(&accounts, &post.id, "knight", None, 140).is_err());
+        assert!(
+            store
+                .close(&accounts, &post.id, "knight", None, 140)
+                .is_err()
+        );
     }
 
     #[test]
@@ -1190,23 +1251,45 @@ mod tests {
         // learns nothing by trying.
         let error = store
             .create_post_housed(
-                &accounts, &houses, "sage", &house.id, "need", "Print shirts", "", "40 dollars",
-                "", "", 110,
+                &accounts,
+                &houses,
+                "sage",
+                &house.id,
+                "need",
+                "Print shirts",
+                "",
+                "40 dollars",
+                "",
+                "",
+                110,
             )
             .unwrap_err();
         assert_eq!(error, "No such house.");
         // A hand can. The post carries the house.
         let post = store
             .create_post_housed(
-                &accounts, &houses, "dame", &house.id, "need", "Print shirts", "", "40 dollars",
-                "", "", 120,
+                &accounts,
+                &houses,
+                "dame",
+                &house.id,
+                "need",
+                "Print shirts",
+                "",
+                "40 dollars",
+                "",
+                "",
+                120,
             )
             .expect("housed post");
         assert_eq!(post.house.as_deref(), Some(house.id.as_str()));
         assert_eq!(post.author, "dame");
         // The close writes the house onto the Work Record.
-        store.take(&accounts, &post.id, "knight", 130).expect("take");
-        store.close(&accounts, &post.id, "dame", None, 140).expect("one key");
+        store
+            .take(&accounts, &post.id, "knight", 130)
+            .expect("take");
+        store
+            .close(&accounts, &post.id, "dame", None, 140)
+            .expect("one key");
         let done = store
             .close(&accounts, &post.id, "knight", None, 150)
             .expect("two keys");
@@ -1216,9 +1299,11 @@ mod tests {
         let housed = store.records_for_house(&house.id).expect("house records");
         assert_eq!(housed.len(), 1);
         assert_eq!(housed[0].id, record.id);
-        assert!(store
-            .records_for_house("no-such-house")
-            .expect("none")
-            .is_empty());
+        assert!(
+            store
+                .records_for_house("no-such-house")
+                .expect("none")
+                .is_empty()
+        );
     }
 }

@@ -5,7 +5,7 @@
 //! sampled for the report. Duration override: RUN9_SOAK_SECONDS.
 
 use macksie_core::accounts;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -35,7 +35,9 @@ fn seed_member(dir: &Path, name: &str, now: u64) {
     store.seed_account(name, now).expect("seed account");
     store.mark_founding(name, now).expect("mark founding");
     let code = store.issue_code(name, now).expect("issue code");
-    let ticket = store.begin_activation(name, &code, now).expect("begin activation");
+    let ticket = store
+        .begin_activation(name, &code, now)
+        .expect("begin activation");
     let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
     store
         .complete_activation(
@@ -218,10 +220,7 @@ impl Ctx {
         bytes: Vec<u8>,
     ) -> Option<Value> {
         let path = format!("/api/v1/library/upload?{query}");
-        let mut request = self
-            .client
-            .post(format!("{}{path}", self.base))
-            .body(bytes);
+        let mut request = self.client.post(format!("{}{path}", self.base)).body(bytes);
         if let Some(token) = token {
             request = request.bearer_auth(token);
         }
@@ -514,9 +513,11 @@ async fn worker(
                         "/api/v1/contacts (malformed)",
                         Some(response.status().as_u16()),
                     ),
-                    Err(_) => ctx
-                        .counters
-                        .record(Expect::ClientError, "/api/v1/contacts (malformed)", None),
+                    Err(_) => ctx.counters.record(
+                        Expect::ClientError,
+                        "/api/v1/contacts (malformed)",
+                        None,
+                    ),
                 }
             }
         }

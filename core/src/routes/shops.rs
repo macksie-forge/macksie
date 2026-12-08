@@ -163,9 +163,10 @@ async fn place_order(
             "Your own shop needs no order from you.",
         ));
     }
-    let keeping = state.accounts.shop(&shop_name).ok_or_else(|| {
-        api_error(StatusCode::BAD_REQUEST, "No shop stands under that name.")
-    })?;
+    let keeping = state
+        .accounts
+        .shop(&shop_name)
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "No shop stands under that name."))?;
     if !keeping.open {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
@@ -176,9 +177,7 @@ async fn place_order(
         .listings
         .iter()
         .find(|listing| listing.id == request.listing_id)
-        .ok_or_else(|| {
-            api_error(StatusCode::BAD_REQUEST, "No such listing on that shop.")
-        })?;
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "No such listing on that shop."))?;
     let order = state
         .shops
         .place_order(
@@ -233,10 +232,7 @@ async fn answer_order(
 /// The member's own noticeboard: the asks on their shop (with
 /// their fulfillment notes, theirs to read) and the asks they
 /// have made (without anyone's notes), each newest first.
-async fn my_orders(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn my_orders(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     let (orders_in, orders_out) = state.shops.orders_for(&member).map_err(store_error)?;
@@ -266,9 +262,10 @@ async fn announce(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
-    let keeping = state.accounts.shop(&member).ok_or_else(|| {
-        api_error(StatusCode::BAD_REQUEST, "You keep no shop to announce for.")
-    })?;
+    let keeping = state
+        .accounts
+        .shop(&member)
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "You keep no shop to announce for."))?;
     if !keeping.open {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
@@ -276,7 +273,11 @@ async fn announce(
         ));
     }
     if let Some(listing_id) = &request.listing_id {
-        if !keeping.listings.iter().any(|listing| &listing.id == listing_id) {
+        if !keeping
+            .listings
+            .iter()
+            .any(|listing| &listing.id == listing_id)
+        {
             return Err(api_error(
                 StatusCode::BAD_REQUEST,
                 "No such listing on your shop.",
@@ -285,7 +286,13 @@ async fn announce(
     }
     let announcement = state
         .shops
-        .announce(&member, &request.title, &request.words, request.listing_id, now)
+        .announce(
+            &member,
+            &request.title,
+            &request.words,
+            request.listing_id,
+            now,
+        )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     Ok(Json(json!(announcement)))
 }

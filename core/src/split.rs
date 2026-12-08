@@ -714,8 +714,7 @@ pub fn divide_day(config: &SplitConfig, inputs: &DayInputs) -> (DayRecord, Vec<S
     if distributable_sats > 0 {
         for weight in &inputs.weights {
             let standing_sats = if total_weight > 0 {
-                (standing_pool_sats as i128 * weight.total() as i128 / total_weight as i128)
-                    as i64
+                (standing_pool_sats as i128 * weight.total() as i128 / total_weight as i128) as i64
             } else {
                 0
             };
@@ -968,7 +967,9 @@ impl SplitStore {
                     if !link.shop_parent.is_empty() {
                         Some(link.shop_parent.clone())
                     } else {
-                        link.linked_parents.first().map(|first| first.parent.clone())
+                        link.linked_parents
+                            .first()
+                            .map(|first| first.parent.clone())
                     }
                 });
             let parent_eligible = parent.as_ref().is_some_and(|parent| {
@@ -1061,8 +1062,7 @@ impl SplitStore {
             };
             let (weights, kid_ridden, kid_unridden) =
                 self.day_weights(accounts, benevolence, &standing_lines, end_unix);
-            let reserve_before: i64 =
-                data.commons.iter().map(|record| record.sats_delta()).sum();
+            let reserve_before: i64 = data.commons.iter().map(|record| record.sats_delta()).sum();
             let inputs = DayInputs {
                 date: row.date.clone(),
                 delta_sats: row.balance_sats - previous_balance,
@@ -1322,7 +1322,11 @@ impl SplitStore {
                 }
             })
             .collect();
-        members.sort_by(|a, b| b.total_sats.cmp(&a.total_sats).then(a.member.cmp(&b.member)));
+        members.sort_by(|a, b| {
+            b.total_sats
+                .cmp(&a.total_sats)
+                .then(a.member.cmp(&b.member))
+        });
 
         let mut notes = vec![
             "The residual is whole-sat rounding and any Standing pool a day could not divide; \
@@ -1362,18 +1366,11 @@ impl SplitStore {
     /// plain numbers, the whole public accounting, and the
     /// member's own folded share (§5.2: visible in the member's
     /// own view, growing with every division).
-    pub fn member_view(
-        &self,
-        member: &str,
-        bank: &BankStore,
-        now: u64,
-    ) -> serde_json::Value {
+    pub fn member_view(&self, member: &str, bank: &BankStore, now: u64) -> serde_json::Value {
         let price = bank.cache().and_then(|cache| cache.usd);
         let table = self.settlement_table(price, now);
         let mine = table.members.iter().find(|line| line.member == member);
-        let era_now = self
-            .config
-            .era_for(self.cumulative_usd_cents_now());
+        let era_now = self.config.era_for(self.cumulative_usd_cents_now());
         let eras: Vec<serde_json::Value> = self
             .config
             .eras
@@ -1486,7 +1483,10 @@ impl SplitStore {
     }
 
     fn cumulative_usd_cents_now(&self) -> i64 {
-        self.data.lock().expect("split store lock").cumulative_usd_cents
+        self.data
+            .lock()
+            .expect("split store lock")
+            .cumulative_usd_cents
     }
 }
 
@@ -1502,16 +1502,15 @@ impl SplitStore {
 /// roads run the same catch-up before they answer, so a face
 /// never reads stale books.
 pub(crate) fn spawn_split_sweep(state: Arc<AppState>) {
-    println!(
-        "split: the books stand open — settlement waits for counsel ({SETTLEMENT_STATUS})"
-    );
+    println!("split: the books stand open — settlement waits for counsel ({SETTLEMENT_STATUS})");
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(Duration::from_secs(60));
         loop {
             ticker.tick().await;
-            if let Err(error) = state
-                .split
-                .catch_up(&state.bank, &state.accounts, &state.benevolence)
+            if let Err(error) =
+                state
+                    .split
+                    .catch_up(&state.bank, &state.accounts, &state.benevolence)
             {
                 eprintln!("split: the day's division went unwritten: {error}");
             }
@@ -1524,12 +1523,7 @@ pub(crate) fn spawn_split_sweep(state: Arc<AppState>) {
 /// disagree about where the books live).
 fn load_cli_stores(
     base_dir: Option<&Path>,
-) -> AppResult<(
-    SplitStore,
-    BankStore,
-    AccountsStore,
-    BenevolenceStore,
-)> {
+) -> AppResult<(SplitStore, BankStore, AccountsStore, BenevolenceStore)> {
     let config = crate::config::load_core_config(base_dir)?;
     let bank = crate::bank::load_bank_store(base_dir, &config)?;
     let accounts = crate::accounts::load_accounts_store(base_dir)?;
@@ -1603,9 +1597,7 @@ pub fn split_record_commons_cost(
 mod tests {
     use super::*;
     use crate::{
-        accounts::load_accounts_store,
-        bank::load_bank_store,
-        benevolence::load_benevolence_store,
+        accounts::load_accounts_store, bank::load_bank_store, benevolence::load_benevolence_store,
         config::CoreConfig,
     };
     use base64::Engine as _;
@@ -1889,7 +1881,11 @@ mod tests {
         // Day two divides only the delta.
         assert_eq!(days[1].inflow_sats, 6_667);
         assert_eq!(
-            (days[1].founder_sats, days[1].commons_sats, days[1].members_sats),
+            (
+                days[1].founder_sats,
+                days[1].commons_sats,
+                days[1].members_sats
+            ),
             (666, 1_333, 4_668)
         );
 
@@ -1952,7 +1948,11 @@ mod tests {
             SplitRecord::Day(day) => day,
             _ => panic!("the day stands first"),
         };
-        assert_eq!(day.eligible, vec!["mother".to_string()], "the kid holds no slice");
+        assert_eq!(
+            day.eligible,
+            vec!["mother".to_string()],
+            "the kid holds no slice"
+        );
         assert_eq!(day.kid_weight_ridden, 33);
         assert_eq!(day.kid_weight_unridden, 0);
         assert_eq!(day.total_weight, 42);
@@ -2100,7 +2100,11 @@ mod tests {
         assert_eq!(split.reserve_sats(), 500);
         assert!(verify_commons_records(&split.commons_records()));
 
-        assert!(split.record_commons_cost(-1, 0, "backwards", T_ACT).is_err());
+        assert!(
+            split
+                .record_commons_cost(-1, 0, "backwards", T_ACT)
+                .is_err()
+        );
         assert!(split.record_commons_cost(1, 1, "  ", T_ACT).is_err());
     }
 
@@ -2126,12 +2130,25 @@ mod tests {
         activate(&accounts, "knight", T_SEED);
         activate(&accounts, "dame", T_SEED);
         benevolence
-            .suspend_mint("dame", "knight", "Reciprocal closes, one afternoon.", T_SEED)
+            .suspend_mint(
+                "dame",
+                "knight",
+                "Reciprocal closes, one afternoon.",
+                T_SEED,
+            )
             .expect("suspend dame");
         // The door reads the record.
         let day_one_end = end_of_day_unix("2026-11-27").expect("day end");
-        assert!(split.mint_suspended(&benevolence, day_one_end).contains("dame"));
-        assert!(!split.mint_suspended(&benevolence, day_one_end).contains("knight"));
+        assert!(
+            split
+                .mint_suspended(&benevolence, day_one_end)
+                .contains("dame")
+        );
+        assert!(
+            !split
+                .mint_suspended(&benevolence, day_one_end)
+                .contains("knight")
+        );
 
         let divided = split
             .catch_up(&bank, &accounts, &benevolence)
@@ -2173,7 +2190,9 @@ mod tests {
         let (split2, bank2, accounts2, benevolence2) = stores(dir);
         let day_two_end = end_of_day_unix("2026-11-28").expect("day end");
         assert!(
-            split2.mint_suspended(&benevolence2, day_one_end).contains("dame"),
+            split2
+                .mint_suspended(&benevolence2, day_one_end)
+                .contains("dame"),
             "the suspension stood at the first day's close"
         );
         assert!(

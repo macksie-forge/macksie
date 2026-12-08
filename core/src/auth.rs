@@ -280,7 +280,10 @@ impl AuthState {
         let mut sessions = self.iptv_sessions.lock().expect("IPTV session lock");
         sessions.retain(|_, expires| *expires > now);
         if sessions.len() >= 512
-            && let Some(oldest) = sessions.iter().min_by_key(|(_, expires)| *expires).map(|(token, _)| token.clone())
+            && let Some(oldest) = sessions
+                .iter()
+                .min_by_key(|(_, expires)| *expires)
+                .map(|(token, _)| token.clone())
         {
             sessions.remove(&oldest);
         }

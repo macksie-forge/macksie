@@ -3,9 +3,7 @@
 //! reservations are all reachable on the local API under `/api/v1/mrcp/`.
 
 use crate::{
-    mrcp::{
-        HandleBindingV1, MacksieIdentityId, ReachabilityRecordV1, RelayReservationV1,
-    },
+    mrcp::{HandleBindingV1, MacksieIdentityId, ReachabilityRecordV1, RelayReservationV1},
     server::{
         AppState,
         util::{ApiResult, api_error},
@@ -61,9 +59,7 @@ struct StoreHandleRequest {
     public_key: String,
 }
 
-async fn list_handles(
-    State(state): State<Arc<AppState>>,
-) -> ApiResult<Vec<HandleBindingV1>> {
+async fn list_handles(State(state): State<Arc<AppState>>) -> ApiResult<Vec<HandleBindingV1>> {
     let bindings = state
         .mrcp_resolver
         .list_handle_bindings()
@@ -147,9 +143,8 @@ async fn resolve_reachability(
     State(state): State<Arc<AppState>>,
     Path(identity_id): Path<String>,
 ) -> ApiResult<Vec<ReachabilityRecordV1>> {
-    let id = MacksieIdentityId::parse(&identity_id).map_err(|e| {
-        api_error(StatusCode::BAD_REQUEST, format!("invalid identity_id: {e}"))
-    })?;
+    let id = MacksieIdentityId::parse(&identity_id)
+        .map_err(|e| api_error(StatusCode::BAD_REQUEST, format!("invalid identity_id: {e}")))?;
     let records = state
         .mrcp_resolver
         .resolve_reachability(&id)
@@ -192,9 +187,7 @@ async fn store_reservation(
 // Maintenance
 // ---------------------------------------------------------------------------
 
-async fn purge_expired(
-    State(state): State<Arc<AppState>>,
-) -> ApiResult<serde_json::Value> {
+async fn purge_expired(State(state): State<Arc<AppState>>) -> ApiResult<serde_json::Value> {
     let purged = state
         .mrcp_resolver
         .purge_expired()

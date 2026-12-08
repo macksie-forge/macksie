@@ -176,8 +176,9 @@ pub struct HeraldStore {
 impl HeraldStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let publications = if path.exists() {
-            let text = fs::read_to_string(&path)
-                .map_err(|error| format!("Could not read Herald state {}: {error}", path.display()))?;
+            let text = fs::read_to_string(&path).map_err(|error| {
+                format!("Could not read Herald state {}: {error}", path.display())
+            })?;
             serde_json::from_str::<PublicationFile>(&text)
                 .map_err(|error| format!("Invalid Herald state {}: {error}", path.display()))?
                 .publications
@@ -370,7 +371,11 @@ fn validate_text(value: &str, label: &str, limit: usize, required: bool) -> AppR
     if (required && value.trim().is_empty()) || value.len() > limit {
         return Err(format!(
             "{label} must {} and be at most {limit} bytes",
-            if required { "not be empty" } else { "not exceed the limit" }
+            if required {
+                "not be empty"
+            } else {
+                "not exceed the limit"
+            }
         ));
     }
     Ok(())

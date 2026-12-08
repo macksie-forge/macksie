@@ -187,7 +187,11 @@ pub fn planner_owner_for_identity(identity: &str) -> Option<String> {
 /// tombstones older than [`TOMBSTONE_RETENTION_SECS`] relative
 /// to `now`, oldest first.
 fn record_tombstone(data: &mut PlannerData, tombstone: PlannerTombstone, now: u64) {
-    match data.tombstones.iter_mut().find(|standing| standing.id == tombstone.id) {
+    match data
+        .tombstones
+        .iter_mut()
+        .find(|standing| standing.id == tombstone.id)
+    {
         Some(standing) => {
             if tombstone.deleted_at >= standing.deleted_at {
                 *standing = tombstone;
@@ -235,13 +239,17 @@ pub fn weekday_of(stamp: &str) -> Option<u8> {
 }
 
 pub fn valid_weekdays(input: Option<&[u8]>) -> AppResult<Vec<u8>> {
-    let Some(input) = input else { return Ok(Vec::new()) };
+    let Some(input) = input else {
+        return Ok(Vec::new());
+    };
     let mut out: Vec<u8> = Vec::new();
     for day in input {
         if *day > 6 {
             return Err("Weekdays are numbers from 0 (Sunday) to 6 (Saturday).".to_string());
         }
-        if !out.contains(day) { out.push(*day); }
+        if !out.contains(day) {
+            out.push(*day);
+        }
     }
     out.sort_unstable();
     Ok(out)
@@ -504,7 +512,10 @@ impl PlannerStore {
             created_at: now,
             updated_at: now,
         };
-        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         data.lists.push(list.clone());
         self.save(&data)?;
         Ok(list)
@@ -522,12 +533,7 @@ impl PlannerStore {
     /// An invalid or out-of-window offer is never an error:
     /// it falls back silently, because a member's act must
     /// never fail over a clock.
-    pub fn resolve_day(
-        &self,
-        caller: &str,
-        now: u64,
-        offered: Option<&str>,
-    ) -> AppResult<String> {
+    pub fn resolve_day(&self, caller: &str, now: u64, offered: Option<&str>) -> AppResult<String> {
         let caller = normalize(caller);
         if let Some(offered) = offered {
             if let Some(offered_days) = parse_day(offered) {
@@ -538,8 +544,10 @@ impl PlannerStore {
                         day: offered.to_string(),
                         at: now,
                     };
-                    let mut data =
-                        self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+                    let mut data = self
+                        .inner
+                        .lock()
+                        .map_err(|_| "Planner lock failed".to_string())?;
                     match data
                         .day_anchors
                         .iter_mut()
@@ -559,9 +567,11 @@ impl PlannerStore {
                 }
             }
         }
-        let data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
-        Ok(anchored_day(&data.day_anchors, &caller, now)
-            .unwrap_or_else(|| day_stamp(now)))
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
+        Ok(anchored_day(&data.day_anchors, &caller, now).unwrap_or_else(|| day_stamp(now)))
     }
 
     /// Every list the caller owns, oldest first, each with its
@@ -569,7 +579,10 @@ impl PlannerStore {
     /// [`Self::resolve_day`] at the roads).
     pub fn lists_for(&self, caller: &str, today: &str) -> AppResult<Vec<(PlannerList, usize)>> {
         let caller = normalize(caller);
-        let data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         Ok(data
             .lists
             .iter()
@@ -591,7 +604,10 @@ impl PlannerStore {
     /// no-oracle shape, so the two are one answer.
     pub fn list_for_owner(&self, id: &str, caller: &str) -> AppResult<Option<PlannerList>> {
         let caller = normalize(caller);
-        let data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         Ok(data
             .lists
             .iter()
@@ -603,7 +619,10 @@ impl PlannerStore {
     /// list (checked by [`Self::list_for_owner`] at the roads);
     /// this is the store's own read once ownership stands.
     pub fn items_of(&self, list_id: &str) -> AppResult<Vec<PlannerItem>> {
-        let data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         Ok(data
             .items
             .iter()
@@ -654,7 +673,10 @@ impl PlannerStore {
                 word
             }
         };
-        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         let list = data
             .lists
             .iter()
@@ -750,7 +772,10 @@ impl PlannerStore {
             Some(w) => Some(valid_weekdays(Some(w))?),
             None => None,
         };
-        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         let (item, list) = Self::item_and_list(&data, &caller, item_id)?;
         let habit = list.kind == "habits";
         if habit {
@@ -764,17 +789,29 @@ impl PlannerStore {
                 return Err("Weekdays belong to habits.".to_string());
             }
         }
-        let stored = data.items.iter_mut().find(|s| s.id == item.id).expect("item stands");
-        if let Some(w) = words { stored.words = w; }
-        if let Some(d) = due_at { stored.due_at = d; }
+        let stored = data
+            .items
+            .iter_mut()
+            .find(|s| s.id == item.id)
+            .expect("item stands");
+        if let Some(w) = words {
+            stored.words = w;
+        }
+        if let Some(d) = due_at {
+            stored.due_at = d;
+        }
         if let Some(r) = remind_at {
             if stored.remind_at != r {
                 stored.remind_at = r;
                 stored.reminded_at = None;
             }
         }
-        if let Some(r) = repeat { stored.repeat = r; }
-        if let Some(w) = weekdays { stored.weekdays = w; }
+        if let Some(r) = repeat {
+            stored.repeat = r;
+        }
+        if let Some(w) = weekdays {
+            stored.weekdays = w;
+        }
         stored.updated_at = now;
         let out = stored.clone();
         self.save(&data)?;
@@ -795,7 +832,10 @@ impl PlannerStore {
         today: &str,
     ) -> AppResult<(PlannerItem, Option<PlannerItem>)> {
         let caller = normalize(caller);
-        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         let (item, list) = Self::item_and_list(&data, &caller, item_id)?;
         let habit = list.kind == "habits";
         let mut next = None;
@@ -871,7 +911,10 @@ impl PlannerStore {
         today: &str,
     ) -> AppResult<PlannerItem> {
         let caller = normalize(caller);
-        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         let (item, list) = Self::item_and_list(&data, &caller, item_id)?;
         let stored = data
             .items
@@ -898,24 +941,40 @@ impl PlannerStore {
     /// stood.
     pub fn remove_item(&self, caller: &str, item_id: &str, now: u64) -> AppResult<PlannerItem> {
         let caller = normalize(caller);
-        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         let (item, _list) = Self::item_and_list(&data, &caller, item_id)?;
         data.items.retain(|stored| stored.id != item.id);
-        record_tombstone(&mut data, PlannerTombstone {
-            id: item.id.clone(),
-            owner: caller,
-            list_id: item.list_id.clone(),
-            deleted_at: now,
-        }, now);
+        record_tombstone(
+            &mut data,
+            PlannerTombstone {
+                id: item.id.clone(),
+                owner: caller,
+                list_id: item.list_id.clone(),
+                deleted_at: now,
+            },
+            now,
+        );
         self.save(&data)?;
         Ok(item)
     }
 
     /// Rename one of the caller's lists.
-    pub fn rename_list(&self, caller: &str, id: &str, name: &str, now: u64) -> AppResult<PlannerList> {
+    pub fn rename_list(
+        &self,
+        caller: &str,
+        id: &str,
+        name: &str,
+        now: u64,
+    ) -> AppResult<PlannerList> {
         let caller = normalize(caller);
         let name = valid_name(name)?;
-        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         let list = data
             .lists
             .iter_mut()
@@ -932,7 +991,10 @@ impl PlannerStore {
     /// and answer the list as it stood.
     pub fn remove_list(&self, caller: &str, id: &str, now: u64) -> AppResult<PlannerList> {
         let caller = normalize(caller);
-        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         let list = data
             .lists
             .iter()
@@ -947,19 +1009,27 @@ impl PlannerStore {
             .collect();
         data.lists.retain(|stored| stored.id != list.id);
         data.items.retain(|item| item.list_id != list.id);
-        record_tombstone(&mut data, PlannerTombstone {
-            id: list.id.clone(),
-            owner: caller.clone(),
-            list_id: String::new(),
-            deleted_at: now,
-        }, now);
-        for item_id in item_ids {
-            record_tombstone(&mut data, PlannerTombstone {
-                id: item_id,
+        record_tombstone(
+            &mut data,
+            PlannerTombstone {
+                id: list.id.clone(),
                 owner: caller.clone(),
-                list_id: list.id.clone(),
+                list_id: String::new(),
                 deleted_at: now,
-            }, now);
+            },
+            now,
+        );
+        for item_id in item_ids {
+            record_tombstone(
+                &mut data,
+                PlannerTombstone {
+                    id: item_id,
+                    owner: caller.clone(),
+                    list_id: list.id.clone(),
+                    deleted_at: now,
+                },
+                now,
+            );
         }
         self.save(&data)?;
         Ok(list)
@@ -971,7 +1041,10 @@ impl PlannerStore {
     /// their holding list (items carry no owner of their own).
     pub fn slice_for_owner(&self, owner: &str, since_unix: u64) -> AppResult<PlannerSlice> {
         let owner = normalize(owner);
-        let data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         // A first sync (since_unix == 0) serves the owner's full
         // standing state — including records written before
         // run #8 stamps stood, whose updated_at is 0 and which a
@@ -995,7 +1068,10 @@ impl PlannerStore {
         let items: Vec<PlannerItem> = data
             .items
             .iter()
-            .filter(|item| owned_list_ids.contains(&item.list_id) && (first_sync || item.updated_at > since_unix))
+            .filter(|item| {
+                owned_list_ids.contains(&item.list_id)
+                    && (first_sync || item.updated_at > since_unix)
+            })
             .cloned()
             .collect();
         let tombstones: Vec<PlannerTombstone> = data
@@ -1004,7 +1080,11 @@ impl PlannerStore {
             .filter(|t| t.owner == owner && (first_sync || t.deleted_at > since_unix))
             .cloned()
             .collect();
-        Ok(PlannerSlice { lists, items, tombstones })
+        Ok(PlannerSlice {
+            lists,
+            items,
+            tombstones,
+        })
     }
 
     /// Merge a planner slice pulled from a sibling node of the
@@ -1058,7 +1138,10 @@ impl PlannerStore {
     /// owner taken from the identity.
     pub fn merge_slice_for_owner(&self, slice: PlannerSlice, owner: &str) -> AppResult<()> {
         let owner = normalize(owner);
-        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
 
         // Defence in depth: only the mapped owner's entries.
         let inc_tombstones: Vec<PlannerTombstone> = slice
@@ -1097,7 +1180,9 @@ impl PlannerStore {
             *entry = (*entry).max(t.deleted_at);
         }
         let blocked = |id: &str, updated_at: u64| -> bool {
-            tombstone_by_id.get(id).is_some_and(|deleted_at| *deleted_at >= updated_at)
+            tombstone_by_id
+                .get(id)
+                .is_some_and(|deleted_at| *deleted_at >= updated_at)
         };
 
         // Lists: last-writer-wins per id.
@@ -1163,12 +1248,10 @@ impl PlannerStore {
             .map(|d| d.as_secs())
             .unwrap_or(0);
         for t in inc_tombstones {
-            data.lists.retain(|list| {
-                !(list.id == t.id && t.deleted_at >= list.updated_at)
-            });
+            data.lists
+                .retain(|list| !(list.id == t.id && t.deleted_at >= list.updated_at));
             data.items.retain(|item| {
-                !((item.id == t.id || item.list_id == t.id)
-                    && t.deleted_at >= item.updated_at)
+                !((item.id == t.id || item.list_id == t.id) && t.deleted_at >= item.updated_at)
             });
             record_tombstone(&mut data, t, now);
         }
@@ -1180,37 +1263,81 @@ impl PlannerStore {
     /// The reminder sweep's detailed read (owner, ids, words).
     pub fn due_reminder_details(&self, now: u64) -> AppResult<Vec<DueReminder>> {
         let today = day_stamp(now);
-        let mut data = self.inner.lock().map_err(|_| "Planner lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Planner lock failed".to_string())?;
         let kinds: std::collections::HashMap<String, (String, bool)> = data
-            .lists.iter().map(|l| (l.id.clone(), (l.owner.clone(), l.kind == "habits"))).collect();
+            .lists
+            .iter()
+            .map(|l| (l.id.clone(), (l.owner.clone(), l.kind == "habits")))
+            .collect();
         let owner_days: std::collections::HashMap<String, String> = data
-            .lists.iter().map(|l| (l.id.clone(), anchored_day(&data.day_anchors, &l.owner, now).unwrap_or_else(|| today.clone()))).collect();
+            .lists
+            .iter()
+            .map(|l| {
+                (
+                    l.id.clone(),
+                    anchored_day(&data.day_anchors, &l.owner, now).unwrap_or_else(|| today.clone()),
+                )
+            })
+            .collect();
         // Clone anchors for per-item reminded-day computation.
         let anchors = data.day_anchors.clone();
         let mut due = Vec::new();
         for item in data.items.iter_mut() {
-            let Some(remind_at) = item.remind_at else { continue };
-            if remind_at > now { continue; }
-            let Some((owner, habit)) = kinds.get(&item.list_id) else { continue };
-            let owner = owner.clone(); let habit = *habit;
-            let day = if habit { owner_days.get(&item.list_id).cloned().unwrap_or_else(|| today.clone()) } else { today.clone() };
-            if done_on(item, habit, &day) { continue; }
+            let Some(remind_at) = item.remind_at else {
+                continue;
+            };
+            if remind_at > now {
+                continue;
+            }
+            let Some((owner, habit)) = kinds.get(&item.list_id) else {
+                continue;
+            };
+            let owner = owner.clone();
+            let habit = *habit;
+            let day = if habit {
+                owner_days
+                    .get(&item.list_id)
+                    .cloned()
+                    .unwrap_or_else(|| today.clone())
+            } else {
+                today.clone()
+            };
+            if done_on(item, habit, &day) {
+                continue;
+            }
             if let Some(reminded_at) = item.reminded_at {
-                if !habit { continue; }
+                if !habit {
+                    continue;
+                }
                 // Habit: fire-once is per member-day.
-                let reminded_day = anchored_day(&anchors, &owner, reminded_at).unwrap_or_else(|| day_stamp(reminded_at));
-                if reminded_day == day { continue; }
+                let reminded_day = anchored_day(&anchors, &owner, reminded_at)
+                    .unwrap_or_else(|| day_stamp(reminded_at));
+                if reminded_day == day {
+                    continue;
+                }
                 // If reminded_day != day, fall through and fire for today.
             }
             if habit && !item.weekdays.is_empty() {
                 if let Some(wd) = weekday_of(&day) {
-                    if !item.weekdays.contains(&wd) { continue; }
+                    if !item.weekdays.contains(&wd) {
+                        continue;
+                    }
                 }
             }
             item.reminded_at = Some(now);
-            due.push(DueReminder { owner, item_id: item.id.clone(), list_id: item.list_id.clone(), words: item.words.clone() });
+            due.push(DueReminder {
+                owner,
+                item_id: item.id.clone(),
+                list_id: item.list_id.clone(),
+                words: item.words.clone(),
+            });
         }
-        if !due.is_empty() { self.save(&data)?; }
+        if !due.is_empty() {
+            self.save(&data)?;
+        }
         Ok(due)
     }
 
@@ -1223,7 +1350,11 @@ impl PlannerStore {
     /// attempted, so a restart never re-fires a reminder that
     /// already knocked. A done item never knocks.
     pub fn due_reminders(&self, now: u64) -> AppResult<Vec<(String, String)>> {
-        Ok(self.due_reminder_details(now)?.into_iter().map(|d| (d.owner, d.item_id)).collect())
+        Ok(self
+            .due_reminder_details(now)?
+            .into_iter()
+            .map(|d| (d.owner, d.item_id))
+            .collect())
     }
 }
 
@@ -1314,8 +1445,15 @@ pub(crate) fn spawn_reminder_sweep(state: Arc<AppState>) {
         loop {
             ticker.tick().await;
             let now = crate::accounts::now_seconds();
-            knock_due_reminders_with_notifications(&state.planner, &state.accounts, &state.wake, &state.http, now, Some(&state.notifications))
-                .await;
+            knock_due_reminders_with_notifications(
+                &state.planner,
+                &state.accounts,
+                &state.wake,
+                &state.http,
+                now,
+                Some(&state.notifications),
+            )
+            .await;
         }
     });
 }
@@ -1358,30 +1496,58 @@ mod tests {
     fn lists_crud_and_owner_only() {
         let (_dir, planner) = store();
         assert!(planner.create_list("knight", "  ", "list", 100).is_err());
-        assert!(planner
-            .create_list("knight", &"x".repeat(61), "list", 100)
-            .is_err());
-        let error = planner.create_list("knight", "Bills", "chores", 100).unwrap_err();
+        assert!(
+            planner
+                .create_list("knight", &"x".repeat(61), "list", 100)
+                .is_err()
+        );
+        let error = planner
+            .create_list("knight", "Bills", "chores", 100)
+            .unwrap_err();
         assert!(error.contains("list or habits"), "{error}");
-        let bills = planner.create_list("knight", "Bills", "list", 100).expect("list");
+        let bills = planner
+            .create_list("knight", "Bills", "list", 100)
+            .expect("list");
         let habits = planner
             .create_list("knight", "Habits", "habits", 101)
             .expect("habits list");
-        planner.create_list("dame", "Dame's list", "list", 102).expect("dame list");
+        planner
+            .create_list("dame", "Dame's list", "list", 102)
+            .expect("dame list");
         // Each member reads only their own lists.
-        let mine = planner.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists");
+        let mine = planner
+            .lists_for("knight", &day_stamp(DAY_ONE))
+            .expect("lists");
         assert_eq!(mine.len(), 2);
-        assert_eq!(planner.lists_for("dame", &day_stamp(DAY_ONE)).expect("lists").len(), 1);
+        assert_eq!(
+            planner
+                .lists_for("dame", &day_stamp(DAY_ONE))
+                .expect("lists")
+                .len(),
+            1
+        );
         // Another member's list is the no-oracle answer.
-        assert!(planner
-            .list_for_owner(&bills.id, "dame")
-            .expect("look")
-            .is_none());
+        assert!(
+            planner
+                .list_for_owner(&bills.id, "dame")
+                .expect("look")
+                .is_none()
+        );
         let error = planner
-            .add_item("dame", &bills.id, "pay the light bill", None, None, None, 110)
+            .add_item(
+                "dame",
+                &bills.id,
+                "pay the light bill",
+                None,
+                None,
+                None,
+                110,
+            )
             .unwrap_err();
         assert_eq!(error, "No such list.");
-        let error = planner.rename_list("dame", &bills.id, "Taken", 103).unwrap_err();
+        let error = planner
+            .rename_list("dame", &bills.id, "Taken", 103)
+            .unwrap_err();
         assert_eq!(error, "No such list.");
         let error = planner.remove_list("dame", &bills.id, 103).unwrap_err();
         assert_eq!(error, "No such list.");
@@ -1393,59 +1559,109 @@ mod tests {
         planner
             .add_item("knight", &bills.id, "pay rent", None, None, None, 121)
             .expect("item");
-        let removed = planner.remove_list("knight", &bills.id, 122).expect("remove");
+        let removed = planner
+            .remove_list("knight", &bills.id, 122)
+            .expect("remove");
         assert_eq!(removed.id, bills.id);
         assert!(planner.items_of(&bills.id).expect("items").is_empty());
-        assert!(planner
-            .list_for_owner(&habits.id, "knight")
-            .expect("look")
-            .is_some());
+        assert!(
+            planner
+                .list_for_owner(&habits.id, "knight")
+                .expect("look")
+                .is_some()
+        );
     }
 
     #[test]
     fn item_life_and_validation() {
         let (_dir, planner) = store();
-        let list = planner.create_list("knight", "Regular", "list", 100).expect("list");
-        assert!(planner
-            .add_item("knight", &list.id, "  ", None, None, None, 100)
-            .is_err());
-        assert!(planner
-            .add_item("knight", &list.id, &"x".repeat(201), None, None, None, 100)
-            .is_err());
+        let list = planner
+            .create_list("knight", "Regular", "list", 100)
+            .expect("list");
+        assert!(
+            planner
+                .add_item("knight", &list.id, "  ", None, None, None, 100)
+                .is_err()
+        );
+        assert!(
+            planner
+                .add_item("knight", &list.id, &"x".repeat(201), None, None, None, 100)
+                .is_err()
+        );
         let error = planner
-            .add_item("knight", &list.id, "water plants", None, None, Some("hourly"), 100)
+            .add_item(
+                "knight",
+                &list.id,
+                "water plants",
+                None,
+                None,
+                Some("hourly"),
+                100,
+            )
             .unwrap_err();
         assert!(error.contains("never, daily, or weekly"), "{error}");
         let item = planner
-            .add_item("knight", &list.id, "water plants", Some(500), Some(450), None, 100)
+            .add_item(
+                "knight",
+                &list.id,
+                "water plants",
+                Some(500),
+                Some(450),
+                None,
+                100,
+            )
             .expect("item");
         assert!(!item.done);
         // Open count reads one, then none once done.
-        assert_eq!(planner.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists")[0].1, 1);
-        let (done, next) = planner.mark_done("knight", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).expect("done");
+        assert_eq!(
+            planner
+                .lists_for("knight", &day_stamp(DAY_ONE))
+                .expect("lists")[0]
+                .1,
+            1
+        );
+        let (done, next) = planner
+            .mark_done("knight", &item.id, DAY_ONE, &day_stamp(DAY_ONE))
+            .expect("done");
         assert!(done.done);
         assert_eq!(done.done_at, Some(DAY_ONE));
         assert!(next.is_none());
-        assert_eq!(planner.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists")[0].1, 0);
+        assert_eq!(
+            planner
+                .lists_for("knight", &day_stamp(DAY_ONE))
+                .expect("lists")[0]
+                .1,
+            0
+        );
         // Another member cannot touch the item at all.
-        let error = planner.mark_done("dame", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).unwrap_err();
+        let error = planner
+            .mark_done("dame", &item.id, DAY_ONE, &day_stamp(DAY_ONE))
+            .unwrap_err();
         assert_eq!(error, "No such item.");
-        let error = planner.mark_undone("dame", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).unwrap_err();
+        let error = planner
+            .mark_undone("dame", &item.id, DAY_ONE, &day_stamp(DAY_ONE))
+            .unwrap_err();
         assert_eq!(error, "No such item.");
         let error = planner.remove_item("dame", &item.id, DAY_ONE).unwrap_err();
         assert_eq!(error, "No such item.");
         // Undone, then removed.
-        let item = planner.mark_undone("knight", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).expect("undone");
+        let item = planner
+            .mark_undone("knight", &item.id, DAY_ONE, &day_stamp(DAY_ONE))
+            .expect("undone");
         assert!(!item.done);
         assert_eq!(item.done_at, None);
-        planner.remove_item("knight", &item.id, DAY_ONE).expect("remove");
+        planner
+            .remove_item("knight", &item.id, DAY_ONE)
+            .expect("remove");
         assert!(planner.items_of(&list.id).expect("items").is_empty());
     }
 
     #[test]
     fn repeat_births_the_next_instance() {
         let (_dir, planner) = store();
-        let list = planner.create_list("knight", "Bills", "list", 100).expect("list");
+        let list = planner
+            .create_list("knight", "Bills", "list", 100)
+            .expect("list");
         // Daily, with a due and a reminder an hour ahead of it.
         let item = planner
             .add_item(
@@ -1458,7 +1674,9 @@ mod tests {
                 DAY_ONE,
             )
             .expect("item");
-        let (done, next) = planner.mark_done("knight", &item.id, DAY_ONE + 100, &day_stamp(DAY_ONE + 100)).expect("done");
+        let (done, next) = planner
+            .mark_done("knight", &item.id, DAY_ONE + 100, &day_stamp(DAY_ONE + 100))
+            .expect("done");
         assert!(done.done);
         let next = next.expect("a next instance is born");
         assert!(!next.done);
@@ -1468,20 +1686,47 @@ mod tests {
         assert_eq!(next.repeat, "daily");
         assert_eq!(next.reminded_at, None);
         // Marking the same instance done again births nothing.
-        let (_done, next) = planner.mark_done("knight", &item.id, DAY_ONE + 200, &day_stamp(DAY_ONE + 200)).expect("again");
+        let (_done, next) = planner
+            .mark_done("knight", &item.id, DAY_ONE + 200, &day_stamp(DAY_ONE + 200))
+            .expect("again");
         assert!(next.is_none());
         assert_eq!(planner.items_of(&list.id).expect("items").len(), 2);
         // Weekly with no due: the next due stands one week from now.
         let weekly = planner
-            .add_item("knight", &list.id, "call mom", None, None, Some("weekly"), DAY_ONE)
+            .add_item(
+                "knight",
+                &list.id,
+                "call mom",
+                None,
+                None,
+                Some("weekly"),
+                DAY_ONE,
+            )
             .expect("weekly");
-        let (_done, next) = planner.mark_done("knight", &weekly.id, DAY_ONE + 300, &day_stamp(DAY_ONE + 300)).expect("done");
+        let (_done, next) = planner
+            .mark_done(
+                "knight",
+                &weekly.id,
+                DAY_ONE + 300,
+                &day_stamp(DAY_ONE + 300),
+            )
+            .expect("done");
         let next = next.expect("born");
         assert_eq!(next.due_at, Some(DAY_ONE + 300 + 7 * DAY_SECONDS));
         // A habit refuses a repeat in plain words.
-        let habits = planner.create_list("knight", "Habits", "habits", 100).expect("habits");
+        let habits = planner
+            .create_list("knight", "Habits", "habits", 100)
+            .expect("habits");
         let error = planner
-            .add_item("knight", &habits.id, "push-ups", None, None, Some("daily"), DAY_ONE)
+            .add_item(
+                "knight",
+                &habits.id,
+                "push-ups",
+                None,
+                None,
+                Some("daily"),
+                DAY_ONE,
+            )
             .unwrap_err();
         assert!(error.contains("does not repeat"), "{error}");
     }
@@ -1496,24 +1741,50 @@ mod tests {
             .add_item("knight", &habits.id, "push-ups", None, None, None, DAY_ONE)
             .expect("habit");
         // Open today, done today, still open tomorrow.
-        assert_eq!(planner.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists")[0].1, 1);
-        let (done, next) = planner.mark_done("knight", &item.id, DAY_ONE + 60, &day_stamp(DAY_ONE + 60)).expect("done");
+        assert_eq!(
+            planner
+                .lists_for("knight", &day_stamp(DAY_ONE))
+                .expect("lists")[0]
+                .1,
+            1
+        );
+        let (done, next) = planner
+            .mark_done("knight", &item.id, DAY_ONE + 60, &day_stamp(DAY_ONE + 60))
+            .expect("done");
         assert!(next.is_none());
         assert_eq!(done.days, vec!["2026-01-01".to_string()]);
-        assert_eq!(planner.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists")[0].1, 0);
         assert_eq!(
-            planner.lists_for("knight", &day_stamp(DAY_ONE + DAY_SECONDS)).expect("lists")[0].1,
+            planner
+                .lists_for("knight", &day_stamp(DAY_ONE))
+                .expect("lists")[0]
+                .1,
+            0
+        );
+        assert_eq!(
+            planner
+                .lists_for("knight", &day_stamp(DAY_ONE + DAY_SECONDS))
+                .expect("lists")[0]
+                .1,
             1
         );
         // Marking twice in one day counts once.
-        let (done, _) = planner.mark_done("knight", &item.id, DAY_ONE + 120, &day_stamp(DAY_ONE + 120)).expect("again");
+        let (done, _) = planner
+            .mark_done("knight", &item.id, DAY_ONE + 120, &day_stamp(DAY_ONE + 120))
+            .expect("again");
         assert_eq!(done.days.len(), 1);
         // Undone takes today's stamp back.
-        let item = planner.mark_undone("knight", &item.id, DAY_ONE + 180, &day_stamp(DAY_ONE + 180)).expect("undone");
+        let item = planner
+            .mark_undone("knight", &item.id, DAY_ONE + 180, &day_stamp(DAY_ONE + 180))
+            .expect("undone");
         assert!(item.days.is_empty());
         // The next day stamps its own day.
         let (done, _) = planner
-            .mark_done("knight", &item.id, DAY_ONE + DAY_SECONDS, &day_stamp(DAY_ONE + DAY_SECONDS))
+            .mark_done(
+                "knight",
+                &item.id,
+                DAY_ONE + DAY_SECONDS,
+                &day_stamp(DAY_ONE + DAY_SECONDS),
+            )
             .expect("next day");
         assert_eq!(done.days, vec!["2026-01-02".to_string()]);
     }
@@ -1530,7 +1801,12 @@ mod tests {
         let mut last = item.clone();
         for day in 0..(HABIT_DAYS_CAP as u64 + 5) {
             let (done, _) = planner
-                .mark_done("knight", &item.id, DAY_ONE + day * DAY_SECONDS, &day_stamp(DAY_ONE + day * DAY_SECONDS))
+                .mark_done(
+                    "knight",
+                    &item.id,
+                    DAY_ONE + day * DAY_SECONDS,
+                    &day_stamp(DAY_ONE + day * DAY_SECONDS),
+                )
                 .expect("done");
             last = done;
         }
@@ -1546,20 +1822,58 @@ mod tests {
     #[test]
     fn due_reminders_fire_once_and_never_for_done_items() {
         let (_dir, planner) = store();
-        let list = planner.create_list("knight", "Bills", "list", 100).expect("list");
+        let list = planner
+            .create_list("knight", "Bills", "list", 100)
+            .expect("list");
         let due = planner
-            .add_item("knight", &list.id, "pay rent", None, Some(DAY_ONE - 10), None, 100)
+            .add_item(
+                "knight",
+                &list.id,
+                "pay rent",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                100,
+            )
             .expect("due item");
         let _future = planner
-            .add_item("knight", &list.id, "pay water", None, Some(DAY_ONE + 10_000), None, 100)
+            .add_item(
+                "knight",
+                &list.id,
+                "pay water",
+                None,
+                Some(DAY_ONE + 10_000),
+                None,
+                100,
+            )
             .expect("future item");
         let done_item = planner
-            .add_item("knight", &list.id, "pay light", None, Some(DAY_ONE - 20), None, 100)
+            .add_item(
+                "knight",
+                &list.id,
+                "pay light",
+                None,
+                Some(DAY_ONE - 20),
+                None,
+                100,
+            )
             .expect("done item");
-        planner.mark_done("knight", &done_item.id, DAY_ONE, &day_stamp(DAY_ONE)).expect("done");
-        let dame_list = planner.create_list("dame", "Dame", "list", 100).expect("dame list");
+        planner
+            .mark_done("knight", &done_item.id, DAY_ONE, &day_stamp(DAY_ONE))
+            .expect("done");
+        let dame_list = planner
+            .create_list("dame", "Dame", "list", 100)
+            .expect("dame list");
         let dame_due = planner
-            .add_item("dame", &dame_list.id, "her thing", None, Some(DAY_ONE - 5), None, 100)
+            .add_item(
+                "dame",
+                &dame_list.id,
+                "her thing",
+                None,
+                Some(DAY_ONE - 5),
+                None,
+                100,
+            )
             .expect("dame item");
         // One pass: both members' due items, each once; the
         // done item and the future item stay silent.
@@ -1568,21 +1882,43 @@ mod tests {
         assert!(fired.contains(&("knight".to_string(), due.id.clone())));
         assert!(fired.contains(&("dame".to_string(), dame_due.id.clone())));
         // A second pass — the restart shape — fires nothing.
-        assert!(planner.due_reminders(DAY_ONE + 60).expect("sweep").is_empty());
+        assert!(
+            planner
+                .due_reminders(DAY_ONE + 60)
+                .expect("sweep")
+                .is_empty()
+        );
         // The future item fires when its time comes, once.
         let fired = planner.due_reminders(DAY_ONE + 10_000).expect("sweep");
         assert_eq!(fired.len(), 1);
-        assert!(planner.due_reminders(DAY_ONE + 10_060).expect("sweep").is_empty());
+        assert!(
+            planner
+                .due_reminders(DAY_ONE + 10_060)
+                .expect("sweep")
+                .is_empty()
+        );
     }
 
     #[test]
     fn the_file_is_private_and_the_planner_survives_a_reload() {
         let (dir, planner) = store();
-        let list = planner.create_list("knight", "Bills", "list", 100).expect("list");
+        let list = planner
+            .create_list("knight", "Bills", "list", 100)
+            .expect("list");
         let item = planner
-            .add_item("knight", &list.id, "pay rent", Some(500), None, Some("weekly"), 110)
+            .add_item(
+                "knight",
+                &list.id,
+                "pay rent",
+                Some(500),
+                None,
+                Some("weekly"),
+                110,
+            )
             .expect("item");
-        planner.mark_done("knight", &item.id, DAY_ONE, &day_stamp(DAY_ONE)).expect("done");
+        planner
+            .mark_done("knight", &item.id, DAY_ONE, &day_stamp(DAY_ONE))
+            .expect("done");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -1594,7 +1930,9 @@ mod tests {
         }
         let reloaded =
             PlannerStore::load_from_path(dir.path().join("planner.json")).expect("reload");
-        let lists = reloaded.lists_for("knight", &day_stamp(DAY_ONE)).expect("lists");
+        let lists = reloaded
+            .lists_for("knight", &day_stamp(DAY_ONE))
+            .expect("lists");
         assert_eq!(lists.len(), 1);
         assert_eq!(lists[0].0.name, "Bills");
         let items = reloaded.items_of(&list.id).expect("items");
@@ -1602,7 +1940,6 @@ mod tests {
         assert!(items.iter().any(|stored| stored.done));
         assert!(items.iter().any(|stored| !stored.done));
     }
-
 
     #[test]
     fn parse_day_reads_only_real_calendar_days() {
@@ -1644,8 +1981,14 @@ mod tests {
         assert_eq!(done.days, vec!["2026-01-02".to_string()]);
         // The open counts agree with the day each reading uses:
         // none open by the member's day, one open by the UTC day.
-        assert_eq!(planner.lists_for("knight", "2026-01-02").expect("lists")[0].1, 0);
-        assert_eq!(planner.lists_for("knight", "2026-01-01").expect("lists")[0].1, 1);
+        assert_eq!(
+            planner.lists_for("knight", "2026-01-02").expect("lists")[0].1,
+            0
+        );
+        assert_eq!(
+            planner.lists_for("knight", "2026-01-01").expect("lists")[0].1,
+            1
+        );
         // Undone by the member's day removes that day's stamp.
         let item = planner
             .mark_undone("knight", &item.id, DAY_ONE, "2026-01-02")
@@ -1661,8 +2004,14 @@ mod tests {
             .mark_done("knight", &item.id, DAY_ONE, &today)
             .expect("done");
         assert_eq!(done.days, vec!["2025-12-31".to_string()]);
-        assert_eq!(planner.lists_for("knight", "2025-12-31").expect("lists")[0].1, 0);
-        assert_eq!(planner.lists_for("knight", "2026-01-01").expect("lists")[0].1, 1);
+        assert_eq!(
+            planner.lists_for("knight", "2025-12-31").expect("lists")[0].1,
+            0
+        );
+        assert_eq!(
+            planner.lists_for("knight", "2026-01-01").expect("lists")[0].1,
+            1
+        );
     }
 
     #[test]
@@ -1690,7 +2039,9 @@ mod tests {
         // And with no offer at all the UTC day still answers:
         // the garbage planted no anchor.
         assert_eq!(
-            planner.resolve_day("knight", DAY_ONE, None).expect("resolve"),
+            planner
+                .resolve_day("knight", DAY_ONE, None)
+                .expect("resolve"),
             "2026-01-01"
         );
     }
@@ -1702,10 +2053,26 @@ mod tests {
             .create_list("knight", "Habits", "habits", 100)
             .expect("habits");
         let done_habit = planner
-            .add_item("knight", &habits.id, "push-ups", None, Some(DAY_ONE - 10), None, 100)
+            .add_item(
+                "knight",
+                &habits.id,
+                "push-ups",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                100,
+            )
             .expect("done habit");
         let open_habit = planner
-            .add_item("knight", &habits.id, "walk", None, Some(DAY_ONE - 10), None, 100)
+            .add_item(
+                "knight",
+                &habits.id,
+                "walk",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                100,
+            )
             .expect("open habit");
         // The Core's UTC day is already 2026-01-02, but where
         // the member is it is still 2026-01-01, and the habit
@@ -1732,7 +2099,15 @@ mod tests {
             .create_list("knight", "Habits", "habits", 100)
             .expect("habits");
         let item = planner
-            .add_item("knight", &habits.id, "push-ups", None, Some(DAY_ONE - 10), None, 100)
+            .add_item(
+                "knight",
+                &habits.id,
+                "push-ups",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                100,
+            )
             .expect("habit");
         // Anchored on 2026-01-02 (offered while the UTC day
         // was 2026-01-01) and stamped done that member day.
@@ -1751,7 +2126,10 @@ mod tests {
         let later = DAY_ONE + 2 * DAY_SECONDS;
         let resolved = planner.resolve_day("knight", later, None).expect("resolve");
         assert_eq!(resolved, "2026-01-04");
-        assert_eq!(planner.lists_for("knight", &resolved).expect("lists")[0].1, 1);
+        assert_eq!(
+            planner.lists_for("knight", &resolved).expect("lists")[0].1,
+            1
+        );
         // The sweep reads it the same way: open, so it knocks.
         let fired = planner.due_reminders(later).expect("sweep");
         assert_eq!(fired, vec![("knight".to_string(), item.id.clone())]);
@@ -1769,8 +2147,7 @@ mod tests {
         let app = Router::new().route(
             "/{topic}",
             post(
-                move |axum::extract::Path(topic): axum::extract::Path<String>,
-                      body: String| {
+                move |axum::extract::Path(topic): axum::extract::Path<String>, body: String| {
                     let captured = captured.clone();
                     async move {
                         captured.lock().expect("capture").push((topic, body));
@@ -1779,7 +2156,9 @@ mod tests {
                 },
             ),
         );
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("ntfy stub");
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("ntfy stub");
         let address = listener.local_addr().expect("address");
         tokio::spawn(async move {
             axum::serve(listener, app).await.expect("serve stub");
@@ -1787,9 +2166,19 @@ mod tests {
         let wake = WakePublisher::new(Some(format!("http://{address}")));
         let (_adir, accounts) = accounts_with(&["knight"]);
         let (_dir, planner) = store();
-        let list = planner.create_list("knight", "Bills", "list", 100).expect("list");
+        let list = planner
+            .create_list("knight", "Bills", "list", 100)
+            .expect("list");
         planner
-            .add_item("knight", &list.id, "pay rent", None, Some(DAY_ONE - 10), None, 100)
+            .add_item(
+                "knight",
+                &list.id,
+                "pay rent",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                100,
+            )
             .expect("due item");
         let http = reqwest::Client::new();
         let knocked = knock_due_reminders(&planner, &accounts, &wake, &http, DAY_ONE).await;
@@ -1807,9 +2196,19 @@ mod tests {
         assert!(!body.contains("rent"));
         // A disabled publisher spends nothing and marks nothing.
         let (_dir2, planner2) = store();
-        let list2 = planner2.create_list("knight", "Bills", "list", 100).expect("list");
+        let list2 = planner2
+            .create_list("knight", "Bills", "list", 100)
+            .expect("list");
         planner2
-            .add_item("knight", &list2.id, "pay rent", None, Some(DAY_ONE - 10), None, 100)
+            .add_item(
+                "knight",
+                &list2.id,
+                "pay rent",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                100,
+            )
             .expect("due item");
         let knocked = knock_due_reminders(
             &planner2,
@@ -1832,67 +2231,270 @@ mod tests {
     #[test]
     fn edit_item_validates_and_rearms_reminder() {
         let (_dir, planner) = store();
-        let list = planner.create_list("knight", "Bills", "list", 100).expect("list");
-        let item = planner.add_item("knight", &list.id, "pay rent", None, Some(DAY_ONE - 10), None, 100).expect("item");
+        let list = planner
+            .create_list("knight", "Bills", "list", 100)
+            .expect("list");
+        let item = planner
+            .add_item(
+                "knight",
+                &list.id,
+                "pay rent",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                100,
+            )
+            .expect("item");
         // Fire it so reminded_at stands.
         assert_eq!(planner.due_reminders(DAY_ONE).expect("sweep").len(), 1);
-        assert!(planner.items_of(&list.id).expect("items")[0].reminded_at.is_some());
+        assert!(
+            planner.items_of(&list.id).expect("items")[0]
+                .reminded_at
+                .is_some()
+        );
         // Editing words only does not clear reminded state.
-        let edited = planner.edit_item("knight", &item.id, Some("pay the rent"), None, None, None, None, DAY_ONE).expect("edit");
+        let edited = planner
+            .edit_item(
+                "knight",
+                &item.id,
+                Some("pay the rent"),
+                None,
+                None,
+                None,
+                None,
+                DAY_ONE,
+            )
+            .expect("edit");
         assert_eq!(edited.words, "pay the rent");
         assert!(edited.reminded_at.is_some());
         // Changing remind_at re-arms.
-        let edited = planner.edit_item("knight", &item.id, None, None, Some(Some(DAY_ONE + 5000)), None, None, DAY_ONE).expect("edit remind");
+        let edited = planner
+            .edit_item(
+                "knight",
+                &item.id,
+                None,
+                None,
+                Some(Some(DAY_ONE + 5000)),
+                None,
+                None,
+                DAY_ONE,
+            )
+            .expect("edit remind");
         assert_eq!(edited.remind_at, Some(DAY_ONE + 5000));
         assert_eq!(edited.reminded_at, None);
         // Same remind_at again does not clear a (future) state check: set then verify unchanged semantics via re-edit with same value after firing is covered above.
         // Validation mirrors creation.
-        assert!(planner.edit_item("knight", &item.id, Some(&"x".repeat(201)), None, None, None, None, DAY_ONE).is_err());
-        assert!(planner.edit_item("knight", &item.id, None, None, None, Some("hourly"), None, DAY_ONE).unwrap_err().contains("never, daily, or weekly"));
+        assert!(
+            planner
+                .edit_item(
+                    "knight",
+                    &item.id,
+                    Some(&"x".repeat(201)),
+                    None,
+                    None,
+                    None,
+                    None,
+                    DAY_ONE
+                )
+                .is_err()
+        );
+        assert!(
+            planner
+                .edit_item(
+                    "knight",
+                    &item.id,
+                    None,
+                    None,
+                    None,
+                    Some("hourly"),
+                    None,
+                    DAY_ONE
+                )
+                .unwrap_err()
+                .contains("never, daily, or weekly")
+        );
         // No-oracle for another member.
-        assert_eq!(planner.edit_item("dame", &item.id, Some("sneak"), None, None, None, None, DAY_ONE).unwrap_err(), "No such item.");
+        assert_eq!(
+            planner
+                .edit_item(
+                    "dame",
+                    &item.id,
+                    Some("sneak"),
+                    None,
+                    None,
+                    None,
+                    None,
+                    DAY_ONE
+                )
+                .unwrap_err(),
+            "No such item."
+        );
         // Plain item rejects weekdays.
-        assert!(planner.edit_item("knight", &item.id, None, None, None, None, Some(&[1,3,5]), DAY_ONE).unwrap_err().contains("Weekdays belong to habits"));
+        assert!(
+            planner
+                .edit_item(
+                    "knight",
+                    &item.id,
+                    None,
+                    None,
+                    None,
+                    None,
+                    Some(&[1, 3, 5]),
+                    DAY_ONE
+                )
+                .unwrap_err()
+                .contains("Weekdays belong to habits")
+        );
         // Creation rejects weekdays on a plain item too.
-        assert!(planner.add_item_with_weekdays("knight", &list.id, "plain", None, None, None, Some(&[1]), 100).is_err());
+        assert!(
+            planner
+                .add_item_with_weekdays(
+                    "knight",
+                    &list.id,
+                    "plain",
+                    None,
+                    None,
+                    None,
+                    Some(&[1]),
+                    100
+                )
+                .is_err()
+        );
         // Habit: repeat rejected on edit, weekdays accepted.
-        let habits = planner.create_list("knight", "Habits", "habits", 100).expect("habits");
-        let habit = planner.add_item("knight", &habits.id, "push-ups", None, None, None, 100).expect("habit");
-        assert!(planner.edit_item("knight", &habit.id, None, None, None, Some("daily"), None, DAY_ONE).unwrap_err().contains("does not repeat"));
-        let edited = planner.edit_item("knight", &habit.id, None, None, None, None, Some(&[5,1,3,1]), DAY_ONE).expect("edit weekdays");
-        assert_eq!(edited.weekdays, vec![1,3,5]);
+        let habits = planner
+            .create_list("knight", "Habits", "habits", 100)
+            .expect("habits");
+        let habit = planner
+            .add_item("knight", &habits.id, "push-ups", None, None, None, 100)
+            .expect("habit");
+        assert!(
+            planner
+                .edit_item(
+                    "knight",
+                    &habit.id,
+                    None,
+                    None,
+                    None,
+                    Some("daily"),
+                    None,
+                    DAY_ONE
+                )
+                .unwrap_err()
+                .contains("does not repeat")
+        );
+        let edited = planner
+            .edit_item(
+                "knight",
+                &habit.id,
+                None,
+                None,
+                None,
+                None,
+                Some(&[5, 1, 3, 1]),
+                DAY_ONE,
+            )
+            .expect("edit weekdays");
+        assert_eq!(edited.weekdays, vec![1, 3, 5]);
     }
 
     #[test]
     fn mwf_habit_knocks_only_on_its_weekdays() {
         let (_dir, planner) = store();
-        let habits = planner.create_list("knight", "Habits", "habits", 100).expect("habits");
+        let habits = planner
+            .create_list("knight", "Habits", "habits", 100)
+            .expect("habits");
         // 2026-01-01 is Thursday (4). MWF = [1,3,5].
-        let item = planner.add_item_with_weekdays("knight", &habits.id, "gym", None, Some(DAY_ONE - 10), None, Some(&[1,3,5]), 100).expect("habit");
+        let item = planner
+            .add_item_with_weekdays(
+                "knight",
+                &habits.id,
+                "gym",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                Some(&[1, 3, 5]),
+                100,
+            )
+            .expect("habit");
         assert!(planner.due_reminders(DAY_ONE).expect("thu").is_empty());
         // Friday Jan 2 (5): fires.
-        assert_eq!(planner.due_reminders(DAY_ONE + DAY_SECONDS).expect("fri"), vec![("knight".to_string(), item.id.clone())]);
+        assert_eq!(
+            planner.due_reminders(DAY_ONE + DAY_SECONDS).expect("fri"),
+            vec![("knight".to_string(), item.id.clone())]
+        );
         // Saturday Jan 3 (6): no.
-        assert!(planner.due_reminders(DAY_ONE + 2*DAY_SECONDS).expect("sat").is_empty());
+        assert!(
+            planner
+                .due_reminders(DAY_ONE + 2 * DAY_SECONDS)
+                .expect("sat")
+                .is_empty()
+        );
         // Monday Jan 5 (1): fires again.
-        assert_eq!(planner.due_reminders(DAY_ONE + 4*DAY_SECONDS).expect("mon").len(), 1);
+        assert_eq!(
+            planner
+                .due_reminders(DAY_ONE + 4 * DAY_SECONDS)
+                .expect("mon")
+                .len(),
+            1
+        );
         // Tuesday Jan 6 (2): no.
-        assert!(planner.due_reminders(DAY_ONE + 5*DAY_SECONDS).expect("tue").is_empty());
+        assert!(
+            planner
+                .due_reminders(DAY_ONE + 5 * DAY_SECONDS)
+                .expect("tue")
+                .is_empty()
+        );
     }
 
     #[test]
     fn daily_habit_knocks_two_days_running_and_done_today_does_not_suppress_tomorrow() {
         let (_dir, planner) = store();
-        let habits = planner.create_list("knight", "Habits", "habits", 100).expect("habits");
-        let item = planner.add_item("knight", &habits.id, "walk", None, Some(DAY_ONE - 10), None, 100).expect("habit");
+        let habits = planner
+            .create_list("knight", "Habits", "habits", 100)
+            .expect("habits");
+        let item = planner
+            .add_item(
+                "knight",
+                &habits.id,
+                "walk",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                100,
+            )
+            .expect("habit");
         assert_eq!(planner.due_reminders(DAY_ONE).expect("d1").len(), 1);
-        assert!(planner.due_reminders(DAY_ONE + 60).expect("d1 again").is_empty());
-        assert_eq!(planner.due_reminders(DAY_ONE + DAY_SECONDS).expect("d2").len(), 1);
+        assert!(
+            planner
+                .due_reminders(DAY_ONE + 60)
+                .expect("d1 again")
+                .is_empty()
+        );
+        assert_eq!(
+            planner
+                .due_reminders(DAY_ONE + DAY_SECONDS)
+                .expect("d2")
+                .len(),
+            1
+        );
         // Mark done on day 3: no knock that day; knock returns day 4.
-        let today3 = day_stamp(DAY_ONE + 2*DAY_SECONDS);
-        planner.mark_done("knight", &item.id, DAY_ONE + 2*DAY_SECONDS, &today3).expect("done");
-        assert!(planner.due_reminders(DAY_ONE + 2*DAY_SECONDS).expect("d3").is_empty());
-        assert_eq!(planner.due_reminders(DAY_ONE + 3*DAY_SECONDS).expect("d4").len(), 1);
+        let today3 = day_stamp(DAY_ONE + 2 * DAY_SECONDS);
+        planner
+            .mark_done("knight", &item.id, DAY_ONE + 2 * DAY_SECONDS, &today3)
+            .expect("done");
+        assert!(
+            planner
+                .due_reminders(DAY_ONE + 2 * DAY_SECONDS)
+                .expect("d3")
+                .is_empty()
+        );
+        assert_eq!(
+            planner
+                .due_reminders(DAY_ONE + 3 * DAY_SECONDS)
+                .expect("d4")
+                .len(),
+            1
+        );
     }
 
     #[tokio::test]
@@ -1901,22 +2503,57 @@ mod tests {
         use std::sync::Mutex as StdMutex;
         let knocks: Arc<StdMutex<Vec<(String, String)>>> = Arc::new(StdMutex::new(Vec::new()));
         let captured = knocks.clone();
-        let app = Router::new().route("/{topic}", post(move |axum::extract::Path(topic): axum::extract::Path<String>, body: String| {
-            let captured = captured.clone();
-            async move { captured.lock().expect("capture").push((topic, body)); "ok" }
-        }));
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("stub");
+        let app = Router::new().route(
+            "/{topic}",
+            post(
+                move |axum::extract::Path(topic): axum::extract::Path<String>, body: String| {
+                    let captured = captured.clone();
+                    async move {
+                        captured.lock().expect("capture").push((topic, body));
+                        "ok"
+                    }
+                },
+            ),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("stub");
         let address = listener.local_addr().expect("addr");
-        tokio::spawn(async move { axum::serve(listener, app).await.expect("serve"); });
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.expect("serve");
+        });
         let wake = WakePublisher::new(Some(format!("http://{address}")));
         let (_adir, accounts) = accounts_with(&["knight", "dame"]);
         let (_dir, planner) = store();
         let ndir = tempdir().expect("ndir");
-        let notifications = crate::notification::NotificationStore::load_from_path(ndir.path().join("notifications.json")).expect("notif store");
-        let list = planner.create_list("knight", "Bills", "list", 100).expect("list");
-        planner.add_item("knight", &list.id, "pay rent", None, Some(DAY_ONE - 10), None, 100).expect("item");
+        let notifications = crate::notification::NotificationStore::load_from_path(
+            ndir.path().join("notifications.json"),
+        )
+        .expect("notif store");
+        let list = planner
+            .create_list("knight", "Bills", "list", 100)
+            .expect("list");
+        planner
+            .add_item(
+                "knight",
+                &list.id,
+                "pay rent",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                100,
+            )
+            .expect("item");
         let http = reqwest::Client::new();
-        let knocked = knock_due_reminders_with_notifications(&planner, &accounts, &wake, &http, DAY_ONE, Some(&notifications)).await;
+        let knocked = knock_due_reminders_with_notifications(
+            &planner,
+            &accounts,
+            &wake,
+            &http,
+            DAY_ONE,
+            Some(&notifications),
+        )
+        .await;
         assert_eq!(knocked, 1);
         let mine = notifications.list_for_owner("knight").expect("mine");
         assert_eq!(mine.len(), 1);
@@ -1924,19 +2561,57 @@ mod tests {
         assert_eq!(mine[0].summary, "Reminder: pay rent");
         assert_eq!(mine[0].payload["list_id"], list.id);
         assert!(mine[0].payload["item_id"].is_string());
-        assert!(notifications.list_for_owner("dame").expect("hers").is_empty());
+        assert!(
+            notifications
+                .list_for_owner("dame")
+                .expect("hers")
+                .is_empty()
+        );
         // Second pass: no second notification.
-        let knocked = knock_due_reminders_with_notifications(&planner, &accounts, &wake, &http, DAY_ONE + 60, Some(&notifications)).await;
+        let knocked = knock_due_reminders_with_notifications(
+            &planner,
+            &accounts,
+            &wake,
+            &http,
+            DAY_ONE + 60,
+            Some(&notifications),
+        )
+        .await;
         assert_eq!(knocked, 0);
-        assert_eq!(notifications.list_for_owner("knight").expect("mine").len(), 1);
+        assert_eq!(
+            notifications.list_for_owner("knight").expect("mine").len(),
+            1
+        );
         // Disabled publisher: no notification, nothing marked.
         let (_dir2, planner2) = store();
-        let list2 = planner2.create_list("knight", "Bills", "list", 100).expect("list");
-        planner2.add_item("knight", &list2.id, "pay rent", None, Some(DAY_ONE - 10), None, 100).expect("item");
-        let knocked = knock_due_reminders_with_notifications(&planner2, &accounts, &WakePublisher::disabled(), &http, DAY_ONE, Some(&notifications)).await;
+        let list2 = planner2
+            .create_list("knight", "Bills", "list", 100)
+            .expect("list");
+        planner2
+            .add_item(
+                "knight",
+                &list2.id,
+                "pay rent",
+                None,
+                Some(DAY_ONE - 10),
+                None,
+                100,
+            )
+            .expect("item");
+        let knocked = knock_due_reminders_with_notifications(
+            &planner2,
+            &accounts,
+            &WakePublisher::disabled(),
+            &http,
+            DAY_ONE,
+            Some(&notifications),
+        )
+        .await;
         assert_eq!(knocked, 0);
-        assert_eq!(notifications.list_for_owner("knight").expect("mine").len(), 1);
+        assert_eq!(
+            notifications.list_for_owner("knight").expect("mine").len(),
+            1
+        );
         assert_eq!(planner2.due_reminders(DAY_ONE).expect("sweep").len(), 1);
     }
-
 }

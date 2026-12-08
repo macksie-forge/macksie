@@ -37,7 +37,10 @@ pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/play/systems", get(list_systems))
         .route("/api/v1/play/table", get(read_table))
-        .route("/api/v1/play/table/{system}", axum::routing::put(put_system))
+        .route(
+            "/api/v1/play/table/{system}",
+            axum::routing::put(put_system),
+        )
         .route("/api/v1/play/systems/{system}", get(read_shelf))
         .route("/api/v1/play/media/{*entry_id}", get(read_media))
         .route("/api/v1/play/launch", post(launch_entry))
@@ -75,10 +78,7 @@ fn now() -> Result<u64, ApiError> {
 /// The shelves: per system, its name and how its entries stand —
 /// the app renders the counts as piles, so the numbers are the
 /// payload and the entries stay on their own shelf route.
-async fn list_systems(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn list_systems(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let member = session_member(&state, &headers, now()?)?;
     let Some(library) = state.play.library() else {
         return Ok(Json(json!({ "member": member, "systems": [] })));
@@ -107,10 +107,7 @@ async fn list_systems(
 /// The Core-owned system table (DP2): every definition as the
 /// kingdom's own data stands — the seed's source is history; this
 /// is the truth the Play API reads.
-async fn read_table(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn read_table(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let member = session_member(&state, &headers, now()?)?;
     let table = state
         .play
@@ -163,19 +160,23 @@ async fn put_system(
     let play = state.play.clone();
     let system_in = system.clone();
     let updated = tokio::task::spawn_blocking(move || -> Result<_, String> {
-        let table = play
-            .system_table()
-            .ok_or("This desk has no library.")?;
+        let table = play.system_table().ok_or("This desk has no library.")?;
         let mut def = table
             .get(&system_in)
             .cloned()
             .ok_or("No shelf stands under that name.")?;
-        if let Some(name) = request.name { def.fullname = name; }
+        if let Some(name) = request.name {
+            def.fullname = name;
+        }
         if let Some(extensions) = request.extensions {
             def.extensions = extensions.into_iter().collect();
         }
-        if let Some(commands) = request.commands { def.commands = commands; }
-        if let Some(route) = request.route { def.route = route; }
+        if let Some(commands) = request.commands {
+            def.commands = commands;
+        }
+        if let Some(route) = request.route {
+            def.route = route;
+        }
         play.update_system(def)
     })
     .await
@@ -302,8 +303,8 @@ async fn upload_chunk(
         match upload_id {
             Some(id) => play.append_chunk(&id, offset, &body),
             None => {
-                let name = upload_name
-                    .ok_or_else(|| "The first chunk must name its file.".to_string())?;
+                let name =
+                    upload_name.ok_or_else(|| "The first chunk must name its file.".to_string())?;
                 let meta = play.begin_upload(&name, upload_size, upload_system.as_deref())?;
                 if offset == 0 && !body.is_empty() {
                     play.append_chunk(&meta.id, 0, &body)
@@ -367,12 +368,11 @@ async fn upload_complete(
 ) -> ApiResult<Value> {
     let member = session_member(&state, &headers, now()?)?;
     let play = state.play.clone();
-    let outcome = tokio::task::spawn_blocking(move || {
-        play.complete_upload(&id, request.system.as_deref())
-    })
-    .await
-    .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
-    .map_err(|reason| api_error(StatusCode::BAD_REQUEST, reason))?;
+    let outcome =
+        tokio::task::spawn_blocking(move || play.complete_upload(&id, request.system.as_deref()))
+            .await
+            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?
+            .map_err(|reason| api_error(StatusCode::BAD_REQUEST, reason))?;
     Ok(Json(outcome_json(member, outcome)))
 }
 
@@ -444,10 +444,8 @@ async fn read_kart_board(
 ) -> ApiResult<Value> {
     let _member = session_member(&state, &headers, now()?)?;
     let board = state.kart_store_path.as_deref().and_then(|dir| {
-        let text = std::fs::read_to_string(
-            std::path::Path::new(dir).join("leaderboard.json"),
-        )
-        .ok()?;
+        let text =
+            std::fs::read_to_string(std::path::Path::new(dir).join("leaderboard.json")).ok()?;
         let store: Value = serde_json::from_str(&text).ok()?;
         let nights = store.get("nights")?.clone();
         let tracks = store.get("tracks")?.clone();

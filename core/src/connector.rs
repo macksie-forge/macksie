@@ -71,16 +71,8 @@ pub fn verify_hostname_authorization(
 
     // Check hostname matches identity prefix.
     // "maxwell@macksie.com" → hostname must be "maxwell.macksie.com"
-    let expected_prefix = auth
-        .identity_id
-        .split('@')
-        .next()
-        .unwrap_or("");
-    let hostname_prefix = auth
-        .hostname
-        .split('.')
-        .next()
-        .unwrap_or("");
+    let expected_prefix = auth.identity_id.split('@').next().unwrap_or("");
+    let hostname_prefix = auth.hostname.split('.').next().unwrap_or("");
 
     if expected_prefix.is_empty() || hostname_prefix != expected_prefix {
         return Err(ConnectorError::Unauthorized);
@@ -101,10 +93,7 @@ pub fn verify_hostname_authorization(
 
 /// Verifies that a node's identity matches the requested hostname.
 /// Maxwell's node cannot serve scarlett.macksie.com and vice versa.
-pub fn verify_hostname_ownership(
-    identity_id: &str,
-    hostname: &str,
-) -> Result<(), ConnectorError> {
+pub fn verify_hostname_ownership(identity_id: &str, hostname: &str) -> Result<(), ConnectorError> {
     let expected_prefix = identity_id.split('@').next().unwrap_or("");
     let hostname_prefix = hostname.split('.').next().unwrap_or("");
 
@@ -145,10 +134,7 @@ impl CloudflareTunnelConnector {
     pub fn new(config: CloudflareTunnelConfig) -> Result<Self, ConnectorError> {
         // Validate the authorization before accepting the config.
         verify_hostname_authorization(&config.authorization, now_unix())?;
-        verify_hostname_ownership(
-            &config.identity.identity_id,
-            &config.identity.hostname,
-        )?;
+        verify_hostname_ownership(&config.identity.identity_id, &config.identity.hostname)?;
 
         Ok(Self {
             config,
@@ -184,17 +170,20 @@ impl NodeConnector for CloudflareTunnelConnector {
             started_at_unix: now_unix(),
         };
 
-        *self.session.lock().map_err(|_| {
-            ConnectorError::StartFailed("session lock poisoned".into())
-        })? = Some(session.clone());
+        *self
+            .session
+            .lock()
+            .map_err(|_| ConnectorError::StartFailed("session lock poisoned".into()))? =
+            Some(session.clone());
 
         Ok(session)
     }
 
     async fn stop(&self) -> Result<(), ConnectorError> {
-        let mut guard = self.session.lock().map_err(|_| {
-            ConnectorError::StopFailed("session lock poisoned".into())
-        })?;
+        let mut guard = self
+            .session
+            .lock()
+            .map_err(|_| ConnectorError::StopFailed("session lock poisoned".into()))?;
 
         if let Some(ref mut session) = *guard {
             session.state = ConnectorState::Offline;
@@ -205,9 +194,10 @@ impl NodeConnector for CloudflareTunnelConnector {
     }
 
     async fn status(&self) -> Result<ConnectorStatus, ConnectorError> {
-        let guard = self.session.lock().map_err(|_| {
-            ConnectorError::StartFailed("session lock poisoned".into())
-        })?;
+        let guard = self
+            .session
+            .lock()
+            .map_err(|_| ConnectorError::StartFailed("session lock poisoned".into()))?;
 
         let session = guard.clone();
         let online = session
@@ -263,10 +253,7 @@ pub struct MacksieRelayConnector {
 impl MacksieRelayConnector {
     pub fn new(config: MacksieRelayConfig) -> Result<Self, ConnectorError> {
         verify_hostname_authorization(&config.authorization, now_unix())?;
-        verify_hostname_ownership(
-            &config.identity.identity_id,
-            &config.identity.hostname,
-        )?;
+        verify_hostname_ownership(&config.identity.identity_id, &config.identity.hostname)?;
 
         Ok(Self {
             config,
@@ -294,17 +281,20 @@ impl NodeConnector for MacksieRelayConnector {
             started_at_unix: now_unix(),
         };
 
-        *self.session.lock().map_err(|_| {
-            ConnectorError::StartFailed("session lock poisoned".into())
-        })? = Some(session.clone());
+        *self
+            .session
+            .lock()
+            .map_err(|_| ConnectorError::StartFailed("session lock poisoned".into()))? =
+            Some(session.clone());
 
         Ok(session)
     }
 
     async fn stop(&self) -> Result<(), ConnectorError> {
-        let mut guard = self.session.lock().map_err(|_| {
-            ConnectorError::StopFailed("session lock poisoned".into())
-        })?;
+        let mut guard = self
+            .session
+            .lock()
+            .map_err(|_| ConnectorError::StopFailed("session lock poisoned".into()))?;
 
         if let Some(ref mut session) = *guard {
             session.state = ConnectorState::Offline;
@@ -315,9 +305,10 @@ impl NodeConnector for MacksieRelayConnector {
     }
 
     async fn status(&self) -> Result<ConnectorStatus, ConnectorError> {
-        let guard = self.session.lock().map_err(|_| {
-            ConnectorError::StartFailed("session lock poisoned".into())
-        })?;
+        let guard = self
+            .session
+            .lock()
+            .map_err(|_| ConnectorError::StartFailed("session lock poisoned".into()))?;
 
         let session = guard.clone();
         let online = session
@@ -409,34 +400,24 @@ mod tests {
 
     #[test]
     fn maxwell_cannot_serve_scarlett_hostname() {
-        let result = verify_hostname_ownership(
-            "maxwell@macksie.com",
-            "scarlett.macksie.com",
-        );
+        let result = verify_hostname_ownership("maxwell@macksie.com", "scarlett.macksie.com");
         assert!(result.is_err());
     }
 
     #[test]
     fn scarlett_cannot_serve_maxwell_hostname() {
-        let result = verify_hostname_ownership(
-            "scarlett@macksie.com",
-            "maxwell.macksie.com",
-        );
+        let result = verify_hostname_ownership("scarlett@macksie.com", "maxwell.macksie.com");
         assert!(result.is_err());
     }
 
     #[test]
     fn maxwell_can_serve_own_hostname() {
-        assert!(
-            verify_hostname_ownership("maxwell@macksie.com", "maxwell.macksie.com").is_ok()
-        );
+        assert!(verify_hostname_ownership("maxwell@macksie.com", "maxwell.macksie.com").is_ok());
     }
 
     #[test]
     fn scarlett_can_serve_own_hostname() {
-        assert!(
-            verify_hostname_ownership("scarlett@macksie.com", "scarlett.macksie.com").is_ok()
-        );
+        assert!(verify_hostname_ownership("scarlett@macksie.com", "scarlett.macksie.com").is_ok());
     }
 
     #[tokio::test]

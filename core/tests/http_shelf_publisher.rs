@@ -144,7 +144,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -307,7 +309,15 @@ async fn load_one_of_each(
     assert_eq!(status, 200, "harp episode add: {episode}");
     // The creator's own list reads the show back — the road the
     // loader walks right after creating it.
-    let (status, mine) = call(client, base, "GET", "/api/v1/harp/my-shows", Some(node), None).await;
+    let (status, mine) = call(
+        client,
+        base,
+        "GET",
+        "/api/v1/harp/my-shows",
+        Some(node),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "my shows: {mine}");
     assert_eq!(mine.as_array().map(Vec::len), Some(1), "one created show");
 
@@ -381,7 +391,13 @@ async fn load_one_of_each(
         "the opening post carries the topic founder's name"
     );
 
-    (ivy_author, harp_creator, herald_author, plaza_founder, show_id)
+    (
+        ivy_author,
+        harp_creator,
+        herald_author,
+        plaza_founder,
+        show_id,
+    )
 }
 
 #[tokio::test]
@@ -414,7 +430,10 @@ async fn shelf_publisher_signs_the_shelves_and_nothing_else() {
     let node = node.as_str();
     let identity = node_identity(&client, base, node).await;
     let knight_identity = publisher_of(&identity, "knight");
-    assert_ne!(knight_identity, identity, "the lab node's identity is not knight's");
+    assert_ne!(
+        knight_identity, identity,
+        "the lab node's identity is not knight's"
+    );
 
     // (a) The shelves and the Plaza read as knight's.
     let (ivy, harp, herald, plaza, _show) = load_one_of_each(&client, base, node).await;
@@ -422,10 +441,29 @@ async fn shelf_publisher_signs_the_shelves_and_nothing_else() {
     assert_eq!(harp, knight_identity, "harp creator");
     assert_eq!(herald, knight_identity, "herald author");
     assert_eq!(plaza, knight_identity, "plaza founder");
-    let (status, public) = call(&client, base, "GET", "/api/v1/ivy/public/videos", Some(node), None).await;
+    let (status, public) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/ivy/public/videos",
+        Some(node),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert_eq!(public[0]["author_identity"], knight_identity, "public ivy author");
-    let (status, published) = call(&client, base, "GET", "/api/v1/herald/publications", Some(node), None).await;
+    assert_eq!(
+        public[0]["author_identity"], knight_identity,
+        "public ivy author"
+    );
+    let (status, published) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/herald/publications",
+        Some(node),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(
         published["publications"][0]["author_identity"], knight_identity,
@@ -434,9 +472,25 @@ async fn shelf_publisher_signs_the_shelves_and_nothing_else() {
 
     // (b) The private shelves stay maxwell's: he reads them, the
     // publisher is refused, exactly as run #18 left it.
-    let (status, summary) = call(&client, base, "GET", "/api/v1/library", Some(maxwell.as_str()), None).await;
+    let (status, summary) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library",
+        Some(maxwell.as_str()),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "shelf owner summary: {summary}");
-    let (status, answer) = call(&client, base, "GET", "/api/v1/library", Some(knight.as_str()), None).await;
+    let (status, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library",
+        Some(knight.as_str()),
+        None,
+    )
+    .await;
     assert_eq!(status, 403, "publisher refused the shelves: {answer}");
 
     // (c) Sync ownership did not move: the sync layer still
@@ -458,14 +512,33 @@ async fn shelf_publisher_signs_the_shelves_and_nothing_else() {
     )
     .await;
     assert_eq!(status, 200, "maxwell planner create: {list}");
-    let (status, mine) = call(&client, base, "GET", "/api/v1/planner/lists", Some(maxwell.as_str()), None).await;
+    let (status, mine) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/planner/lists",
+        Some(maxwell.as_str()),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     let names: Vec<&str> = mine["lists"]
         .as_array()
         .map(|lists| lists.iter().filter_map(|l| l["name"].as_str()).collect())
         .unwrap_or_default();
-    assert!(names.contains(&"Maxwell's list"), "maxwell reads his list: {mine}");
-    let (status, his) = call(&client, base, "GET", "/api/v1/planner/lists", Some(knight.as_str()), None).await;
+    assert!(
+        names.contains(&"Maxwell's list"),
+        "maxwell reads his list: {mine}"
+    );
+    let (status, his) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/planner/lists",
+        Some(knight.as_str()),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     let names: Vec<&str> = his["lists"]
         .as_array()
@@ -486,11 +559,7 @@ async fn shelf_publisher_unset_follows_the_node_identity() {
 
     // (d) No shelf_member_name, no plaza_member_name: today's
     // behaviour, untouched — everything signs as the node.
-    let core = spawn_core(
-        dir.path(),
-        json!({ "backup_member_name": "maxwell" }),
-    )
-    .await;
+    let core = spawn_core(dir.path(), json!({ "backup_member_name": "maxwell" })).await;
     let client = reqwest::Client::new();
     let base = core.url.as_str();
     let node = node_token(dir.path());
@@ -548,7 +617,10 @@ async fn plaza_speaking_roads_open_to_the_served_member() {
     )
     .await;
     assert_eq!(status, 200, "default topic: {topic}");
-    assert_eq!(topic["founder_identity"], knight_identity, "default founder");
+    assert_eq!(
+        topic["founder_identity"], knight_identity,
+        "default founder"
+    );
     let topic_id = topic["topic_id"].as_str().expect("topic id").to_string();
 
     // The served member founds a topic in his own name.
@@ -566,7 +638,10 @@ async fn plaza_speaking_roads_open_to_the_served_member() {
     )
     .await;
     assert_eq!(status, 200, "maxwell topic: {topic}");
-    assert_eq!(topic["founder_identity"], maxwell_identity, "maxwell founder");
+    assert_eq!(
+        topic["founder_identity"], maxwell_identity,
+        "maxwell founder"
+    );
     let maxwell_topic_id = topic["topic_id"].as_str().expect("topic id").to_string();
 
     // Posts: the publisher in the publisher's topic, the served
@@ -582,7 +657,10 @@ async fn plaza_speaking_roads_open_to_the_served_member() {
     )
     .await;
     assert_eq!(status, 200, "publisher post: {post}");
-    assert_eq!(post["author_identity"], knight_identity, "publisher post author");
+    assert_eq!(
+        post["author_identity"], knight_identity,
+        "publisher post author"
+    );
     let knight_post_id = post["post_id"].as_str().expect("post id").to_string();
 
     let (status, post) = call(
@@ -595,7 +673,10 @@ async fn plaza_speaking_roads_open_to_the_served_member() {
     )
     .await;
     assert_eq!(status, 200, "maxwell post: {post}");
-    assert_eq!(post["author_identity"], maxwell_identity, "maxwell post author");
+    assert_eq!(
+        post["author_identity"], maxwell_identity,
+        "maxwell post author"
+    );
 
     let (status, post) = call(
         &client,
@@ -607,7 +688,10 @@ async fn plaza_speaking_roads_open_to_the_served_member() {
     )
     .await;
     assert_eq!(status, 200, "maxwell answer: {post}");
-    assert_eq!(post["author_identity"], maxwell_identity, "maxwell answer author");
+    assert_eq!(
+        post["author_identity"], maxwell_identity,
+        "maxwell answer author"
+    );
 
     let (status, reply) = call(
         &client,
@@ -623,7 +707,10 @@ async fn plaza_speaking_roads_open_to_the_served_member() {
     )
     .await;
     assert_eq!(status, 200, "maxwell reply: {reply}");
-    assert_eq!(reply["author_identity"], maxwell_identity, "maxwell reply author");
+    assert_eq!(
+        reply["author_identity"], maxwell_identity,
+        "maxwell reply author"
+    );
 
     // Comments: the member comments in his name; the publisher
     // comments in the publisher's.
@@ -637,7 +724,10 @@ async fn plaza_speaking_roads_open_to_the_served_member() {
     )
     .await;
     assert_eq!(status, 200, "maxwell comment: {comment}");
-    assert_eq!(comment["author_identity"], maxwell_identity, "maxwell comment author");
+    assert_eq!(
+        comment["author_identity"], maxwell_identity,
+        "maxwell comment author"
+    );
 
     let (status, comment) = call(
         &client,
@@ -649,7 +739,10 @@ async fn plaza_speaking_roads_open_to_the_served_member() {
     )
     .await;
     assert_eq!(status, 200, "publisher comment: {comment}");
-    assert_eq!(comment["author_identity"], knight_identity, "publisher comment author");
+    assert_eq!(
+        comment["author_identity"], knight_identity,
+        "publisher comment author"
+    );
 
     // No third name may be spoken in — not another member's, not
     // a stranger's — on any speaking road.
@@ -706,8 +799,24 @@ async fn plaza_speaking_roads_open_to_the_served_member() {
 
     // And the private roads did not move: the publisher is still
     // refused the served member's shelves (run #18's split).
-    let (status, answer) = call(&client, base, "GET", "/api/v1/library", Some(knight.as_str()), None).await;
+    let (status, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library",
+        Some(knight.as_str()),
+        None,
+    )
+    .await;
     assert_eq!(status, 403, "publisher still refused the shelves: {answer}");
-    let (status, _summary) = call(&client, base, "GET", "/api/v1/library", Some(maxwell.as_str()), None).await;
+    let (status, _summary) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library",
+        Some(maxwell.as_str()),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "the served member still reads his shelves");
 }

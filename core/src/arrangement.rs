@@ -267,11 +267,15 @@ pub fn validate_arrangement(arrangement: &Arrangement, ctx: &HangContext) -> App
         ));
     }
     if arrangement.devices.len() > 16 {
-        return Err("Too many per-device copies in one arrangement. Nothing was saved.".to_string());
+        return Err(
+            "Too many per-device copies in one arrangement. Nothing was saved.".to_string(),
+        );
     }
     for (device, copy) in &arrangement.devices {
         if device.is_empty() || device.len() > 64 {
-            return Err("A per-device copy needs a plain device name. Nothing was saved.".to_string());
+            return Err(
+                "A per-device copy needs a plain device name. Nothing was saved.".to_string(),
+            );
         }
         // A device copy obeys the same frame as the arrangement
         // it copies (validated with an empty shelf of its own —
@@ -309,7 +313,9 @@ pub fn validate_arrangement(arrangement: &Arrangement, ctx: &HangContext) -> App
             for id in &entry.stack {
                 if id.is_empty()
                     || id.len() > 64
-                    || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+                    || !id
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
                 {
                     return Err(
                         "A stack card needs a plain grouping name. Nothing was saved.".to_string(),
@@ -338,10 +344,7 @@ pub fn validate_arrangement(arrangement: &Arrangement, ctx: &HangContext) -> App
             if kit.is_empty() || kit.len() > 128 {
                 return Err(crate::wall::no_such_kit());
             }
-            let home = ctx
-                .kit_home
-                .get(kit)
-                .ok_or_else(crate::wall::no_such_kit)?;
+            let home = ctx.kit_home.get(kit).ok_or_else(crate::wall::no_such_kit)?;
             if !ctx.held.iter().any(|held| held == kit) {
                 return Err(format!(
                     "The kit \"{kit}\" is not on your shelf. Take it down from the Wall first."
@@ -502,7 +505,12 @@ impl ArrangementStore {
     /// can save an unvalidated arrangement. A default entry
     /// (home room, not quiet, not pinned) is dropped on save:
     /// the file records only what differs from the house set.
-    pub fn set(&self, member: &str, arrangement: Arrangement, ctx: &HangContext) -> AppResult<Arrangement> {
+    pub fn set(
+        &self,
+        member: &str,
+        arrangement: Arrangement,
+        ctx: &HangContext,
+    ) -> AppResult<Arrangement> {
         validate_arrangement(&arrangement, ctx)?;
         let mut cleaned = arrangement.clone();
         cleaned.spaces.retain(|_, entry| !entry.is_default());
@@ -625,7 +633,12 @@ mod tests {
             open: true,
             price: "Free".to_string(),
             binding: KitBinding {
-                kind: if home.is_some() { "space" } else { "channels-door" }.to_string(),
+                kind: if home.is_some() {
+                    "space"
+                } else {
+                    "channels-door"
+                }
+                .to_string(),
                 space: home,
             },
             label: KitLabel {
@@ -646,8 +659,16 @@ mod tests {
 
     fn ctx(family: bool) -> HangContext {
         HangContext::from_wall(
-            &[kit("sentry", Some(27)), kit("road", Some(28)), kit("channels", None)],
-            vec!["sentry".to_string(), "road".to_string(), "channels".to_string()],
+            &[
+                kit("sentry", Some(27)),
+                kit("road", Some(28)),
+                kit("channels", None),
+            ],
+            vec![
+                "sentry".to_string(),
+                "road".to_string(),
+                "channels".to_string(),
+            ],
             family,
         )
     }
@@ -672,14 +693,18 @@ mod tests {
     fn write_read_round_trip_and_reload() {
         let (_dir, store) = store();
         let mut arrangement = house_set();
-        arrangement.spaces.insert(23, entry(Some("sentry"), false, true));
+        arrangement
+            .spaces
+            .insert(23, entry(Some("sentry"), false, true));
         arrangement.spaces.insert(4, entry(None, true, false));
-        let saved = store.set("lab-knight", arrangement.clone(), &ctx(false)).expect("set");
+        let saved = store
+            .set("lab-knight", arrangement.clone(), &ctx(false))
+            .expect("set");
         assert_eq!(saved, arrangement);
         assert_eq!(store.for_member("lab-knight"), arrangement);
         assert_eq!(store.for_member("nobody"), house_set());
-        let reloaded = ArrangementStore::load_from_path(_dir.path().join(ARRANGEMENTS_FILE))
-            .expect("reload");
+        let reloaded =
+            ArrangementStore::load_from_path(_dir.path().join(ARRANGEMENTS_FILE)).expect("reload");
         assert_eq!(reloaded.for_member("lab-knight"), arrangement);
     }
 
@@ -688,19 +713,32 @@ mod tests {
         let (_dir, store) = store();
         for space in FRAME_SPACES {
             let mut arrangement = house_set();
-            arrangement.spaces.insert(space, entry(Some("sentry"), false, false));
-            let error = store.set("lab-knight", arrangement, &ctx(false)).expect_err("frame hang refused");
+            arrangement
+                .spaces
+                .insert(space, entry(Some("sentry"), false, false));
+            let error = store
+                .set("lab-knight", arrangement, &ctx(false))
+                .expect_err("frame hang refused");
             assert!(error.contains("house frame"), "{error}");
-            assert_eq!(store.for_member("lab-knight"), house_set(), "nothing half-saved");
+            assert_eq!(
+                store.for_member("lab-knight"),
+                house_set(),
+                "nothing half-saved"
+            );
             let mut arrangement = house_set();
             arrangement.spaces.insert(space, entry(None, true, true));
-            store.set("lab-knight", arrangement, &ctx(false)).expect("quiet+pin on a frame space stands");
+            store
+                .set("lab-knight", arrangement, &ctx(false))
+                .expect("quiet+pin on a frame space stands");
             store.reset("lab-knight").expect("reset");
         }
         for space in NEVER_SPACES {
             let mut arrangement = house_set();
             arrangement.spaces.insert(space, entry(None, true, false));
-            assert!(store.set("lab-knight", arrangement, &ctx(false)).is_err(), "space {space} refuses any entry");
+            assert!(
+                store.set("lab-knight", arrangement, &ctx(false)).is_err(),
+                "space {space} refuses any entry"
+            );
             assert_eq!(store.for_member("lab-knight"), house_set());
         }
     }
@@ -710,7 +748,9 @@ mod tests {
         let (_dir, store) = store();
         let mut good = house_set();
         good.spaces.insert(23, entry(Some("sentry"), false, false));
-        store.set("lab-knight", good.clone(), &ctx(false)).expect("good set");
+        store
+            .set("lab-knight", good.clone(), &ctx(false))
+            .expect("good set");
         // Unknown kit, a kit in two spaces, a kit in its own
         // home, an unheld kit, a newer version: each refused,
         // and the standing arrangement never moves.
@@ -734,20 +774,30 @@ mod tests {
     fn a_family_arrangement_refuses_every_hang() {
         let (_dir, store) = store();
         let mut arrangement = house_set();
-        arrangement.spaces.insert(23, entry(Some("sentry"), false, false));
-        let error = store.set("lab-kid", arrangement, &ctx(true)).expect_err("family hang refused");
+        arrangement
+            .spaces
+            .insert(23, entry(Some("sentry"), false, false));
+        let error = store
+            .set("lab-kid", arrangement, &ctx(true))
+            .expect_err("family hang refused");
         assert_eq!(error, FAMILY_HANG_WORDS);
         let mut arrangement = house_set();
         arrangement.spaces.insert(23, entry(None, true, true));
-        store.set("lab-kid", arrangement, &ctx(true)).expect("a parent's quiet+pin stands");
+        store
+            .set("lab-kid", arrangement, &ctx(true))
+            .expect("a parent's quiet+pin stands");
     }
 
     #[test]
     fn reset_restores_the_house_set() {
         let (_dir, store) = store();
         let mut arrangement = house_set();
-        arrangement.spaces.insert(23, entry(Some("road"), false, true));
-        store.set("lab-knight", arrangement, &ctx(false)).expect("set");
+        arrangement
+            .spaces
+            .insert(23, entry(Some("road"), false, true));
+        store
+            .set("lab-knight", arrangement, &ctx(false))
+            .expect("set");
         let reset = store.reset("lab-knight").expect("reset");
         assert_eq!(reset, house_set());
         assert_eq!(store.for_member("lab-knight"), house_set());
@@ -760,7 +810,9 @@ mod tests {
         let mut e = entry(None, false, false);
         e.stack = vec!["album-trip".to_string(), "album-cats".to_string()];
         arrangement.spaces.insert(7, e);
-        let saved = store.set("lab-knight", arrangement.clone(), &ctx(false)).expect("stack set");
+        let saved = store
+            .set("lab-knight", arrangement.clone(), &ctx(false))
+            .expect("stack set");
         assert_eq!(saved, arrangement);
         assert_eq!(store.for_member("lab-knight"), arrangement);
         // A stack on a space that cannot hold one is refused whole.
@@ -775,7 +827,11 @@ mod tests {
         e.stack = vec!["album-trip".to_string(), "album-trip".to_string()];
         bad.spaces.insert(3, e);
         assert!(store.set("lab-knight", bad, &ctx(false)).is_err());
-        assert_eq!(store.for_member("lab-knight"), arrangement, "the standing stack never moved");
+        assert_eq!(
+            store.for_member("lab-knight"),
+            arrangement,
+            "the standing stack never moved"
+        );
     }
 
     #[test]
@@ -801,9 +857,15 @@ mod tests {
             picked: true,
             ..house_set()
         };
-        let saved = store.set("lab-knight", picked_only.clone(), &ctx(false)).expect("picked set");
+        let saved = store
+            .set("lab-knight", picked_only.clone(), &ctx(false))
+            .expect("picked set");
         assert_eq!(saved, picked_only);
-        assert_eq!(store.for_member("lab-knight"), picked_only, "the marker is not dropped as a default");
+        assert_eq!(
+            store.for_member("lab-knight"),
+            picked_only,
+            "the marker is not dropped as a default"
+        );
         let reset = store.reset("lab-knight").expect("reset");
         assert!(reset.picked, "reset keeps the picker's answer");
         assert_eq!(store.for_member("lab-knight"), picked_only);
@@ -815,7 +877,9 @@ mod tests {
         let mut shared = house_set();
         shared.spaces.insert(4, entry(None, true, false));
         shared.spaces.insert(9, entry(None, false, true));
-        store.set("lab-knight", shared.clone(), &ctx(false)).expect("shared set");
+        store
+            .set("lab-knight", shared.clone(), &ctx(false))
+            .expect("shared set");
         // A fresh copy records no differences: the device sees
         // the shared butterfly whole — the copy starts FROM
         // the current shared state.
@@ -823,9 +887,15 @@ mod tests {
             .set_device_copy("lab-knight", "lab-desk", house_set(), &ctx(false))
             .expect("make copy");
         assert_eq!(copy.spaces.len(), 0, "a fresh copy is differences-nothing");
-        assert_eq!(effective.spaces, shared.spaces, "the device sees the shared butterfly whole");
+        assert_eq!(
+            effective.spaces, shared.spaces,
+            "the device sees the shared butterfly whole"
+        );
         assert_eq!(standing.devices.len(), 1);
-        assert_eq!(store.device_copy("lab-knight", "lab-desk"), Some(copy.clone()));
+        assert_eq!(
+            store.device_copy("lab-knight", "lab-desk"),
+            Some(copy.clone())
+        );
         assert_eq!(store.device_copy("lab-knight", "lab-phone"), None);
         // Now a difference: quiet space 9 on this desk only.
         let mut difference = house_set();
@@ -835,15 +905,21 @@ mod tests {
             .expect("save difference");
         assert_eq!(copy.spaces.len(), 1, "only the difference is recorded");
         assert!(effective.spaces[&9].quiet && effective.spaces[&9].pinned);
-        assert!(effective.spaces[&4].quiet, "the shared entries still stand under the copy");
+        assert!(
+            effective.spaces[&4].quiet,
+            "the shared entries still stand under the copy"
+        );
         // Another device — and no device at all — see the
         // shared truth untouched.
         let other = effective_arrangement(&store.for_member("lab-knight"), "lab-phone");
         assert_eq!(other.spaces, shared.spaces);
-        assert!(!store.for_member("lab-knight").spaces[&9].quiet, "the shared file never moved");
+        assert!(
+            !store.for_member("lab-knight").spaces[&9].quiet,
+            "the shared file never moved"
+        );
         // The copy survives a reload from the file.
-        let reloaded = ArrangementStore::load_from_path(_dir.path().join(ARRANGEMENTS_FILE))
-            .expect("reload");
+        let reloaded =
+            ArrangementStore::load_from_path(_dir.path().join(ARRANGEMENTS_FILE)).expect("reload");
         assert_eq!(reloaded.device_copy("lab-knight", "lab-desk"), Some(copy));
     }
 
@@ -852,7 +928,9 @@ mod tests {
         let (_dir, store) = store();
         let mut shared = house_set();
         shared.spaces.insert(4, entry(None, true, false));
-        store.set("lab-knight", shared, &ctx(false)).expect("shared set");
+        store
+            .set("lab-knight", shared, &ctx(false))
+            .expect("shared set");
         // An entry identical to the shared entry is no
         // difference and leaves the copy; a house-default
         // entry over a standing shared entry IS a difference
@@ -864,8 +942,14 @@ mod tests {
             .set_device_copy("lab-knight", "lab-desk", copy, &ctx(false))
             .expect("save copy");
         assert_eq!(cleaned.spaces.len(), 2, "both real differences stand");
-        assert!(cleaned.spaces.contains_key(&4), "the explicit default override is a difference");
-        assert!(!effective.spaces.contains_key(&4), "space 4 stands at the house default on this desk");
+        assert!(
+            cleaned.spaces.contains_key(&4),
+            "the explicit default override is a difference"
+        );
+        assert!(
+            !effective.spaces.contains_key(&4),
+            "space 4 stands at the house default on this desk"
+        );
         assert!(effective.spaces[&5].quiet);
         // Saving the shared entry back as the copy's entry
         // erases that difference — the copy shrinks to what
@@ -885,13 +969,17 @@ mod tests {
         let (_dir, store) = store();
         let mut shared = house_set();
         shared.spaces.insert(4, entry(None, true, false));
-        store.set("lab-knight", shared.clone(), &ctx(false)).expect("shared set");
+        store
+            .set("lab-knight", shared.clone(), &ctx(false))
+            .expect("shared set");
         let mut difference = house_set();
         difference.spaces.insert(4, entry(None, false, true));
         store
             .set_device_copy("lab-knight", "lab-desk", difference, &ctx(false))
             .expect("save difference");
-        let (standing, stood) = store.drop_device_copy("lab-knight", "lab-desk").expect("drop");
+        let (standing, stood) = store
+            .drop_device_copy("lab-knight", "lab-desk")
+            .expect("drop");
         assert!(stood);
         assert_eq!(standing, shared, "the shared arrangement stands as it was");
         assert_eq!(store.device_copy("lab-knight", "lab-desk"), None);
@@ -901,7 +989,9 @@ mod tests {
             "the device reads the shared truth again"
         );
         // Dropping again is an honest no-op.
-        let (_standing, stood) = store.drop_device_copy("lab-knight", "lab-desk").expect("drop again");
+        let (_standing, stood) = store
+            .drop_device_copy("lab-knight", "lab-desk")
+            .expect("drop again");
         assert!(!stood);
     }
 
@@ -911,11 +1001,19 @@ mod tests {
         // Space 22 in a copy: refused whole.
         let mut copy = house_set();
         copy.spaces.insert(22, entry(None, true, false));
-        assert!(store.set_device_copy("lab-knight", "lab-desk", copy, &ctx(false)).is_err());
+        assert!(
+            store
+                .set_device_copy("lab-knight", "lab-desk", copy, &ctx(false))
+                .is_err()
+        );
         // A hang on a frame space inside a copy: refused whole.
         let mut copy = house_set();
         copy.spaces.insert(1, entry(Some("sentry"), false, false));
-        assert!(store.set_device_copy("lab-knight", "lab-desk", copy, &ctx(false)).is_err());
+        assert!(
+            store
+                .set_device_copy("lab-knight", "lab-desk", copy, &ctx(false))
+                .is_err()
+        );
         // A family hang inside a copy: the family sentence.
         let mut copy = house_set();
         copy.spaces.insert(23, entry(Some("sentry"), false, false));
@@ -929,7 +1027,11 @@ mod tests {
         assert_eq!(device_key("   "), None);
         assert_eq!(device_key(&"x".repeat(65)), None);
         assert_eq!(device_key("  lab-desk  "), Some("lab-desk".to_string()));
-        assert_eq!(store.device_copy("lab-knight", "lab-desk"), None, "nothing half-saved");
+        assert_eq!(
+            store.device_copy("lab-knight", "lab-desk"),
+            None,
+            "nothing half-saved"
+        );
         // A plain hang inside a copy stands, checked against
         // the same Wall.
         let mut copy = house_set();
@@ -943,17 +1045,26 @@ mod tests {
     fn wave3_a_kit_the_copy_moves_leaves_its_shared_space() {
         let (_dir, store) = store();
         let mut shared = house_set();
-        shared.spaces.insert(23, entry(Some("sentry"), false, false));
-        store.set("lab-knight", shared, &ctx(false)).expect("shared set");
+        shared
+            .spaces
+            .insert(23, entry(Some("sentry"), false, false));
+        store
+            .set("lab-knight", shared, &ctx(false))
+            .expect("shared set");
         // On this desk the sentry hangs in 24 instead: the
         // copy's hang wins, space 23's home room stands, and
         // the kit still hangs in exactly one space.
         let mut difference = house_set();
-        difference.spaces.insert(24, entry(Some("sentry"), false, false));
+        difference
+            .spaces
+            .insert(24, entry(Some("sentry"), false, false));
         let (_standing, _copy, effective) = store
             .set_device_copy("lab-knight", "lab-desk", difference, &ctx(false))
             .expect("move the kit on this desk");
-        assert!(!effective.spaces.contains_key(&23), "the home room stands in 23 on this desk");
+        assert!(
+            !effective.spaces.contains_key(&23),
+            "the home room stands in 23 on this desk"
+        );
         assert_eq!(effective.spaces[&24].kit.as_deref(), Some("sentry"));
         let hangs: Vec<u32> = effective
             .spaces
@@ -961,7 +1072,11 @@ mod tests {
             .filter(|(_, entry)| entry.kit.as_deref() == Some("sentry"))
             .map(|(space, _)| *space)
             .collect();
-        assert_eq!(hangs, vec![24], "a kit hangs in one space only, on every device");
+        assert_eq!(
+            hangs,
+            vec![24],
+            "a kit hangs in one space only, on every device"
+        );
     }
 
     #[test]
@@ -985,8 +1100,13 @@ mod tests {
         let mut arrangement = house_set();
         arrangement.spaces.insert(9, entry(None, false, false));
         arrangement.spaces.insert(10, entry(None, true, false));
-        let saved = store.set("lab-knight", arrangement, &ctx(false)).expect("set");
-        assert!(!saved.spaces.contains_key(&9), "a default entry is the house set, not a line in the file");
+        let saved = store
+            .set("lab-knight", arrangement, &ctx(false))
+            .expect("set");
+        assert!(
+            !saved.spaces.contains_key(&9),
+            "a default entry is the house set, not a line in the file"
+        );
         assert!(saved.spaces.contains_key(&10));
     }
 }

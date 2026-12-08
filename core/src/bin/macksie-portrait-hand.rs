@@ -60,8 +60,7 @@ fn load_config() -> Result<Config, String> {
     let core = std::env::var("MACKSIE_PORTRAIT_CORE")
         .unwrap_or_else(|_| "http://127.0.0.1:7331".to_string());
     let word_file = std::env::var("MACKSIE_PORTRAIT_WORD_FILE").map_err(|_| {
-        "MACKSIE_PORTRAIT_WORD_FILE is not set — the hand needs the bridge word's file."
-            .to_string()
+        "MACKSIE_PORTRAIT_WORD_FILE is not set — the hand needs the bridge word's file.".to_string()
     })?;
     let word = std::fs::read_to_string(&word_file)
         .map_err(|error| format!("Could not read the bridge word file: {error}"))?
@@ -70,16 +69,12 @@ fn load_config() -> Result<Config, String> {
     if word.is_empty() {
         return Err("The bridge word file is empty.".to_string());
     }
-    let maker = std::env::var("MACKSIE_PORTRAIT_MAKER")
-        .unwrap_or_else(|_| "the portrait hand".to_string());
+    let maker =
+        std::env::var("MACKSIE_PORTRAIT_MAKER").unwrap_or_else(|_| "the portrait hand".to_string());
     Ok(Config { core, word, maker })
 }
 
-async fn get_json(
-    client: &reqwest::Client,
-    config: &Config,
-    path: &str,
-) -> Result<Value, String> {
+async fn get_json(client: &reqwest::Client, config: &Config, path: &str) -> Result<Value, String> {
     let response = client
         .get(format!("{}{path}", config.core))
         .header("x-bridge-secret", &config.word)

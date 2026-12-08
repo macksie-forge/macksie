@@ -184,7 +184,8 @@ impl WakePublisher {
     /// it loses nothing, because the words themselves wait in
     /// the Core's Talk store, not in the wake.
     pub async fn publish(&self, http: &reqwest::Client, topic: &str, latest_id: u64) {
-        self.publish_payload(http, topic, &wake_payload(latest_id)).await;
+        self.publish_payload(http, topic, &wake_payload(latest_id))
+            .await;
     }
 
     /// Knock once with a spoken payload — the Hunt's

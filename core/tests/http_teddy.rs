@@ -101,7 +101,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -412,7 +414,13 @@ async fn teddy_kind_tree_walk_over_http() {
 
     let pictures = dir.path().join("pics");
     std::fs::create_dir_all(&pictures).expect("pictures dir");
-    for photo in ["bear.jpg", "bear2.jpg", "capy.jpg", "capy2.jpg", "spare.jpg"] {
+    for photo in [
+        "bear.jpg",
+        "bear2.jpg",
+        "capy.jpg",
+        "capy2.jpg",
+        "spare.jpg",
+    ] {
         std::fs::write(pictures.join(photo), b"a photographed thing").expect("photo");
     }
 
@@ -427,13 +435,29 @@ async fn teddy_kind_tree_walk_over_http() {
     // No session, no road: every new road refuses the
     // anonymous.
     for (method, path, body) in [
-        ("POST", "/api/v1/teddy/place", Some(json!({ "id": "x", "kind_id": "kind:bears" }))),
-        ("POST", "/api/v1/teddy/add-photo", Some(json!({ "id": "x", "photo_path": "bear.jpg" }))),
-        ("POST", "/api/v1/teddy/merge", Some(json!({ "id": "x", "into_id": "y" }))),
+        (
+            "POST",
+            "/api/v1/teddy/place",
+            Some(json!({ "id": "x", "kind_id": "kind:bears" })),
+        ),
+        (
+            "POST",
+            "/api/v1/teddy/add-photo",
+            Some(json!({ "id": "x", "photo_path": "bear.jpg" })),
+        ),
+        (
+            "POST",
+            "/api/v1/teddy/merge",
+            Some(json!({ "id": "x", "into_id": "y" })),
+        ),
         ("GET", "/api/v1/teddy/tree", None),
         ("GET", "/api/v1/teddy/kind?id=kind:bears", None),
         ("GET", "/api/v1/teddy/proposals", None),
-        ("POST", "/api/v1/teddy/kinds/confirm", Some(json!({ "id": "kind:x" }))),
+        (
+            "POST",
+            "/api/v1/teddy/kinds/confirm",
+            Some(json!({ "id": "kind:x" })),
+        ),
         (
             "POST",
             "/api/v1/teddy/kinds/merge",
@@ -535,13 +559,30 @@ async fn teddy_kind_tree_walk_over_http() {
     // The kind queue is a keeper's reading: the kid and the
     // stranger are refused in its words.
     for token in [&kiddo, &stranger] {
-        let (status, refusal) =
-            call(&client, base, "GET", "/api/v1/teddy/proposals", Some(token), None).await;
+        let (status, refusal) = call(
+            &client,
+            base,
+            "GET",
+            "/api/v1/teddy/proposals",
+            Some(token),
+            None,
+        )
+        .await;
         assert_eq!(status, 403, "{refusal}");
-        assert_eq!(refusal["error"], "Only a keeper of kinds can see the kind queue.");
+        assert_eq!(
+            refusal["error"],
+            "Only a keeper of kinds can see the kind queue."
+        );
     }
-    let (status, queue) =
-        call(&client, base, "GET", "/api/v1/teddy/proposals", Some(&knight), None).await;
+    let (status, queue) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/proposals",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{queue}");
     let proposals = queue["proposals"].as_array().expect("proposals");
     assert_eq!(proposals.len(), 1);
@@ -588,7 +629,10 @@ async fn teddy_kind_tree_walk_over_http() {
     )
     .await;
     assert_eq!(status, 404, "{refusal}");
-    assert_eq!(refusal["error"], "That shelf does not stand in the catalog.");
+    assert_eq!(
+        refusal["error"],
+        "That shelf does not stand in the catalog."
+    );
 
     // A second photograph of the bear, years later: the card
     // carries both, each with its year.
@@ -696,7 +740,9 @@ async fn teddy_kind_tree_walk_over_http() {
     )
     .await;
     assert_eq!(status, 200, "{answer}");
-    let placement = answer["specimen"]["placement"].as_array().expect("placement");
+    let placement = answer["specimen"]["placement"]
+        .as_array()
+        .expect("placement");
     assert_eq!(placement.len(), 2);
     assert_eq!(placement[1]["from_name"], "Bears");
     assert_eq!(placement[1]["to_name"], "Brown Bear Stuffy");
@@ -704,7 +750,15 @@ async fn teddy_kind_tree_walk_over_http() {
 
     // The tree reads whole: the seed's 32 plus the kid's one
     // confirmed kind, and the reader is told he keeps kinds.
-    let (status, tree) = call(&client, base, "GET", "/api/v1/teddy/tree", Some(&knight), None).await;
+    let (status, tree) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/tree",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{tree}");
     assert_eq!(tree["kinds"].as_array().expect("kinds").len(), 33);
     assert_eq!(tree["keeper"], true);
@@ -738,8 +792,15 @@ async fn teddy_kind_tree_walk_over_http() {
     assert_eq!(status, 200, "{answer}");
     assert_eq!(answer["ok"], true);
     assert_eq!(answer["keepers"], json!(["kiddo"]));
-    let (status, queue) =
-        call(&client, base, "GET", "/api/v1/teddy/proposals", Some(&kiddo), None).await;
+    let (status, queue) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/proposals",
+        Some(&kiddo),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{queue}");
     assert_eq!(queue["proposals"].as_array().expect("proposals").len(), 0);
 }
@@ -851,9 +912,21 @@ async fn teddy_public_gate_walk_over_http() {
 
     // The gate roads refuse the anonymous.
     for (method, path, body) in [
-        ("POST", "/api/v1/teddy/ask", Some(json!({ "id": "x", "photo_path": "bear.png" }))),
-        ("POST", "/api/v1/teddy/narrow", Some(json!({ "id": "x", "photo_path": "bear.png" }))),
-        ("POST", "/api/v1/teddy/flag", Some(json!({ "id": "x", "photo_path": "bear.png" }))),
+        (
+            "POST",
+            "/api/v1/teddy/ask",
+            Some(json!({ "id": "x", "photo_path": "bear.png" })),
+        ),
+        (
+            "POST",
+            "/api/v1/teddy/narrow",
+            Some(json!({ "id": "x", "photo_path": "bear.png" })),
+        ),
+        (
+            "POST",
+            "/api/v1/teddy/flag",
+            Some(json!({ "id": "x", "photo_path": "bear.png" })),
+        ),
         ("GET", "/api/v1/teddy/public", None),
     ] {
         let (status, _) = call(&client, base, method, path, None, body).await;
@@ -863,20 +936,32 @@ async fn teddy_public_gate_walk_over_http() {
     // Knight catalogs the bear with two photographs; the kid
     // catalogs the fox.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/catalog", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/catalog",
+        Some(&knight),
         Some(json!({ "photo_path": "bear.png", "name": "Barnaby", "story": "s" })),
     )
     .await;
     assert_eq!(status, 200, "{answer}");
     let bear_id = answer["specimen"]["id"].as_str().expect("id").to_string();
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/teddy/add-photo", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/add-photo",
+        Some(&knight),
         Some(json!({ "id": bear_id, "photo_path": "bear2.png" })),
     )
     .await;
     assert_eq!(status, 200);
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/catalog", Some(&kiddo),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/catalog",
+        Some(&kiddo),
         Some(json!({ "photo_path": "fox.png", "name": "Fenn", "story": "s" })),
     )
     .await;
@@ -886,7 +971,11 @@ async fn teddy_public_gate_walk_over_http() {
     // A stranger cannot ask for anyone's photo: the one
     // no-oracle sentence at 404.
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/teddy/ask", Some(&stranger),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/ask",
+        Some(&stranger),
         Some(json!({ "id": bear_id, "photo_path": "bear.png" })),
     )
     .await;
@@ -896,7 +985,11 @@ async fn teddy_public_gate_walk_over_http() {
     // The owner asks: a photo case opens, the record waits,
     // and the plain object photo raises no flags.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/ask", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/ask",
+        Some(&knight),
         Some(json!({ "id": bear_id, "photo_path": "bear.png" })),
     )
     .await;
@@ -907,12 +1000,23 @@ async fn teddy_public_gate_walk_over_http() {
     assert_eq!(case["photo"]["specimen_id"], bear_id.as_str());
     assert_eq!(case["photo"]["photo_path"], "bear.png");
     let bear_case = case["id"].as_u64().expect("case id");
-    let pubs = answer["specimen"]["publications"].as_array().expect("pubs").clone();
+    let pubs = answer["specimen"]["publications"]
+        .as_array()
+        .expect("pubs")
+        .clone();
     assert_eq!(pubs[0]["state"], "waiting");
     assert_eq!(pubs[0]["flags"].as_array().expect("flags").len(), 0);
 
     // Waiting is not public: the shelf is empty.
-    let (status, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    let (status, shelf) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/public",
+        Some(&stranger),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(shelf["specimens"].as_array().expect("shelf").len(), 0);
 
@@ -922,19 +1026,35 @@ async fn teddy_public_gate_walk_over_http() {
     // never-asked second photo does not exist out there.
     for token in [&knight, &dame] {
         let (status, _) = call(
-            &client, base, "POST", "/api/v1/table/seat", Some(token),
+            &client,
+            base,
+            "POST",
+            "/api/v1/table/seat",
+            Some(token),
             Some(json!({ "sit": true })),
         )
         .await;
         assert_eq!(status, 200);
     }
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/table/vote", Some(&dame),
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/vote",
+        Some(&dame),
         Some(json!({ "case_id": bear_case, "verdict": "keep", "reason": "Only the bear." })),
     )
     .await;
     assert_eq!(status, 200);
-    let (status, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    let (status, shelf) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/public",
+        Some(&stranger),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     let shown = shelf["specimens"].as_array().expect("shelf");
     assert_eq!(shown.len(), 1);
@@ -945,7 +1065,11 @@ async fn teddy_public_gate_walk_over_http() {
     // NO holds the second photo back, with the deciding
     // voter's reason standing on the owner's card.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/ask", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/ask",
+        Some(&knight),
         Some(json!({ "id": bear_id, "photo_path": "bear2.png" })),
     )
     .await;
@@ -957,19 +1081,37 @@ async fn teddy_public_gate_walk_over_http() {
     )
     .await;
     assert_eq!(status, 200);
-    let (status, shelf_read) = call(&client, base, "GET", "/api/v1/teddy", Some(&knight), None).await;
+    let (status, shelf_read) =
+        call(&client, base, "GET", "/api/v1/teddy", Some(&knight), None).await;
     assert_eq!(status, 200);
-    let bear = shelf_read["specimens"].as_array().expect("specimens")
-        .iter().find(|s| s["id"] == bear_id.as_str()).expect("the bear").clone();
-    let held = bear["publications"].as_array().expect("pubs")
-        .iter().find(|p| p["path"] == "bear2.png").expect("the record").clone();
+    let bear = shelf_read["specimens"]
+        .as_array()
+        .expect("specimens")
+        .iter()
+        .find(|s| s["id"] == bear_id.as_str())
+        .expect("the bear")
+        .clone();
+    let held = bear["publications"]
+        .as_array()
+        .expect("pubs")
+        .iter()
+        .find(|p| p["path"] == "bear2.png")
+        .expect("the record")
+        .clone();
     assert_eq!(held["state"], "held");
-    assert_eq!(held["reason"], "A person can be seen in this photo. Public photos show only the thing.");
+    assert_eq!(
+        held["reason"],
+        "A person can be seen in this photo. Public photos show only the thing."
+    );
 
     // A member's flag takes the public photo down at once,
     // into a fresh photo case; a YES restores it.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/flag", Some(&stranger),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/flag",
+        Some(&stranger),
         Some(json!({ "id": bear_id, "photo_path": "bear.png" })),
     )
     .await;
@@ -977,22 +1119,46 @@ async fn teddy_public_gate_walk_over_http() {
     assert_eq!(answer["case"]["kind"], "photo");
     assert_eq!(answer["case"]["flagged_by"], "stranger");
     let case3 = answer["case"]["id"].as_u64().expect("case id");
-    let (_, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    let (_, shelf) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/public",
+        Some(&stranger),
+        None,
+    )
+    .await;
     assert_eq!(shelf["specimens"].as_array().expect("shelf").len(), 0);
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/table/vote", Some(&dame),
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/vote",
+        Some(&dame),
         Some(json!({ "case_id": case3, "verdict": "keep", "reason": "Only the bear." })),
     )
     .await;
     assert_eq!(status, 200);
-    let (_, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    let (_, shelf) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/public",
+        Some(&stranger),
+        None,
+    )
+    .await;
     assert_eq!(shelf["specimens"].as_array().expect("shelf").len(), 1);
 
     // A child-identifiable flag rides the Hunt's fast lane:
     // hash and lane on the card, no body, and the photo is
     // down at once. The Hunt's NO holds it with house words.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/flag", Some(&stranger),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/flag",
+        Some(&stranger),
         Some(json!({ "id": bear_id, "photo_path": "bear.png", "child_identifiable": true })),
     )
     .await;
@@ -1005,33 +1171,69 @@ async fn teddy_public_gate_walk_over_http() {
     assert_eq!(hash.len(), 64);
     assert!(hash.chars().all(|c| c.is_ascii_hexdigit()));
     let hunt_id = hunt_case["id"].as_u64().expect("case id");
-    let (_, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    let (_, shelf) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/public",
+        Some(&stranger),
+        None,
+    )
+    .await;
     assert_eq!(shelf["specimens"].as_array().expect("shelf").len(), 0);
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/table/vote", Some(&dame),
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/vote",
+        Some(&dame),
         Some(json!({ "case_id": hunt_id, "verdict": "remove", "reason": "sealed" })),
     )
     .await;
     assert_eq!(status, 200);
     let (_, shelf_read) = call(&client, base, "GET", "/api/v1/teddy", Some(&knight), None).await;
-    let bear = shelf_read["specimens"].as_array().expect("specimens")
-        .iter().find(|s| s["id"] == bear_id.as_str()).expect("the bear").clone();
-    let held = bear["publications"].as_array().expect("pubs")
-        .iter().find(|p| p["path"] == "bear.png").expect("the record").clone();
+    let bear = shelf_read["specimens"]
+        .as_array()
+        .expect("specimens")
+        .iter()
+        .find(|s| s["id"] == bear_id.as_str())
+        .expect("the bear")
+        .clone();
+    let held = bear["publications"]
+        .as_array()
+        .expect("pubs")
+        .iter()
+        .find(|p| p["path"] == "bear.png")
+        .expect("the record")
+        .clone();
     assert_eq!(held["state"], "held");
-    assert!(held["reason"].as_str().expect("reason").contains("held back after a closer look"), "{held}");
+    assert!(
+        held["reason"]
+            .as_str()
+            .expect("reason")
+            .contains("held back after a closer look"),
+        "{held}"
+    );
 
     // The child's photo: a stranger cannot ask for it; the
     // linked parent can, and only the Table's YES — both
     // seats, the child judging nothing — makes it public.
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/teddy/ask", Some(&stranger),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/ask",
+        Some(&stranger),
         Some(json!({ "id": fox_id, "photo_path": "fox.png" })),
     )
     .await;
     assert_eq!(status, 404, "{refusal}");
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/ask", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/ask",
+        Some(&knight),
         Some(json!({ "id": fox_id, "photo_path": "fox.png" })),
     )
     .await;
@@ -1041,13 +1243,25 @@ async fn teddy_public_gate_walk_over_http() {
     let fox_case = answer["case"]["id"].as_u64().expect("case id");
     for token in [&knight, &dame] {
         let (status, _) = call(
-            &client, base, "POST", "/api/v1/table/vote", Some(token),
+            &client,
+            base,
+            "POST",
+            "/api/v1/table/vote",
+            Some(token),
             Some(json!({ "case_id": fox_case, "verdict": "keep", "reason": "Only the fox." })),
         )
         .await;
         assert_eq!(status, 200);
     }
-    let (_, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    let (_, shelf) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/public",
+        Some(&stranger),
+        None,
+    )
+    .await;
     let shown = shelf["specimens"].as_array().expect("shelf");
     assert_eq!(shown.len(), 1);
     assert_eq!(shown[0]["name"], "Fenn");
@@ -1055,49 +1269,97 @@ async fn teddy_public_gate_walk_over_http() {
     // Narrowing is the parent's instant hand: the fox leaves
     // the public shelf in the same act, no case, no waiting.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/narrow", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/narrow",
+        Some(&knight),
         Some(json!({ "id": fox_id, "photo_path": "fox.png" })),
     )
     .await;
     assert_eq!(status, 200, "{answer}");
-    let (_, shelf) = call(&client, base, "GET", "/api/v1/teddy/public", Some(&stranger), None).await;
+    let (_, shelf) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/public",
+        Some(&stranger),
+        None,
+    )
+    .await;
     assert_eq!(shelf["specimens"].as_array().expect("shelf").len(), 0);
 
     // The screen's flags ride the ask: the skin-toned photo
     // is flagged as a possible person, and clears nothing.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/catalog", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/catalog",
+        Some(&knight),
         Some(json!({ "photo_path": "skin.png", "name": "Sunbather", "story": "s" })),
     )
     .await;
     assert_eq!(status, 200, "{answer}");
     let skin_id = answer["specimen"]["id"].as_str().expect("id").to_string();
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/ask", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/ask",
+        Some(&knight),
         Some(json!({ "id": skin_id, "photo_path": "skin.png" })),
     )
     .await;
     assert_eq!(status, 200, "{answer}");
-    let flags = answer["specimen"]["publications"][0]["flags"].as_array().expect("flags").clone();
-    assert!(flags.iter().any(|f| f.as_str().expect("flag").contains("a person may be in this photo")), "{flags:?}");
-    assert!(answer["case"]["body"].as_str().expect("body").contains("a person may be in this photo"));
+    let flags = answer["specimen"]["publications"][0]["flags"]
+        .as_array()
+        .expect("flags")
+        .clone();
+    assert!(
+        flags.iter().any(|f| f
+            .as_str()
+            .expect("flag")
+            .contains("a person may be in this photo")),
+        "{flags:?}"
+    );
+    assert!(
+        answer["case"]["body"]
+            .as_str()
+            .expect("body")
+            .contains("a person may be in this photo")
+    );
 
     // A photo the house cannot read is refused at the ask —
     // no case opens on it.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/catalog", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/catalog",
+        Some(&knight),
         Some(json!({ "photo_path": "broken.png", "name": "Ghost", "story": "s" })),
     )
     .await;
     assert_eq!(status, 200, "{answer}");
     let broken_id = answer["specimen"]["id"].as_str().expect("id").to_string();
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/teddy/ask", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/ask",
+        Some(&knight),
         Some(json!({ "id": broken_id, "photo_path": "broken.png" })),
     )
     .await;
     assert_eq!(status, 400, "{refusal}");
-    assert!(refusal["error"].as_str().expect("error").contains("could not read that photo"), "{refusal}");
+    assert!(
+        refusal["error"]
+            .as_str()
+            .expect("error")
+            .contains("could not read that photo"),
+        "{refusal}"
+    );
 }
 
 // TEDDY QUEST slice 4 over HTTP (TEDDY-QUEST.md §1, §5, §6,
@@ -1153,11 +1415,22 @@ async fn teddy_game_layer_walk_over_http() {
 
     // The founding set stands for everyone, offered by no
     // one, answered by no one yet.
-    let (status, answer) = call(&client, base, "GET", "/api/v1/teddy/quests", Some(&pal), None).await;
+    let (status, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/quests",
+        Some(&pal),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{answer}");
     let quests = answer["quests"].as_array().expect("quests");
     assert_eq!(quests.len(), 4);
-    let texts: Vec<&str> = quests.iter().map(|q| q["text"].as_str().expect("text")).collect();
+    let texts: Vec<&str> = quests
+        .iter()
+        .map(|q| q["text"].as_str().expect("text"))
+        .collect();
     assert_eq!(
         texts,
         vec![
@@ -1175,7 +1448,11 @@ async fn teddy_game_layer_walk_over_http() {
     // The founder offers an open quest; it stands for the pal
     // at once, and on the founder's offered list.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/quests/offer", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/quests/offer",
+        Some(&knight),
         Some(json!({ "text": "Find a thing with stripes." })),
     )
     .await;
@@ -1186,7 +1463,15 @@ async fn teddy_game_layer_walk_over_http() {
     assert_eq!(quest["offered_to"], Value::Null);
     let quest_id = quest["id"].as_str().expect("quest id").to_string();
     assert!(quest_id.starts_with("quest:"));
-    let (_, answer) = call(&client, base, "GET", "/api/v1/teddy/quests", Some(&knight), None).await;
+    let (_, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/quests",
+        Some(&knight),
+        None,
+    )
+    .await;
     let offered = answer["offered"].as_array().expect("offered");
     assert_eq!(offered.len(), 1);
     assert_eq!(offered[0]["id"], quest_id.as_str());
@@ -1205,7 +1490,12 @@ async fn teddy_game_layer_walk_over_http() {
         ),
     ] {
         let (status, refusal) = call(
-            &client, base, "POST", "/api/v1/teddy/quests/offer", Some(&knight), Some(body),
+            &client,
+            base,
+            "POST",
+            "/api/v1/teddy/quests/offer",
+            Some(&knight),
+            Some(body),
         )
         .await;
         assert_eq!(status, 400, "{refusal}");
@@ -1216,30 +1506,76 @@ async fn teddy_game_layer_walk_over_http() {
     // refused; the linked parent is not, and the quest then
     // stands for the child alone.
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/teddy/quests/offer", Some(&pal),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/quests/offer",
+        Some(&pal),
         Some(json!({ "text": "Find a soft thing.", "to": "kiddo" })),
     )
     .await;
     assert_eq!(status, 400, "{refusal}");
-    assert_eq!(refusal["error"], "Quests for a child come from their family.");
+    assert_eq!(
+        refusal["error"],
+        "Quests for a child come from their family."
+    );
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/quests/offer", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/quests/offer",
+        Some(&knight),
         Some(json!({ "text": "Find a soft thing.", "to": "kiddo" })),
     )
     .await;
     assert_eq!(status, 200, "{answer}");
     assert_eq!(answer["quest"]["offered_to"], "kiddo");
-    let kid_quest_id = answer["quest"]["id"].as_str().expect("quest id").to_string();
-    let (_, answer) = call(&client, base, "GET", "/api/v1/teddy/quests", Some(&kiddo), None).await;
-    assert!(answer["quests"].as_array().expect("quests").iter().any(|q| q["id"] == kid_quest_id.as_str()));
-    let (_, answer) = call(&client, base, "GET", "/api/v1/teddy/quests", Some(&pal), None).await;
-    assert!(answer["quests"].as_array().expect("quests").iter().all(|q| q["id"] != kid_quest_id.as_str()));
+    let kid_quest_id = answer["quest"]["id"]
+        .as_str()
+        .expect("quest id")
+        .to_string();
+    let (_, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/quests",
+        Some(&kiddo),
+        None,
+    )
+    .await;
+    assert!(
+        answer["quests"]
+            .as_array()
+            .expect("quests")
+            .iter()
+            .any(|q| q["id"] == kid_quest_id.as_str())
+    );
+    let (_, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/quests",
+        Some(&pal),
+        None,
+    )
+    .await;
+    assert!(
+        answer["quests"]
+            .as_array()
+            .expect("quests")
+            .iter()
+            .all(|q| q["id"] != kid_quest_id.as_str())
+    );
 
     // The pal catalogs a bear under Bears and answers the
     // founder's open quest with it: the mark stands on the
     // thing's card and on the pal's quest reading.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/catalog", Some(&pal),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/catalog",
+        Some(&pal),
         Some(json!({
             "photo_path": "bear.png",
             "name": "Stripes",
@@ -1251,7 +1587,11 @@ async fn teddy_game_layer_walk_over_http() {
     assert_eq!(status, 200, "{answer}");
     let bear_id = answer["specimen"]["id"].as_str().expect("id").to_string();
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/quests/answer", Some(&pal),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/quests/answer",
+        Some(&pal),
         Some(json!({ "quest_id": quest_id, "specimen_id": bear_id })),
     )
     .await;
@@ -1268,12 +1608,19 @@ async fn teddy_game_layer_walk_over_http() {
     // Answering again hears the duplicate refusal, naming
     // the thing that carries the mark.
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/teddy/quests/answer", Some(&pal),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/quests/answer",
+        Some(&pal),
         Some(json!({ "quest_id": quest_id, "specimen_id": bear_id })),
     )
     .await;
     assert_eq!(status, 400, "{refusal}");
-    assert_eq!(refusal["error"], "You have answered this quest — Stripes carries its mark.");
+    assert_eq!(
+        refusal["error"],
+        "You have answered this quest — Stripes carries its mark."
+    );
 
     // The no-oracle sentence covers the rest alike: another
     // member's thing, an unknown quest, and a quest that does
@@ -1283,14 +1630,23 @@ async fn teddy_game_layer_walk_over_http() {
         json!({ "quest_id": "quest:999", "specimen_id": bear_id }),
     ] {
         let (status, refusal) = call(
-            &client, base, "POST", "/api/v1/teddy/quests/answer", Some(&knight), Some(body),
+            &client,
+            base,
+            "POST",
+            "/api/v1/teddy/quests/answer",
+            Some(&knight),
+            Some(body),
         )
         .await;
         assert_eq!(status, 404, "{refusal}");
         assert_eq!(refusal["error"], NO_SUCH);
     }
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/teddy/quests/answer", Some(&pal),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/quests/answer",
+        Some(&pal),
         Some(json!({ "quest_id": kid_quest_id, "specimen_id": bear_id })),
     )
     .await;
@@ -1308,26 +1664,64 @@ async fn teddy_game_layer_walk_over_http() {
             .expect("shelves")
             .iter()
             .find(|s| s["kind_id"] == shelf)
-            .unwrap_or_else(|| panic!("{shelf} stands in {scope}"))
-            ["holes"]
+            .unwrap_or_else(|| panic!("{shelf} stands in {scope}"))["holes"]
             .as_array()
             .expect("holes")
             .iter()
             .find(|h| h["kind_id"] == hole)
-            .unwrap_or_else(|| panic!("{hole} stands on {shelf}"))
-            ["lit"]
+            .unwrap_or_else(|| panic!("{hole} stands on {shelf}"))["lit"]
             .as_bool()
             .expect("lit")
     };
-    let (status, answer) = call(&client, base, "GET", "/api/v1/teddy/shelves", Some(&pal), None).await;
-    assert_eq!(status, 200, "{answer}");
-    assert!(hole_lit(&answer, "mine", "kind:stuffed-animals", "kind:bears"));
-    assert!(!hole_lit(&answer, "mine", "kind:stuffed-animals", "kind:dolls"));
-    let (_, answer) = call(&client, base, "GET", "/api/v1/teddy/shelves", Some(&knight), None).await;
-    assert!(!hole_lit(&answer, "mine", "kind:stuffed-animals", "kind:bears"));
-    assert!(!hole_lit(&answer, "family", "kind:stuffed-animals", "kind:bears"));
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/catalog", Some(&kiddo),
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/shelves",
+        Some(&pal),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{answer}");
+    assert!(hole_lit(
+        &answer,
+        "mine",
+        "kind:stuffed-animals",
+        "kind:bears"
+    ));
+    assert!(!hole_lit(
+        &answer,
+        "mine",
+        "kind:stuffed-animals",
+        "kind:dolls"
+    ));
+    let (_, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/shelves",
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert!(!hole_lit(
+        &answer,
+        "mine",
+        "kind:stuffed-animals",
+        "kind:bears"
+    ));
+    assert!(!hole_lit(
+        &answer,
+        "family",
+        "kind:stuffed-animals",
+        "kind:bears"
+    ));
+    let (status, answer) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/catalog",
+        Some(&kiddo),
         Some(json!({
             "photo_path": "fox.png",
             "name": "Cubby",
@@ -1337,24 +1731,57 @@ async fn teddy_game_layer_walk_over_http() {
     )
     .await;
     assert_eq!(status, 200, "{answer}");
-    let (_, answer) = call(&client, base, "GET", "/api/v1/teddy/shelves", Some(&knight), None).await;
+    let (_, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/shelves",
+        Some(&knight),
+        None,
+    )
+    .await;
     // The child's cub stands under Brown Bear Stuffy, so the
     // family scope lights Bears by descent — and the
     // knight's own shelf still does not.
-    assert!(hole_lit(&answer, "family", "kind:stuffed-animals", "kind:bears"));
-    assert!(hole_lit(&answer, "family", "kind:bears", "kind:brown-bear-stuffy"));
-    assert!(!hole_lit(&answer, "mine", "kind:stuffed-animals", "kind:bears"));
+    assert!(hole_lit(
+        &answer,
+        "family",
+        "kind:stuffed-animals",
+        "kind:bears"
+    ));
+    assert!(hole_lit(
+        &answer,
+        "family",
+        "kind:bears",
+        "kind:brown-bear-stuffy"
+    ));
+    assert!(!hole_lit(
+        &answer,
+        "mine",
+        "kind:stuffed-animals",
+        "kind:bears"
+    ));
 
     // The pile: the child reads no number at all; a grown
     // reader counts zero while nothing stands public.
     let (status, answer) = call(
-        &client, base, "GET", "/api/v1/teddy/kind?id=kind:bears", Some(&kiddo), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/kind?id=kind:bears",
+        Some(&kiddo),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{answer}");
     assert_eq!(answer["pile"], Value::Null);
     let (status, answer) = call(
-        &client, base, "GET", "/api/v1/teddy/kind?id=kind:bears", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/kind?id=kind:bears",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{answer}");
@@ -1365,7 +1792,11 @@ async fn teddy_game_layer_walk_over_http() {
     // and YES sets the pile at one for grown readers — while
     // the child's reading still carries no number.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/teddy/ask", Some(&pal),
+        &client,
+        base,
+        "POST",
+        "/api/v1/teddy/ask",
+        Some(&pal),
         Some(json!({ "id": bear_id, "photo_path": "bear.png" })),
     )
     .await;
@@ -1373,7 +1804,11 @@ async fn teddy_game_layer_walk_over_http() {
     let case_id = answer["case"]["id"].as_u64().expect("case id");
     for token in [&knight, &dame] {
         let (status, _) = call(
-            &client, base, "POST", "/api/v1/table/seat", Some(token),
+            &client,
+            base,
+            "POST",
+            "/api/v1/table/seat",
+            Some(token),
             Some(json!({ "sit": true })),
         )
         .await;
@@ -1381,20 +1816,34 @@ async fn teddy_game_layer_walk_over_http() {
     }
     for token in [&knight, &dame] {
         let (status, _) = call(
-            &client, base, "POST", "/api/v1/table/vote", Some(token),
+            &client,
+            base,
+            "POST",
+            "/api/v1/table/vote",
+            Some(token),
             Some(json!({ "case_id": case_id, "verdict": "keep", "reason": "Only the bear." })),
         )
         .await;
         assert_eq!(status, 200);
     }
     let (status, answer) = call(
-        &client, base, "GET", "/api/v1/teddy/kind?id=kind:bears", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/kind?id=kind:bears",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{answer}");
     assert_eq!(answer["pile"], 1);
     let (status, answer) = call(
-        &client, base, "GET", "/api/v1/teddy/kind?id=kind:bears", Some(&kiddo), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/kind?id=kind:bears",
+        Some(&kiddo),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{answer}");
@@ -1486,16 +1935,37 @@ async fn teddy_portrait_making_walk_over_http() {
     // The hand's roads open to the bridge word alone: no
     // word, a wrong word, and a member session all refuse.
     for word in [None, Some("the wrong word entirely")] {
-        let (status, _) = call_word(&client, base, "GET", "/api/v1/teddy/portrait-queue", word, None).await;
+        let (status, _) = call_word(
+            &client,
+            base,
+            "GET",
+            "/api/v1/teddy/portrait-queue",
+            word,
+            None,
+        )
+        .await;
         assert_eq!(status, 401, "word: {word:?}");
     }
-    let (status, _) = call(&client, base, "GET", "/api/v1/teddy/portrait-queue", Some(&knight), None).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/portrait-queue",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 401);
 
     // The work list carries both asks, oldest first, each
     // with the photograph it is made from.
     let (status, answer) = call_word(
-        &client, base, "GET", "/api/v1/teddy/portrait-queue", Some(BRIDGE_WORD), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/portrait-queue",
+        Some(BRIDGE_WORD),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{answer}");
@@ -1613,16 +2083,30 @@ async fn teddy_portrait_making_walk_over_http() {
     assert_eq!(status, 200, "{answer}");
     let portrait = &answer["specimen"]["portrait"];
     assert_eq!(portrait["state"], "ready");
-    let portrait_path = portrait["path"].as_str().expect("portrait path").to_string();
-    assert!(portrait_path.starts_with("Portraits/portrait-"), "{portrait_path}");
+    let portrait_path = portrait["path"]
+        .as_str()
+        .expect("portrait path")
+        .to_string();
+    assert!(
+        portrait_path.starts_with("Portraits/portrait-"),
+        "{portrait_path}"
+    );
     assert_eq!(portrait["maker"], "the lab hand");
     assert_eq!(portrait["makes"], 1);
     assert_eq!(portrait["label"], "generated portrait");
-    assert!(pictures.join(&portrait_path).is_file(), "the portrait stands on the shelf");
+    assert!(
+        pictures.join(&portrait_path).is_file(),
+        "the portrait stands on the shelf"
+    );
     // The queue now holds nothing: the bear is made and the
     // held thing is held.
     let (status, answer) = call_word(
-        &client, base, "GET", "/api/v1/teddy/portrait-queue", Some(BRIDGE_WORD), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/teddy/portrait-queue",
+        Some(BRIDGE_WORD),
+        None,
     )
     .await;
     assert_eq!(status, 200);

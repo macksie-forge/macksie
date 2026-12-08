@@ -413,7 +413,10 @@ impl MarketStore {
     /// Shorten (or set) the LOST thresholds — the lab's lever
     /// on the config constants, and a house's own choice.
     pub fn set_lost_thresholds(&self, grace_seconds: u64, floor_percent: u64) -> AppResult<()> {
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         data.lost_grace_seconds = grace_seconds;
         data.proof_floor_percent = floor_percent;
         self.save(&data)
@@ -447,7 +450,10 @@ impl MarketStore {
                 "The trickle is at most {MAX_DAILY_TRICKLE_GIB} GiB a day — the kingdom's pacing law, not a tier."
             ));
         }
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let reserved: f64 = data
             .contracts
             .iter()
@@ -481,7 +487,10 @@ impl MarketStore {
     pub fn remove_my_offer(&self, accounts: &AccountsStore, caller: &str) -> AppResult<()> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let before = data.offers.len();
         data.offers.retain(|standing| standing.member != caller);
         if data.offers.len() == before {
@@ -494,7 +503,10 @@ impl MarketStore {
     /// each with its free GiB recomputed against the standing
     /// contracts and its witnessed holding record attached.
     pub fn board(&self) -> AppResult<Vec<(StorageOffer, f64, HoldingRecord)>> {
-        let data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let mut offers = data.offers.clone();
         offers.sort_by_key(|offer| offer.created_at);
         Ok(offers
@@ -559,7 +571,10 @@ impl MarketStore {
                 "The trickle is at most {MAX_DAILY_TRICKLE_GIB} GiB a day — the kingdom's pacing law, not a tier."
             ));
         }
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let offer = data
             .offers
             .iter()
@@ -634,10 +649,7 @@ impl MarketStore {
         Ok(contract)
     }
 
-    fn contract_mut<'a>(
-        data: &'a mut MarketData,
-        id: &str,
-    ) -> AppResult<&'a mut StorageContract> {
+    fn contract_mut<'a>(data: &'a mut MarketData, id: &str) -> AppResult<&'a mut StorageContract> {
         data.contracts
             .iter_mut()
             .find(|c| c.id == id)
@@ -656,7 +668,10 @@ impl MarketStore {
     ) -> AppResult<StorageContract> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let contract = Self::contract_mut(&mut data, id)?;
         if contract.holder != caller {
             return Err(no_such_contract());
@@ -681,7 +696,10 @@ impl MarketStore {
     ) -> AppResult<StorageContract> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let contract = Self::contract_mut(&mut data, id)?;
         if contract.holder != caller {
             return Err(no_such_contract());
@@ -705,7 +723,10 @@ impl MarketStore {
     ) -> AppResult<Vec<StorageContract>> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let mut mine: Vec<StorageContract> = data
             .contracts
             .iter()
@@ -719,7 +740,10 @@ impl MarketStore {
     /// One contract as a party to it may know it.
     pub fn contract_for_party(&self, id: &str, caller: &str) -> AppResult<Option<StorageContract>> {
         let caller = normalize(caller);
-        let data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         Ok(data
             .contracts
             .iter()
@@ -742,15 +766,24 @@ impl MarketStore {
     ) -> AppResult<StorageContract> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        if chunk_hashes.iter().any(|hash| hash.len() != 64 || !hash.chars().all(|c| c.is_ascii_hexdigit())) {
+        if chunk_hashes
+            .iter()
+            .any(|hash| hash.len() != 64 || !hash.chars().all(|c| c.is_ascii_hexdigit()))
+        {
             return Err("An envelope's chunks are named by their SHA-256 hashes.".to_string());
         }
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let contract = Self::contract_mut(&mut data, id)?;
         if contract.buyer != caller {
             return Err(no_such_contract());
         }
-        if !matches!(contract.state, ContractState::Proposed | ContractState::Active) {
+        if !matches!(
+            contract.state,
+            ContractState::Proposed | ContractState::Active
+        ) {
             return Err("That contract no longer takes an envelope.".to_string());
         }
         contract.envelope_id = Some(envelope_id.to_string());
@@ -771,7 +804,10 @@ impl MarketStore {
         answered: bool,
         now: u64,
     ) -> AppResult<StorageContract> {
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let contract = Self::contract_mut(&mut data, id)?;
         contract.proofs.push(ProofEntry {
             chunk_index,
@@ -791,7 +827,10 @@ impl MarketStore {
     /// silence). The LOST grace runs from the FIRST dark mark;
     /// later marks do not restart it.
     pub fn note_holder_dark(&self, id: &str, now: u64) -> AppResult<StorageContract> {
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let contract = Self::contract_mut(&mut data, id)?;
         if contract.holder_dark_since.is_none() {
             contract.holder_dark_since = Some(now);
@@ -809,7 +848,10 @@ impl MarketStore {
     /// LOST on the buyer's side. Returns the contracts that
     /// flipped in this pass.
     pub fn evaluate_lost(&self, now: u64) -> AppResult<Vec<StorageContract>> {
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let grace = data.lost_grace_seconds;
         let floor = data.proof_floor_percent as f64 / 100.0;
         let month_start = now.saturating_sub(30 * 86_400);
@@ -867,12 +909,18 @@ impl MarketStore {
         if payment_hash.is_empty() || payment_hash.chars().count() > 200 {
             return Err("A settlement carries its payment hash — the receipt.".to_string());
         }
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let contract = Self::contract_mut(&mut data, id)?;
         if contract.buyer != caller {
             return Err(no_such_contract());
         }
-        if !matches!(contract.state, ContractState::Active | ContractState::Settling) {
+        if !matches!(
+            contract.state,
+            ContractState::Active | ContractState::Settling
+        ) {
             return Err("Only a standing contract settles a month.".to_string());
         }
         let proof_rate = contract.proof_rate();
@@ -905,7 +953,10 @@ impl MarketStore {
     ) -> AppResult<StorageContract> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let ceremony_seconds = data.ceremony_seconds;
         let contract = Self::contract_mut(&mut data, id)?;
         if contract.buyer != caller && contract.holder != caller {
@@ -930,7 +981,11 @@ impl MarketStore {
                 }
             }
             ContractState::Settling => {
-                let until = contract.exit.as_ref().map(|e| e.ceremony_until).unwrap_or(0);
+                let until = contract
+                    .exit
+                    .as_ref()
+                    .map(|e| e.ceremony_until)
+                    .unwrap_or(0);
                 if now >= until {
                     contract.state = ContractState::Closed;
                 } else {
@@ -955,7 +1010,10 @@ impl MarketStore {
     /// newest first.
     pub fn settlements_for(&self, caller: &str) -> AppResult<Vec<Value>> {
         let caller = normalize(caller);
-        let data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let mut out: Vec<Value> = Vec::new();
         for contract in &data.contracts {
             if contract.buyer != caller && contract.holder != caller {
@@ -1125,18 +1183,15 @@ fn proof_sweep_once(state: &AppState) {
         if crate::member_backup::market_held_usage(Some(&dir), &contract.id) == 0 {
             continue;
         }
-        let Some((index, nonce)) =
-            pick_challenge(contract.envelope_chunks.len(), now ^ (contract.created_at << 1))
-        else {
+        let Some((index, nonce)) = pick_challenge(
+            contract.envelope_chunks.len(),
+            now ^ (contract.created_at << 1),
+        ) else {
             continue;
         };
         let registered = &contract.envelope_chunks[index as usize];
-        let answer = crate::member_backup::answer_market_challenge(
-            Some(&dir),
-            &contract.id,
-            index,
-            &nonce,
-        );
+        let answer =
+            crate::member_backup::answer_market_challenge(Some(&dir), &contract.id, index, &nonce);
         let answered = match (
             crate::member_backup::read_market_chunk_by_id(Some(&dir), &contract.id, registered),
             answer,
@@ -1173,7 +1228,10 @@ fn proof_sweep_once(state: &AppState) {
 impl MarketStore {
     /// Every ACTIVE contract — the sweep's working set.
     pub fn contracts_all_active(&self) -> AppResult<Vec<StorageContract>> {
-        let data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         Ok(data
             .contracts
             .iter()
@@ -1210,14 +1268,26 @@ mod tests {
 
     const T0: u64 = 1_767_225_600;
 
-    fn offer_up(store: &MarketStore, accounts: &AccountsStore, member: &str, gib: f64, price: &str) {
+    fn offer_up(
+        store: &MarketStore,
+        accounts: &AccountsStore,
+        member: &str,
+        gib: f64,
+        price: &str,
+    ) {
         store
             .publish_offer(accounts, member, gib, price, 2.0, 1, T0)
             .expect("publish offer");
     }
 
     fn active_contract(store: &MarketStore, accounts: &AccountsStore) -> StorageContract {
-        offer_up(store, accounts, "holder", 100.0, "$3 a month, or a good story");
+        offer_up(
+            store,
+            accounts,
+            "holder",
+            100.0,
+            "$3 a month, or a good story",
+        );
         let proposed = store
             .propose_contract(accounts, "buyer", "holder", 5.0, 3, 1.0, None, None, T0)
             .expect("propose");
@@ -1234,7 +1304,15 @@ mod tests {
         // Free-form price: no $0.50 steps anywhere — the words
         // stand exactly as written (canon update 2026-11-29).
         let replaced = store
-            .publish_offer(&accounts, "holder", 200.0, "a song and $7.25", 2.0, 1, T0 + 10)
+            .publish_offer(
+                &accounts,
+                "holder",
+                200.0,
+                "a song and $7.25",
+                2.0,
+                1,
+                T0 + 10,
+            )
             .expect("replace");
         assert_eq!(replaced.price, "a song and $7.25");
         let board = store.board().expect("board");
@@ -1249,15 +1327,25 @@ mod tests {
         let board = store.board().expect("board");
         assert_eq!(board[0].1, 95.0);
         // Proofs land in the witnessed record.
-        store.record_proof(&contract.id, 0, "n1", true, T0 + 100).expect("proof");
-        store.record_proof(&contract.id, 1, "n2", false, T0 + 200).expect("proof");
+        store
+            .record_proof(&contract.id, 0, "n1", true, T0 + 100)
+            .expect("proof");
+        store
+            .record_proof(&contract.id, 1, "n2", false, T0 + 200)
+            .expect("proof");
         let board = store.board().expect("board");
         assert_eq!(board[0].2.proofs_answered, 1);
         assert_eq!(board[0].2.proofs_missed, 1);
         // DELETE removes the offer; contracts stand.
         store.remove_my_offer(&accounts, "holder").expect("remove");
         assert!(store.board().expect("board").is_empty());
-        assert_eq!(store.contracts_mine(&accounts, "buyer").expect("mine").len(), 1);
+        assert_eq!(
+            store
+                .contracts_mine(&accounts, "buyer")
+                .expect("mine")
+                .len(),
+            1
+        );
     }
 
     #[test]
@@ -1271,14 +1359,22 @@ mod tests {
         assert_eq!(proposed.state, ContractState::Proposed);
         assert_eq!(proposed.price, "$3");
         // The buyer cannot accept their own proposal.
-        assert!(store.accept_contract(&accounts, "buyer", &proposed.id, T0).is_err());
+        assert!(
+            store
+                .accept_contract(&accounts, "buyer", &proposed.id, T0)
+                .is_err()
+        );
         let declined = store
             .decline_contract(&accounts, "holder", &proposed.id, T0)
             .expect("decline");
         assert_eq!(declined.state, ContractState::Closed);
         assert!(declined.declined);
         // A declined contract cannot be accepted after.
-        assert!(store.accept_contract(&accounts, "holder", &proposed.id, T0).is_err());
+        assert!(
+            store
+                .accept_contract(&accounts, "holder", &proposed.id, T0)
+                .is_err()
+        );
     }
 
     #[test]
@@ -1304,19 +1400,35 @@ mod tests {
         let (_d, store) = store();
         let (_a, accounts) = accounts_with(&["holder", "buyer"]);
         let contract = active_contract(&store, &accounts);
-        store.record_proof(&contract.id, 0, "n1", true, T0 + 10).expect("proof");
-        store.record_proof(&contract.id, 1, "n2", false, T0 + 20).expect("proof");
+        store
+            .record_proof(&contract.id, 0, "n1", true, T0 + 10)
+            .expect("proof");
+        store
+            .record_proof(&contract.id, 1, "n2", false, T0 + 20)
+            .expect("proof");
         let settled = store
-            .settle(&accounts, "buyer", &contract.id, "$15 as agreed", "hash-of-the-receipt", T0 + 30)
+            .settle(
+                &accounts,
+                "buyer",
+                &contract.id,
+                "$15 as agreed",
+                "hash-of-the-receipt",
+                T0 + 30,
+            )
             .expect("settle");
         assert_eq!(settled.settled_months.len(), 1);
         assert_eq!(settled.settled_months[0].amount, "$15 as agreed");
-        assert_eq!(settled.settled_months[0].payment_hash, "hash-of-the-receipt");
+        assert_eq!(
+            settled.settled_months[0].payment_hash,
+            "hash-of-the-receipt"
+        );
         assert_eq!(settled.settled_months[0].proof_rate, 0.5);
         // The holder cannot settle the buyer's month.
-        assert!(store
-            .settle(&accounts, "holder", &contract.id, "$15", "h", T0 + 40)
-            .is_err());
+        assert!(
+            store
+                .settle(&accounts, "holder", &contract.id, "$15", "h", T0 + 40)
+                .is_err()
+        );
         // The Ledger face reading carries it for BOTH parties.
         assert_eq!(store.settlements_for("buyer").expect("face").len(), 1);
         assert_eq!(store.settlements_for("holder").expect("face").len(), 1);
@@ -1337,7 +1449,11 @@ mod tests {
         assert_eq!(exit.notice_at, T0 + 1_000);
         assert_eq!(exit.ceremony_until, T0 + 1_000 + CEREMONY_SECONDS_DEFAULT);
         // Inside the window a second close refuses plainly.
-        assert!(store.close(&accounts, "buyer", &contract.id, T0 + 2_000).is_err());
+        assert!(
+            store
+                .close(&accounts, "buyer", &contract.id, T0 + 2_000)
+                .is_err()
+        );
         // At the window's end it stands closed.
         let closed = store
             .close(&accounts, "buyer", &contract.id, exit.ceremony_until)
@@ -1411,7 +1527,14 @@ mod tests {
         let chunk = b"sealed-chunk-bytes".to_vec();
         let registered = sha256_hex(&chunk);
         store
-            .register_envelope(&accounts, "buyer", &contract.id, "pkg-1", vec![registered.clone()], T0)
+            .register_envelope(
+                &accounts,
+                "buyer",
+                &contract.id,
+                "pkg-1",
+                vec![registered.clone()],
+                T0,
+            )
             .expect("register envelope");
         // The holder answers truly: answered.
         let answered = run_challenge_round(
@@ -2003,8 +2126,12 @@ impl MarketStore {
             state: state.to_string(),
             created_at: now,
         };
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
-        data.compute_offers.retain(|standing| standing.member != caller);
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
+        data.compute_offers
+            .retain(|standing| standing.member != caller);
         data.compute_offers.push(offer.clone());
         self.save(&data)?;
         Ok(offer)
@@ -2015,9 +2142,13 @@ impl MarketStore {
     pub fn remove_my_compute_offer(&self, accounts: &AccountsStore, caller: &str) -> AppResult<()> {
         let caller = normalize(caller);
         family_refusal_compute(accounts, &caller)?;
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let before = data.compute_offers.len();
-        data.compute_offers.retain(|standing| standing.member != caller);
+        data.compute_offers
+            .retain(|standing| standing.member != caller);
         if data.compute_offers.len() == before {
             return Err(no_such_offer());
         }
@@ -2027,7 +2158,10 @@ impl MarketStore {
     /// One member's standing compute offer, if it stands.
     pub fn compute_offer_for(&self, member: &str) -> AppResult<Option<ComputeOffer>> {
         let member = normalize(member);
-        let data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         Ok(data
             .compute_offers
             .iter()
@@ -2038,7 +2172,10 @@ impl MarketStore {
     /// The compute board: every standing offer, chronological,
     /// each with its witnessed record attached.
     pub fn compute_board(&self) -> AppResult<Vec<(ComputeOffer, ComputeRecord)>> {
-        let data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let mut offers = data.compute_offers.clone();
         offers.sort_by_key(|offer| offer.created_at);
         Ok(offers
@@ -2088,7 +2225,10 @@ impl MarketStore {
                 MAX_JOB_INPUT_BYTES / (1_024 * 1_024)
             ));
         }
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let offer = data
             .compute_offers
             .iter()
@@ -2110,7 +2250,9 @@ impl MarketStore {
             })
             .count() as u64;
         if queued >= offer.max_queue {
-            return Err("That node's queue is full. Its card says how many jobs it holds.".to_string());
+            return Err(
+                "That node's queue is full. Its card says how many jobs it holds.".to_string(),
+            );
         }
         let id = Uuid::new_v4().to_string();
         let job = ComputeJob {
@@ -2152,7 +2294,10 @@ impl MarketStore {
     /// One job as a party to it may know it.
     pub fn job_for_party(&self, id: &str, caller: &str) -> AppResult<Option<ComputeJob>> {
         let caller = normalize(caller);
-        let data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         Ok(data
             .compute_jobs
             .iter()
@@ -2165,7 +2310,10 @@ impl MarketStore {
     pub fn jobs_mine(&self, accounts: &AccountsStore, caller: &str) -> AppResult<Vec<ComputeJob>> {
         let caller = normalize(caller);
         family_refusal_compute(accounts, &caller)?;
-        let data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let mut mine: Vec<ComputeJob> = data
             .compute_jobs
             .iter()
@@ -2188,7 +2336,10 @@ impl MarketStore {
     ) -> AppResult<ComputeJob> {
         let caller = normalize(caller);
         family_refusal_compute(accounts, &caller)?;
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let job = Self::job_mut(&mut data, id)?;
         if job.seller != caller {
             return Err(no_such_job());
@@ -2219,7 +2370,10 @@ impl MarketStore {
     ) -> AppResult<ComputeJob> {
         let caller = normalize(caller);
         family_refusal_compute(accounts, &caller)?;
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let job = Self::job_mut(&mut data, id)?;
         if job.seller != caller {
             return Err(no_such_job());
@@ -2246,7 +2400,10 @@ impl MarketStore {
     ) -> AppResult<ComputeJob> {
         let caller = normalize(caller);
         family_refusal_compute(accounts, &caller)?;
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         if data
             .compute_jobs
             .iter()
@@ -2289,12 +2446,17 @@ impl MarketStore {
             return Err("A run's meter names its wall-clock seconds.".to_string());
         }
         if metering.seconds_cpu < 0.0 || metering.seconds_cpu > metering.seconds_wall * 1_024.0 {
-            return Err("A run's CPU seconds must stand inside what its wall clock allows.".to_string());
+            return Err(
+                "A run's CPU seconds must stand inside what its wall clock allows.".to_string(),
+            );
         }
         if metering.input_seconds < 0.0 {
             return Err("A run's meter names the audio's length.".to_string());
         }
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let job = Self::job_mut(&mut data, id)?;
         if job.seller != caller {
             return Err(no_such_job());
@@ -2327,7 +2489,10 @@ impl MarketStore {
         if reason.is_empty() || reason.chars().count() > 400 {
             return Err("A failure is named in plain words, briefly.".to_string());
         }
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let job = Self::job_mut(&mut data, id)?;
         if job.seller != caller {
             return Err(no_such_job());
@@ -2367,7 +2532,10 @@ impl MarketStore {
         if payment_hash.is_empty() || payment_hash.chars().count() > 200 {
             return Err("A settlement carries its payment hash — the receipt.".to_string());
         }
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let job = Self::job_mut(&mut data, id)?;
         if job.buyer != caller {
             return Err(no_such_job());
@@ -2407,7 +2575,10 @@ impl MarketStore {
         if reason.is_empty() || reason.chars().count() > 600 {
             return Err("A dispute is opened with a reason, in plain words.".to_string());
         }
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let job = Self::job_mut(&mut data, id)?;
         if job.buyer != caller && job.seller != caller {
             return Err(no_such_job());
@@ -2432,7 +2603,10 @@ impl MarketStore {
     /// Record the Table case id a dispute raised, once the
     /// road has brought the evidence packet before the Table.
     pub fn set_job_table_case(&self, id: &str, case_id: u64) -> AppResult<ComputeJob> {
-        let mut data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let mut data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let job = Self::job_mut(&mut data, id)?;
         if let Some(dispute) = job.dispute.as_mut() {
             dispute.table_case_id = Some(case_id);
@@ -2448,7 +2622,10 @@ impl MarketStore {
     /// newest first.
     pub fn compute_settlements_for(&self, caller: &str) -> AppResult<Vec<Value>> {
         let caller = normalize(caller);
-        let data = self.inner.lock().map_err(|_| "Market lock failed".to_string())?;
+        let data = self
+            .inner
+            .lock()
+            .map_err(|_| "Market lock failed".to_string())?;
         let mut out: Vec<Value> = Vec::new();
         for job in &data.compute_jobs {
             if job.buyer != caller && job.seller != caller {
@@ -2571,7 +2748,12 @@ pub fn put_job_input_chunk(
     let job_id = sanitize_job_id(job_id)?;
     let chunk_id = sha256_hex(body);
     let ceiling = declared_bytes.min(MAX_JOB_INPUT_BYTES);
-    if job_input_usage(state, &job_id) + body.len() as u64 > ceiling && !job_input_dir(state, &job_id).join("chunks").join(&chunk_id).exists() {
+    if job_input_usage(state, &job_id) + body.len() as u64 > ceiling
+        && !job_input_dir(state, &job_id)
+            .join("chunks")
+            .join(&chunk_id)
+            .exists()
+    {
         return Err("That job's input already stands at its declared size.".to_string());
     }
     let chunks = job_input_dir(state, &job_id).join("chunks");
@@ -2696,8 +2878,12 @@ mod compute_tests {
 
     fn done_job(store: &MarketStore, accounts: &AccountsStore) -> ComputeJob {
         let job = proposed_job(store, accounts);
-        store.accept_job(accounts, "seller", &job.id, T0).expect("accept");
-        store.mark_job_running(accounts, "seller", &job.id, T0).expect("running");
+        store
+            .accept_job(accounts, "seller", &job.id, T0)
+            .expect("accept");
+        store
+            .mark_job_running(accounts, "seller", &job.id, T0)
+            .expect("running");
         store
             .deliver_job(
                 accounts,
@@ -2719,7 +2905,7 @@ mod compute_tests {
     fn compute_offer_detects_its_card_and_the_board_counts_witnessed_jobs() {
         let (_d, store) = store();
         let (_a, accounts) = accounts_with(&["seller", "buyer"]);
-        seller_offer(&store, &accounts, );
+        seller_offer(&store, &accounts);
         let board = store.compute_board().expect("board");
         assert_eq!(board.len(), 1);
         // The card is DETECTED: a CPU name and a core count
@@ -2729,15 +2915,19 @@ mod compute_tests {
         assert_eq!(board[0].0.model, TRANSCRIBE_MODEL);
         assert_eq!(board[0].1.jobs_done, 0);
         // Only the one class runs.
-        assert!(store
-            .publish_compute_offer(&accounts, "seller", "render", "$1", 0, 0, 1, "", "open", T0)
-            .is_err());
+        assert!(
+            store
+                .publish_compute_offer(&accounts, "seller", "render", "$1", 0, 0, 1, "", "open", T0)
+                .is_err()
+        );
         // A finished job lands in the witnessed counts.
         let _ = done_job(&store, &accounts);
         let board = store.compute_board().expect("board");
         assert_eq!(board[0].1.jobs_done, 1);
         // Take-down removes the card; jobs stand.
-        store.remove_my_compute_offer(&accounts, "seller").expect("remove");
+        store
+            .remove_my_compute_offer(&accounts, "seller")
+            .expect("remove");
         assert!(store.compute_board().expect("board").is_empty());
         assert_eq!(store.jobs_mine(&accounts, "buyer").expect("mine").len(), 1);
     }
@@ -2748,7 +2938,16 @@ mod compute_tests {
         let (_a, accounts) = accounts_with(&["seller", "buyer"]);
         seller_offer(&store, &accounts);
         let error = store
-            .propose_job(&accounts, "buyer", "seller", "sealed", &sha256_hex(b"x"), 1, 1.0, T0)
+            .propose_job(
+                &accounts,
+                "buyer",
+                "seller",
+                "sealed",
+                &sha256_hex(b"x"),
+                1,
+                1.0,
+                T0,
+            )
             .expect_err("sealed refused");
         assert_eq!(error, SEALED_WORDS);
         assert!(error.contains("Compute sees its inputs"));
@@ -2768,8 +2967,14 @@ mod compute_tests {
         // The buyer cannot accept; the seller cannot run an
         // unaccepted job.
         assert!(store.accept_job(&accounts, "buyer", &job.id, T0).is_err());
-        assert!(store.mark_job_running(&accounts, "seller", &job.id, T0).is_err());
-        let declined = store.decline_job(&accounts, "seller", &job.id, T0).expect("decline");
+        assert!(
+            store
+                .mark_job_running(&accounts, "seller", &job.id, T0)
+                .is_err()
+        );
+        let declined = store
+            .decline_job(&accounts, "seller", &job.id, T0)
+            .expect("decline");
         assert_eq!(declined.state, JobState::Declined);
         assert!(declined.closed_at.is_some());
         // The window rule: equal hours sell all day; a narrow
@@ -2796,23 +3001,29 @@ mod compute_tests {
         assert_eq!(meter.cpu_share(), 2.5);
         // A meter that lies outside its wall clock is refused.
         let job2 = proposed_job(&store, &accounts);
-        store.accept_job(&accounts, "seller", &job2.id, T0).expect("accept");
-        store.mark_job_running(&accounts, "seller", &job2.id, T0).expect("running");
-        assert!(store
-            .deliver_job(
-                &accounts,
-                "seller",
-                &job2.id,
-                "words",
-                Metering {
-                    seconds_wall: 1.0,
-                    seconds_cpu: 99_999.0,
-                    input_seconds: 1.0,
-                    model: TRANSCRIBE_MODEL.to_string(),
-                },
-                T0,
-            )
-            .is_err());
+        store
+            .accept_job(&accounts, "seller", &job2.id, T0)
+            .expect("accept");
+        store
+            .mark_job_running(&accounts, "seller", &job2.id, T0)
+            .expect("running");
+        assert!(
+            store
+                .deliver_job(
+                    &accounts,
+                    "seller",
+                    &job2.id,
+                    "words",
+                    Metering {
+                        seconds_wall: 1.0,
+                        seconds_cpu: 99_999.0,
+                        input_seconds: 1.0,
+                        model: TRANSCRIBE_MODEL.to_string(),
+                    },
+                    T0,
+                )
+                .is_err()
+        );
         // One job at a time per node: a second running mark
         // is refused while one stands. (job2 is running after
         // the failed deliver — deliver it, then check.)
@@ -2839,22 +3050,45 @@ mod compute_tests {
         let (_a, accounts) = accounts_with(&["seller", "buyer"]);
         let job = done_job(&store, &accounts);
         // The seller cannot confirm the buyer's job.
-        assert!(store
-            .confirm_job(&accounts, "seller", &job.id, "$2", "hash", T0 + 120)
-            .is_err());
+        assert!(
+            store
+                .confirm_job(&accounts, "seller", &job.id, "$2", "hash", T0 + 120)
+                .is_err()
+        );
         let confirmed = store
-            .confirm_job(&accounts, "buyer", &job.id, "$2 as written", "receipt-hash-9", T0 + 120)
+            .confirm_job(
+                &accounts,
+                "buyer",
+                &job.id,
+                "$2 as written",
+                "receipt-hash-9",
+                T0 + 120,
+            )
             .expect("confirm");
         assert_eq!(confirmed.state, JobState::Confirmed);
-        assert_eq!(confirmed.settlement.as_ref().expect("settled").amount, "$2 as written");
+        assert_eq!(
+            confirmed.settlement.as_ref().expect("settled").amount,
+            "$2 as written"
+        );
         assert_eq!(
             confirmed.settlement.as_ref().expect("settled").payment_hash,
             "receipt-hash-9"
         );
         // The Ledger face reading carries it for BOTH parties.
-        assert_eq!(store.compute_settlements_for("buyer").expect("face").len(), 1);
-        assert_eq!(store.compute_settlements_for("seller").expect("face").len(), 1);
-        assert!(store.compute_settlements_for("stranger").expect("face").is_empty());
+        assert_eq!(
+            store.compute_settlements_for("buyer").expect("face").len(),
+            1
+        );
+        assert_eq!(
+            store.compute_settlements_for("seller").expect("face").len(),
+            1
+        );
+        assert!(
+            store
+                .compute_settlements_for("stranger")
+                .expect("face")
+                .is_empty()
+        );
     }
 
     #[test]
@@ -2863,7 +3097,13 @@ mod compute_tests {
         let (_a, accounts) = accounts_with(&["seller", "buyer"]);
         let job = done_job(&store, &accounts);
         let disputed = store
-            .dispute_job(&accounts, "buyer", &job.id, "The words are not the words on the tape.", T0 + 200)
+            .dispute_job(
+                &accounts,
+                "buyer",
+                &job.id,
+                "The words are not the words on the tape.",
+                T0 + 200,
+            )
             .expect("dispute");
         assert_eq!(disputed.state, JobState::Disputed);
         let dispute = disputed.dispute.as_ref().expect("dispute stands");
@@ -2871,7 +3111,11 @@ mod compute_tests {
         // The evidence packet carries the hashes and the
         // meter — never the audio, never the result text.
         assert!(dispute.evidence.contains(&job.input_hash));
-        assert!(dispute.evidence.contains(job.result_hash.as_deref().expect("hash")));
+        assert!(
+            dispute
+                .evidence
+                .contains(job.result_hash.as_deref().expect("hash"))
+        );
         assert!(!dispute.evidence.contains("somebody was talking"));
         // The Table case id records back onto the job.
         let with_case = store.set_job_table_case(&job.id, 7).expect("case id");
@@ -2882,9 +3126,11 @@ mod compute_tests {
         // A stranger cannot dispute someone else's job.
         let (_a2, accounts2) = accounts_with(&["mallory"]);
         let _ = accounts2;
-        assert!(store
-            .dispute_job(&accounts, "mallory", &job.id, "not mine", T0)
-            .is_err());
+        assert!(
+            store
+                .dispute_job(&accounts, "mallory", &job.id, "not mine", T0)
+                .is_err()
+        );
     }
 
     #[test]
@@ -2897,11 +3143,31 @@ mod compute_tests {
         }
         accounts.set_family("kiddo", true, T0).expect("mark family");
         let error = store
-            .publish_compute_offer(&accounts, "kiddo", "transcribe", "$1", 0, 0, 1, "", "open", T0)
+            .publish_compute_offer(
+                &accounts,
+                "kiddo",
+                "transcribe",
+                "$1",
+                0,
+                0,
+                1,
+                "",
+                "open",
+                T0,
+            )
             .expect_err("family refused");
         assert_eq!(error, COMPUTE_FAMILY_WORDS);
         let error = store
-            .propose_job(&accounts, "kiddo", "seller", "open", &sha256_hex(b"x"), 1, 1.0, T0)
+            .propose_job(
+                &accounts,
+                "kiddo",
+                "seller",
+                "open",
+                &sha256_hex(b"x"),
+                1,
+                1.0,
+                T0,
+            )
             .expect_err("family refused");
         assert_eq!(error, COMPUTE_FAMILY_WORDS);
     }

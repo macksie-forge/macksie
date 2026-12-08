@@ -175,7 +175,10 @@ impl ShopStore {
         if words.chars().count() > WORDS_MAX_CHARS {
             return Err("an ask is spoken in at most 600 letters".to_string());
         }
-        let mut data = self.data.lock().map_err(|_| "Shops lock failed".to_string())?;
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "Shops lock failed".to_string())?;
         let id = Self::next_id(&mut data);
         let order = ShopOrder {
             id,
@@ -206,7 +209,10 @@ impl ShopStore {
         answer: &str,
         _now: u64,
     ) -> AppResult<ShopOrder> {
-        let mut data = self.data.lock().map_err(|_| "Shops lock failed".to_string())?;
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "Shops lock failed".to_string())?;
         let order = data
             .orders
             .iter_mut()
@@ -235,14 +241,24 @@ impl ShopStore {
 
     /// One order, by its number.
     pub fn order(&self, order_id: u64) -> AppResult<Option<ShopOrder>> {
-        let data = self.data.lock().map_err(|_| "Shops lock failed".to_string())?;
-        Ok(data.orders.iter().find(|order| order.id == order_id).cloned())
+        let data = self
+            .data
+            .lock()
+            .map_err(|_| "Shops lock failed".to_string())?;
+        Ok(data
+            .orders
+            .iter()
+            .find(|order| order.id == order_id)
+            .cloned())
     }
 
     /// A member's orders in both directions — the asks on their
     /// shop, and the asks they made — each newest first.
     pub fn orders_for(&self, member: &str) -> AppResult<(Vec<ShopOrder>, Vec<ShopOrder>)> {
-        let data = self.data.lock().map_err(|_| "Shops lock failed".to_string())?;
+        let data = self
+            .data
+            .lock()
+            .map_err(|_| "Shops lock failed".to_string())?;
         let mut orders_in: Vec<ShopOrder> = data
             .orders
             .iter()
@@ -277,7 +293,10 @@ impl ShopStore {
         if words.chars().count() > WORDS_MAX_CHARS {
             return Err("an announcement is spoken in at most 600 letters".to_string());
         }
-        let mut data = self.data.lock().map_err(|_| "Shops lock failed".to_string())?;
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "Shops lock failed".to_string())?;
         let id = Self::next_id(&mut data);
         let announcement = Announcement {
             id,
@@ -295,7 +314,10 @@ impl ShopStore {
     /// Every announcement, newest first — the river whole; the
     /// Pulse route runs it past the asking member's follows.
     pub fn announcements(&self) -> AppResult<Vec<Announcement>> {
-        let data = self.data.lock().map_err(|_| "Shops lock failed".to_string())?;
+        let data = self
+            .data
+            .lock()
+            .map_err(|_| "Shops lock failed".to_string())?;
         let mut all = data.announcements.clone();
         all.sort_by_key(|announcement| std::cmp::Reverse(announcement.id));
         Ok(all)
@@ -352,17 +374,34 @@ mod tests {
     fn orders_walk_asked_agreed_done_and_no_other_road() {
         let (_dir, store) = store();
         let order = store
-            .place_order("dame", "mug", "A mug", 500, None, "knight", "One, please.", 100)
+            .place_order(
+                "dame",
+                "mug",
+                "A mug",
+                500,
+                None,
+                "knight",
+                "One, please.",
+                100,
+            )
             .unwrap();
         assert_eq!(order.state, OrderState::Asked);
         // Done is not an answer to an ask.
         assert!(store.answer_order(order.id, "dame", "done", 110).is_err());
         // Only the keeper answers.
-        assert!(store.answer_order(order.id, "knight", "agreed", 110).is_err());
+        assert!(
+            store
+                .answer_order(order.id, "knight", "agreed", 110)
+                .is_err()
+        );
         let agreed = store.answer_order(order.id, "dame", "agreed", 120).unwrap();
         assert_eq!(agreed.state, OrderState::Agreed);
         // An agreed ask cannot be declined after the fact.
-        assert!(store.answer_order(order.id, "dame", "declined", 130).is_err());
+        assert!(
+            store
+                .answer_order(order.id, "dame", "declined", 130)
+                .is_err()
+        );
         let done = store.answer_order(order.id, "dame", "done", 140).unwrap();
         assert_eq!(done.state, OrderState::Done);
         assert!(store.answer_order(order.id, "dame", "done", 150).is_err());
@@ -370,9 +409,15 @@ mod tests {
         let second = store
             .place_order("dame", "mug", "A mug", 500, None, "knight", "Another?", 200)
             .unwrap();
-        let declined = store.answer_order(second.id, "dame", "declined", 210).unwrap();
+        let declined = store
+            .answer_order(second.id, "dame", "declined", 210)
+            .unwrap();
         assert_eq!(declined.state, OrderState::Declined);
-        assert!(store.answer_order(second.id, "dame", "agreed", 220).is_err());
+        assert!(
+            store
+                .answer_order(second.id, "dame", "agreed", 220)
+                .is_err()
+        );
         assert!(store.answer_order(999, "dame", "agreed", 220).is_err());
     }
 
@@ -392,7 +437,10 @@ mod tests {
             )
             .unwrap();
         let seller_view = order_json(&order, true);
-        assert_eq!(seller_view["printful"], "Macksie Tee — Gildan 5000, size run");
+        assert_eq!(
+            seller_view["printful"],
+            "Macksie Tee — Gildan 5000, size run"
+        );
         let buyer_view = order_json(&order, false);
         assert!(
             buyer_view.get("printful").is_none(),
@@ -423,9 +471,15 @@ mod tests {
     #[test]
     fn the_pulse_is_followed_shops_only_newest_first() {
         let (_dir, store) = store();
-        store.announce("dame", "Mugs are back", "Fresh from the kiln.", None, 100).unwrap();
-        store.announce("knight", "Songs half off", "For a week.", None, 110).unwrap();
-        store.announce("dame", "Hats too", "Wool, mostly.", None, 120).unwrap();
+        store
+            .announce("dame", "Mugs are back", "Fresh from the kiln.", None, 100)
+            .unwrap();
+        store
+            .announce("knight", "Songs half off", "For a week.", None, 110)
+            .unwrap();
+        store
+            .announce("dame", "Hats too", "Wool, mostly.", None, 120)
+            .unwrap();
         let river = store.pulse(&["dame".to_string()]).unwrap();
         assert_eq!(river.len(), 2);
         assert_eq!(river[0].title, "Hats too");
@@ -433,9 +487,11 @@ mod tests {
         // Following nobody is an empty river, not an error.
         assert!(store.pulse(&[]).unwrap().is_empty());
         // Over-long announcements refuse.
-        assert!(store
-            .announce("dame", "t", &"x".repeat(601), None, 130)
-            .is_err());
+        assert!(
+            store
+                .announce("dame", "t", &"x".repeat(601), None, 130)
+                .is_err()
+        );
     }
 
     #[test]

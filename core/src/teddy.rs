@@ -362,38 +362,138 @@ pub enum CatalogPlacement {
 /// families the first players reach for — (name, parent name).
 /// Parents always stand before their children in this list.
 const SEED_TREE: &[(&str, Option<&str>, &str)] = &[
-    ("Made Things", None, "Everything a person's hands have made."),
-    ("Stuffed Animals", Some("Made Things"), "Soft friends, sewn and stuffed."),
-    ("Bears", Some("Stuffed Animals"), "Every kind of stuffed bear."),
-    ("Bunnies", Some("Stuffed Animals"), "Stuffed bunnies and rabbits."),
-    ("Cats", Some("Stuffed Animals"), "Stuffed cats of every stripe."),
-    ("Dogs", Some("Stuffed Animals"), "Stuffed dogs, loyal as the real ones."),
+    (
+        "Made Things",
+        None,
+        "Everything a person's hands have made.",
+    ),
+    (
+        "Stuffed Animals",
+        Some("Made Things"),
+        "Soft friends, sewn and stuffed.",
+    ),
+    (
+        "Bears",
+        Some("Stuffed Animals"),
+        "Every kind of stuffed bear.",
+    ),
+    (
+        "Bunnies",
+        Some("Stuffed Animals"),
+        "Stuffed bunnies and rabbits.",
+    ),
+    (
+        "Cats",
+        Some("Stuffed Animals"),
+        "Stuffed cats of every stripe.",
+    ),
+    (
+        "Dogs",
+        Some("Stuffed Animals"),
+        "Stuffed dogs, loyal as the real ones.",
+    ),
     ("Dolls", Some("Stuffed Animals"), "Dolls of cloth and care."),
-    ("Brown Bear Stuffy", Some("Bears"), "A stuffed bear in brown."),
-    ("Polar Bear Stuffy", Some("Bears"), "A stuffed bear in white, from the far north."),
-    ("Bunny Stuffy", Some("Bunnies"), "One stuffed bunny, ears and all."),
-    ("Cat Stuffy", Some("Cats"), "One stuffed cat, whiskers and all."),
-    ("Dog Stuffy", Some("Dogs"), "One stuffed dog, ready to be loved."),
+    (
+        "Brown Bear Stuffy",
+        Some("Bears"),
+        "A stuffed bear in brown.",
+    ),
+    (
+        "Polar Bear Stuffy",
+        Some("Bears"),
+        "A stuffed bear in white, from the far north.",
+    ),
+    (
+        "Bunny Stuffy",
+        Some("Bunnies"),
+        "One stuffed bunny, ears and all.",
+    ),
+    (
+        "Cat Stuffy",
+        Some("Cats"),
+        "One stuffed cat, whiskers and all.",
+    ),
+    (
+        "Dog Stuffy",
+        Some("Dogs"),
+        "One stuffed dog, ready to be loved.",
+    ),
     ("Rag Doll", Some("Dolls"), "A doll of rags and stitches."),
     ("Toys", Some("Made Things"), "Things made for playing."),
-    ("Wooden Train", Some("Toys"), "A train of wood that runs on imagination."),
-    ("Building Blocks", Some("Toys"), "Blocks for building whatever comes to mind."),
-    ("Tools", Some("Made Things"), "Things made for making and mending."),
-    ("Claw Hammer", Some("Tools"), "A hammer with a claw for pulling nails."),
-    ("Hand Plane", Some("Tools"), "A plane for smoothing wood by hand."),
+    (
+        "Wooden Train",
+        Some("Toys"),
+        "A train of wood that runs on imagination.",
+    ),
+    (
+        "Building Blocks",
+        Some("Toys"),
+        "Blocks for building whatever comes to mind.",
+    ),
+    (
+        "Tools",
+        Some("Made Things"),
+        "Things made for making and mending.",
+    ),
+    (
+        "Claw Hammer",
+        Some("Tools"),
+        "A hammer with a claw for pulling nails.",
+    ),
+    (
+        "Hand Plane",
+        Some("Tools"),
+        "A plane for smoothing wood by hand.",
+    ),
     ("Instruments", Some("Made Things"), "Things made for music."),
-    ("Acoustic Guitar", Some("Instruments"), "A guitar that sings without a plug."),
-    ("Kitchen Things", Some("Made Things"), "The tools of the kitchen."),
+    (
+        "Acoustic Guitar",
+        Some("Instruments"),
+        "A guitar that sings without a plug.",
+    ),
+    (
+        "Kitchen Things",
+        Some("Made Things"),
+        "The tools of the kitchen.",
+    ),
     ("Teapot", Some("Kitchen Things"), "A pot for brewing tea."),
-    ("Cast-Iron Pan", Some("Kitchen Things"), "A heavy pan that outlives its cook."),
+    (
+        "Cast-Iron Pan",
+        Some("Kitchen Things"),
+        "A heavy pan that outlives its cook.",
+    ),
     ("Grown Things", None, "Everything that grows on its own."),
-    ("Plants", Some("Grown Things"), "Green things that grow in pots and gardens."),
-    ("Monstera", Some("Plants"), "A plant with great split leaves."),
+    (
+        "Plants",
+        Some("Grown Things"),
+        "Green things that grow in pots and gardens.",
+    ),
+    (
+        "Monstera",
+        Some("Plants"),
+        "A plant with great split leaves.",
+    ),
     ("Fern", Some("Plants"), "A plant of soft green fronds."),
-    ("Found Things", None, "Everything the world left lying to be found."),
-    ("Rocks and Shells", Some("Found Things"), "What the ground and the shore give up."),
-    ("Smooth Stone", Some("Rocks and Shells"), "A stone worn smooth by water and time."),
-    ("Spiral Shell", Some("Rocks and Shells"), "A shell that curls in a spiral."),
+    (
+        "Found Things",
+        None,
+        "Everything the world left lying to be found.",
+    ),
+    (
+        "Rocks and Shells",
+        Some("Found Things"),
+        "What the ground and the shore give up.",
+    ),
+    (
+        "Smooth Stone",
+        Some("Rocks and Shells"),
+        "A stone worn smooth by water and time.",
+    ),
+    (
+        "Spiral Shell",
+        Some("Rocks and Shells"),
+        "A shell that curls in a spiral.",
+    ),
 ];
 
 fn seed_kinds() -> Vec<Kind> {
@@ -474,13 +574,16 @@ fn specimen_json_in(data: &TeddyData, specimen: &Specimen) -> Value {
         photos.push(json!({ "path": photo.path, "added_at": photo.added_at }));
     }
     let kind = specimen.kind_id.as_ref().and_then(|kind_id| {
-        data.kinds.iter().find(|kind| &kind.id == kind_id).map(|kind| {
-            json!({
-                "id": kind.id,
-                "name": kind.name,
-                "status": kind.status,
+        data.kinds
+            .iter()
+            .find(|kind| &kind.id == kind_id)
+            .map(|kind| {
+                json!({
+                    "id": kind.id,
+                    "name": kind.name,
+                    "status": kind.status,
+                })
             })
-        })
     });
     let placement: Vec<Value> = specimen
         .placement
@@ -731,9 +834,10 @@ fn museum_view_in(data: &TeddyData, now: u64) -> Value {
                     let photos: Vec<Value> = TeddyData::photo_paths(specimen)
                         .iter()
                         .filter(|path| {
-                            specimen.publications.iter().any(|record| {
-                                &record.path == *path && record.state == "public"
-                            })
+                            specimen
+                                .publications
+                                .iter()
+                                .any(|record| &record.path == *path && record.state == "public")
                         })
                         .map(|path| Value::String(museum_photo_key(&specimen.owner, path)))
                         .collect();
@@ -843,9 +947,7 @@ pub fn valid_quest_text(text: &str) -> AppResult<String> {
         return Err("A quest needs its words first.".to_string());
     }
     if text.chars().count() > QUEST_TEXT_MAX_CHARS {
-        return Err(
-            "That quest is too long. A quest is a small, kind errand.".to_string(),
-        );
+        return Err("That quest is too long. A quest is a small, kind errand.".to_string());
     }
     Ok(text)
 }
@@ -866,12 +968,7 @@ impl TeddyData {
     /// The sibling law: no two standing kinds under one parent
     /// carry the same name. `exclude` spares the kind being
     /// renamed or re-placed from refusing itself.
-    fn sibling_stands(
-        &self,
-        parent_id: Option<&str>,
-        name: &str,
-        exclude: Option<&str>,
-    ) -> bool {
+    fn sibling_stands(&self, parent_id: Option<&str>, name: &str, exclude: Option<&str>) -> bool {
         let wanted = normalize(name);
         self.kinds.iter().any(|kind| {
             kind.status != "merged"
@@ -1033,7 +1130,10 @@ impl TeddyStore {
         if grew {
             store.save(&data)?;
         }
-        *store.inner.lock().map_err(|_| "Teddy lock failed".to_string())? = data;
+        *store
+            .inner
+            .lock()
+            .map_err(|_| "Teddy lock failed".to_string())? = data;
         Ok(store)
     }
 
@@ -1198,13 +1298,7 @@ impl TeddyStore {
 
     /// Rename a thing and retell its story. Owner only; the
     /// same name and story laws as cataloging.
-    pub fn edit(
-        &self,
-        owner: &str,
-        id: &str,
-        name: &str,
-        story: &str,
-    ) -> AppResult<Specimen> {
+    pub fn edit(&self, owner: &str, id: &str, name: &str, story: &str) -> AppResult<Specimen> {
         let owner = normalize(owner);
         let name = valid_name(name)?;
         let story = valid_story(story)?;
@@ -1291,9 +1385,7 @@ impl TeddyStore {
         data.specimens
             .iter()
             .find(|specimen| {
-                specimen.id == id
-                    && specimen.owner == owner
-                    && specimen.portrait_state == "queued"
+                specimen.id == id && specimen.owner == owner && specimen.portrait_state == "queued"
             })
             .cloned()
             .ok_or_else(|| NO_SUCH_SPECIMEN.to_string())
@@ -1313,9 +1405,7 @@ impl TeddyStore {
             .specimens
             .iter_mut()
             .find(|specimen| {
-                specimen.id == id
-                    && specimen.owner == owner
-                    && specimen.portrait_state == "queued"
+                specimen.id == id && specimen.owner == owner && specimen.portrait_state == "queued"
             })
             .ok_or_else(|| NO_SUCH_SPECIMEN.to_string())?;
         specimen.portrait_state = "held".to_string();
@@ -1349,9 +1439,7 @@ impl TeddyStore {
             .specimens
             .iter_mut()
             .find(|specimen| {
-                specimen.id == id
-                    && specimen.owner == owner
-                    && specimen.portrait_state == "queued"
+                specimen.id == id && specimen.owner == owner && specimen.portrait_state == "queued"
             })
             .ok_or_else(|| NO_SUCH_SPECIMEN.to_string())?;
         specimen.portrait_state = "ready".to_string();
@@ -1382,8 +1470,7 @@ impl TeddyStore {
         // The dropped thing's quest answers go with it
         // (slice 4): no mark stands on a thing that is no
         // longer here.
-        data.quest_answers
-            .retain(|answer| answer.specimen_id != id);
+        data.quest_answers.retain(|answer| answer.specimen_id != id);
         self.save(&data)
     }
 
@@ -1404,8 +1491,7 @@ impl TeddyStore {
             .inner
             .lock()
             .map_err(|_| "Teddy lock failed".to_string())?;
-        let (name, parent_id, line) =
-            data.validate_new_kind(name, parent_id.as_deref(), line)?;
+        let (name, parent_id, line) = data.validate_new_kind(name, parent_id.as_deref(), line)?;
         let kind = data.stand_proposed_kind(&proposer, name, parent_id, line, now);
         self.save(&data)?;
         Ok(kind)
@@ -1643,11 +1729,7 @@ impl TeddyStore {
             None => data.kinds[index].name.clone(),
         };
         if new_name.is_some() || new_parent_id.is_some() {
-            if data.sibling_stands(
-                effective_parent.as_deref(),
-                &effective_name,
-                Some(id),
-            ) {
+            if data.sibling_stands(effective_parent.as_deref(), &effective_name, Some(id)) {
                 return Err("A shelf by that name already stands here.".to_string());
             }
         }
@@ -1773,9 +1855,8 @@ impl TeddyStore {
     pub fn tree(&self, viewer: &str, circle: &[String]) -> AppResult<Vec<(Kind, usize)>> {
         let viewer = normalize(viewer);
         let circle: Vec<String> = circle.iter().map(|name| normalize(name)).collect();
-        let visible_owner = |owner: &str| {
-            owner == viewer || circle.iter().any(|name| name == owner)
-        };
+        let visible_owner =
+            |owner: &str| owner == viewer || circle.iter().any(|name| name == owner);
         let data = self
             .inner
             .lock()
@@ -1810,9 +1891,8 @@ impl TeddyStore {
     ) -> AppResult<(Kind, usize, Vec<(Kind, usize)>, Vec<Specimen>)> {
         let viewer = normalize(viewer);
         let circle: Vec<String> = circle.iter().map(|name| normalize(name)).collect();
-        let visible_owner = |owner: &str| {
-            owner == viewer || circle.iter().any(|name| name == owner)
-        };
+        let visible_owner =
+            |owner: &str| owner == viewer || circle.iter().any(|name| name == owner);
         let data = self
             .inner
             .lock()
@@ -1827,8 +1907,7 @@ impl TeddyStore {
             data.specimens
                 .iter()
                 .filter(|specimen| {
-                    specimen.kind_id.as_deref() == Some(kind_id)
-                        && visible_owner(&specimen.owner)
+                    specimen.kind_id.as_deref() == Some(kind_id) && visible_owner(&specimen.owner)
                 })
                 .count()
         };
@@ -1836,9 +1915,7 @@ impl TeddyStore {
         let children: Vec<(Kind, usize)> = data
             .kinds
             .iter()
-            .filter(|child| {
-                child.status != "merged" && child.parent_id.as_deref() == Some(id)
-            })
+            .filter(|child| child.status != "merged" && child.parent_id.as_deref() == Some(id))
             .map(|child| (child.clone(), count_for(&data, &child.id)))
             .collect();
         let mut specimens: Vec<Specimen> = data
@@ -1940,9 +2017,7 @@ impl TeddyStore {
         {
             match record.state.as_str() {
                 "waiting" => {
-                    return Err(
-                        "That photo already waits before the Round Table.".to_string(),
-                    );
+                    return Err("That photo already waits before the Round Table.".to_string());
                 }
                 "public" => {
                     return Err("That photo already stands on the public shelf.".to_string());
@@ -1957,9 +2032,7 @@ impl TeddyStore {
         {
             Some(record) => record,
             None => {
-                specimen
-                    .publications
-                    .push(Publication::fresh(&photo_path));
+                specimen.publications.push(Publication::fresh(&photo_path));
                 specimen
                     .publications
                     .iter_mut()
@@ -2118,9 +2191,7 @@ impl TeddyStore {
             .iter_mut()
             .find(|record| record.path == photo_path)
             .filter(|record| record.state == "public")
-            .ok_or_else(|| {
-                "That photo does not stand on the public shelf.".to_string()
-            })?;
+            .ok_or_else(|| "That photo does not stand on the public shelf.".to_string())?;
         record.state = if hunt {
             "private".to_string()
         } else {
@@ -2238,8 +2309,7 @@ impl TeddyStore {
             .quests
             .iter()
             .filter(|quest| {
-                quest.offered_to.is_none()
-                    || quest.offered_to.as_deref() == Some(member.as_str())
+                quest.offered_to.is_none() || quest.offered_to.as_deref() == Some(member.as_str())
             })
             .map(|quest| (quest.clone(), answer_for(&quest.id)))
             .collect();
@@ -2309,8 +2379,7 @@ impl TeddyStore {
             .iter()
             .find(|quest| quest.id == quest_id)
             .filter(|quest| {
-                quest.offered_to.is_none()
-                    || quest.offered_to.as_deref() == Some(member.as_str())
+                quest.offered_to.is_none() || quest.offered_to.as_deref() == Some(member.as_str())
             })
             .cloned()
             .ok_or_else(|| NO_SUCH_SPECIMEN.to_string())?;
@@ -2380,9 +2449,7 @@ impl TeddyStore {
                                     && specimen
                                         .kind_id
                                         .as_deref()
-                                        .map(|placed| {
-                                            data.is_self_or_descendant(&child.id, placed)
-                                        })
+                                        .map(|placed| data.is_self_or_descendant(&child.id, placed))
                                         .unwrap_or(false)
                             });
                             ShelfHole {
@@ -2490,8 +2557,7 @@ mod tests {
 
     fn store() -> (tempfile::TempDir, TeddyStore) {
         let dir = tempdir().expect("tempdir");
-        let store =
-            TeddyStore::load_from_path(dir.path().join("teddy.json")).expect("teddy store");
+        let store = TeddyStore::load_from_path(dir.path().join("teddy.json")).expect("teddy store");
         (dir, store)
     }
 
@@ -2546,7 +2612,14 @@ mod tests {
         );
         assert_eq!(
             store
-                .catalog("scarlett", "a.jpg", "   ", "story", CatalogPlacement::None, 1)
+                .catalog(
+                    "scarlett",
+                    "a.jpg",
+                    "   ",
+                    "story",
+                    CatalogPlacement::None,
+                    1
+                )
                 .expect_err("must refuse"),
             "A thing needs its name first."
         );
@@ -2568,7 +2641,14 @@ mod tests {
         // A name exactly at the cap stands.
         let at_cap = "n".repeat(NAME_MAX_CHARS);
         store
-            .catalog("scarlett", "a.jpg", &at_cap, "story", CatalogPlacement::None, 1)
+            .catalog(
+                "scarlett",
+                "a.jpg",
+                &at_cap,
+                "story",
+                CatalogPlacement::None,
+                1,
+            )
             .expect("at the cap stands");
         // A story past the cap.
         let long_story = "s".repeat(STORY_MAX_CHARS + 1);
@@ -2633,20 +2713,51 @@ mod tests {
     fn visible_shows_own_and_circle_newest_first_and_hides_strangers() {
         let (_dir, store) = store();
         store
-            .catalog("scarlett", "a.jpg", "First", "s", CatalogPlacement::None, 100)
+            .catalog(
+                "scarlett",
+                "a.jpg",
+                "First",
+                "s",
+                CatalogPlacement::None,
+                100,
+            )
             .expect("catalog");
         store
-            .catalog("maxwell", "b.jpg", "Second", "s", CatalogPlacement::None, 200)
+            .catalog(
+                "maxwell",
+                "b.jpg",
+                "Second",
+                "s",
+                CatalogPlacement::None,
+                200,
+            )
             .expect("catalog");
         store
-            .catalog("stranger", "c.jpg", "Hidden", "s", CatalogPlacement::None, 300)
+            .catalog(
+                "stranger",
+                "c.jpg",
+                "Hidden",
+                "s",
+                CatalogPlacement::None,
+                300,
+            )
             .expect("catalog");
         store
-            .catalog("scarlett", "d.jpg", "Third", "s", CatalogPlacement::None, 400)
+            .catalog(
+                "scarlett",
+                "d.jpg",
+                "Third",
+                "s",
+                CatalogPlacement::None,
+                400,
+            )
             .expect("catalog");
         let circle = vec!["maxwell".to_string()];
         let shown = store.visible("scarlett", &circle).expect("visible");
-        let names: Vec<&str> = shown.iter().map(|specimen| specimen.name.as_str()).collect();
+        let names: Vec<&str> = shown
+            .iter()
+            .map(|specimen| specimen.name.as_str())
+            .collect();
         assert_eq!(names, vec!["Third", "Second", "First"]);
         // The stranger sees only their own shelf.
         let shown = store.visible("stranger", &[]).expect("visible");
@@ -2702,7 +2813,14 @@ mod tests {
     fn portrait_queue_is_idempotent_and_keeps_the_first_moment() {
         let (_dir, store) = store();
         let specimen = store
-            .catalog("scarlett", "a.jpg", "Sir Buttons", "s", CatalogPlacement::None, 1)
+            .catalog(
+                "scarlett",
+                "a.jpg",
+                "Sir Buttons",
+                "s",
+                CatalogPlacement::None,
+                1,
+            )
             .expect("catalog");
         let queued = store
             .queue_portrait("scarlett", &specimen.id, 500)
@@ -2732,7 +2850,14 @@ mod tests {
     fn a_made_portrait_stands_ready_with_its_maker_and_its_label() {
         let (_dir, store) = store();
         let specimen = store
-            .catalog("scarlett", "a.jpg", "Sir Buttons", "s", CatalogPlacement::None, 1)
+            .catalog(
+                "scarlett",
+                "a.jpg",
+                "Sir Buttons",
+                "s",
+                CatalogPlacement::None,
+                1,
+            )
             .expect("catalog");
         store
             .queue_portrait("scarlett", &specimen.id, 500)
@@ -2756,7 +2881,10 @@ mod tests {
             )
             .expect("fulfill");
         assert_eq!(made.portrait_state, "ready");
-        assert_eq!(made.portrait_path.as_deref(), Some("Portraits/portrait-a.png"));
+        assert_eq!(
+            made.portrait_path.as_deref(),
+            Some("Portraits/portrait-a.png")
+        );
         assert_eq!(made.portrait_made_at, Some(900));
         assert_eq!(made.portrait_maker.as_deref(), Some("the portrait hand"));
         assert_eq!(made.portrait_makes, 1);
@@ -2775,11 +2903,20 @@ mod tests {
     fn portrait_work_hold_and_fulfill_refuse_anything_not_queued() {
         let (_dir, store) = store();
         let specimen = store
-            .catalog("scarlett", "a.jpg", "Sir Buttons", "s", CatalogPlacement::None, 1)
+            .catalog(
+                "scarlett",
+                "a.jpg",
+                "Sir Buttons",
+                "s",
+                CatalogPlacement::None,
+                1,
+            )
             .expect("catalog");
         // Never asked: no work, no hold, no fulfill.
         assert_eq!(
-            store.portrait_work("scarlett", &specimen.id).expect_err("no work"),
+            store
+                .portrait_work("scarlett", &specimen.id)
+                .expect_err("no work"),
             NO_SUCH_SPECIMEN
         );
         assert_eq!(
@@ -2799,7 +2936,9 @@ mod tests {
             .queue_portrait("scarlett", &specimen.id, 500)
             .expect("queue");
         assert_eq!(
-            store.portrait_work("maxwell", &specimen.id).expect_err("not yours"),
+            store
+                .portrait_work("maxwell", &specimen.id)
+                .expect_err("not yours"),
             NO_SUCH_SPECIMEN
         );
         assert_eq!(
@@ -2814,7 +2953,14 @@ mod tests {
     fn a_held_ask_carries_its_words_and_may_be_asked_again() {
         let (_dir, store) = store();
         let specimen = store
-            .catalog("scarlett", "a.jpg", "Sir Buttons", "s", CatalogPlacement::None, 1)
+            .catalog(
+                "scarlett",
+                "a.jpg",
+                "Sir Buttons",
+                "s",
+                CatalogPlacement::None,
+                1,
+            )
             .expect("catalog");
         store
             .queue_portrait("scarlett", &specimen.id, 500)
@@ -2853,7 +2999,14 @@ mod tests {
     fn asking_from_ready_queues_a_remaking_and_the_old_portrait_stands() {
         let (_dir, store) = store();
         let specimen = store
-            .catalog("scarlett", "a.jpg", "Sir Buttons", "s", CatalogPlacement::None, 1)
+            .catalog(
+                "scarlett",
+                "a.jpg",
+                "Sir Buttons",
+                "s",
+                CatalogPlacement::None,
+                1,
+            )
             .expect("catalog");
         store
             .queue_portrait("scarlett", &specimen.id, 100)
@@ -2892,8 +3045,12 @@ mod tests {
         store
             .add_photo("scarlett", &second.id, "two-later.jpg", 50)
             .expect("add photo");
-        store.queue_portrait("scarlett", &second.id, 900).expect("queue second");
-        store.queue_portrait("scarlett", &first.id, 700).expect("queue first");
+        store
+            .queue_portrait("scarlett", &second.id, 900)
+            .expect("queue second");
+        store
+            .queue_portrait("scarlett", &first.id, 700)
+            .expect("queue first");
         let queue = store.portrait_queue().expect("queue list");
         assert_eq!(queue.len(), 2);
         assert_eq!(queue[0].id, first.id);
@@ -2916,7 +3073,9 @@ mod tests {
                 100,
             )
             .expect("catalog");
-        store.queue_portrait("scarlett", &bear.id, 110).expect("queue");
+        store
+            .queue_portrait("scarlett", &bear.id, 110)
+            .expect("queue");
         store
             .fulfill_portrait("scarlett", &bear.id, "Portraits/barnaby.png", "hand", 120)
             .expect("fulfill");
@@ -2935,8 +3094,12 @@ mod tests {
         store
             .begin_ask("scarlett", "scarlett", &bear.id, "bear.jpg", vec![], 200)
             .expect("ask");
-        store.stamp_case("scarlett", &bear.id, "bear.jpg", 61).expect("stamp");
-        store.apply_verdict(61, true, "maxwell", "", 201).expect("verdict");
+        store
+            .stamp_case("scarlett", &bear.id, "bear.jpg", 61)
+            .expect("stamp");
+        store
+            .apply_verdict(61, true, "maxwell", "", 201)
+            .expect("verdict");
         let public = store.public_specimen_json(
             &store
                 .visible("scarlett", &[])
@@ -2973,10 +3136,24 @@ mod tests {
             .catalog("scarlett", "a.jpg", "First", "s", CatalogPlacement::None, 1)
             .expect("catalog");
         store
-            .catalog("scarlett", "b.jpg", "Second", "s", CatalogPlacement::None, 2)
+            .catalog(
+                "scarlett",
+                "b.jpg",
+                "Second",
+                "s",
+                CatalogPlacement::None,
+                2,
+            )
             .expect("catalog");
         store
-            .catalog("maxwell", "a.jpg", "Not Hers", "s", CatalogPlacement::None, 3)
+            .catalog(
+                "maxwell",
+                "a.jpg",
+                "Not Hers",
+                "s",
+                CatalogPlacement::None,
+                3,
+            )
             .expect("catalog");
         // Another member cannot drop it, and an unknown id is
         // the same sentence.
@@ -2985,7 +3162,9 @@ mod tests {
             NO_SUCH_SPECIMEN
         );
         assert_eq!(
-            store.drop("scarlett", "no-such-id").expect_err("must refuse"),
+            store
+                .drop("scarlett", "no-such-id")
+                .expect_err("must refuse"),
             NO_SUCH_SPECIMEN
         );
         store.drop("scarlett", &first.id).expect("drop");
@@ -3350,13 +3529,7 @@ mod tests {
             .expect("propose");
         assert_eq!(
             store
-                .confirm_kind(
-                    "maxwell",
-                    &other.id,
-                    Some("Bears".to_string()),
-                    None,
-                    100,
-                )
+                .confirm_kind("maxwell", &other.id, Some("Bears".to_string()), None, 100,)
                 .expect_err("must refuse"),
             "A shelf by that name already stands here."
         );
@@ -3376,13 +3549,7 @@ mod tests {
             )
             .expect("propose");
         let child = store
-            .propose_kind(
-                "scarlett",
-                "Capybaras",
-                Some(kind.id.clone()),
-                "line",
-                2,
-            )
+            .propose_kind("scarlett", "Capybaras", Some(kind.id.clone()), "line", 2)
             .expect("propose child");
         assert_eq!(
             store
@@ -3437,7 +3604,10 @@ mod tests {
         assert_eq!(shown[0].kind_id.as_deref(), Some("kind:bears"));
         assert_eq!(shown[0].placement.len(), 2);
         let moved = &shown[0].placement[1];
-        assert_eq!(moved.from_kind_id.as_deref(), Some("kind:brown-bear-stuffy"));
+        assert_eq!(
+            moved.from_kind_id.as_deref(),
+            Some("kind:brown-bear-stuffy")
+        );
         assert_eq!(moved.to_kind_id, "kind:bears");
         assert_eq!(moved.by, "maxwell");
         assert_eq!(moved.at, 500);
@@ -3448,7 +3618,10 @@ mod tests {
         // the shelf sentence, and placing under it refuses.
         let tree = store.tree("scarlett", &[]).expect("tree");
         assert_eq!(tree.len(), 31);
-        assert!(tree.iter().all(|(kind, _)| kind.id != "kind:brown-bear-stuffy"));
+        assert!(
+            tree.iter()
+                .all(|(kind, _)| kind.id != "kind:brown-bear-stuffy")
+        );
         assert_eq!(
             store
                 .kind_page("scarlett", &[], "kind:brown-bear-stuffy")
@@ -3467,7 +3640,14 @@ mod tests {
     fn place_moves_and_same_place_answers_as_it_stands() {
         let (_dir, store) = store();
         let specimen = store
-            .catalog("scarlett", "a.jpg", "Loose", "s", CatalogPlacement::None, 10)
+            .catalog(
+                "scarlett",
+                "a.jpg",
+                "Loose",
+                "s",
+                CatalogPlacement::None,
+                10,
+            )
             .expect("catalog");
         let placed = store
             .place("scarlett", &specimen.id, "kind:toys", 20)
@@ -3507,10 +3687,24 @@ mod tests {
     fn add_photo_keeps_the_years_and_refuses_plainly() {
         let (_dir, store) = store();
         let specimen = store
-            .catalog("scarlett", "a.jpg", "Barnaby", "s", CatalogPlacement::None, 100)
+            .catalog(
+                "scarlett",
+                "a.jpg",
+                "Barnaby",
+                "s",
+                CatalogPlacement::None,
+                100,
+            )
             .expect("catalog");
         let other = store
-            .catalog("scarlett", "b.jpg", "Other", "s", CatalogPlacement::None, 110)
+            .catalog(
+                "scarlett",
+                "b.jpg",
+                "Other",
+                "s",
+                CatalogPlacement::None,
+                110,
+            )
             .expect("catalog");
         // The primary again, on its own specimen.
         assert_eq!(
@@ -3567,7 +3761,14 @@ mod tests {
     fn merge_specimens_folds_photos_names_and_the_portrait_ask() {
         let (_dir, store) = store();
         let young = store
-            .catalog("scarlett", "young.jpg", "Barnaby", "s", CatalogPlacement::None, 100)
+            .catalog(
+                "scarlett",
+                "young.jpg",
+                "Barnaby",
+                "s",
+                CatalogPlacement::None,
+                100,
+            )
             .expect("catalog");
         let older = store
             .catalog(
@@ -3751,18 +3952,24 @@ mod tests {
             .stamp_case("scarlett", &bear.id, "bear.jpg", 7)
             .expect("stamp");
         // A verdict for another case changes nothing.
-        assert!(store
-            .apply_verdict(99, true, "dame", "fine", 130)
-            .expect("verdict")
-            .is_none());
+        assert!(
+            store
+                .apply_verdict(99, true, "dame", "fine", 130)
+                .expect("verdict")
+                .is_none()
+        );
         // Narrowing clears the case: the late verdict lands nowhere.
-        let narrowed = store.narrow("scarlett", &bear.id, "bear.jpg").expect("narrow");
+        let narrowed = store
+            .narrow("scarlett", &bear.id, "bear.jpg")
+            .expect("narrow");
         assert_eq!(narrowed.publications[0].state, "private");
         assert_eq!(narrowed.publications[0].case_id, None);
-        assert!(store
-            .apply_verdict(7, true, "dame", "fine", 131)
-            .expect("late verdict")
-            .is_none());
+        assert!(
+            store
+                .apply_verdict(7, true, "dame", "fine", 131)
+                .expect("late verdict")
+                .is_none()
+        );
         // Narrowing a private photo refuses in its words.
         assert_eq!(
             store
@@ -3818,7 +4025,10 @@ mod tests {
             .flag_down("maxwell", &bear.id, "bear.jpg", false, 180)
             .expect("flag down");
         assert_eq!(flagged.publications[0].state, "waiting");
-        assert_eq!(flagged.publications[0].flagged_by.as_deref(), Some("maxwell"));
+        assert_eq!(
+            flagged.publications[0].flagged_by.as_deref(),
+            Some("maxwell")
+        );
         assert!(store.public_shelf().expect("shelf").is_empty());
         // A photo that does not stand public cannot be flagged.
         assert_eq!(
@@ -3855,7 +4065,14 @@ mod tests {
     fn gate_records_ride_a_merge_and_die_with_a_drop() {
         let (_dir, store) = store();
         let young = store
-            .catalog("scarlett", "young.jpg", "Barnaby", "s", CatalogPlacement::None, 100)
+            .catalog(
+                "scarlett",
+                "young.jpg",
+                "Barnaby",
+                "s",
+                CatalogPlacement::None,
+                100,
+            )
             .expect("catalog");
         let older = store
             .catalog(
@@ -3880,10 +4097,12 @@ mod tests {
             .merge_specimens("scarlett", &older.id, &young.id, 300)
             .expect("merge");
         // The public standing rode with the photograph.
-        assert!(survivor
-            .publications
-            .iter()
-            .any(|record| record.path == "older.jpg" && record.state == "public"));
+        assert!(
+            survivor
+                .publications
+                .iter()
+                .any(|record| record.path == "older.jpg" && record.state == "public")
+        );
         let shelf = store.public_shelf().expect("shelf");
         assert_eq!(shelf.len(), 1);
         assert_eq!(shelf[0].id, young.id);
@@ -3918,7 +4137,10 @@ mod tests {
         let (_dir, store) = store();
         let (standing, offered) = store.quest_views("scarlett").expect("quests");
         assert!(offered.is_empty());
-        let texts: Vec<&str> = standing.iter().map(|(quest, _)| quest.text.as_str()).collect();
+        let texts: Vec<&str> = standing
+            .iter()
+            .map(|(quest, _)| quest.text.as_str())
+            .collect();
         assert_eq!(
             texts,
             vec![
@@ -3973,12 +4195,16 @@ mod tests {
         let (_dir, store) = store();
         // The words are lawed: nothing, and too much.
         assert_eq!(
-            store.offer_quest("maxwell", "   ", None, 1).expect_err("must refuse"),
+            store
+                .offer_quest("maxwell", "   ", None, 1)
+                .expect_err("must refuse"),
             "A quest needs its words first."
         );
         let long = "q".repeat(QUEST_TEXT_MAX_CHARS + 1);
         assert_eq!(
-            store.offer_quest("maxwell", &long, None, 1).expect_err("must refuse"),
+            store
+                .offer_quest("maxwell", &long, None, 1)
+                .expect_err("must refuse"),
             "That quest is too long. A quest is a small, kind errand."
         );
         // An open quest and one offered to a single member.
@@ -3990,7 +4216,12 @@ mod tests {
         assert_eq!(open.offered_by.as_deref(), Some("maxwell"));
         assert_eq!(open.offered_to, None);
         let directed = store
-            .offer_quest("maxwell", "Find your oldest sock.", Some("Scarlett".to_string()), 11)
+            .offer_quest(
+                "maxwell",
+                "Find your oldest sock.",
+                Some("Scarlett".to_string()),
+                11,
+            )
             .expect("offer directed");
         assert_eq!(directed.offered_to.as_deref(), Some("scarlett"));
 
@@ -4009,7 +4240,14 @@ mod tests {
         // Answering: scarlett answers the directed quest with
         // her own thing, and the mark stands on its card.
         let bear = store
-            .catalog("scarlett", "bear.jpg", "Barnaby", "s", CatalogPlacement::None, 20)
+            .catalog(
+                "scarlett",
+                "bear.jpg",
+                "Barnaby",
+                "s",
+                CatalogPlacement::None,
+                20,
+            )
             .expect("catalog");
         let (answered, quest) = store
             .answer_quest("scarlett", &directed.id, &bear.id, 30)
@@ -4036,7 +4274,14 @@ mod tests {
         // Answering again refuses, naming the standing thing —
         // with this specimen or with another of hers.
         let other = store
-            .catalog("scarlett", "fox.jpg", "Fenn", "s", CatalogPlacement::None, 21)
+            .catalog(
+                "scarlett",
+                "fox.jpg",
+                "Fenn",
+                "s",
+                CatalogPlacement::None,
+                21,
+            )
             .expect("catalog");
         for specimen_id in [&bear.id, &other.id] {
             assert_eq!(
@@ -4050,15 +4295,21 @@ mod tests {
         // unknown quest, a quest not standing for the caller,
         // and a thing that is not the caller's own.
         assert_eq!(
-            store.answer_quest("scarlett", "quest:999", &bear.id, 32).expect_err("must refuse"),
+            store
+                .answer_quest("scarlett", "quest:999", &bear.id, 32)
+                .expect_err("must refuse"),
             NO_SUCH_SPECIMEN
         );
         assert_eq!(
-            store.answer_quest("maxwell", &directed.id, &bear.id, 32).expect_err("must refuse"),
+            store
+                .answer_quest("maxwell", &directed.id, &bear.id, 32)
+                .expect_err("must refuse"),
             NO_SUCH_SPECIMEN
         );
         assert_eq!(
-            store.answer_quest("maxwell", &open.id, &bear.id, 32).expect_err("must refuse"),
+            store
+                .answer_quest("maxwell", &open.id, &bear.id, 32)
+                .expect_err("must refuse"),
             NO_SUCH_SPECIMEN
         );
     }
@@ -4070,10 +4321,21 @@ mod tests {
             .catalog("scarlett", "a.jpg", "First", "s", CatalogPlacement::None, 1)
             .expect("catalog");
         let second = store
-            .catalog("scarlett", "b.jpg", "Second", "s", CatalogPlacement::None, 2)
+            .catalog(
+                "scarlett",
+                "b.jpg",
+                "Second",
+                "s",
+                CatalogPlacement::None,
+                2,
+            )
             .expect("catalog");
-        store.answer_quest("scarlett", "quest:1", &first.id, 10).expect("answer");
-        store.answer_quest("scarlett", "quest:2", &second.id, 11).expect("answer");
+        store
+            .answer_quest("scarlett", "quest:1", &first.id, 10)
+            .expect("answer");
+        store
+            .answer_quest("scarlett", "quest:2", &second.id, 11)
+            .expect("answer");
         // Merging the first into the second: both marks stand
         // on the survivor's card.
         let survivor = store
@@ -4129,16 +4391,39 @@ mod tests {
         };
         // Every shelf with a standing child stands; a leaf
         // kind (no children) is no shelf at all.
-        assert!(mine_shelves.iter().any(|shelf| shelf.kind.id == "kind:made-things"));
+        assert!(
+            mine_shelves
+                .iter()
+                .any(|shelf| shelf.kind.id == "kind:made-things")
+        );
         assert!(mine_shelves.iter().all(|shelf| !shelf.holes.is_empty()));
-        assert!(mine_shelves.iter().all(|shelf| shelf.kind.id != "kind:brown-bear-stuffy"));
+        assert!(
+            mine_shelves
+                .iter()
+                .all(|shelf| shelf.kind.id != "kind:brown-bear-stuffy")
+        );
         // Direct and descendant lighting, in both scopes.
         for shelves in [&mine_shelves, &family_shelves] {
-            assert!(hole(shelves, "kind:bears", "kind:brown-bear-stuffy"), "the bear's own hole");
-            assert!(hole(shelves, "kind:stuffed-animals", "kind:bears"), "lit by a descendant");
-            assert!(hole(shelves, "kind:made-things", "kind:stuffed-animals"), "lit two shelves up");
-            assert!(!hole(shelves, "kind:stuffed-animals", "kind:dolls"), "an empty family stays dark");
-            assert!(!hole(shelves, "kind:made-things", "kind:tools"), "tools stay dark");
+            assert!(
+                hole(shelves, "kind:bears", "kind:brown-bear-stuffy"),
+                "the bear's own hole"
+            );
+            assert!(
+                hole(shelves, "kind:stuffed-animals", "kind:bears"),
+                "lit by a descendant"
+            );
+            assert!(
+                hole(shelves, "kind:made-things", "kind:stuffed-animals"),
+                "lit two shelves up"
+            );
+            assert!(
+                !hole(shelves, "kind:stuffed-animals", "kind:dolls"),
+                "an empty family stays dark"
+            );
+            assert!(
+                !hole(shelves, "kind:made-things", "kind:tools"),
+                "tools stay dark"
+            );
         }
         // Maxwell's scope alone: the bear is not his, and his
         // family scope (which reaches scarlett) lights where
@@ -4186,8 +4471,7 @@ mod tests {
         // Nothing is public yet: every pile is empty.
         assert_eq!(store.public_pile("kind:bears"), 0);
         // Clear one photograph on each of two specimens.
-        for (owner, specimen, case) in
-            [("scarlett", &public, 41_u64), ("maxwell", &child, 42_u64)]
+        for (owner, specimen, case) in [("scarlett", &public, 41_u64), ("maxwell", &child, 42_u64)]
         {
             store
                 .begin_ask(owner, owner, &specimen.id, &specimen.photo_path, vec![], 10)
@@ -4238,13 +4522,20 @@ mod tests {
         store
             .begin_ask("scarlett", "scarlett", &bear.id, "bear.jpg", vec![], 400)
             .expect("ask");
-        store.stamp_case("scarlett", &bear.id, "bear.jpg", 51).expect("stamp");
-        store.apply_verdict(51, true, "maxwell", "", 401).expect("verdict");
+        store
+            .stamp_case("scarlett", &bear.id, "bear.jpg", 51)
+            .expect("stamp");
+        store
+            .apply_verdict(51, true, "maxwell", "", 401)
+            .expect("verdict");
 
         let museum = store.museum_view(999);
         assert_eq!(museum["grown_at"], 999);
         let kinds = museum["kinds"].as_array().expect("kinds");
-        let ids: Vec<&str> = kinds.iter().map(|kind| kind["id"].as_str().expect("id")).collect();
+        let ids: Vec<&str> = kinds
+            .iter()
+            .map(|kind| kind["id"].as_str().expect("id"))
+            .collect();
         // The bear's whole line of shelves stands, and nothing
         // of the fern's: a kind stands only when its subtree
         // holds a public specimen.
@@ -4257,17 +4548,29 @@ mod tests {
                 "kind:brown-bear-stuffy",
             ]
         );
-        let by_id = |id: &str| kinds.iter().find(|kind| kind["id"] == id).expect("kind stands");
+        let by_id = |id: &str| {
+            kinds
+                .iter()
+                .find(|kind| kind["id"] == id)
+                .expect("kind stands")
+        };
         // Piles count the public specimens placed directly on
         // each kind; ancestors carry none of their own.
         assert_eq!(by_id("kind:brown-bear-stuffy")["pile"], 1);
         assert_eq!(by_id("kind:bears")["pile"], 0);
         assert_eq!(by_id("kind:made-things")["parent_id"], Value::Null);
         assert_eq!(by_id("kind:bears")["parent_id"], "kind:stuffed-animals");
-        assert!(!by_id("kind:bears")["line"].as_str().expect("line").is_empty());
+        assert!(
+            !by_id("kind:bears")["line"]
+                .as_str()
+                .expect("line")
+                .is_empty()
+        );
         // The specimen stands under its own kind only, with
         // only its cleared photograph, named by its key.
-        let shown = by_id("kind:brown-bear-stuffy")["specimens"].as_array().expect("specimens");
+        let shown = by_id("kind:brown-bear-stuffy")["specimens"]
+            .as_array()
+            .expect("specimens");
         assert_eq!(shown.len(), 1);
         assert_eq!(shown[0]["id"], bear.id.as_str());
         assert_eq!(shown[0]["name"], "Barnaby");
@@ -4275,7 +4578,11 @@ mod tests {
         assert_eq!(shown[0]["owner"], "scarlett");
         assert_eq!(shown[0]["kind_id"], "kind:brown-bear-stuffy");
         let photos = shown[0]["photos"].as_array().expect("photos");
-        assert_eq!(photos.len(), 1, "the never-asked photograph does not stand in the museum");
+        assert_eq!(
+            photos.len(),
+            1,
+            "the never-asked photograph does not stand in the museum"
+        );
         assert_eq!(
             photos[0],
             Value::String(museum_photo_key("scarlett", "bear.jpg"))
@@ -4290,7 +4597,12 @@ mod tests {
             }
             assert_eq!(photos[0], Value::String(hex));
         }
-        assert!(by_id("kind:bears")["specimens"].as_array().expect("specimens").is_empty());
+        assert!(
+            by_id("kind:bears")["specimens"]
+                .as_array()
+                .expect("specimens")
+                .is_empty()
+        );
         // The push's photo refs carry exactly the cleared one.
         let refs = store.museum_photo_refs();
         assert_eq!(refs.len(), 1);
@@ -4298,5 +4610,4 @@ mod tests {
         assert_eq!(refs[0].2, "bear.jpg");
         assert_eq!(refs[0].0, museum_photo_key("scarlett", "bear.jpg"));
     }
-
 }

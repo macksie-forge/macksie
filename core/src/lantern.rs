@@ -972,4 +972,3 @@ mod tests {
         assert!(err.contains("own addresses"), "{err}");
     }
 }
-

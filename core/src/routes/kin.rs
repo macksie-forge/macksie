@@ -764,9 +764,15 @@ async fn list_kin_people(State(state): State<Arc<AppState>>) -> ApiResult<Value>
     // side of a relationship record, the node's own side excluded.
     for record in &relationships {
         let (other, label) = if record.party_a_identity == own_identity {
-            (record.party_b_identity.clone(), record.party_b_label.clone())
+            (
+                record.party_b_identity.clone(),
+                record.party_b_label.clone(),
+            )
         } else if record.party_b_identity == own_identity {
-            (record.party_a_identity.clone(), record.party_a_label.clone())
+            (
+                record.party_a_identity.clone(),
+                record.party_a_label.clone(),
+            )
         } else {
             continue; // a record between two other people is not ours to offer
         };
@@ -790,7 +796,11 @@ async fn list_kin_people(State(state): State<Arc<AppState>>) -> ApiResult<Value>
                 by_identity.insert(
                     other.clone(),
                     KinPerson {
-                        display_name: if label.is_empty() { name.clone() } else { label.clone() },
+                        display_name: if label.is_empty() {
+                            name.clone()
+                        } else {
+                            label.clone()
+                        },
                         name,
                         identity: other,
                         on_this_node: false,
@@ -847,10 +857,7 @@ async fn propose_kin_relationship(
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
     state
         .kin
-        .accept_relationship_proposal_verified(
-            proposal.clone(),
-            &public_key,
-        )
+        .accept_relationship_proposal_verified(proposal.clone(), &public_key)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
     let recipient_identity = proposal.recipient_identity.clone();
@@ -912,10 +919,7 @@ async fn respond_kin_relationship(
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
     state
         .kin
-        .accept_relationship_response_verified(
-            response.clone(),
-            &public_key,
-        )
+        .accept_relationship_response_verified(response.clone(), &public_key)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
     // Only the proposal's recipient may respond, so this Core is party_b;
@@ -1089,20 +1093,14 @@ async fn get_revocation_status(
         // Look for a delivered entry for this grant's revocation
         let delivered = entries.iter().find(|e| {
             e.kind == OutboxEventKind::Revocation
-                && e.payload
-                    .get("grant_id")
-                    .and_then(|v| v.as_str())
-                    == Some(&grant_id)
+                && e.payload.get("grant_id").and_then(|v| v.as_str()) == Some(&grant_id)
                 && e.status == OutboxStatus::Delivered
         });
 
         // Also check pending entries
         let pending = entries.iter().find(|e| {
             e.kind == OutboxEventKind::Revocation
-                && e.payload
-                    .get("grant_id")
-                    .and_then(|v| v.as_str())
-                    == Some(&grant_id)
+                && e.payload.get("grant_id").and_then(|v| v.as_str()) == Some(&grant_id)
                 && e.status == OutboxStatus::Pending
         });
 

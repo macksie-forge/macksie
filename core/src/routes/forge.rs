@@ -376,10 +376,7 @@ async fn list_git_tokens(
     headers: HeaderMap,
 ) -> ApiResult<Value> {
     let (member, _now) = member(&state, &headers)?;
-    let tokens = state
-        .forge
-        .list_git_tokens(&member)
-        .map_err(store_error)?;
+    let tokens = state.forge.list_git_tokens(&member).map_err(store_error)?;
     Ok(Json(json!({
         "tokens": tokens.iter().map(git_token_json).collect::<Vec<_>>(),
     })))

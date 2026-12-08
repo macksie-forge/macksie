@@ -185,8 +185,7 @@ impl ChapterView {
     /// The housekeeping hand: welcome words, pins, and (in a
     /// city, for duty) the council's acts ride this.
     pub fn holds_stewardship(&self, member: &str) -> bool {
-        self.steward.as_deref() == Some(member)
-            || self.council.iter().any(|name| name == member)
+        self.steward.as_deref() == Some(member) || self.council.iter().any(|name| name == member)
     }
 
     /// Whether `member` sits on this place's chapter.
@@ -593,7 +592,9 @@ mod tests {
     }
 
     fn names(prefix: &str, count: usize) -> Vec<String> {
-        (1..=count).map(|index| format!("{prefix}{index:03}")).collect()
+        (1..=count)
+            .map(|index| format!("{prefix}{index:03}"))
+            .collect()
     }
 
     const PLACE: &str = "pl:US:FL:Okaloosa:4152311";
@@ -616,25 +617,35 @@ mod tests {
         let (_dir, store) = store();
         let eight = names("m", 8);
         let refused = store.steward(PLACE, "m001", &eight, true, 10);
-        assert!(refused
-            .expect_err("eight is a hearth, not a village")
-            .contains("nine members"));
+        assert!(
+            refused
+                .expect_err("eight is a hearth, not a village")
+                .contains("nine members")
+        );
         let nine = names("m", 9);
-        let view = store.steward(PLACE, "m001", &nine, true, 10).expect("stand");
+        let view = store
+            .steward(PLACE, "m001", &nine, true, 10)
+            .expect("stand");
         assert_eq!(view.steward.as_deref(), Some("m001"));
         assert_eq!(view.steward_since, Some(10));
         assert_eq!(view.tier, "village");
         // A stranger to the place cannot stand.
         let refused = store.steward(PLACE, "outsider", &nine, true, 11);
-        assert!(refused
-            .expect_err("not a member of the place")
-            .contains("Only a member of this place"));
+        assert!(
+            refused
+                .expect_err("not a member of the place")
+                .contains("Only a member of this place")
+        );
         // Stepping down is the holder's own act.
         let refused = store.steward(PLACE, "m002", &nine, false, 12);
-        assert!(refused
-            .expect_err("not the holder")
-            .contains("You do not hold"));
-        let view = store.steward(PLACE, "m001", &nine, false, 13).expect("down");
+        assert!(
+            refused
+                .expect_err("not the holder")
+                .contains("You do not hold")
+        );
+        let view = store
+            .steward(PLACE, "m001", &nine, false, 13)
+            .expect("down");
         assert_eq!(view.steward, None);
     }
 
@@ -674,7 +685,9 @@ mod tests {
         let (_dir, store) = store();
         let members = names("m", 40);
         for member in members.iter().take(4) {
-            store.volunteer(PLACE, member, &members, true, 40).expect("v");
+            store
+                .volunteer(PLACE, member, &members, true, 40)
+                .expect("v");
         }
         store
             .volunteer(PLACE, "m001", &members, false, 41)
@@ -689,7 +702,9 @@ mod tests {
         let (_dir, store) = store();
         let members = names("m", 33);
         for member in members.iter().take(3) {
-            store.volunteer(PLACE, member, &members, true, 50).expect("v");
+            store
+                .volunteer(PLACE, member, &members, true, 50)
+                .expect("v");
         }
         store.steward(PLACE, "m001", &members, true, 51).expect("s");
         // m001 leaves the place: the derivation forgets them
@@ -706,7 +721,9 @@ mod tests {
         let (_dir, store) = store();
         let members = names("m", 340);
         for member in members.iter().take(9) {
-            store.volunteer(PLACE, member, &members, true, 60).expect("v");
+            store
+                .volunteer(PLACE, member, &members, true, 60)
+                .expect("v");
         }
         let first = store.view(PLACE, &members).expect("view");
         let second = store.view(PLACE, &members).expect("view");
@@ -733,7 +750,9 @@ mod tests {
         let members = names("m", 333);
         store.steward(PLACE, "m007", &members, true, 70).expect("s");
         for member in members.iter().take(6) {
-            store.volunteer(PLACE, member, &members, true, 71).expect("v");
+            store
+                .volunteer(PLACE, member, &members, true, 71)
+                .expect("v");
         }
         let view = store.view(PLACE, &members).expect("view");
         assert_eq!(view.council.first().map(String::as_str), Some("m007"));
@@ -749,12 +768,16 @@ mod tests {
         let (_dir, store) = store();
         let members = names("m", 100);
         for member in members.iter().take(3) {
-            store.volunteer(PLACE, member, &members, true, 80).expect("v");
+            store
+                .volunteer(PLACE, member, &members, true, 80)
+                .expect("v");
         }
         let refused = store.seat_duty(PLACE, "m001", &members, "m050", true, 81);
-        assert!(refused
-            .expect_err("a chapter-tier place seats no duty")
-            .contains("333 members"));
+        assert!(
+            refused
+                .expect_err("a chapter-tier place seats no duty")
+                .contains("333 members")
+        );
         let city = names("m", 333);
         for member in city.iter().take(5) {
             store.volunteer(PLACE, member, &city, true, 82).expect("v");
@@ -767,9 +790,11 @@ mod tests {
             .expect("a non-councillor")
             .clone();
         let refused = store.seat_duty(PLACE, &outsider, &city, "m050", true, 83);
-        assert!(refused
-            .expect_err("only the council seats duty")
-            .contains("council"));
+        assert!(
+            refused
+                .expect_err("only the council seats duty")
+                .contains("council")
+        );
         let (view, changed) = store
             .seat_duty(PLACE, &councillor, &city, "m050", true, 84)
             .expect("seat duty");
@@ -795,13 +820,14 @@ mod tests {
         let members = names("m", 12);
         store.steward(PLACE, "m001", &members, true, 90).expect("s");
         let refused = store.set_welcome(PLACE, "m002", &members, "Hello.", 91);
-        assert!(refused
-            .expect_err("not the steward")
-            .contains("steward"));
+        assert!(refused.expect_err("not the steward").contains("steward"));
         let view = store
             .set_welcome(PLACE, "m001", &members, "  Welcome to the hearth. ", 92)
             .expect("welcome");
-        assert_eq!(view.welcome_words.as_deref(), Some("Welcome to the hearth."));
+        assert_eq!(
+            view.welcome_words.as_deref(),
+            Some("Welcome to the hearth.")
+        );
         let refused = store.pin(PLACE, "m002", &members, "post-1", true, 93);
         assert!(refused.expect_err("not the steward").contains("steward"));
         let view = store
@@ -827,9 +853,13 @@ mod tests {
         {
             let store = ChaptersStore::load_from_path(path.clone()).expect("store");
             for member in members.iter().take(3) {
-                store.volunteer(PLACE, member, &members, true, 100).expect("v");
+                store
+                    .volunteer(PLACE, member, &members, true, 100)
+                    .expect("v");
             }
-            store.steward(PLACE, "m002", &members, true, 101).expect("s");
+            store
+                .steward(PLACE, "m002", &members, true, 101)
+                .expect("s");
         }
         let store = ChaptersStore::load_from_path(path).expect("reload");
         let view = store.view(PLACE, &members).expect("view");

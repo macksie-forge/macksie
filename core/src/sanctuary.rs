@@ -89,7 +89,9 @@ pub struct SanctuaryFeedPreferences {
     pub hide_adult_content: bool,
 }
 
-fn default_hide_adult_content() -> bool { true }
+fn default_hide_adult_content() -> bool {
+    true
+}
 
 impl Default for SanctuaryFeedPreferences {
     fn default() -> Self {

@@ -112,7 +112,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -251,7 +253,15 @@ async fn plaza_wall_over_http_strips_at_publish_and_guards_the_picks() {
     }
 
     // The wall starts empty, and a member can read that.
-    let (status, wall) = call(&client, base, "GET", "/api/v1/library/plaza", Some(dame), None).await;
+    let (status, wall) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library/plaza",
+        Some(dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "wall: {wall}");
     assert_eq!(wall["total"], 0);
 
@@ -317,7 +327,15 @@ async fn plaza_wall_over_http_strips_at_publish_and_guards_the_picks() {
     assert!(!contains(&copy_bytes, b"Exif"));
 
     // The wall list, read by the second member: one picture.
-    let (status, wall) = call(&client, base, "GET", "/api/v1/library/plaza", Some(dame), None).await;
+    let (status, wall) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library/plaza",
+        Some(dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(wall["total"], 1);
     assert_eq!(wall["items"][0]["id"], id);
@@ -369,7 +387,15 @@ async fn plaza_wall_over_http_strips_at_publish_and_guards_the_picks() {
     )
     .await;
     assert_eq!(status, 200, "unpublish: {answer}");
-    let (status, wall) = call(&client, base, "GET", "/api/v1/library/plaza", Some(knight), None).await;
+    let (status, wall) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library/plaza",
+        Some(knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(wall["total"], 0);
     assert!(!copy_path.exists(), "the stripped copy is deleted");
@@ -419,15 +445,29 @@ async fn plaza_split_over_http_shelf_owner_cannot_publish_and_publisher_cannot_r
     let maxwell = maxwell.as_str();
 
     // (a) The shelf owner uses the private shelves...
-    let (status, summary) = call(&client, base, "GET", "/api/v1/library", Some(maxwell), None).await;
+    let (status, summary) =
+        call(&client, base, "GET", "/api/v1/library", Some(maxwell), None).await;
     assert_eq!(status, 200, "shelf owner summary: {summary}");
-    let (status, photos) = call(&client, base, "GET", "/api/v1/library/photos", Some(maxwell), None).await;
+    let (status, photos) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library/photos",
+        Some(maxwell),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "shelf owner photos: {photos}");
     // ...but is refused Plaza publishing.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/library/publish", Some(maxwell),
+        &client,
+        base,
+        "POST",
+        "/api/v1/library/publish",
+        Some(maxwell),
         Some(json!({ "path": "harbor.jpg" })),
-    ).await;
+    )
+    .await;
     assert_eq!(status, 403, "shelf owner publish: {answer}");
     assert_eq!(answer["error"], PLAZA_OWNER_WORDS);
 
@@ -435,29 +475,60 @@ async fn plaza_split_over_http_shelf_owner_cannot_publish_and_publisher_cannot_r
     let (status, answer) = call(&client, base, "GET", "/api/v1/library", Some(knight), None).await;
     assert_eq!(status, 403, "publisher summary: {answer}");
     assert_eq!(answer["error"], LIBRARY_OWNER_WORDS);
-    let (status, answer) = call(&client, base, "GET", "/api/v1/library/photos", Some(knight), None).await;
+    let (status, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library/photos",
+        Some(knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 403, "publisher photos: {answer}");
     assert_eq!(answer["error"], LIBRARY_OWNER_WORDS);
     // ...but can publish and unpublish, with by = knight.
     let (status, entry) = call(
-        &client, base, "POST", "/api/v1/library/publish", Some(knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/library/publish",
+        Some(knight),
         Some(json!({ "path": "harbor.jpg" })),
-    ).await;
+    )
+    .await;
     assert_eq!(status, 200, "publisher publish: {entry}");
     assert_eq!(entry["by"], "knight");
     // The shelf owner cannot take it down either.
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/library/unpublish", Some(maxwell),
+        &client,
+        base,
+        "POST",
+        "/api/v1/library/unpublish",
+        Some(maxwell),
         Some(json!({ "path": "harbor.jpg" })),
-    ).await;
+    )
+    .await;
     assert_eq!(status, 403, "shelf owner unpublish: {answer}");
     assert_eq!(answer["error"], PLAZA_OWNER_WORDS);
     let (status, answer) = call(
-        &client, base, "POST", "/api/v1/library/unpublish", Some(knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/library/unpublish",
+        Some(knight),
         Some(json!({ "path": "harbor.jpg" })),
-    ).await;
+    )
+    .await;
     assert_eq!(status, 200, "publisher unpublish: {answer}");
-    let (status, wall) = call(&client, base, "GET", "/api/v1/library/plaza", Some(knight), None).await;
+    let (status, wall) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/library/plaza",
+        Some(knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(wall["total"], 0);
 }

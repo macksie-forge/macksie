@@ -47,7 +47,10 @@ struct ProxyRequest {
 /// carry. One vague 401 for every failure, as on the other
 /// member roads: this road must not become an oracle for which
 /// tokens or names are real.
-fn require_caller(state: &AppState, headers: &HeaderMap) -> Result<(), crate::server::util::ApiError> {
+fn require_caller(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(), crate::server::util::ApiError> {
     let presented = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok());

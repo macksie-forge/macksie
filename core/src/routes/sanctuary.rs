@@ -99,10 +99,9 @@ fn sanctuary_feed_response(state: &AppState) -> ApiResult<SanctuaryFeedResponse>
                 return false;
             }
             if !included_languages.is_empty()
-                && !post
-                    .language
-                    .as_ref()
-                    .is_some_and(|language| included_languages.contains(&language.to_ascii_lowercase()))
+                && !post.language.as_ref().is_some_and(|language| {
+                    included_languages.contains(&language.to_ascii_lowercase())
+                })
             {
                 return false;
             }

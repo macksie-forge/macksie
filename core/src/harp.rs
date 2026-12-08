@@ -442,9 +442,7 @@ impl HarpStore {
                 .lock()
                 .map_err(|_| "Tracks lock failed".to_string())?;
             let before = tracks.len();
-            tracks.retain(|t| {
-                !(t.track_id == track_id && t.creator_identity == creator_identity)
-            });
+            tracks.retain(|t| !(t.track_id == track_id && t.creator_identity == creator_identity));
             if tracks.len() == before {
                 return Err("Track not found".to_string());
             }
@@ -587,9 +585,7 @@ impl HarpStore {
             .lock()
             .map_err(|_| "Playlists lock failed".to_string())?;
         let before = playlists.len();
-        playlists.retain(|p| {
-            !(p.owner_identity == owner_identity && p.playlist_id == playlist_id)
-        });
+        playlists.retain(|p| !(p.owner_identity == owner_identity && p.playlist_id == playlist_id));
         if playlists.len() == before {
             return Err("Playlist not found".to_string());
         }
@@ -1084,10 +1080,7 @@ impl HarpStore {
         save_json(&self.podcasts_path, podcasts)
     }
 
-    fn with_podcasts<T>(
-        &self,
-        f: impl FnOnce(&mut PodcastFile) -> AppResult<T>,
-    ) -> AppResult<T> {
+    fn with_podcasts<T>(&self, f: impl FnOnce(&mut PodcastFile) -> AppResult<T>) -> AppResult<T> {
         let mut podcasts = self
             .podcasts
             .lock()
@@ -1107,8 +1100,7 @@ impl HarpStore {
             // never counts against the cap; a new show at the
             // cap refuses cleanly.
             let already = podcasts.saved_shows.iter().any(|existing| {
-                existing.owner_identity == show.owner_identity
-                    && existing.feed_id == show.feed_id
+                existing.owner_identity == show.owner_identity && existing.feed_id == show.feed_id
             });
             if !already
                 && podcasts
@@ -1458,10 +1450,7 @@ impl HarpStore {
             .cloned())
     }
 
-    pub fn add_created_episode(
-        &self,
-        episode: CreatedEpisode,
-    ) -> AppResult<CreatedEpisode> {
+    pub fn add_created_episode(&self, episode: CreatedEpisode) -> AppResult<CreatedEpisode> {
         require_label(&episode.title, "Episode title", MAX_TITLE_BYTES)?;
         if episode.description.len() > 4000 {
             return Err("Episode description must be at most 4000 bytes".to_string());
@@ -1696,13 +1685,18 @@ mod podcast_tests {
         let saved = store.saved_shows_for("knight.macksie.com").expect("list");
         assert_eq!(saved.len(), 1);
         assert_eq!(saved[0].title, "A Show (new art)");
-        assert!(store
-            .unsave_show("knight.macksie.com", 42)
-            .expect("unsave"));
-        assert!(store.saved_shows_for("knight.macksie.com").expect("list").is_empty());
-        assert!(!store
-            .unsave_show("knight.macksie.com", 42)
-            .expect("unsave again"));
+        assert!(store.unsave_show("knight.macksie.com", 42).expect("unsave"));
+        assert!(
+            store
+                .saved_shows_for("knight.macksie.com")
+                .expect("list")
+                .is_empty()
+        );
+        assert!(
+            !store
+                .unsave_show("knight.macksie.com", 42)
+                .expect("unsave again")
+        );
     }
 
     #[test]
@@ -1739,14 +1733,21 @@ mod podcast_tests {
             .set_episode_queue("knight", vec!["pi:1:1".into(), "pi:1:2".into()])
             .expect("set queue");
         assert_eq!(
-            store.episode_queue_for("knight").expect("queue").episode_keys.len(),
+            store
+                .episode_queue_for("knight")
+                .expect("queue")
+                .episode_keys
+                .len(),
             2
         );
         store
             .set_episode_queue("knight", vec!["pi:9:9".into()])
             .expect("replace");
         assert_eq!(
-            store.episode_queue_for("knight").expect("queue").episode_keys,
+            store
+                .episode_queue_for("knight")
+                .expect("queue")
+                .episode_keys,
             vec!["pi:9:9".to_string()]
         );
         let huge: Vec<String> = (0..501).map(|i| i.to_string()).collect();
@@ -1775,9 +1776,17 @@ mod podcast_tests {
             )
             .expect("dedupe");
         assert_eq!(first.download_id, again.download_id);
-        assert!(store
-            .create_download("knight", "pi:42:8", "Bad", "http://insecure.example.com/x.mp3", 1000)
-            .is_err());
+        assert!(
+            store
+                .create_download(
+                    "knight",
+                    "pi:42:8",
+                    "Bad",
+                    "http://insecure.example.com/x.mp3",
+                    1000
+                )
+                .is_err()
+        );
         store
             .update_download(
                 &first.download_id,
@@ -1793,7 +1802,10 @@ mod podcast_tests {
             store.downloaded_bytes_since("knight", 0).expect("sum"),
             5_000_000
         );
-        assert_eq!(store.downloaded_bytes_since("knight", 2000).expect("sum"), 0);
+        assert_eq!(
+            store.downloaded_bytes_since("knight", 2000).expect("sum"),
+            0
+        );
     }
 
     #[test]
@@ -1813,7 +1825,8 @@ mod podcast_tests {
                 &keys,
             )
             .expect("create show");
-        show.verify(&keys.public_key_base64()).expect("show verifies");
+        show.verify(&keys.public_key_base64())
+            .expect("show verifies");
         let episode = CreatedEpisode {
             episode_id: "ep-1".into(),
             show_id: show.show_id.clone(),
@@ -1889,7 +1902,10 @@ mod podcast_tests {
                 .unwrap_or_else(|error| panic!("save {feed_id} under the cap: {error}"));
         }
         assert_eq!(
-            store.saved_shows_for("knight.macksie.com").expect("list").len(),
+            store
+                .saved_shows_for("knight.macksie.com")
+                .expect("list")
+                .len(),
             MAX_SAVED_SHOWS_PER_MEMBER
         );
         // Cap + 1 refuses cleanly.
@@ -1906,7 +1922,10 @@ mod podcast_tests {
             .save_show(saved_show("knight.macksie.com", 1))
             .expect("re-save at the cap");
         assert_eq!(
-            store.saved_shows_for("knight.macksie.com").expect("list").len(),
+            store
+                .saved_shows_for("knight.macksie.com")
+                .expect("list")
+                .len(),
             MAX_SAVED_SHOWS_PER_MEMBER
         );
         // Another member's shelf is untouched by knight's cap.
@@ -1949,7 +1968,10 @@ mod podcast_tests {
             .expect_err("the show past the cap must refuse");
         assert!(error.contains("shows per member"), "{error}");
         assert_eq!(
-            store.created_shows_for("knight.macksie.com").expect("list").len(),
+            store
+                .created_shows_for("knight.macksie.com")
+                .expect("list")
+                .len(),
             MAX_CREATED_SHOWS_PER_MEMBER
         );
     }
@@ -1996,7 +2018,10 @@ mod podcast_tests {
             .expect_err("the episode past the cap must refuse");
         assert!(error.contains("episodes"), "{error}");
         assert_eq!(
-            store.created_episodes_for(&show.show_id).expect("episodes").len(),
+            store
+                .created_episodes_for(&show.show_id)
+                .expect("episodes")
+                .len(),
             MAX_EPISODES_PER_SHOW
         );
         // Another show's shelf is untouched by this show's cap.
@@ -2009,10 +2034,7 @@ mod podcast_tests {
     fn rfc2822_dates_are_correct() {
         // 1970-01-01 was a Thursday; 2027-01-15 (unix 1799985600) is a Friday.
         assert_eq!(rfc2822_date(0), "Thu, 01 Jan 1970 00:00:00 GMT");
-        assert_eq!(
-            rfc2822_date(1_799_985_600),
-            "Fri, 15 Jan 2027 04:00:00 GMT"
-        );
+        assert_eq!(rfc2822_date(1_799_985_600), "Fri, 15 Jan 2027 04:00:00 GMT");
     }
 
     #[test]
@@ -2021,8 +2043,7 @@ mod podcast_tests {
         let tracks = directory.path().join("tracks.json");
         let queues = directory.path().join("queues.json");
         {
-            let store = HarpStore::load_from_paths(tracks.clone(), queues.clone())
-                .expect("store");
+            let store = HarpStore::load_from_paths(tracks.clone(), queues.clone()).expect("store");
             store
                 .set_playback(PlaybackState {
                     owner_identity: "knight".into(),
@@ -2057,10 +2078,16 @@ mod playlist_tests {
     use crate::crypto::load_or_create_device_keys;
     use tempfile::tempdir;
 
-    fn store_with_tracks() -> (tempfile::TempDir, HarpStore, DeviceKeys, SignedTrack, SignedTrack) {
+    fn store_with_tracks() -> (
+        tempfile::TempDir,
+        HarpStore,
+        DeviceKeys,
+        SignedTrack,
+        SignedTrack,
+    ) {
         let directory = tempdir().expect("temporary directory");
-        let keys = load_or_create_device_keys(&directory.path().join("keys.json"))
-            .expect("device keys");
+        let keys =
+            load_or_create_device_keys(&directory.path().join("keys.json")).expect("device keys");
         let store = HarpStore::load_from_paths(
             directory.path().join("tracks.json"),
             directory.path().join("queues.json"),
@@ -2100,12 +2127,25 @@ mod playlist_tests {
             .create_playlist("knight.macksie.local", "Evening", 10)
             .expect("create playlist");
         store
-            .add_track_to_playlist("knight.macksie.local", &playlist.playlist_id, &a.track_id, 11)
+            .add_track_to_playlist(
+                "knight.macksie.local",
+                &playlist.playlist_id,
+                &a.track_id,
+                11,
+            )
             .expect("add a");
         let with_both = store
-            .add_track_to_playlist("knight.macksie.local", &playlist.playlist_id, &b.track_id, 12)
+            .add_track_to_playlist(
+                "knight.macksie.local",
+                &playlist.playlist_id,
+                &b.track_id,
+                12,
+            )
             .expect("add b");
-        assert_eq!(with_both.track_ids, vec![a.track_id.clone(), b.track_id.clone()]);
+        assert_eq!(
+            with_both.track_ids,
+            vec![a.track_id.clone(), b.track_id.clone()]
+        );
 
         let reordered = store
             .reorder_playlist(
@@ -2115,18 +2155,28 @@ mod playlist_tests {
                 13,
             )
             .expect("reorder");
-        assert_eq!(reordered.track_ids, vec![b.track_id.clone(), a.track_id.clone()]);
-        assert!(store
-            .reorder_playlist(
-                "knight.macksie.local",
-                &playlist.playlist_id,
-                vec![a.track_id.clone()],
-                13,
-            )
-            .is_err());
+        assert_eq!(
+            reordered.track_ids,
+            vec![b.track_id.clone(), a.track_id.clone()]
+        );
+        assert!(
+            store
+                .reorder_playlist(
+                    "knight.macksie.local",
+                    &playlist.playlist_id,
+                    vec![a.track_id.clone()],
+                    13,
+                )
+                .is_err()
+        );
 
         let removed = store
-            .remove_track_from_playlist("knight.macksie.local", &playlist.playlist_id, &b.track_id, 14)
+            .remove_track_from_playlist(
+                "knight.macksie.local",
+                &playlist.playlist_id,
+                &b.track_id,
+                14,
+            )
             .expect("remove b");
         assert_eq!(removed.track_ids, vec![a.track_id.clone()]);
 
@@ -2135,7 +2185,10 @@ mod playlist_tests {
             .expect("rename");
         assert_eq!(renamed.name, "Night");
         assert_eq!(
-            store.playlists_for("knight.macksie.local").expect("list").len(),
+            store
+                .playlists_for("knight.macksie.local")
+                .expect("list")
+                .len(),
             1
         );
 
@@ -2154,10 +2207,12 @@ mod playlist_tests {
         store
             .delete_playlist("knight.macksie.local", &playlist.playlist_id)
             .expect("delete playlist");
-        assert!(store
-            .playlists_for("knight.macksie.local")
-            .expect("list")
-            .is_empty());
+        assert!(
+            store
+                .playlists_for("knight.macksie.local")
+                .expect("list")
+                .is_empty()
+        );
     }
 
     #[test]
@@ -2168,10 +2223,12 @@ mod playlist_tests {
             .expect("create");
         let other = "someone-else.macksie.local";
         assert!(store.playlists_for(other).expect("list").is_empty());
-        assert!(store
-            .playlist_for(other, &playlist.playlist_id)
-            .expect("get")
-            .is_none());
+        assert!(
+            store
+                .playlist_for(other, &playlist.playlist_id)
+                .expect("get")
+                .is_none()
+        );
         assert_eq!(
             store
                 .rename_playlist(other, &playlist.playlist_id, "Stolen", 11)
@@ -2244,7 +2301,12 @@ mod playlist_tests {
             .create_playlist("knight.macksie.local", "P", 20)
             .expect("playlist");
         store
-            .add_track_to_playlist("knight.macksie.local", &playlist.playlist_id, &a.track_id, 21)
+            .add_track_to_playlist(
+                "knight.macksie.local",
+                &playlist.playlist_id,
+                &a.track_id,
+                21,
+            )
             .expect("playlist add");
         store
             .set_playback(PlaybackState {
@@ -2262,21 +2324,27 @@ mod playlist_tests {
             .delete_track(&a.track_id, "knight.macksie.local")
             .expect("delete");
         assert_eq!(store.list_tracks().expect("list").len(), 1);
-        assert!(store
-            .queue_for("knight.macksie.local")
-            .expect("queue")
-            .track_ids
-            .is_empty());
-        assert!(store
-            .playlist_for("knight.macksie.local", &playlist.playlist_id)
-            .expect("get")
-            .expect("present")
-            .track_ids
-            .is_empty());
-        assert!(store
-            .playback_for("knight.macksie.local", &a.track_id)
-            .expect("playback get")
-            .is_none());
+        assert!(
+            store
+                .queue_for("knight.macksie.local")
+                .expect("queue")
+                .track_ids
+                .is_empty()
+        );
+        assert!(
+            store
+                .playlist_for("knight.macksie.local", &playlist.playlist_id)
+                .expect("get")
+                .expect("present")
+                .track_ids
+                .is_empty()
+        );
+        assert!(
+            store
+                .playback_for("knight.macksie.local", &a.track_id)
+                .expect("playback get")
+                .is_none()
+        );
         assert_eq!(
             store
                 .delete_track(&a.track_id, "knight.macksie.local")
@@ -2318,11 +2386,22 @@ mod playlist_tests {
         );
         assert!(refused_zero.is_err(), "a zero duration must refuse");
 
-        let standing = store.list_tracks().expect("list").into_iter().find(|t| t.track_id == created.track_id).expect("the track stands");
-        assert_eq!(standing.title, "Song A", "no field may move on a refused edit");
+        let standing = store
+            .list_tracks()
+            .expect("list")
+            .into_iter()
+            .find(|t| t.track_id == created.track_id)
+            .expect("the track stands");
+        assert_eq!(
+            standing.title, "Song A",
+            "no field may move on a refused edit"
+        );
         assert_eq!(standing.audio_ref, "vault:a");
         assert_eq!(standing.duration_seconds, 100);
-        assert_eq!(standing.signature, created.signature, "the signature is untouched");
+        assert_eq!(
+            standing.signature, created.signature,
+            "the signature is untouched"
+        );
         standing
             .verify(&keys.public_key_base64())
             .expect("the track still verifies against its signature");

@@ -93,7 +93,10 @@ pub struct WellKnownNodeResponse {
 /// No-cache headers applied to every response.
 fn no_cache_headers() -> [(axum::http::HeaderName, &'static str); 3] {
     [
-        (header::CACHE_CONTROL, "no-store, private, max-age=0, must-revalidate"),
+        (
+            header::CACHE_CONTROL,
+            "no-store, private, max-age=0, must-revalidate",
+        ),
         (header::PRAGMA, "no-cache"),
         (header::EXPIRES, "0"),
     ]
@@ -339,10 +342,16 @@ mod tests {
 
         // Must NOT contain private information.
         assert!(!text.contains("108.85"), "must not expose home IP");
-        assert!(!text.contains("megadesk"), "must not expose internal hostname");
+        assert!(
+            !text.contains("megadesk"),
+            "must not expose internal hostname"
+        );
         assert!(!text.contains("tunnel"), "must not expose tunnel ID");
         assert!(!text.contains("guardian"), "must not expose recovery info");
-        assert!(!text.contains("scarlett"), "must not expose other identities");
+        assert!(
+            !text.contains("scarlett"),
+            "must not expose other identities"
+        );
         assert!(!text.contains("child"), "must not expose protection status");
     }
 }

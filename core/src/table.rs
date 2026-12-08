@@ -1267,10 +1267,11 @@ impl TableStore {
             .file
             .lock()
             .map_err(|_| "Table lock failed".to_string())?;
-        if file.cases.iter().any(|case| {
-            case.status == CaseStatus::Open
-                && case.photo.as_ref() == Some(&photo)
-        }) {
+        if file
+            .cases
+            .iter()
+            .any(|case| case.status == CaseStatus::Open && case.photo.as_ref() == Some(&photo))
+        {
             return Err("That photo is already before the Table".to_string());
         }
         let id = if file.next_case_id == 0 {
@@ -1339,10 +1340,11 @@ impl TableStore {
             .file
             .lock()
             .map_err(|_| "Table lock failed".to_string())?;
-        if file.cases.iter().any(|case| {
-            case.status == CaseStatus::Open
-                && case.photo.as_ref() == Some(&photo)
-        }) {
+        if file
+            .cases
+            .iter()
+            .any(|case| case.status == CaseStatus::Open && case.photo.as_ref() == Some(&photo))
+        {
             return Err("That photo is already before the Table".to_string());
         }
         let id = if file.next_case_id == 0 {
@@ -1782,13 +1784,7 @@ impl TableStore {
     /// name; the author is `from`, as on every case. One open
     /// Ivy case per piece of content: bringing the same held
     /// words twice answers the case already standing.
-    pub fn flag_ivy(
-        &self,
-        ivy: IvyRef,
-        from: &str,
-        body: &str,
-        now: u64,
-    ) -> AppResult<Case> {
+    pub fn flag_ivy(&self, ivy: IvyRef, from: &str, body: &str, now: u64) -> AppResult<Case> {
         require_name(from, "Author")?;
         let mut file = self
             .file
@@ -1934,7 +1930,9 @@ impl TableStore {
         duty: bool,
         now: u64,
     ) -> AppResult<HuntOutcome> {
-        self.hunt_flag_in_place(message_id, from, body, actor, category, duty, None, false, now)
+        self.hunt_flag_in_place(
+            message_id, from, body, actor, category, duty, None, false, now,
+        )
     }
 
     /// The Hunt is called, as a case of a place. A Hunt case
@@ -2627,20 +2625,15 @@ impl TableStore {
         {
             let case = &file.cases[index];
             if case.place_id.is_none() || case.carried_by.is_some() {
-                return Err(
-                    "That case already stands before the founding Table".to_string(),
-                );
+                return Err("That case already stands before the founding Table".to_string());
             }
             if case.appeal.is_some() {
                 return Err(
-                    "That case stands appealed — the founding Table already hears it"
-                        .to_string(),
+                    "That case stands appealed — the founding Table already hears it".to_string(),
                 );
             }
             if case.status != CaseStatus::Open {
-                return Err(
-                    "That case is already decided — there is nothing to carry".to_string(),
-                );
+                return Err("That case is already decided — there is nothing to carry".to_string());
             }
         }
         let case = &mut file.cases[index];
@@ -3458,10 +3451,7 @@ mod tests {
                 100,
             )
             .unwrap();
-        assert_eq!(
-            case.place_id.as_deref(),
-            Some("pl:US:FL:Okaloosa:4152311")
-        );
+        assert_eq!(case.place_id.as_deref(), Some("pl:US:FL:Okaloosa:4152311"));
         assert!(case.trustee);
         assert_eq!(case.carried_by, None);
         // A founding case carries neither mark.
@@ -3502,10 +3492,12 @@ mod tests {
             &chapter,
             110,
         );
-        assert!(refused
-            .err()
-            .expect("the founding bench does not judge here")
-            .contains("Only the seated may judge"));
+        assert!(
+            refused
+                .err()
+                .expect("the founding bench does not judge here")
+                .contains("Only the seated may judge")
+        );
         // The panel is drawn from the chapter's own pool: all
         // three sit on it, and two voices decide.
         let first = store
@@ -4171,7 +4163,14 @@ mod tests {
         // the record, and the ledger line names the outcome
         // and carries the deciding reason.
         let first = store
-            .vote(case.id, "knight", Verdict::Remove, None, "Hands are in it.", 111)
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Remove,
+                None,
+                "Hands are in it.",
+                111,
+            )
             .unwrap();
         assert_eq!(first.decided, None);
         let decided = store
@@ -4200,7 +4199,9 @@ mod tests {
         // No appeal stands on a photo case: the road back is
         // a new photograph and a new ask.
         assert_eq!(
-            store.appeal(case.id, "scarlett", 120).expect_err("must refuse"),
+            store
+                .appeal(case.id, "scarlett", 120)
+                .expect_err("must refuse"),
             "A photo case cannot be appealed — the road back is a new photograph and a new ask"
         );
         // And a fresh ask on the same photograph opens a fresh
@@ -4217,11 +4218,25 @@ mod tests {
             )
             .unwrap();
         let kept = store
-            .vote(second.id, "knight", Verdict::Keep, None, "Only the bear.", 131)
+            .vote(
+                second.id,
+                "knight",
+                Verdict::Keep,
+                None,
+                "Only the bear.",
+                131,
+            )
             .unwrap();
         assert_eq!(kept.decided, None);
         let kept = store
-            .vote(second.id, "dame", Verdict::Keep, None, "Only the bear.", 132)
+            .vote(
+                second.id,
+                "dame",
+                Verdict::Keep,
+                None,
+                "Only the bear.",
+                132,
+            )
             .unwrap();
         assert_eq!(kept.decided, Some(Verdict::Keep));
     }
@@ -4247,7 +4262,14 @@ mod tests {
         // The Hunt's verdict line prints hash, category, and
         // verdict only — no reason.
         store
-            .vote(case.id, "knight", Verdict::Remove, None, "sealed words", 110)
+            .vote(
+                case.id,
+                "knight",
+                Verdict::Remove,
+                None,
+                "sealed words",
+                110,
+            )
             .unwrap();
         let decided = store
             .vote(case.id, "dame", Verdict::Remove, None, "sealed words", 111)
@@ -5415,11 +5437,25 @@ mod tests {
         // Two seated, the author aside: both voices are the
         // panel, and both must speak to cast.
         let first = store
-            .vote(case.id, "ana", Verdict::Cast, None, "lawful, but not for the open rooms", 110)
+            .vote(
+                case.id,
+                "ana",
+                Verdict::Cast,
+                None,
+                "lawful, but not for the open rooms",
+                110,
+            )
             .expect("first cast vote");
         assert_eq!(first.decided, None);
         let second = store
-            .vote(case.id, "bob", Verdict::Cast, None, "agreed — behind the gate", 120)
+            .vote(
+                case.id,
+                "bob",
+                Verdict::Cast,
+                None,
+                "agreed — behind the gate",
+                120,
+            )
             .expect("second cast vote");
         assert_eq!(second.decided, Some(Verdict::Cast));
         assert_eq!(second.case.status, CaseStatus::Cast);
@@ -5438,16 +5474,28 @@ mod tests {
         let (_dir, store) = store();
         store.set_seat("ana", true).expect("seat ana");
         store.set_seat("bob", true).expect("seat bob");
-        let case = store.flag(7, "cyd", "plain words", "ana", 100).expect("flag");
+        let case = store
+            .flag(7, "cyd", "plain words", "ana", 100)
+            .expect("flag");
         store
-            .vote(case.id, "ana", Verdict::Keep, None, "nothing wrong here", 110)
+            .vote(
+                case.id,
+                "ana",
+                Verdict::Keep,
+                None,
+                "nothing wrong here",
+                110,
+            )
             .expect("keep one");
         let decided = store
             .vote(case.id, "bob", Verdict::Keep, None, "agreed", 120)
             .expect("keep two");
         assert_eq!(decided.decided, Some(Verdict::Keep));
         assert_eq!(decided.case.status, CaseStatus::Kept);
-        assert!(decided.case.weighed_and_cleared, "the Centre's stamp stands");
+        assert!(
+            decided.case.weighed_and_cleared,
+            "the Centre's stamp stands"
+        );
     }
 
     #[test]
@@ -5469,10 +5517,25 @@ mod tests {
         assert!(error.contains("name no ground"), "{error}");
         // A Hunt case refuses a cast outright.
         let hunt = store
-            .hunt_flag(9, "cyd", "sealed words", "ana", HuntCategory::ClearlyIllegal, false, 200)
+            .hunt_flag(
+                9,
+                "cyd",
+                "sealed words",
+                "ana",
+                HuntCategory::ClearlyIllegal,
+                false,
+                200,
+            )
             .expect("hunt flag");
         let error = store
-            .vote(hunt.case.id, "ana", Verdict::Cast, None, "cast it away", 210)
+            .vote(
+                hunt.case.id,
+                "ana",
+                Verdict::Cast,
+                None,
+                "cast it away",
+                210,
+            )
             .map(|outcome| outcome.decided)
             .expect_err("the Hunt never casts");
         assert!(error.contains("never casts"), "{error}");
@@ -5485,10 +5548,14 @@ mod tests {
             video_id: "clip-1".to_string(),
             comment_id: None,
         };
-        let case = store.flag_ivy(ivy.clone(), "cyd", "a held clip's title", 100).expect("intake");
+        let case = store
+            .flag_ivy(ivy.clone(), "cyd", "a held clip's title", 100)
+            .expect("intake");
         assert_eq!(case.kind, CaseKind::Ivy);
         assert_eq!(case.flagged_by, crate::messages::TABLE_SENDER);
-        let again = store.flag_ivy(ivy, "cyd", "a held clip's title", 200).expect("intake again");
+        let again = store
+            .flag_ivy(ivy, "cyd", "a held clip's title", 200)
+            .expect("intake again");
         assert_eq!(again.id, case.id, "the same held words open no second case");
         assert_eq!(store.cases().expect("cases").len(), 1);
     }
@@ -5508,4 +5575,3 @@ mod tests {
         );
     }
 }
-

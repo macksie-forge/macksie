@@ -87,9 +87,9 @@ impl PortraitProfileStore {
             None
         };
         if let Some(profile) = &profile {
-            profile.validate().map_err(|error| {
-                format!("Invalid Portrait profile {}: {error}", path.display())
-            })?;
+            profile
+                .validate()
+                .map_err(|error| format!("Invalid Portrait profile {}: {error}", path.display()))?;
         }
         Ok(Self {
             path,
@@ -814,7 +814,10 @@ mod tests {
                 "image/jpeg".into(),
                 // Run #9: the Vault sniffs claimed types, so the
                 // fixture is a real (tiny) JPEG.
-                &vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9],
+                &vec![
+                    0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA,
+                    0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
+                ],
                 None,
                 Visibility::Private,
                 "maxwell-desktop".into(),
@@ -928,8 +931,8 @@ mod tests {
             // The exact bytes the Vault was handed at the top
             // of this test (the tiny honest JPEG, run #9).
             vec![
-                0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA,
-                0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
+                0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00,
+                0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
             ]
         );
 

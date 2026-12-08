@@ -95,15 +95,13 @@ pub const PLAZA_OWNER_WORDS: &str =
 /// alone — anyone else ever sees a picture only by the
 /// owner's exact signed grant (the Kin grant roads), never
 /// by holding an account on this node.
-pub const LIBRARY_OWNER_WORDS: &str =
-    "Only the owner of this house can use the Library. Its shelves hold the owner's own pictures, music and files.";
+pub const LIBRARY_OWNER_WORDS: &str = "Only the owner of this house can use the Library. Its shelves hold the owner's own pictures, music and files.";
 
 /// The plain refusal for a picture kind the wall cannot make
 /// safe: the strip (§1) covers JPEG and PNG only, and a kind
 /// it cannot strip is never published as-is — its location
 /// and camera notes would ride along untouched.
-pub const PLAZA_UNSTRIPPABLE_WORDS: &str =
-    "That kind of picture cannot be made safe for the Plaza wall. Only a JPEG or PNG can go up, with its location and camera notes stripped away.";
+pub const PLAZA_UNSTRIPPABLE_WORDS: &str = "That kind of picture cannot be made safe for the Plaza wall. Only a JPEG or PNG can go up, with its location and camera notes stripped away.";
 
 /// The plain answer when a picture named for the wall is not
 /// standing on it.
@@ -586,14 +584,8 @@ impl LibraryStore {
     /// folders first (each with its file count as its size),
     /// then its files newest first (§2). `folder` is
     /// root-relative; empty is the root.
-    pub fn shelf_listing(
-        &self,
-        shelf: Shelf,
-        folder: &str,
-    ) -> Result<(Vec<Value>, usize), String> {
-        let root = self
-            .root(shelf)
-            .ok_or_else(|| UNLIT_WORDS.to_string())?;
+    pub fn shelf_listing(&self, shelf: Shelf, folder: &str) -> Result<(Vec<Value>, usize), String> {
+        let root = self.root(shelf).ok_or_else(|| UNLIT_WORDS.to_string())?;
         let folder = clean_folder(folder)?;
         // The folder must stand inside the root (a symlink may
         // not carry the listing out of the house).
@@ -660,18 +652,12 @@ impl LibraryStore {
     /// entry and canonicalize inside the shelf's root. Anything
     /// else is refused in plain words.
     pub fn resolve_bytes(&self, shelf: Shelf, rel: &str) -> Result<PathBuf, String> {
-        let root = self
-            .root(shelf)
-            .ok_or_else(|| UNLIT_WORDS.to_string())?;
+        let root = self.root(shelf).ok_or_else(|| UNLIT_WORDS.to_string())?;
         let rel = rel.trim();
         if rel.is_empty() || rel.starts_with('/') || rel.contains('\\') {
             return Err("That path steps outside the shelf.".to_string());
         }
-        if !self
-            .entries(shelf)
-            .iter()
-            .any(|entry| entry.path == rel)
-        {
+        if !self.entries(shelf).iter().any(|entry| entry.path == rel) {
             return Err("No such file stands on that shelf.".to_string());
         }
         let canonical = root
@@ -850,9 +836,7 @@ impl LibraryStore {
         temp: &Path,
         now: u64,
     ) -> Result<(String, u64, &'static str), String> {
-        let root = self
-            .root(shelf)
-            .ok_or_else(|| UNLIT_WORDS.to_string())?;
+        let root = self.root(shelf).ok_or_else(|| UNLIT_WORDS.to_string())?;
         let name = clean_upload_name(name)?;
         // §1c: the name is a claim; the first bytes must wear
         // that kind's shape before anything lands (run #9).
@@ -956,11 +940,7 @@ impl LibraryStore {
         }
         let mut standing: Vec<Shelf> = Vec::new();
         for shelf in [Shelf::Files, Shelf::Pictures, Shelf::Music] {
-            if self
-                .entries(shelf)
-                .iter()
-                .any(|entry| entry.path == path)
-            {
+            if self.entries(shelf).iter().any(|entry| entry.path == path) {
                 standing.push(shelf);
             }
         }
@@ -1003,9 +983,8 @@ impl LibraryStore {
         if size > FILES_UPLOAD_CAP {
             return Err("That file is larger than a version can hold.".to_string());
         }
-        std::fs::create_dir_all(&self.versions_dir).map_err(|error| {
-            format!("The versions folder would not open: {error}")
-        })?;
+        std::fs::create_dir_all(&self.versions_dir)
+            .map_err(|error| format!("The versions folder would not open: {error}"))?;
         let id = uuid::Uuid::new_v4().to_string();
         let dest = self.snapshot_path(&id);
         let (written, sha256) = copy_and_hash(&source, &dest)?;
@@ -1068,11 +1047,8 @@ impl LibraryStore {
             .find(|version| version.id == id)
             .cloned()
             .ok_or_else(|| "No such version.".to_string())?;
-        let shelf = Shelf::parse(&version.shelf)
-            .ok_or_else(|| "No such version.".to_string())?;
-        let root = self
-            .root(shelf)
-            .ok_or_else(|| UNLIT_WORDS.to_string())?;
+        let shelf = Shelf::parse(&version.shelf).ok_or_else(|| "No such version.".to_string())?;
+        let root = self.root(shelf).ok_or_else(|| UNLIT_WORDS.to_string())?;
         let snapshot = self.snapshot_path(&version.id);
         if !snapshot.is_file() {
             return Err("That version's bytes no longer stand.".to_string());
@@ -1140,7 +1116,9 @@ impl LibraryStore {
     /// the shelf owner. This is the only member who may
     /// publish/unpublish Plaza pictures on this node.
     pub fn plaza_publisher(&self) -> Option<&str> {
-        self.plaza_member.as_deref().or(self.owner_member.as_deref())
+        self.plaza_member
+            .as_deref()
+            .or(self.owner_member.as_deref())
     }
 
     /// Whether `member` is the shelf owner (private shelves).
@@ -1230,9 +1208,8 @@ impl LibraryStore {
             published_at: now,
             by: by.trim().to_lowercase(),
         };
-        std::fs::create_dir_all(&self.plaza_dir).map_err(|error| {
-            format!("The Plaza wall's folder would not open: {error}")
-        })?;
+        std::fs::create_dir_all(&self.plaza_dir)
+            .map_err(|error| format!("The Plaza wall's folder would not open: {error}"))?;
         write_private_file_atomic(&self.plaza_copy_path(&mark, &path), &stripped)
             .map_err(|error| format!("The stripped copy would not rest: {error}"))?;
         keepings.published.insert(key, mark.clone());
@@ -1278,9 +1255,7 @@ impl LibraryStore {
                     .iter()
                     .map(|(key, mark)| {
                         (
-                            key.strip_prefix("pictures:")
-                                .unwrap_or(key)
-                                .to_string(),
+                            key.strip_prefix("pictures:").unwrap_or(key).to_string(),
                             mark.clone(),
                         )
                     })
@@ -1304,20 +1279,13 @@ impl LibraryStore {
     /// an id no mark carries, so a guessed id finds no door.
     pub fn plaza_copy_for(&self, id: &str) -> Option<(PathBuf, String)> {
         let keepings = self.keepings.lock().ok()?;
-        let (key, mark) = keepings
-            .published
-            .iter()
-            .find(|(_, mark)| mark.id == id)?;
+        let (key, mark) = keepings.published.iter().find(|(_, mark)| mark.id == id)?;
         let path = key.strip_prefix("pictures:").unwrap_or(key);
         let copy = self.plaza_copy_path(mark, path);
         if !copy.is_file() {
             return None;
         }
-        let name = path
-            .rsplit('/')
-            .next()
-            .unwrap_or(path)
-            .to_string();
+        let name = path.rsplit('/').next().unwrap_or(path).to_string();
         Some((copy, name))
     }
 
@@ -1328,10 +1296,7 @@ impl LibraryStore {
     /// (see `crate::meet_photo`) even on the Plaza.
     pub fn plaza_source_path(&self, id: &str) -> Option<String> {
         let keepings = self.keepings.lock().ok()?;
-        let (key, _) = keepings
-            .published
-            .iter()
-            .find(|(_, mark)| mark.id == id)?;
+        let (key, _) = keepings.published.iter().find(|(_, mark)| mark.id == id)?;
         Some(key.strip_prefix("pictures:").unwrap_or(key).to_string())
     }
 
@@ -1519,9 +1484,7 @@ fn collision_free_name(dir: &Path, name: &str) -> String {
         return name.to_string();
     }
     let (stem, extension) = match name.rsplit_once('.') {
-        Some((stem, extension)) if !stem.is_empty() => {
-            (stem.to_string(), format!(".{extension}"))
-        }
+        Some((stem, extension)) if !stem.is_empty() => (stem.to_string(), format!(".{extension}")),
         _ => (name.to_string(), String::new()),
     };
     for n in 2..u64::MAX {
@@ -1611,8 +1574,8 @@ pub fn strip_image_bytes(name: &str, bytes: &[u8]) -> Result<(Vec<u8>, StripOutc
 /// Strip one picture resting in a temp file; rewrites the file
 /// only when something was actually removed.
 fn strip_picture_file(temp: &Path, name: &str) -> Result<&'static str, String> {
-    let bytes = std::fs::read(temp)
-        .map_err(|error| format!("The upload would not read back: {error}"))?;
+    let bytes =
+        std::fs::read(temp).map_err(|error| format!("The upload would not read back: {error}"))?;
     let (stripped, outcome) = strip_image_bytes(name, &bytes)?;
     if outcome == StripOutcome::Stripped {
         std::fs::write(temp, &stripped)
@@ -1620,7 +1583,6 @@ fn strip_picture_file(temp: &Path, name: &str) -> Result<&'static str, String> {
     }
     Ok(outcome.as_str())
 }
-
 
 // ----- §1b: video container metadata stripping at entry -----
 //
@@ -1649,8 +1611,7 @@ fn strip_picture_file(temp: &Path, name: &str) -> Result<&'static str, String> {
 // bytes pass untouched and say NotApplicable, and no words
 // anywhere claim otherwise.
 
-const VIDEO_REFUSAL: &str =
-    "That video is not whole enough to strip safely, so it was not kept.";
+const VIDEO_REFUSAL: &str = "That video is not whole enough to strip safely, so it was not kept.";
 
 /// Strip a video's container metadata in memory, by extension.
 /// MP4-family (mp4/mov/m4v) and WebM/Matroska (webm/mkv) are
@@ -1814,9 +1775,7 @@ fn sniff_refusal(name: &str) -> String {
 fn header_matches(kind: ClaimedKind, bytes: &[u8]) -> bool {
     match kind {
         ClaimedKind::Jpeg => bytes.len() >= 3 && bytes[..3] == [0xFF, 0xD8, 0xFF],
-        ClaimedKind::Png => {
-            bytes.len() >= 8 && bytes[..8] == [137, 80, 78, 71, 13, 10, 26, 10]
-        }
+        ClaimedKind::Png => bytes.len() >= 8 && bytes[..8] == [137, 80, 78, 71, 13, 10, 26, 10],
         ClaimedKind::Gif => bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a"),
         ClaimedKind::Webp => {
             bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP"
@@ -1836,32 +1795,29 @@ fn header_matches(kind: ClaimedKind, bytes: &[u8]) -> bool {
             // 8-byte header.
             bytes.len() >= 8
                 && &bytes[4..8] == b"ftyp"
-                && matches!(u32::from_be_bytes(bytes[..4].try_into().unwrap()), 0 | 1 | 8..)
+                && matches!(
+                    u32::from_be_bytes(bytes[..4].try_into().unwrap()),
+                    0 | 1 | 8..
+                )
         }
         ClaimedKind::Ebml => bytes.len() >= 4 && bytes[..4] == [0x1A, 0x45, 0xDF, 0xA3],
         // MPEG-TS wears no magic beyond its sync byte, repeated
         // every 188 bytes; a second sync is required whenever
         // the file is long enough to hold one.
         ClaimedKind::Mp2t => {
-            !bytes.is_empty()
-                && bytes[0] == 0x47
-                && (bytes.len() <= 188 || bytes[188] == 0x47)
+            !bytes.is_empty() && bytes[0] == 0x47 && (bytes.len() <= 188 || bytes[188] == 0x47)
         }
         ClaimedKind::Mp3 => {
             bytes.starts_with(b"ID3")
                 || (bytes.len() >= 2 && bytes[0] == 0xFF && bytes[1] & 0xE0 == 0xE0)
         }
         ClaimedKind::Ogg => bytes.starts_with(b"OggS"),
-        ClaimedKind::Wav => {
-            bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WAVE"
-        }
+        ClaimedKind::Wav => bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WAVE",
         ClaimedKind::Flac => bytes.starts_with(b"fLaC"),
-        ClaimedKind::Wma => {
-            bytes.starts_with(&[
-                0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00,
-                0x62, 0xCE, 0x6C,
-            ])
-        }
+        ClaimedKind::Wma => bytes.starts_with(&[
+            0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62,
+            0xCE, 0x6C,
+        ]),
         ClaimedKind::Pdf => bytes.starts_with(b"%PDF-"),
         ClaimedKind::Zip => {
             bytes.starts_with(b"PK\x03\x04")
@@ -1956,10 +1912,18 @@ pub fn verify_upload_bytes(
     match kind {
         // The strip parsers are the proof: they walk the whole
         // structure and refuse anything malformed or truncated.
-        ClaimedKind::Jpeg => strip_jpeg(bytes).map(|_| ()).map_err(|_| sniff_refusal(name)),
-        ClaimedKind::Png => strip_png(bytes).map(|_| ()).map_err(|_| sniff_refusal(name)),
-        ClaimedKind::Ftyp => strip_mp4(bytes).map(|_| ()).map_err(|_| sniff_refusal(name)),
-        ClaimedKind::Ebml => strip_webm(bytes).map(|_| ()).map_err(|_| sniff_refusal(name)),
+        ClaimedKind::Jpeg => strip_jpeg(bytes)
+            .map(|_| ())
+            .map_err(|_| sniff_refusal(name)),
+        ClaimedKind::Png => strip_png(bytes)
+            .map(|_| ())
+            .map_err(|_| sniff_refusal(name)),
+        ClaimedKind::Ftyp => strip_mp4(bytes)
+            .map(|_| ())
+            .map_err(|_| sniff_refusal(name)),
+        ClaimedKind::Ebml => strip_webm(bytes)
+            .map(|_| ())
+            .map_err(|_| sniff_refusal(name)),
         ClaimedKind::Text => {
             if std::str::from_utf8(bytes).is_ok() && header_matches(ClaimedKind::Text, bytes) {
                 Ok(())
@@ -2021,7 +1985,12 @@ fn mp4_boxes(buf: &[u8], start: usize, end: usize) -> Result<Vec<Mp4Box>, String
                 (8usize, size)
             }
         };
-        boxes.push(Mp4Box { start: pos, payload: pos + header, end: pos + size, kind });
+        boxes.push(Mp4Box {
+            start: pos,
+            payload: pos + header,
+            end: pos + size,
+            kind,
+        });
         pos += size;
     }
     Ok(boxes)
@@ -2069,7 +2038,11 @@ fn strip_mp4(bytes: &[u8]) -> Result<(Vec<u8>, StripOutcome), String> {
     // QuickTime prelude; anything else is not the container its
     // name claims, and is refused rather than passed through.
     match top.first().map(|b| &b.kind) {
-        Some(k) if matches!(k, b"ftyp" | b"styp" | b"free" | b"skip" | b"wide" | b"pnot" | b"mdat" | b"moov") => {}
+        Some(k)
+            if matches!(
+                k,
+                b"ftyp" | b"styp" | b"free" | b"skip" | b"wide" | b"pnot" | b"mdat" | b"moov"
+            ) => {}
         _ => return Err(VIDEO_REFUSAL.to_string()),
     }
     // Every moov box is walked, not just the last one standing:
@@ -2102,9 +2075,7 @@ fn strip_mp4(bytes: &[u8]) -> Result<(Vec<u8>, StripOutcome), String> {
                     for t in mp4_boxes(&out, b.payload, b.end)? {
                         match &t.kind {
                             b"udta" | b"meta" => mp4_free_box(&mut out, &t),
-                            b"uuid" if out[t.payload..t.end]
-                                .starts_with(&XMP_USERTYPE) =>
-                            {
+                            b"uuid" if out[t.payload..t.end].starts_with(&XMP_USERTYPE) => {
                                 mp4_free_box(&mut out, &t)
                             }
                             b"tkhd" => mp4_zero_times(&mut out, &t)?,
@@ -2112,11 +2083,9 @@ fn strip_mp4(bytes: &[u8]) -> Result<(Vec<u8>, StripOutcome), String> {
                                 for m in mp4_boxes(&out, t.payload, t.end)? {
                                     match &m.kind {
                                         b"mdhd" => mp4_zero_times(&mut out, &m)?,
-                                        b"udta" | b"meta" => {
-                                            mp4_free_box(&mut out, &m)
-                                        }
-                                        b"uuid" if out[m.payload..m.end]
-                                            .starts_with(&XMP_USERTYPE) =>
+                                        b"udta" | b"meta" => mp4_free_box(&mut out, &m),
+                                        b"uuid"
+                                            if out[m.payload..m.end].starts_with(&XMP_USERTYPE) =>
                                         {
                                             mp4_free_box(&mut out, &m)
                                         }
@@ -2205,7 +2174,9 @@ fn ebml_read_element(buf: &[u8], pos: usize, end: usize) -> Result<EbmlElement, 
     let elem_end = match size {
         Some(s) => {
             let s = usize::try_from(s).map_err(|_| VIDEO_REFUSAL.to_string())?;
-            let e = payload.checked_add(s).ok_or_else(|| VIDEO_REFUSAL.to_string())?;
+            let e = payload
+                .checked_add(s)
+                .ok_or_else(|| VIDEO_REFUSAL.to_string())?;
             if e > end {
                 return Err(VIDEO_REFUSAL.to_string());
             }
@@ -2213,7 +2184,13 @@ fn ebml_read_element(buf: &[u8], pos: usize, end: usize) -> Result<EbmlElement, 
         }
         None => end,
     };
-    Ok(EbmlElement { start: pos, payload, end: elem_end, id, size })
+    Ok(EbmlElement {
+        start: pos,
+        payload,
+        end: elem_end,
+        id,
+        size,
+    })
 }
 
 /// Rewrite the element in place as an EBML Void (0xEC) of the
@@ -2255,7 +2232,11 @@ fn ebml_crc32(data: &[u8]) -> u32 {
     for (i, slot) in table.iter_mut().enumerate() {
         let mut c = i as u32;
         for _ in 0..8 {
-            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
         }
         *slot = c;
     }
@@ -2367,8 +2348,7 @@ fn strip_webm(bytes: &[u8]) -> Result<(Vec<u8>, StripOutcome), String> {
 /// segment and all of the image data through byte-identical.
 /// Anything that does not parse as whole segments is refused.
 fn strip_jpeg(bytes: &[u8]) -> Result<(Vec<u8>, bool), String> {
-    const REFUSAL: &str =
-        "That picture is not whole enough to strip safely, so it was not kept.";
+    const REFUSAL: &str = "That picture is not whole enough to strip safely, so it was not kept.";
     if bytes.len() < 2 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
         return Err(REFUSAL.to_string());
     }
@@ -2434,8 +2414,7 @@ fn strip_jpeg(bytes: &[u8]) -> Result<(Vec<u8>, bool), String> {
 /// and `iTXt`; pass every other chunk (and anything after
 /// IEND) through byte-identical. A truncated chunk is refused.
 fn strip_png(bytes: &[u8]) -> Result<(Vec<u8>, bool), String> {
-    const REFUSAL: &str =
-        "That picture is not whole enough to strip safely, so it was not kept.";
+    const REFUSAL: &str = "That picture is not whole enough to strip safely, so it was not kept.";
     const SIGNATURE: [u8; 8] = [137, 80, 78, 71, 13, 10, 26, 10];
     if bytes.len() < 8 || bytes[..8] != SIGNATURE {
         return Err(REFUSAL.to_string());
@@ -2651,7 +2630,11 @@ mod tests {
         assert_eq!(summary["files"]["count"], 1);
         let (photos, total) = store.photos(0, 60, "", None);
         assert_eq!(total, 2);
-        assert!(photos.iter().any(|p| p["path"] == "trip/a.jpg" && p["kind"] == "image"));
+        assert!(
+            photos
+                .iter()
+                .any(|p| p["path"] == "trip/a.jpg" && p["kind"] == "image")
+        );
     }
 
     fn store_with_music(music: &Path) -> LibraryStore {
@@ -2727,10 +2710,7 @@ mod tests {
             store.resolve_bytes(Shelf::Pictures, "a.jpg").unwrap_err(),
             UNLIT_WORDS
         );
-        assert_eq!(
-            store.files_listing("").unwrap_err(),
-            UNLIT_WORDS
-        );
+        assert_eq!(store.files_listing("").unwrap_err(), UNLIT_WORDS);
     }
 
     #[test]
@@ -2742,10 +2722,18 @@ mod tests {
         std::fs::write(dir.path().join("outside.txt"), b"secret").unwrap();
         let store = store_with_roots(&pictures, &dir.path().join("docs"));
         assert!(store.resolve_bytes(Shelf::Pictures, "a.jpg").is_ok());
-        assert!(store.resolve_bytes(Shelf::Pictures, "../outside.txt").is_err());
+        assert!(
+            store
+                .resolve_bytes(Shelf::Pictures, "../outside.txt")
+                .is_err()
+        );
         assert!(store.resolve_bytes(Shelf::Pictures, "/etc/passwd").is_err());
         assert!(store.resolve_bytes(Shelf::Pictures, "missing.jpg").is_err());
-        assert!(store.resolve_bytes(Shelf::Pictures, "..\\outside.txt").is_err());
+        assert!(
+            store
+                .resolve_bytes(Shelf::Pictures, "..\\outside.txt")
+                .is_err()
+        );
     }
 
     #[test]
@@ -2808,7 +2796,13 @@ mod tests {
             .collect();
         std::fs::write(&temp, &ts).unwrap();
         let (path, _, stripped) = store
-            .finish_upload(Shelf::Files, "show.ts", Some("Recordings"), &temp, 1_700_000_000)
+            .finish_upload(
+                Shelf::Files,
+                "show.ts",
+                Some("Recordings"),
+                &temp,
+                1_700_000_000,
+            )
             .expect("lift");
         assert_eq!(path, "Recordings/show.ts");
         assert_eq!(stripped, "not-applicable");
@@ -2932,8 +2926,7 @@ mod tests {
             for handle in handles {
                 results.push(handle.join().expect("join"));
             }
-            let mut paths: Vec<String> =
-                results.iter().map(|(path, _)| path.clone()).collect();
+            let mut paths: Vec<String> = results.iter().map(|(path, _)| path.clone()).collect();
             paths.sort();
             paths.dedup();
             assert_eq!(
@@ -3101,7 +3094,6 @@ mod tests {
         );
     }
 
-
     // ----- §1b: the video strip's fixtures and proofs -----
 
     fn mp4_box(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
@@ -3220,7 +3212,10 @@ mod tests {
         let freed: Vec<&Mp4Box> = children.iter().filter(|b| &b.kind == b"free").collect();
         assert_eq!(freed.len(), 2, "udta and meta both freed");
         for b in freed {
-            assert!(out[b.payload..b.end].iter().all(|&x| x == 0), "free payload zeroed");
+            assert!(
+                out[b.payload..b.end].iter().all(|&x| x == 0),
+                "free payload zeroed"
+            );
         }
         // The film itself: stco still names the payload, and the
         // payload bytes are the very bytes that arrived.
@@ -3372,7 +3367,13 @@ mod tests {
         let (out, outcome) = strip_video_bytes("clip.webm", &full).expect("strip");
         assert_eq!(outcome, StripOutcome::Stripped);
         assert_eq!(out.len(), full.len(), "in place: length kept");
-        for needle in [&b"SecretCam"[..], b"SecretMux", b"+51.5007", b"LOCATION", b"2024-03-04"] {
+        for needle in [
+            &b"SecretCam"[..],
+            b"SecretMux",
+            b"+51.5007",
+            b"LOCATION",
+            b"2024-03-04",
+        ] {
             assert!(
                 !out.windows(needle.len()).any(|w| w == needle),
                 "diary string survived: {}",
@@ -3381,17 +3382,24 @@ mod tests {
         }
         // The Duration and the timecode scale stand untouched,
         // and the date's bytes stand nowhere.
-        assert!(out
-            .windows(8)
-            .any(|w| w == 2000f64.to_be_bytes()), "duration kept");
+        assert!(
+            out.windows(8).any(|w| w == 2000f64.to_be_bytes()),
+            "duration kept"
+        );
         assert!(
             !out.windows(8)
                 .any(|w| w == 731_000_000_000_000_000i64.to_be_bytes()),
             "the DateUTC itself is gone"
         );
-        assert!(out.windows(3).any(|w| w == [0x0F, 0x42, 0x40]), "timecode scale kept");
+        assert!(
+            out.windows(3).any(|w| w == [0x0F, 0x42, 0x40]),
+            "timecode scale kept"
+        );
         // The frame payload stands at the very offset it arrived at.
-        let at = full.windows(9).position(|w| w == b"FRAMEDATA").expect("frame");
+        let at = full
+            .windows(9)
+            .position(|w| w == b"FRAMEDATA")
+            .expect("frame");
         assert_eq!(&out[at..at + 13], b"FRAMEDATA-xyz");
         // The Tags element now stands as a Void of the same span,
         // and the whole segment still walks element by element.
@@ -3497,11 +3505,7 @@ mod tests {
         // the segment walk must still reach and void them.
         let header = ebml_elem(
             0x1A45_DFA3,
-            &[
-                ebml_uint(0x4286, 1, 1),
-                ebml_str(0x4282, "webm"),
-            ]
-            .concat(),
+            &[ebml_uint(0x4286, 1, 1), ebml_str(0x4282, "webm")].concat(),
         );
         let mut block = vec![0x81u8, 0x00, 0x00, 0x80];
         block.extend_from_slice(b"FRAMEDATA-xyz");
@@ -3511,7 +3515,11 @@ mod tests {
         );
         let simple = ebml_elem(
             0x67C8,
-            &[ebml_str(0x45A3, "LOCATION"), ebml_str(0x4487, "+51.5007-0.1246/")].concat(),
+            &[
+                ebml_str(0x45A3, "LOCATION"),
+                ebml_str(0x4487, "+51.5007-0.1246/"),
+            ]
+            .concat(),
         );
         let tag = ebml_elem(0x7373, &[ebml_elem(0x63C0, &[]), simple].concat());
         let tags = ebml_elem(0x1254_C367, &tag);
