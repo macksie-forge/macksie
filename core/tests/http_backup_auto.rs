@@ -303,10 +303,10 @@ async fn boot(dir: &Path, config: Value) -> (String, macksie_core::CoreHandle) {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
-        if let Ok(response) = client.get(format!("{url}/health")).send().await {
-            if response.status() == 200 {
-                break;
-            }
+        if let Ok(response) = client.get(format!("{url}/health")).send().await
+            && response.status() == 200
+        {
+            break;
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -346,7 +346,7 @@ async fn backup_status_road_answers_only_the_signed_in_member_about_themselves()
     )
     .await;
     let client = reqwest::Client::new();
-    let mut login = |name: &str| {
+    let login = |name: &str| {
         let url = url.clone();
         let client = client.clone();
         let name = name.to_string();

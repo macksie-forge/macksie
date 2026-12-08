@@ -4,7 +4,7 @@
 
 mod common;
 
-use macksie_core::bridge::{BRIDGE_VERSION, BridgeGame};
+use macksie_core::bridge::BRIDGE_VERSION;
 use serde_json::{Value, json};
 
 /// Helper: send a bridge session request using the test core's own device.

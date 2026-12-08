@@ -49,7 +49,6 @@ const ADDR: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 #[derive(Clone)]
 enum Reply {
     Json(Value),
-    Status(u16),
 }
 
 #[derive(Clone)]
@@ -90,23 +89,13 @@ async fn start_stub(script: Script) -> String {
         axum::extract::Path(_addr): axum::extract::Path<String>,
     ) -> (StatusCode, Json<Value>) {
         let _ = &_addr;
-        match &*state.script.address.lock().unwrap() {
-            Reply::Json(value) => (StatusCode::OK, Json(value.clone())),
-            Reply::Status(code) => (
-                StatusCode::from_u16(*code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
-                Json(Value::Null),
-            ),
-        }
+        let Reply::Json(value) = &*state.script.address.lock().unwrap();
+        (StatusCode::OK, Json(value.clone()))
     }
 
     async fn price(State(state): State<StubState>) -> (StatusCode, Json<Value>) {
-        match &*state.script.price.lock().unwrap() {
-            Reply::Json(value) => (StatusCode::OK, Json(value.clone())),
-            Reply::Status(code) => (
-                StatusCode::from_u16(*code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
-                Json(Value::Null),
-            ),
-        }
+        let Reply::Json(value) = &*state.script.price.lock().unwrap();
+        (StatusCode::OK, Json(value.clone()))
     }
 
     let app = Router::new()

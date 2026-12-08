@@ -22,9 +22,7 @@
 //! state directory) and signs the Bridge session request with the
 //! device's Ed25519 key.
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use ed25519_dalek::SigningKey;
-use macksie_core::bridge::{BRIDGE_VERSION, BridgeGame};
+use macksie_core::bridge::BRIDGE_VERSION;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -385,7 +383,7 @@ fn state_directory() -> PathBuf {
     }
 }
 
-fn load_device_id(state_dir: &PathBuf) -> String {
+fn load_device_id(state_dir: &std::path::Path) -> String {
     let path = state_dir.join("device.json");
     match std::fs::read_to_string(&path) {
         Ok(text) => {
@@ -399,7 +397,7 @@ fn load_device_id(state_dir: &PathBuf) -> String {
     }
 }
 
-fn load_identity(state_dir: &PathBuf) -> String {
+fn load_identity(state_dir: &std::path::Path) -> String {
     let path = state_dir.join("identity.json");
     match std::fs::read_to_string(&path) {
         Ok(text) => {

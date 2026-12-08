@@ -421,10 +421,9 @@ async fn poll_once(client: &reqwest::Client, config: &Config) -> Result<(), Stri
     // job where this member sells.
     let next = jobs
         .iter()
-        .filter(|job| {
+        .rfind(|job| {
             job["seller"].as_str() == Some(my_name) && job["state"].as_str() == Some("accepted")
         })
-        .last()
         .cloned();
     if let Some(job) = next {
         run_job(client, config, &job).await?;

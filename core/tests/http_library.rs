@@ -23,7 +23,7 @@ fn ts_fixture() -> Vec<u8> {
     let mut out = Vec::with_capacity(376);
     for _ in 0..2 {
         out.push(0x47);
-        out.extend(std::iter::repeat(0xFF).take(187));
+        out.extend(std::iter::repeat_n(0xFF, 187));
     }
     out
 }
@@ -75,10 +75,10 @@ async fn spawn_core(dir: &Path, extra: Value) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
-            if response.status() == 200 {
-                break;
-            }
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
+            && response.status() == 200
+        {
+            break;
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
