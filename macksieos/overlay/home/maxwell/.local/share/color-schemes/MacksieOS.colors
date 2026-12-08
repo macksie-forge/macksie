@@ -1,0 +1,121 @@
+# MacksieOS — Qt/KDE colour scheme, generated from the Macksie
+# desktop app's design tokens (linux-app/dist/styles.css, the
+# Midnight Garden system):
+#
+#   paper (app --bg)        #FAFAF7   window ground
+#   white (app --surface)   #FFFFFF   cards, fields, views
+#   ink (app --ink)         #1D2521   primary text
+#   dim (app --dim)         #5C6862   secondary text
+#   accent (app --gold)     #5E2B97   selection, focus, links
+#   accent dark (--gold2)   #4B2078   alternate selection, visited
+#   wash (app --wash)       #F3EEFA   alternate rows, inactive
+#   hairline (app --line)   #D8DED9   (used via WM/effects defaults)
+#   error (app --err)       #B3261E   negative text
+#   ok (app --ok)           #1E7B34   positive text
+#
+# Brass (#9A7B24) is deliberately absent: in the app it belongs to
+# the butterfly/Xu artwork only, never to interface chrome.
+#
+# The same values are inlined in ~/.config/kdeglobals. Under LXQt
+# the theme QSS + palette do most of the visible work; this scheme
+# serves Qt applications that read a colour scheme.
+# VERIFY-AT-BUILD: confirm in the VM test which scheme source the
+# installed LXQt/Qt stack honours (this file, kdeglobals, or the
+# lxqt palette) and keep only the ones that take effect.
+
+[General]
+Description=MacksieOS
+Name=MacksieOS
+shadeSortColumn=true
+
+[Colors:Button]
+BackgroundAlternate=243,238,250
+BackgroundNormal=255,255,255
+DecorationFocus=94,43,151
+DecorationHover=94,43,151
+ForegroundActive=94,43,151
+ForegroundInactive=92,104,98
+ForegroundLink=94,43,151
+ForegroundNegative=179,38,30
+ForegroundNeutral=92,104,98
+ForegroundNormal=29,37,33
+ForegroundPositive=30,123,52
+ForegroundVisited=75,32,120
+
+[Colors:Header]
+BackgroundAlternate=243,238,250
+BackgroundNormal=250,250,247
+DecorationFocus=94,43,151
+DecorationHover=94,43,151
+ForegroundActive=94,43,151
+ForegroundInactive=92,104,98
+ForegroundLink=94,43,151
+ForegroundNegative=179,38,30
+ForegroundNeutral=92,104,98
+ForegroundNormal=29,37,33
+ForegroundPositive=30,123,52
+ForegroundVisited=75,32,120
+
+[Colors:Selection]
+BackgroundAlternate=75,32,120
+BackgroundNormal=94,43,151
+DecorationFocus=94,43,151
+DecorationHover=94,43,151
+ForegroundActive=255,255,255
+ForegroundInactive=255,255,255
+ForegroundLink=255,255,255
+ForegroundNegative=255,255,255
+ForegroundNeutral=255,255,255
+ForegroundNormal=255,255,255
+ForegroundPositive=255,255,255
+ForegroundVisited=255,255,255
+
+[Colors:Tooltip]
+BackgroundAlternate=243,238,250
+BackgroundNormal=255,255,255
+DecorationFocus=94,43,151
+DecorationHover=94,43,151
+ForegroundActive=94,43,151
+ForegroundInactive=92,104,98
+ForegroundLink=94,43,151
+ForegroundNegative=179,38,30
+ForegroundNeutral=92,104,98
+ForegroundNormal=29,37,33
+ForegroundPositive=30,123,52
+ForegroundVisited=75,32,120
+
+[Colors:View]
+BackgroundAlternate=243,238,250
+BackgroundNormal=255,255,255
+DecorationFocus=94,43,151
+DecorationHover=94,43,151
+ForegroundActive=94,43,151
+ForegroundInactive=92,104,98
+ForegroundLink=94,43,151
+ForegroundNegative=179,38,30
+ForegroundNeutral=92,104,98
+ForegroundNormal=29,37,33
+ForegroundPositive=30,123,52
+ForegroundVisited=75,32,120
+
+[Colors:Window]
+BackgroundAlternate=243,238,250
+BackgroundNormal=250,250,247
+DecorationFocus=94,43,151
+DecorationHover=94,43,151
+ForegroundActive=94,43,151
+ForegroundInactive=92,104,98
+ForegroundLink=94,43,151
+ForegroundNegative=179,38,30
+ForegroundNeutral=92,104,98
+ForegroundNormal=29,37,33
+ForegroundPositive=30,123,52
+ForegroundVisited=75,32,120
+
+[WM]
+activeBackground=94,43,151
+activeBlend=255,255,255
+activeForeground=255,255,255
+inactiveBackground=243,238,250
+inactiveBlend=243,238,250
+inactiveForeground=92,104,98

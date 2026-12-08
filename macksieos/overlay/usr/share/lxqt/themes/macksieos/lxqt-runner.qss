@@ -1,0 +1,60 @@
+/* MacksieOS — LXQt runner (quick launcher) stylesheet.
+ * Same tokens as lxqt-panel.qss (see its header): a white card,
+ * ink text, purple selection — matching the desktop app's inputs
+ * (white field, hairline border, purple focus).
+ *
+ * VERIFY-AT-BUILD: confirm the installed lxqt-runner reads
+ * lxqt-runner.qss from the theme directory in the VM test.
+ */
+
+QWidget {
+    background: #FFFFFF;
+    color: #1D2521;
+}
+
+QDialog {
+    background: #FFFFFF;
+    border: 1px solid #D8DED9;
+}
+
+QLineEdit {
+    background: #FFFFFF;
+    color: #1D2521;
+    border: 1px solid #C6CFC8;
+    border-radius: 6px;
+    padding: 4px 8px;
+    selection-background-color: #5E2B97;
+    selection-color: #FFFFFF;
+}
+
+QListView {
+    background: #FFFFFF;
+    color: #1D2521;
+    border: none;
+    outline: 0;
+}
+
+QListView::item {
+    padding: 4px 6px;
+    border-radius: 6px;
+}
+
+QListView::item:selected {
+    background: #5E2B97;
+    color: #FFFFFF;
+}
+
+QListView::item:hover {
+    background: #F3EEFA;
+    color: #1D2521;
+}
+
+QToolButton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+}
+
+QToolButton:hover {
+    background: #F3EEFA;
+}

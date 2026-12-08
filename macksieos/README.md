@@ -60,6 +60,62 @@ Machine-specific extras (a particular monitor setup, a printer queue,
 a second data drive) are **not** in this universal image. They layer on
 after install, per machine.
 
+## The look — the OS wears the desktop app's design
+
+MacksieOS mirrors the Macksie desktop app's design system (the
+Midnight Garden tokens in the Core tree's `linux-app/dist/styles.css`
+and `dist/shared/palette.css`), so the operating system and the app
+feel like one thing. The tokens:
+
+| Role | Value | Where it comes from |
+|---|---|---|
+| Paper ground | `#FAFAF7` | app `--bg` |
+| Card / field white | `#FFFFFF` | app `--surface` |
+| Ink text | `#1D2521` | app `--ink` |
+| Quiet text | `#5C6862` | app `--dim` |
+| Accent purple | `#5E2B97` | app `--gold` (the accent) |
+| Accent, darker | `#4B2078` | app `--gold2` (hover/pressed) |
+| Deep purple | `#3B1A66` | app shadow/scrim tone (greeter) |
+| Lavender wash | `#F3EEFA` | app `--wash` |
+| Lavender hairline | `#DCCFF0` | app `--wash-line` |
+| Hairline | `#D8DED9` | app `--line` |
+| Error / OK | `#B3261E` / `#1E7B34` | app `--err` / `--ok` |
+| Brass | `#9A7B24` | app `--wing` — **butterfly/Xu artwork only, never chrome** |
+
+The interface font is **Inter**, the app's own body font (with
+Georgia kept as the display serif in the app itself). Where each
+piece of the look lives:
+
+- **Wallpaper** — `overlay/usr/share/macksieos/wallpaper.svg`:
+  the app's own Xu butterfly mark (extracted from the app shell's
+  `--xu-mark` artwork; also shipped standalone as
+  `xu-butterfly.svg` beside it), centred on a lavender disc over
+  the paper ground. The build renders the SVG to `wallpaper.png`;
+  `pcmanfm-qt`'s settings (`overlay/home/maxwell/.config/pcmanfm-qt/`)
+  point at the PNG and fall back to the paper colour.
+- **LXQt theme** — `overlay/usr/share/lxqt/themes/macksieos/`:
+  per-component stylesheets (`lxqt-panel.qss`,
+  `lxqt-notificationd.qss`, `lxqt-runner.qss`) in the tokens above.
+  The live user's `~/.config/lxqt/lxqt.conf` selects the theme,
+  the Papirus icon theme, and the Inter font; `panel.conf` puts
+  one paper-coloured panel along the bottom; `session.conf` names
+  Openbox as the window manager.
+- **Qt colour scheme** — the same tokens as a KDE-style scheme:
+  `overlay/home/maxwell/.local/share/color-schemes/MacksieOS.colors`,
+  inlined again in `overlay/home/maxwell/.config/kdeglobals` for
+  applications that read it there. Purple is the selection and
+  focus colour; brass is deliberately absent.
+- **Window frames** — an Openbox theme at
+  `overlay/usr/share/themes/MacksieOS/openbox-3/themerc`: purple
+  active titlebar with white text, lavender inactive titlebar,
+  white menus with a purple selection. The user's
+  `~/.config/openbox/lxqt-rc.xml` selects it.
+- **Sign-in** — the LightDM GTK greeter
+  (`overlay/etc/lightdm/lightdm-gtk-greeter.conf`) sits on the
+  deep purple with Inter, echoing the app's sign-in.
+- **Installer** — Calamares already wears the purple branding in
+  `calamares/branding/macksieos/`.
+
 ## What's in this folder
 
 | Path | What it is |
@@ -150,6 +206,25 @@ They are marked `# VERIFY-AT-BUILD` in the files themselves:
   quietly when the user already exists in the copied live filesystem.
 - The exact OVMF firmware paths on the Fedora test host.
 - The Calamares `shellprocess` per-command `chroot` flag spelling.
+- The wallpaper render step: render
+  `overlay/usr/share/macksieos/wallpaper.svg` to `wallpaper.png`
+  (1920×1080, e.g. `rsvg-convert -w 1920`) into the same directory
+  of the image. (pcmanfm-qt may accept the SVG directly if the Qt
+  SVG image plugin is present in the build — the PNG is the safe
+  path, and the paper `BgColor` covers any gap.)
+- The LXQt theme details: that the installed LXQt version reads
+  `lxqt-panel.qss` / `lxqt-notificationd.qss` / `lxqt-runner.qss`
+  from `/usr/share/lxqt/themes/macksieos/`, the widget names those
+  stylesheets target, the `panel.conf` key spellings (position,
+  custom background/font colours), and that `lxqt.conf` is where
+  the theme/font selection is honoured.
+- Which colour-scheme source the installed Qt stack honours under
+  LXQt (the `.colors` file, `kdeglobals`, or the LXQt palette) —
+  the values agree everywhere, so this is about pruning, not fixing.
+- The partial Openbox `lxqt-rc.xml`: if the installed Openbox wants
+  a complete config, copy the stock `/etc/xdg/openbox/rc.xml` and
+  change only the theme name and fonts, as the file's own comment
+  describes.
 
 None of these change the design; they are the checklist for the first
 build-and-VM-test pass.

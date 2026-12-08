@@ -1,0 +1,86 @@
+# MacksieOS — Openbox theme.
+#
+# Selected by ~/.config/openbox/lxqt-rc.xml (<theme><name>MacksieOS).
+# Colours are the Macksie desktop app's tokens (linux-app/dist/
+# styles.css): the active titlebar wears the accent purple #5E2B97
+# with white text, exactly like the app's primary surfaces; the
+# inactive titlebar rests on the lavender wash #F3EEFA with dim
+# text #5C6862; menus are white cards with ink text and a purple
+# selection. Brass is not used — it belongs to the butterfly art.
+
+# Geometry
+border.width: 1
+padding.width: 8
+padding.height: 6
+window.handle.width: 4
+menu.border.width: 1
+menu.separator.width: 1
+osd.border.width: 1
+
+# Active window
+window.active.border.color: #4B2078
+window.active.title.bg: flat solid
+window.active.title.bg.color: #5E2B97
+window.active.label.bg: parentrelative
+window.active.label.text.color: #FFFFFF
+window.label.text.justify: center
+window.active.handle.bg: flat solid
+window.active.handle.bg.color: #4B2078
+window.active.grip.bg: parentrelative
+
+window.active.button.unpressed.bg: parentrelative
+window.active.button.unpressed.image.color: #DCCFF0
+window.active.button.hover.bg: flat solid
+window.active.button.hover.bg.color: #4B2078
+window.active.button.hover.image.color: #FFFFFF
+window.active.button.pressed.bg: flat solid
+window.active.button.pressed.bg.color: #24163A
+window.active.button.pressed.image.color: #FFFFFF
+window.active.button.disabled.bg: parentrelative
+window.active.button.disabled.image.color: #8E7BB5
+
+# Inactive window
+window.inactive.border.color: #D8DED9
+window.inactive.title.bg: flat solid
+window.inactive.title.bg.color: #F3EEFA
+window.inactive.label.bg: parentrelative
+window.inactive.label.text.color: #5C6862
+window.inactive.handle.bg: flat solid
+window.inactive.handle.bg.color: #D8DED9
+window.inactive.grip.bg: parentrelative
+
+window.inactive.button.unpressed.bg: parentrelative
+window.inactive.button.unpressed.image.color: #5C6862
+window.inactive.button.hover.bg: flat solid
+window.inactive.button.hover.bg.color: #DCCFF0
+window.inactive.button.hover.image.color: #1D2521
+window.inactive.button.pressed.bg: flat solid
+window.inactive.button.pressed.bg.color: #5E2B97
+window.inactive.button.pressed.image.color: #FFFFFF
+window.inactive.button.disabled.bg: parentrelative
+window.inactive.button.disabled.image.color: #C6CFC8
+
+# Menus
+menu.border.color: #C6CFC8
+menu.title.bg: flat solid
+menu.title.bg.color: #5E2B97
+menu.title.text.color: #FFFFFF
+menu.title.text.justify: left
+menu.items.bg: flat solid
+menu.items.bg.color: #FFFFFF
+menu.items.text.color: #1D2521
+menu.items.disabled.text.color: #5C6862
+menu.items.active.bg: flat solid
+menu.items.active.bg.color: #5E2B97
+menu.items.active.text.color: #FFFFFF
+menu.separator.color: #D8DED9
+
+# On-screen display (desktop switcher etc.)
+osd.border.color: #4B2078
+osd.hilight.bg: flat solid
+osd.hilight.bg.color: #5E2B97
+osd.unhilight.bg: flat solid
+osd.unhilight.bg.color: #F3EEFA
+osd.label.bg: flat solid
+osd.label.bg.color: #FFFFFF
+osd.label.text.color: #1D2521
