@@ -16,6 +16,10 @@ linux
 linux-firmware
 sudo
 git
+# base-devel + git = the AUR door: makepkg can build anything from the
+# Arch User Repository, so "install anything" stays true on the light
+# base (an AUR helper like yay/paru is itself one makepkg away).
+base-devel
 
 # --- Bootloader (installed system) -------------------------------------------
 grub
