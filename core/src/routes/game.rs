@@ -167,10 +167,10 @@ fn fix(body: &FixBody, now: u64) -> Result<Position, ApiError> {
 /// their bond partner — people they already have a road to.
 fn partners(state: &AppState, member: &str) -> Vec<String> {
     let mut names: Vec<String> = state.accounts.invite_circle(member).unwrap_or_default();
-    if let Some(brief) = state.accounts.bond_brief(member) {
-        if !names.contains(&brief.with) {
-            names.push(brief.with);
-        }
+    if let Some(brief) = state.accounts.bond_brief(member)
+        && !names.contains(&brief.with)
+    {
+        names.push(brief.with);
     }
     names.retain(|name| name != member);
     names.sort();

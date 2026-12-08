@@ -544,6 +544,12 @@ impl BridgeSessionStore {
     }
 }
 
+impl Default for BridgeSessionStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Crypto helpers
 // ---------------------------------------------------------------------------

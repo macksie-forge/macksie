@@ -67,6 +67,7 @@ impl PodcastIndexCredentials {
 ///   `_`, `-`, and spaces ignored, and must end in `key` or `secret`).
 /// - A JSON object with `apiKey`/`api_key`/`key` and
 ///   `apiSecret`/`api_secret`/`secret` members.
+///
 /// Errors describe structure only, never content.
 pub fn parse_credentials_text(text: &str) -> AppResult<PodcastIndexCredentials> {
     let trimmed = text.trim();
@@ -86,12 +87,11 @@ pub fn parse_credentials_text(text: &str) -> AppResult<PodcastIndexCredentials> 
             let object = value.as_object()?;
             for (k, v) in object {
                 let normalized = normalize_name(k);
-                if names.iter().any(|n| normalize_name(n) == normalized) {
-                    if let Some(s) = v.as_str() {
-                        if !s.trim().is_empty() {
-                            return Some(s.trim().to_string());
-                        }
-                    }
+                if names.iter().any(|n| normalize_name(n) == normalized)
+                    && let Some(s) = v.as_str()
+                    && !s.trim().is_empty()
+                {
+                    return Some(s.trim().to_string());
                 }
             }
             None
@@ -170,10 +170,9 @@ pub fn resolve_credentials(
     if let Some(path) = configured_path
         .filter(|p| !p.trim().is_empty())
         .or(env_path.as_deref())
+        && let Some(credentials) = load_credentials_file(Path::new(path))?
     {
-        if let Some(credentials) = load_credentials_file(Path::new(path))? {
-            return Ok(Some(credentials));
-        }
+        return Ok(Some(credentials));
     }
     let key = std::env::var("PODCAST_INDEX_API_KEY")
         .ok()

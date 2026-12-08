@@ -342,11 +342,11 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
-    if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)
-                .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
-        }
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
     }
     let bytes = serde_json::to_vec_pretty(data)
         .map_err(|error| format!("Could not serialize comments: {error}"))?;

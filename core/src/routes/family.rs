@@ -416,10 +416,10 @@ async fn dashboard(
             if let Some(by) = &connection.approvals.a_side_by {
                 approved_by.push(by.clone());
             }
-            if let Some(by) = &connection.approvals.b_side_by {
-                if !approved_by.contains(by) {
-                    approved_by.push(by.clone());
-                }
+            if let Some(by) = &connection.approvals.b_side_by
+                && !approved_by.contains(by)
+            {
+                approved_by.push(by.clone());
             }
             json!({
                 "friend": friend,
@@ -441,7 +441,7 @@ async fn dashboard(
     let made: Vec<Value> = made.iter().map(report_json).collect();
     let about = state
         .kid_reports
-        .reports_about(&[child.clone()])
+        .reports_about(std::slice::from_ref(&child))
         .map_err(server_error)?;
     let about: Vec<Value> = about.iter().map(report_json).collect();
     let pins = state.accounts.pins(&child);

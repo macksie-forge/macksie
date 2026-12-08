@@ -535,36 +535,36 @@ impl PlannerStore {
     /// never fail over a clock.
     pub fn resolve_day(&self, caller: &str, now: u64, offered: Option<&str>) -> AppResult<String> {
         let caller = normalize(caller);
-        if let Some(offered) = offered {
-            if let Some(offered_days) = parse_day(offered) {
-                let utc_days = (now / DAY_SECONDS) as i64;
-                if (offered_days - utc_days).abs() <= 2 {
-                    let anchor = DayAnchor {
-                        owner: caller.clone(),
-                        day: offered.to_string(),
-                        at: now,
-                    };
-                    let mut data = self
-                        .inner
-                        .lock()
-                        .map_err(|_| "Planner lock failed".to_string())?;
-                    match data
-                        .day_anchors
-                        .iter_mut()
-                        .find(|standing| standing.owner == caller)
-                    {
-                        Some(standing) if *standing == anchor => {}
-                        Some(standing) => {
-                            *standing = anchor;
-                            self.save(&data)?;
-                        }
-                        None => {
-                            data.day_anchors.push(anchor);
-                            self.save(&data)?;
-                        }
+        if let Some(offered) = offered
+            && let Some(offered_days) = parse_day(offered)
+        {
+            let utc_days = (now / DAY_SECONDS) as i64;
+            if (offered_days - utc_days).abs() <= 2 {
+                let anchor = DayAnchor {
+                    owner: caller.clone(),
+                    day: offered.to_string(),
+                    at: now,
+                };
+                let mut data = self
+                    .inner
+                    .lock()
+                    .map_err(|_| "Planner lock failed".to_string())?;
+                match data
+                    .day_anchors
+                    .iter_mut()
+                    .find(|standing| standing.owner == caller)
+                {
+                    Some(standing) if *standing == anchor => {}
+                    Some(standing) => {
+                        *standing = anchor;
+                        self.save(&data)?;
                     }
-                    return Ok(offered.to_string());
+                    None => {
+                        data.day_anchors.push(anchor);
+                        self.save(&data)?;
+                    }
                 }
+                return Ok(offered.to_string());
             }
         }
         let data = self
@@ -592,7 +592,7 @@ impl PlannerStore {
                 let open = data
                     .items
                     .iter()
-                    .filter(|item| item.list_id == list.id && !done_on(item, habit, &today))
+                    .filter(|item| item.list_id == list.id && !done_on(item, habit, today))
                     .count();
                 (list.clone(), open)
             })
@@ -779,15 +779,15 @@ impl PlannerStore {
         let (item, list) = Self::item_and_list(&data, &caller, item_id)?;
         let habit = list.kind == "habits";
         if habit {
-            if let Some(r) = &repeat {
-                if r != "none" {
-                    return Err("A habit does not repeat. Its days are its record.".to_string());
-                }
+            if let Some(r) = &repeat
+                && r != "none"
+            {
+                return Err("A habit does not repeat. Its days are its record.".to_string());
             }
-        } else if let Some(w) = &weekdays {
-            if !w.is_empty() {
-                return Err("Weekdays belong to habits.".to_string());
-            }
+        } else if let Some(w) = &weekdays
+            && !w.is_empty()
+        {
+            return Err("Weekdays belong to habits.".to_string());
         }
         let stored = data
             .items
@@ -800,11 +800,11 @@ impl PlannerStore {
         if let Some(d) = due_at {
             stored.due_at = d;
         }
-        if let Some(r) = remind_at {
-            if stored.remind_at != r {
-                stored.remind_at = r;
-                stored.reminded_at = None;
-            }
+        if let Some(r) = remind_at
+            && stored.remind_at != r
+        {
+            stored.remind_at = r;
+            stored.reminded_at = None;
         }
         if let Some(r) = repeat {
             stored.repeat = r;
@@ -1320,12 +1320,12 @@ impl PlannerStore {
                 }
                 // If reminded_day != day, fall through and fire for today.
             }
-            if habit && !item.weekdays.is_empty() {
-                if let Some(wd) = weekday_of(&day) {
-                    if !item.weekdays.contains(&wd) {
-                        continue;
-                    }
-                }
+            if habit
+                && !item.weekdays.is_empty()
+                && let Some(wd) = weekday_of(&day)
+                && !item.weekdays.contains(&wd)
+            {
+                continue;
             }
             item.reminded_at = Some(now);
             due.push(DueReminder {
@@ -1405,17 +1405,17 @@ pub async fn knock_due_reminders_with_notifications(
     };
     let payload = wake::reminder_payload();
     for entry in &due {
-        if let Some(store) = notifications {
-            if let Err(error) = store.push(
+        if let Some(store) = notifications
+            && let Err(error) = store.push(
                 &entry.owner,
                 "reminder".to_string(),
                 entry.owner.clone(),
                 format!("Reminder: {}", entry.words),
                 json!({ "list_id": entry.list_id, "item_id": entry.item_id }),
                 now,
-            ) {
-                eprintln!("planner: could not push reminder notification: {error}");
-            }
+            )
+        {
+            eprintln!("planner: could not push reminder notification: {error}");
         }
         if let Some(secret) = accounts.wake_secret(&entry.owner) {
             let topic = wake::topic_for_secret(&secret);

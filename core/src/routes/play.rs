@@ -149,13 +149,14 @@ async fn put_system(
     Json(request): Json<PutSystemRequest>,
 ) -> ApiResult<Value> {
     let member = session_member(&state, &headers, now()?)?;
-    if let Some(route) = &request.route {
-        if route != "direct" && route != "retrodeck" {
-            return Err(api_error(
-                StatusCode::BAD_REQUEST,
-                "A route is direct or retrodeck — no third road stands.",
-            ));
-        }
+    if let Some(route) = &request.route
+        && route != "direct"
+        && route != "retrodeck"
+    {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "A route is direct or retrodeck — no third road stands.",
+        ));
     }
     let play = state.play.clone();
     let system_in = system.clone();

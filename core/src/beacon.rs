@@ -19,12 +19,10 @@
 //! WireGuard public key to a Kin-authorized identity.
 
 use macksie_node_api::{
-    BeaconAddress, BeaconConnectionState, BeaconDeviceAuthorization, BeaconError,
-    BeaconNetworkConfig, BeaconPeerInfo, BeaconPermission, BeaconRoute, BeaconStatus,
+    BeaconAddress, BeaconDeviceAuthorization, BeaconError, BeaconNetworkConfig, BeaconPeerInfo,
+    BeaconPermission, BeaconRoute, BeaconStatus,
 };
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -128,6 +126,12 @@ impl BeaconAddressAssigner {
         let key = format!("{}:{}", identity_id, device_key_id);
         let assigned = self.assigned.lock().ok()?;
         assigned.get(&key).cloned()
+    }
+}
+
+impl Default for BeaconAddressAssigner {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -241,7 +245,10 @@ impl BeaconDirectory {
         let identity_prefix = auth.identity_id.split('@').next().unwrap_or("unknown");
         let private_name = format!(
             "{}.{}",
-            auth.device_key_id.split('-').last().unwrap_or("device"),
+            auth.device_key_id
+                .split('-')
+                .next_back()
+                .unwrap_or("device"),
             identity_prefix
         );
 
@@ -309,7 +316,7 @@ impl BeaconDirectory {
 
         let peer = peers
             .get_mut(&peer_key)
-            .ok_or_else(|| BeaconError::PeerNotFound(peer_key))?;
+            .ok_or(BeaconError::PeerNotFound(peer_key))?;
 
         peer.endpoints = endpoints;
         peer.online = true;
@@ -327,7 +334,7 @@ impl BeaconDirectory {
 
         let peer = peers
             .get_mut(&peer_key)
-            .ok_or_else(|| BeaconError::PeerNotFound(peer_key))?;
+            .ok_or(BeaconError::PeerNotFound(peer_key))?;
 
         peer.online = false;
         peer.endpoints.clear();
@@ -433,7 +440,7 @@ impl BeaconDirectory {
             .collect();
 
         let direct_links = other_peers.iter().filter(|p| p.online).count();
-        let relayed_links = 0; // TODO: track relay connections
+        let relayed_links = 0; // Core has no relay transport yet, so there are no relayed links to count.
 
         Ok(BeaconStatus {
             network_id: Some(self.network.network_id.clone()),
@@ -477,9 +484,11 @@ impl WireGuardManager {
     pub fn generate_keypair(&self) -> Result<String, BeaconError> {
         // In production: `wg genkey` -> store private key -> `wg pubkey` -> return public key
         // For now, generate a placeholder to define the interface.
-        Err(BeaconError::InterfaceError(
-            "WireGuard keypair generation requires root privileges and the wg tool".into(),
-        ))
+        Err(BeaconError::InterfaceError(format!(
+            "WireGuard keypair generation for {} (key file {}) requires root privileges and the wg tool",
+            self.interface_name,
+            self.private_key_path.display()
+        )))
     }
 
     /// Create the WireGuard interface with the given configuration.
@@ -489,9 +498,10 @@ impl WireGuardManager {
         _listen_port: u16,
         _private_key_base64: &str,
     ) -> Result<(), BeaconError> {
-        Err(BeaconError::InterfaceError(
-            "WireGuard interface creation requires root privileges".into(),
-        ))
+        Err(BeaconError::InterfaceError(format!(
+            "WireGuard interface {} creation requires root privileges",
+            self.interface_name
+        )))
     }
 
     /// Add or update a peer on the WireGuard interface.
@@ -528,7 +538,7 @@ impl WireGuardManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use macksie_node_api::{BeaconDeviceAuthorization, BeaconPermission, RelayEndpoint};
+    use macksie_node_api::{BeaconDeviceAuthorization, BeaconPermission};
 
     fn test_network() -> BeaconNetworkConfig {
         BeaconNetworkConfig {

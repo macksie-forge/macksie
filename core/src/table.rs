@@ -1723,10 +1723,10 @@ impl TableStore {
                     })
                     .filter_map(|case| case.decided_at_unix)
                     .max();
-                if let Some(decided) = refused_at {
-                    if now < decided.saturating_add(RESTORATION_REKNOCK_SECONDS) {
-                        return Err("A refused knock may be spoken again after 33 days".to_string());
-                    }
+                if let Some(decided) = refused_at
+                    && now < decided.saturating_add(RESTORATION_REKNOCK_SECONDS)
+                {
+                    return Err("A refused knock may be spoken again after 33 days".to_string());
                 }
             }
             _ => unreachable!("conduct kinds only, checked above"),
@@ -2189,9 +2189,11 @@ impl TableStore {
                 .map(|case| case.id)
                 .next_back()
                 .unwrap_or(0);
-            let mut extras = LedgerExtras::default();
-            extras.mark_counts = Some(counts);
-            extras.net_sink = Some(counts.net_sink());
+            let extras = LedgerExtras {
+                mark_counts: Some(counts),
+                net_sink: Some(counts.net_sink()),
+                ..Default::default()
+            };
             if collapsed_now {
                 file.collapsed.push(message_id);
                 append_ledger_verdict(

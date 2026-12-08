@@ -126,10 +126,10 @@ impl MrcpResolver {
 
         for b in &state.handle_bindings {
             if b.namespace == namespace && b.normalized_handle == nh {
-                if let Some(exp) = b.expires_at_unix {
-                    if exp <= now {
-                        return Ok(None);
-                    }
+                if let Some(exp) = b.expires_at_unix
+                    && exp <= now
+                {
+                    return Ok(None);
                 }
                 return Ok(Some(b.identity_id.clone()));
             }
@@ -272,7 +272,7 @@ impl MrcpResolver {
 
         state
             .handle_bindings
-            .retain(|b| b.expires_at_unix.map_or(true, |exp| exp > now));
+            .retain(|b| b.expires_at_unix.is_none_or(|exp| exp > now));
         state
             .reachability_records
             .retain(|r| r.expires_at_unix > now);
@@ -484,7 +484,7 @@ mod tests {
     fn resolver_handle_chain() {
         let path = tmp_path("chain");
         let resolver = MrcpResolver::load_from_path(path.clone()).unwrap();
-        let pk = test_public_key();
+        let _pk = test_public_key();
         let now = now_unix();
 
         // Two bindings with different epochs — store directly to bypass replace logic

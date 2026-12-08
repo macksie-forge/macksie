@@ -227,7 +227,7 @@ pub(crate) struct AppState {
     pub(crate) nav: crate::nav::NavStore,
     /// The Library (see `crate::library`): the node's pictures
     /// and files shelves, their in-memory index, and the albums
-    /// + labels keepings. Loaded here, beside the other door
+    /// and labels keepings. Loaded here, beside the other door
     /// stores.
     pub(crate) library: crate::library::LibraryStore,
     /// The Meetings store (see `crate::meetings`): the rooms of
@@ -1007,16 +1007,6 @@ impl AppState {
     pub(crate) async fn signing_public_key(&self) -> Result<String, macksie_node_api::SignError> {
         self.identity_signer.signing_public_key_base64().await
     }
-
-    /// Return the node's stable identity string.
-    pub(crate) async fn identity_string(&self) -> Result<String, macksie_node_api::SignError> {
-        self.identity_signer.identity().await
-    }
-
-    /// Return the node's stable device id as a string.
-    pub(crate) async fn device_id_string(&self) -> Result<String, macksie_node_api::SignError> {
-        self.identity_signer.device_id().await
-    }
 }
 
 /// Serves the local API over the Unix socket, behind a peer-uid gate. The
@@ -1769,7 +1759,7 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   `/api/v1/benevolence/patterns`,
 ///   `/api/v1/benevolence/gifts`, and
 ///   `/api/v1/benevolence/hearths`
-///   - the Benevolence roads (BENEVOLENCE.md B1): every handler
+///   — the Benevolence roads (BENEVOLENCE.md B1): every handler
 ///   resolves the member from the accounts access token and acts
 ///   only as that member (see `routes::benevolence`), so these
 ///   routes carry their own credential too. The list/create/read
@@ -1846,6 +1836,7 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   file id (and, on revoke, the share id) is part of them —
 ///   everything under those prefixes still lands in the vault
 ///   handlers and still needs a member session.
+///
 /// token, except the auth-exempt page/health routes. Fail closed: a missing
 /// or wrong token is a 401, never a pass-through. A short sliding window of
 /// failures also trips a 429 to slow down any local brute-forcer.
@@ -4105,9 +4096,9 @@ mod tests {
         url
     }
 
-    /// Serves a Core's full local router on an ephemeral loopback port and
-    /// returns the node's base URL plus the server task handle, so tests can
-    /// take the node offline by aborting the task.
+    // Serves a Core's full local router on an ephemeral loopback port and
+    // returns the node's base URL plus the server task handle, so tests can
+    // take the node offline by aborting the task.
 
     /// The Forge face + REAL git transport, end to end over
     /// HTTP with the system git client (Run #3 lane 2): a lab

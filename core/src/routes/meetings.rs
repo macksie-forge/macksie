@@ -94,7 +94,7 @@ fn relay_unlit() -> ApiError {
 }
 
 /// The pipe for one placement, when its keys are set.
-fn pipe<'a>(state: &'a AppState, placement: Placement) -> Option<&'a crate::meetings::LiveKit> {
+fn pipe(state: &AppState, placement: Placement) -> Option<&crate::meetings::LiveKit> {
     match placement {
         Placement::Hearth => state.livekit.as_ref(),
         Placement::Relay => state.livekit_relay.as_ref(),
@@ -405,10 +405,10 @@ async fn join_room(
         "stage": on_stage,
         "voice": has_voice,
     });
-    if room.sealed {
-        if let Some(key) = &room.e2ee_key {
-            answer["e2ee_key"] = Value::String(key.clone());
-        }
+    if room.sealed
+        && let Some(key) = &room.e2ee_key
+    {
+        answer["e2ee_key"] = Value::String(key.clone());
     }
     Ok(Json(answer))
 }

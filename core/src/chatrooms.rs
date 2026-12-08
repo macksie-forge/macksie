@@ -312,7 +312,7 @@ impl ChatRoomStore {
         let host = normalize(host);
         let mut invited: Vec<String> = Vec::new();
         for raw in invited_in {
-            let member = normalize(&raw);
+            let member = normalize(raw);
             if !member.is_empty() && member != host && !invited.contains(&member) {
                 invited.push(member);
             }
@@ -390,10 +390,10 @@ impl ChatRoomStore {
         slow_seconds: Option<u64>,
         allow_trolls: Option<bool>,
     ) -> AppResult<ChatRoom> {
-        if let Some(slow) = slow_seconds {
-            if slow > SLOW_MAX_SECONDS {
-                return Err(format!("Slow mode is at most {SLOW_MAX_SECONDS} seconds."));
-            }
+        if let Some(slow) = slow_seconds
+            && slow > SLOW_MAX_SECONDS
+        {
+            return Err(format!("Slow mode is at most {SLOW_MAX_SECONDS} seconds."));
         }
         let mut data = self
             .data
@@ -605,15 +605,14 @@ impl ChatRoomStore {
         }
         self.save(&data)?;
         drop(data);
-        if let Ok(mut presence) = self.presence.lock() {
-            if let Some(held) = presence
+        if let Ok(mut presence) = self.presence.lock()
+            && let Some(held) = presence
                 .entry(topic_id.to_string())
                 .or_default()
                 .iter_mut()
                 .find(|held| held.member == member)
-            {
-                held.last_post_at = Some(now);
-            }
+        {
+            held.last_post_at = Some(now);
         }
         Ok(message)
     }

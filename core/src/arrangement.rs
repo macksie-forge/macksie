@@ -65,7 +65,7 @@
 //! own grouping ids, in the member's order) and a top-level
 //! `picked` marker (the member has answered the module picker).
 //! BOTH ride as v1-compatible additions, and the version STAYS
-//! 1. Reasoning: every field on these shapes is serde-defaulted
+//! at one. Reasoning: every field on these shapes is serde-defaulted
 //! and no arrangement shape denies unknown fields, so an older
 //! Core reading a file that carries `stack`/`picked` ignores
 //! them and keeps the member's kit/quiet/pins exactly; a newer
@@ -413,12 +413,11 @@ pub fn effective_arrangement(shared: &Arrangement, device: &str) -> Arrangement 
         .filter_map(|(space, entry)| entry.kit.as_deref().map(|kit| (kit, *space)))
         .collect();
     for (space, entry) in spaces.iter_mut() {
-        if let Some(kit) = &entry.kit {
-            if let Some(copy_space) = copy_hangs.get(kit.as_str()) {
-                if copy_space != space {
-                    entry.kit = None;
-                }
-            }
+        if let Some(kit) = &entry.kit
+            && let Some(copy_space) = copy_hangs.get(kit.as_str())
+            && copy_space != space
+        {
+            entry.kit = None;
         }
     }
     for (space, entry) in &copy.spaces {

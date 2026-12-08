@@ -137,9 +137,9 @@ fn require_unfrozen(state: &AppState, member: &str) -> Result<(), crate::server:
     Ok(())
 }
 
-/// Whether this viewer may see adult-marked clips: never for a linked
-/// child account, and only when the member's own Sanctuary preferences
-/// do not hide adult content (the default hides it) — the Plaza rule.
+// Whether this viewer may see adult-marked clips: never for a linked
+// child account, and only when the member's own Sanctuary preferences
+// do not hide adult content (the default hides it) — the Plaza rule.
 
 /// Best-effort social notification (run #8, lane B): a failed
 /// push never fails the action that caused it, and a member is
@@ -334,7 +334,7 @@ fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> 
         Ok(v) => v,
         Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
     };
-    let file_path = match state.ivy.video_file_path(&video_id) {
+    let file_path = match state.ivy.video_file_path(video_id) {
         Ok(p) => p,
         Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
     };
@@ -661,8 +661,8 @@ async fn publish_ivy_video(
     // the case's execution is tolerant of a clip another hand
     // already placed. A failed intake never unpublishes the
     // clip: it stands held, as it did before the Centre.
-    if video.held {
-        if let Err(error) = state.table.flag_ivy(
+    if video.held
+        && let Err(error) = state.table.flag_ivy(
             crate::table::IvyRef {
                 video_id: video.video_id.clone(),
                 comment_id: None,
@@ -670,9 +670,9 @@ async fn publish_ivy_video(
             &member,
             &video.title,
             now,
-        ) {
-            eprintln!("ivy: the Centre's intake of a held clip failed: {error}");
-        }
+        )
+    {
+        eprintln!("ivy: the Centre's intake of a held clip failed: {error}");
     }
     Ok(Json(video))
 }
@@ -763,8 +763,8 @@ async fn create_ivy_comment(
     };
     // The Centre's intake, as for a held clip: a comment born
     // held opens an Ivy case at the Table in the same breath.
-    if comment.held {
-        if let Err(error) = state.table.flag_ivy(
+    if comment.held
+        && let Err(error) = state.table.flag_ivy(
             crate::table::IvyRef {
                 video_id: video_id.clone(),
                 comment_id: Some(comment.comment_id.clone()),
@@ -772,26 +772,26 @@ async fn create_ivy_comment(
             &member,
             &comment.body,
             now,
-        ) {
-            eprintln!("ivy: the Centre's intake of a held comment failed: {error}");
-        }
+        )
+    {
+        eprintln!("ivy: the Centre's intake of a held comment failed: {error}");
     }
     // A standing comment notifies the clip's owner (best-effort).
     // A held comment stands for no reader yet, so it notifies no
     // one. The summary names the actor only — never the words.
-    if !comment.held {
-        if let Ok(video) = state.ivy.get_video(&video_id) {
-            notify_once(
-                &state,
-                &video.author_identity,
-                &member,
-                "comment",
-                format!("{member} commented on your video"),
-                json!({ "video_id": video_id, "comment_id": comment.comment_id }),
-                &format!("comment:{}", comment.comment_id),
-                now,
-            );
-        }
+    if !comment.held
+        && let Ok(video) = state.ivy.get_video(&video_id)
+    {
+        notify_once(
+            &state,
+            &video.author_identity,
+            &member,
+            "comment",
+            format!("{member} commented on your video"),
+            json!({ "video_id": video_id, "comment_id": comment.comment_id }),
+            &format!("comment:{}", comment.comment_id),
+            now,
+        );
     }
     Ok(Json(comment))
 }

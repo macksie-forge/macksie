@@ -211,6 +211,7 @@ fn now_unix() -> u64 {
 }
 
 /// Days since the Unix epoch, as a string key for the daily ledger.
+#[cfg(test)]
 fn today_key() -> String {
     day_key_for(now_unix())
 }
@@ -690,6 +691,7 @@ fn verify_envelope_signature(envelope: &SnapshotEnvelope) -> AppResult<()> {
 // The trickle ledger
 // ---------------------------------------------------------------------------
 
+#[cfg(test)]
 fn load_ledger(state: &Path) -> Ledger {
     load_ledger_at(state, now_unix())
 }
@@ -749,7 +751,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 }
 
 fn hex_decode(text: &str) -> Option<Vec<u8>> {
-    if text.len() % 2 != 0 {
+    if !text.len().is_multiple_of(2) {
         return None;
     }
     (0..text.len())
@@ -1363,7 +1365,7 @@ pub fn restore_backup(
     for (name, data) in &restored {
         write_private_file_atomic(&state.join(name), data)?;
     }
-    write_private_file(&state.join(BACKUP_KEY_FILE), &*mbk)?;
+    write_private_file(&state.join(BACKUP_KEY_FILE), *mbk)?;
     let recovery_text = serde_json::to_string_pretty(&envelope.recovery)
         .map_err(|e| format!("Could not serialize the recovery envelope: {e}"))?;
     write_private_file(&state.join(RECOVERY_FILE), format!("{recovery_text}\n"))?;

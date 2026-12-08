@@ -1286,7 +1286,7 @@ mod tests {
 
     fn test_store_with_encryption() -> (tempfile::TempDir, FileStore) {
         let directory = tempdir().expect("temporary directory");
-        let mut store = FileStore::load_from_paths(
+        let store = FileStore::load_from_paths(
             directory.path().join("vault_index.json"),
             directory.path().join("vault_files"),
         )
@@ -1454,7 +1454,7 @@ mod tests {
         let directory = tempdir().expect("temporary directory");
 
         // Create a FileStore WITHOUT encryption and save some files.
-        let mut store = FileStore::load_from_paths(
+        let store = FileStore::load_from_paths(
             directory.path().join("vault_index.json"),
             directory.path().join("vault_files"),
         )

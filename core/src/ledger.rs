@@ -384,12 +384,11 @@ impl LedgerStore {
         if invoice.issuer == caller || invoice.payer == caller {
             return Ok(Some(invoice.clone()));
         }
-        if let Some(house_id) = &invoice.house {
-            if let Some(house) = houses.house(house_id)? {
-                if is_house_member(&house, &caller) {
-                    return Ok(Some(invoice.clone()));
-                }
-            }
+        if let Some(house_id) = &invoice.house
+            && let Some(house) = houses.house(house_id)?
+            && is_house_member(&house, &caller)
+        {
+            return Ok(Some(invoice.clone()));
         }
         Ok(None)
     }

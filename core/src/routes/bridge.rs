@@ -266,13 +266,13 @@ async fn chronicle_publish(
             "title exceeds 128 bytes",
         ));
     }
-    if let Some(ref desc) = publish.description {
-        if desc.len() > 1024 {
-            return Err(api_error(
-                StatusCode::BAD_REQUEST,
-                "description exceeds 1024 bytes",
-            ));
-        }
+    if let Some(ref desc) = publish.description
+        && desc.len() > 1024
+    {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "description exceeds 1024 bytes",
+        ));
     }
     if publish.tags.len() > 16 {
         return Err(api_error(StatusCode::BAD_REQUEST, "too many tags (max 16)"));

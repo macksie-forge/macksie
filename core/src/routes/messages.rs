@@ -251,16 +251,16 @@ async fn send_message(
     // knock carries only the newest message id (see
     // `crate::wake`); voice notes ride this same path, since a
     // note is a message like any other once it is stored.
-    if state.wake.enabled() {
-        if let Some(secret) = state.accounts.wake_secret(&to) {
-            let wake = state.wake.clone();
-            let http = state.http.clone();
-            let topic = crate::wake::topic_for_secret(&secret);
-            let latest = message.id;
-            tokio::spawn(async move {
-                wake.publish(&http, &topic, latest).await;
-            });
-        }
+    if state.wake.enabled()
+        && let Some(secret) = state.accounts.wake_secret(&to)
+    {
+        let wake = state.wake.clone();
+        let http = state.http.clone();
+        let topic = crate::wake::topic_for_secret(&secret);
+        let latest = message.id;
+        tokio::spawn(async move {
+            wake.publish(&http, &topic, latest).await;
+        });
     }
     Ok(Json(message))
 }

@@ -93,6 +93,9 @@ use std::{
 };
 use uuid::Uuid;
 
+/// One row of a member's gifts view: the giver, the offer, and its card.
+type GiftRow = (String, Option<GiftOffer>, Option<Card>);
+
 pub const BENEVOLENCE_FILE: &str = "benevolence.json";
 pub const STANDING_FILE: &str = "standing.jsonl";
 
@@ -874,7 +877,7 @@ fn standing_payload(line: &StandingLine) -> String {
 // union of its lines' members and their witness lists.
 
 /// Prior lines grouped by act, in ledger order.
-fn act_groups<'a>(lines: &'a [StandingLine]) -> Vec<Vec<&'a StandingLine>> {
+fn act_groups(lines: &[StandingLine]) -> Vec<Vec<&StandingLine>> {
     let mut groups: Vec<Vec<&StandingLine>> = Vec::new();
     for line in lines {
         match groups.last_mut() {
@@ -1465,12 +1468,12 @@ impl BenevolenceStore {
         }
         let kind =
             CardKind::parse(kind_raw).ok_or_else(|| "A card is an offer or an ask.".to_string())?;
-        if let Some(name) = &birth {
-            if kind != CardKind::Offer {
-                return Err(format!(
-                    "A board is born giving, not begging: {name} has no board yet, and a board opens with its first offer. Post an offer and the board stands."
-                ));
-            }
+        if let Some(name) = &birth
+            && kind != CardKind::Offer
+        {
+            return Err(format!(
+                "A board is born giving, not begging: {name} has no board yet, and a board opens with its first offer. Post an offer and the board stands."
+            ));
         }
         let family = parse_family(family_raw).ok_or_else(|| {
             "A card's family is one of the ways to be benevolent: WHEELS, ROAD, ROOF & WALLS, YARD & LAND, HEAVY THINGS, TABLE, SHIFTS, STREET, WIRE, KIN, TEACHING, or OTHER."
@@ -1779,10 +1782,7 @@ impl BenevolenceStore {
         Ok(out)
     }
 
-    pub fn gift_reading(
-        &self,
-        member: &str,
-    ) -> AppResult<Vec<(String, Option<GiftOffer>, Option<Card>)>> {
+    pub fn gift_reading(&self, member: &str) -> AppResult<Vec<GiftRow>> {
         let member = normalize(member);
         let inner = self
             .inner
@@ -1951,10 +1951,9 @@ impl BenevolenceStore {
             .cards
             .iter_mut()
             .find(|c| c.id == removed.card_id)
+            && card.state == CardState::Open
         {
-            if card.state == CardState::Open {
-                card.state = CardState::Withdrawn;
-            }
+            card.state = CardState::Withdrawn;
         }
         self.save(&inner.data)?;
         Ok(removed)
@@ -2465,10 +2464,10 @@ impl BenevolenceStore {
                 }
             };
         let mut witnesses = vec![act.helper.clone(), act.receiver.clone()];
-        if let Some(name) = &witness_name {
-            if !witnesses.contains(name) {
-                witnesses.push(name.clone());
-            }
+        if let Some(name) = &witness_name
+            && !witnesses.contains(name)
+        {
+            witnesses.push(name.clone());
         }
         // The mint (§3.3) — helper the band, receiver 3, and a
         // named member-witness 3 — under the §3.5 guards (B2),
@@ -2515,17 +2514,17 @@ impl BenevolenceStore {
             ));
         }
         let mut witness_candidate: Option<String> = None;
-        if let Some(name) = &distinct_named {
-            if accounts.member_exists(name) {
-                mints.push((
-                    name.clone(),
-                    WITNESS_AMOUNT,
-                    "witness".to_string(),
-                    false,
-                    true,
-                ));
-                witness_candidate = Some(name.clone());
-            }
+        if let Some(name) = &distinct_named
+            && accounts.member_exists(name)
+        {
+            mints.push((
+                name.clone(),
+                WITNESS_AMOUNT,
+                "witness".to_string(),
+                false,
+                true,
+            ));
+            witness_candidate = Some(name.clone());
         }
         // The guards' facts, all read from the PRIOR ledger —
         // this close's lines are not yet in it.
@@ -2683,11 +2682,10 @@ impl BenevolenceStore {
             .cards
             .iter_mut()
             .find(|card| card.id == act.card_id)
+            && (card.accepted_act.as_deref() == Some(act_id) || card.state != CardState::Closed)
         {
-            if card.accepted_act.as_deref() == Some(act_id) || card.state != CardState::Closed {
-                card.state = CardState::Closed;
-                card.closed_at = Some(now);
-            }
+            card.state = CardState::Closed;
+            card.closed_at = Some(now);
         }
         let act = inner
             .data

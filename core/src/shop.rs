@@ -351,10 +351,8 @@ pub fn order_json(order: &ShopOrder, for_seller: bool) -> serde_json::Value {
         "state": order.state.as_str(),
         "at": order.at,
     });
-    if for_seller {
-        if let Some(note) = &order.printful {
-            view["printful"] = serde_json::Value::String(note.clone());
-        }
+    if for_seller && let Some(note) = &order.printful {
+        view["printful"] = serde_json::Value::String(note.clone());
     }
     view
 }

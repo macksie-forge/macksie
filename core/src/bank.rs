@@ -639,12 +639,12 @@ impl BankStore {
         let mut source = String::new();
         for base in [&self.config.primary_base, &self.config.fallback_base] {
             let url = format!("{base}/api/address/{address}");
-            if let Ok(view) = get_json(http, &url).await {
-                if let Some(parsed) = parse_address_view(&view) {
-                    figures = Some(parsed);
-                    source = host_label(base);
-                    break;
-                }
+            if let Ok(view) = get_json(http, &url).await
+                && let Some(parsed) = parse_address_view(&view)
+            {
+                figures = Some(parsed);
+                source = host_label(base);
+                break;
             }
         }
 
@@ -749,10 +749,8 @@ impl BankStore {
             latches_changed = true;
             newly_latched.push(BankKnock::Split);
         }
-        if latches_changed {
-            if let Err(error) = self.save_latches(&data) {
-                eprintln!("bank: a latch went unwritten: {error}");
-            }
+        if latches_changed && let Err(error) = self.save_latches(&data) {
+            eprintln!("bank: a latch went unwritten: {error}");
         }
 
         PollReport {
@@ -1111,10 +1109,12 @@ mod tests {
     }
 
     fn store_in(dir: &Path, primary: &str, fallback: &str) -> BankStore {
-        let mut config = CoreConfig::default();
-        config.bank_address = Some(ADDR.to_string());
-        config.bank_primary_base = Some(primary.to_string());
-        config.bank_fallback_base = Some(fallback.to_string());
+        let config = CoreConfig {
+            bank_address: Some(ADDR.to_string()),
+            bank_primary_base: Some(primary.to_string()),
+            bank_fallback_base: Some(fallback.to_string()),
+            ..CoreConfig::default()
+        };
         load_bank_store(Some(dir), &config).expect("load bank store")
     }
 
@@ -1175,9 +1175,11 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let script = good_script();
         let base = start_stub(script.clone()).await;
-        let mut config = CoreConfig::default();
-        config.bank_primary_base = Some(base.clone());
-        config.bank_fallback_base = Some(base);
+        let config = CoreConfig {
+            bank_primary_base: Some(base.clone()),
+            bank_fallback_base: Some(base),
+            ..CoreConfig::default()
+        };
         let store = load_bank_store(Some(dir.path()), &config).expect("load");
 
         let report = store.poll_once(&reqwest::Client::new(), T_NOV28).await;

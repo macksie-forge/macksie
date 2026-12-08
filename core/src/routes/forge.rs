@@ -106,13 +106,12 @@ fn git_member(
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "));
-    if let Some(token) = bearer {
-        if let Some(member) = state
+    if let Some(token) = bearer
+        && let Some(member) = state
             .forge
             .authenticate_git_token_for_repo(token, repo_owner, repo_name, now)
-        {
-            return Ok(member);
-        }
+    {
+        return Ok(member);
     }
     let basic = headers
         .get(header::AUTHORIZATION)
@@ -125,18 +124,17 @@ fn git_member(
         // checked against the resolved member, so a token
         // cannot be spent under someone else's name.
         if let Some((user, token)) = credentials.split_once(':') {
-            if let Some((account_name, _)) = state.accounts.authenticate_access(token, now) {
-                if account_name.eq_ignore_ascii_case(user) {
-                    return Ok(account_name);
-                }
+            if let Some((account_name, _)) = state.accounts.authenticate_access(token, now)
+                && account_name.eq_ignore_ascii_case(user)
+            {
+                return Ok(account_name);
             }
             if let Some(owner) = state
                 .forge
                 .authenticate_git_token_for_repo(token, repo_owner, repo_name, now)
+                && owner.eq_ignore_ascii_case(user)
             {
-                if owner.eq_ignore_ascii_case(user) {
-                    return Ok(owner);
-                }
+                return Ok(owner);
             }
         }
     }
@@ -210,8 +208,8 @@ async fn list_repos(State(state): State<Arc<AppState>>, headers: HeaderMap) -> A
     let mine = state.forge.list_mine(&member).map_err(store_error)?;
     let public = state.forge.list_public().map_err(store_error)?;
     Ok(Json(json!({
-        "mine": mine.iter().map(|repo| repo_json(repo)).collect::<Vec<_>>(),
-        "public": public.iter().map(|repo| repo_json(repo)).collect::<Vec<_>>(),
+        "mine": mine.iter().map(repo_json).collect::<Vec<_>>(),
+        "public": public.iter().map(repo_json).collect::<Vec<_>>(),
         // The tip line (Run #14): the Bank's one address value,
         // or nulls while none is set.
         "tip": crate::bank::tip_json(state.bank.address().as_deref()),
@@ -313,13 +311,7 @@ async fn get_readme(
     let readme = state
         .forge
         .readme(&member, &owner, &name)
-        .map_err(|error| {
-            if error == crate::forge::NO_SUCH_REPO {
-                api_error(StatusCode::NOT_FOUND, error)
-            } else {
-                api_error(StatusCode::NOT_FOUND, error)
-            }
-        })?;
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))?;
     Ok(Json(serde_json::to_value(readme).map_err(|error| {
         api_error(
             StatusCode::INTERNAL_SERVER_ERROR,

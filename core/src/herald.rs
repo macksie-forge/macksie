@@ -330,7 +330,7 @@ impl HeraldStore {
     /// All owner records, most recently changed first.
     pub fn all(&self) -> AppResult<Vec<Publication>> {
         let mut entries = self.lock()?.clone();
-        entries.sort_by(|a, b| b.updated_at_unix.cmp(&a.updated_at_unix));
+        entries.sort_by_key(|a| std::cmp::Reverse(a.updated_at_unix));
         Ok(entries)
     }
 
