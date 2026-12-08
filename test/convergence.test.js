@@ -50,3 +50,31 @@ test('shared look: the purple system, lavender wash, 6px controls, focus ring, f
   assert.ok(!/teal|#0[0-9a-f]{2}[89a-f][0-9a-f]{2}\b.*accent/i.test(css.split('CONVERGENCE LAYER')[1]), 'no teal/green accent in the convergence layer');
   assert.ok(/body:not\(:has\(svg#grid\)\) main/.test(css), 'the framed room skips the porch');
 });
+
+/* ---------- round 2: page-by-page polish pins ---------- */
+test('round 2: Bank and Troll get the doorway hairline; Troll has one frame only', () => {
+  const css = pub('pro.css').split('CONVERGENCE ROUND 2')[1];
+  assert.ok(css && /main > \.titlerow \+ \.sub:not\(:has\(\+ \.sub\)\)/.test(css) && css.includes('border-bottom:1px solid var(--wash-line)'), 'titlerow pages close the doorway with the wash line');
+  const troll = pub('troll.html');
+  assert.ok(/\nsection\{margin-top:30px\}/.test(troll), 'troll sections are plain parts of the room');
+  assert.ok(!/section\{[^}]*padding:24px/.test(troll) && !/section\{[^}]*border-radius:18px/.test(troll), 'no inner panel frame inside the room frame');
+});
+
+test('round 2: Forge and Accords headings share the room treatment', () => {
+  const css = pub('pro.css').split('CONVERGENCE ROUND 2')[1];
+  assert.ok(/body\.forge main \.article h2\{[^}]*letter-spacing:0;[^}]*text-transform:none/.test(css), 'forge heads: no tracked capitals');
+  assert.ok(/\.charter \.charter-h\{[^}]*letter-spacing:0/.test(css), 'accords heads: no tracked heads');
+  assert.ok(/\.charter \.foundations[^{]*\{[^}]*margin-left:0/.test(css), 'accords lists stand on the one left edge');
+  assert.ok(/\.forge \.article \.body\{margin-left:0/.test(css), 'forge body text stands on the one left edge');
+  assert.ok(!/teal|#[0-9a-f]{0,2}9[0-9a-f]{2}\b/i.test(css.replace(/#9A7B24/gi, '')), 'round 2 adds no new accent colour');
+});
+
+test('round 2: phone porch — door first, the grid stands full width; desktop rules untouched', () => {
+  const html = pub('index.html');
+  const m = html.match(/PHONE PORCH[\s\S]*?@media \(max-width:640px\)\{([\s\S]*?)\n  \}/);
+  assert.ok(m, 'a phone-only porch block exists');
+  assert.ok(/\.login\{order:4/.test(m[1]) && /\.grid-wrap\{order:5/.test(m[1]), 'the sign-in door comes before the butterfly');
+  assert.ok(/svg#grid\{height:auto\}/.test(m[1]), 'the grid is as wide as the screen');
+  assert.ok(html.includes('Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy — no ads, no tracking, and your data stays yours.'), 'run #12 homepage sentence stands verbatim');
+  assert.ok(html.includes('viewBox="0 0 880 560"'), 'grid geometry untouched');
+});

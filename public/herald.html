@@ -243,29 +243,39 @@ function renderShelf() {
 
 async function renderNews() {
   const el = $('stories'); const fails = $('failures');
+  const mine = ++newsRun; // a newer render supersedes this one
   el.innerHTML = '<p class="msg" style="color:var(--dim)">Reading the shelf…</p>'; fails.innerHTML = '';
   const all = []; const bad = [];
-  for (const f of shelf) {
-    try { all.push(...await loadFeed(f)); }
+  // Every feed is asked at once (they used to be asked one after another,
+  // so one slow publisher held the whole shelf), and the stories appear
+  // as each source answers, newest first across whatever has arrived.
+  function paint() {
+    if (mine !== newsRun) return;
+    all.sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0));
+    el.innerHTML = '';
+    for (const s of all.slice(0, 100)) {
+      const div = document.createElement('div'); div.className = 'story';
+      div.innerHTML = `<div class="txt"><h3>${s.link ? `<a href="${esc(s.link)}" rel="noopener">${esc(s.title)}</a>` : esc(s.title)}</h3>` +
+        `<p class="meta">${esc(s.source)}${s.date ? ' · ' + esc(when(s.date)) : ''}</p></div>` +
+        (s.img ? `<img src="${esc(s.img)}" alt="" loading="lazy">` : '');
+      el.appendChild(div);
+    }
+  }
+  await Promise.all(shelf.map(async (f) => {
+    try { all.push(...await loadFeed(f)); if (all.length) paint(); }
     catch { bad.push(f); }
-  }
-  // newest first across the whole shelf — the feeds' own posted times, nothing smarter
-  all.sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0));
-  el.innerHTML = '';
+  }));
+  if (mine !== newsRun) return;
+  paint();
   if (!all.length && !bad.length) { el.innerHTML = '<p class="msg" style="color:var(--dim)">No stories stand on this shelf yet.</p>'; }
-  for (const s of all.slice(0, 100)) {
-    const div = document.createElement('div'); div.className = 'story';
-    div.innerHTML = `<div class="txt"><h3>${s.link ? `<a href="${esc(s.link)}" rel="noopener">${esc(s.title)}</a>` : esc(s.title)}</h3>` +
-      `<p class="meta">${esc(s.source)}${s.date ? ' · ' + esc(when(s.date)) : ''}</p></div>` +
-      (s.img ? `<img src="${esc(s.img)}" alt="" loading="lazy">` : '');
-    el.appendChild(div);
-  }
+  else if (!all.length) { el.innerHTML = ''; }
   for (const f of bad) {
     const p = document.createElement('p'); p.className = 'fail';
     p.textContent = `${f.name || f.url} could not be read just now. The other sources still stand.`;
     fails.appendChild(p);
   }
 }
+let newsRun = 0;
 
 $('add-feed').addEventListener('click', () => {
   const name = $('feed-name').value.trim();

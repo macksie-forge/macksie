@@ -87,15 +87,64 @@ async function fetchFeed(startUrl) {
   throw new Error('too-many-hops');
 }
 
+/* The shelf cache (round 2, 2026-12-07). The Herald opens six feeds at
+   once and every visitor re-asked the upstream each time, so one slow
+   publisher held the page for as long as its 10 s leash. Now: a feed
+   answered in the last 5 minutes is served from memory; two askers at
+   once share ONE upstream fetch; and when the upstream fails, an answer
+   up to 1 hour old stands in rather than an error. Only 200 answers are
+   kept, the store is bounded, and it holds feed bytes only (no visitor
+   detail — the key is the public feed URL). */
+const FRESH_MS = 5 * 60 * 1000;
+const STALE_MS = 60 * 60 * 1000;
+const MAX_ENTRIES = 64;
+const MAX_TOTAL_BYTES = 32 * 1024 * 1024;
+
+function createCache(now = Date.now) {
+  const store = new Map(); // key -> { at, status, headers, body }
+  const inflight = new Map();
+  let total = 0;
+  function put(key, r) {
+    const old = store.get(key); if (old) { total -= old.body.length; store.delete(key); }
+    store.set(key, { at: now(), status: r.status, headers: r.headers, body: r.body }); total += r.body.length;
+    for (const [k, v] of store) { // oldest first
+      if (store.size <= MAX_ENTRIES && total <= MAX_TOTAL_BYTES) break;
+      if (k === key) continue;
+      store.delete(k); total -= v.body.length;
+    }
+  }
+  async function get(key, fetcher) {
+    const hit = store.get(key);
+    if (hit && now() - hit.at < FRESH_MS) return { ...hit, cache: 'hit' };
+    if (inflight.has(key)) return inflight.get(key);
+    const p = (async () => {
+      try {
+        const r = await fetcher();
+        if (r.status === 200) put(key, r);
+        else if (hit && now() - hit.at < STALE_MS) return { ...hit, cache: 'stale' };
+        return { ...r, cache: 'miss' };
+      } catch (e) {
+        if (hit && now() - hit.at < STALE_MS) return { ...hit, cache: 'stale' };
+        throw e;
+      } finally { inflight.delete(key); }
+    })();
+    inflight.set(key, p);
+    return p;
+  }
+  return { get, size: () => store.size, bytes: () => total };
+}
+
 function createHandlers(ctx) {
   const json = ctx.json;
+  const fetcher = ctx.fetchFeed || fetchFeed;
+  const cache = createCache(ctx.now || Date.now);
   async function feed(res, url) {
     const raw = url.searchParams.get('url') || '';
     let target;
     try { target = new URL(raw); } catch { return json(res, 422, { ok: false, error: 'That is not an address.' }); }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') return json(res, 422, { ok: false, error: 'Feeds travel by http or https only.' });
     let r;
-    try { r = await fetchFeed(target); }
+    try { r = await cache.get(target.href, () => fetcher(target)); }
     catch (e) {
       if (e && e.message === 'closed') return json(res, 403, { ok: false, error: 'That road is closed.' });
       return json(res, 502, { ok: false, error: 'That feed could not be read.' });
@@ -105,11 +154,12 @@ function createHandlers(ctx) {
     res.writeHead(200, {
       'Content-Type': /xml|rss|atom|text/.test(ct) ? ct : 'application/rss+xml; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+      'X-Feed-Cache': r.cache,
       'X-Content-Type-Options': 'nosniff',
     });
     return res.end(r.body);
   }
-  return { feed };
+  return { feed, cache };
 }
 
-module.exports = { createHandlers, isPrivateAddr, assertPublicHost, fetchFeed };
+module.exports = { createHandlers, createCache, isPrivateAddr, assertPublicHost, fetchFeed };

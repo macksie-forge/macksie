@@ -382,6 +382,22 @@
   .lf{font-size:.78rem;letter-spacing:.02em;color:var(--ink)}
   .invite{font-size:.9rem}
   @media (max-width:640px){ .hero .hint{font-size:14px;padding:0 4px} }
+  /* ---------- PHONE PORCH (convergence round 2, 2026-12-07) ----------
+     Phone width, nothing else changes: the page may scroll, the sign-in
+     door comes first (name, one sentence, door), and the butterfly
+     below it stands wider than the screen so the cells fill the width
+     and their names are readable. The grid's geometry, colours and the
+     desktop one-viewport porch are untouched. */
+  @media (max-width:640px){
+    body{height:auto;min-height:100vh;min-height:100dvh;overflow-y:auto}
+    .page{height:auto;min-height:100vh;min-height:100dvh;width:100%;padding:14px 0 18px;overflow-x:clip}
+    main,.hero{display:contents}
+    .hero-title{order:1} .caption{order:2} .hero .hint{order:3;max-width:calc(100% - 28px)}
+    .login{order:4;width:calc(100% - 20px);margin-top:10px}
+    .grid-wrap{order:5;flex:none;width:calc(100% - 8px);min-height:0;margin-top:18px}
+    svg#grid{height:auto}
+    #langStone{order:6}
+  }
   @media (prefers-reduced-motion:reduce){
     .wings-behind svg,.wing-l,.wing-r,.shine-band,.wing-shine,
     #flyer .xu-wing,#flyer .xu-spark{animation:none}

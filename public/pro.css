@@ -401,3 +401,33 @@ hr{border:0;border-top:1px solid var(--wash-line)}
 .chip{border-radius:6px}
 .chip:hover{background:var(--wash);border-color:#5E2B97;color:var(--accent-hover)}
 .hero-title{letter-spacing:-.02em}
+
+/* ═══ CONVERGENCE ROUND 2 (2026-12-07) — page-by-page polish ═══════════
+   Pages whose own inline styles fought the shared layer: one doorway, one
+   heading treatment, one left edge. Scoped by the pages' own classes. ═══ */
+
+/* the doorway hairline also closes pages whose title sits in a .titlerow
+   (Bank, Troll): the same wash line, the same 58-character measure */
+main > .titlerow + .sub:not(:has(+ .sub)),main > .titlerow + .sub + .sub{
+  padding-bottom:18px; border-bottom:1px solid var(--wash-line); margin-bottom:22px;
+  max-width:none; padding-right:max(0px,calc(100% - 58ch));
+}
+main > .titlerow + .sub:has(+ .sub){margin-bottom:6px}
+main > .titlerow{margin-bottom:12px}
+
+/* Forge: the hero and the article heads take the shared heading treatment */
+body.forge main > .hero > h1{font-size:32px; font-weight:650; letter-spacing:-.02em; line-height:1.15; margin:0 0 12px}
+body.forge main > .hero > h1 .bfly{width:30px;height:30px;vertical-align:-.1em;margin-right:.3em}
+.forge .hero > .epigraph{color:var(--muted); font-size:17px; line-height:1.6; max-width:58ch; margin:0 0 10px}
+body.forge main .article h2{font-size:15px; font-weight:700; letter-spacing:0; text-transform:none; color:var(--ink); margin:0 0 10px}
+body.forge main .article h2 .sigil{color:#5E2B97; font-weight:400; margin-right:.5em}
+.forge .article .body{margin-left:0; margin-right:0; max-width:62ch}
+
+/* Accords: the same heading treatment, one left edge, the doorway hairline */
+.charter .charter-title{font-size:32px; font-weight:650; letter-spacing:-.02em; margin:0 0 12px}
+.charter .charter-h{font-size:15px; font-weight:700; letter-spacing:0; color:var(--ink); margin:34px 0 12px}
+.charter .charter-lede{max-width:none; padding-right:max(0px,calc(100% - 58ch)); padding-bottom:18px; border-bottom:1px solid var(--wash-line); margin:14px 0 6px}
+.charter .foundations,.charter .process{max-width:none; margin-left:0; margin-right:0}
+.charter .foundations span{color:#5E2B97; text-align:left}
+.charter .butterfly-m.small{width:56px; display:block; margin:0 0 14px}
+.charter .k{color:#5E2B97}
