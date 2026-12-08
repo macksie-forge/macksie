@@ -2600,7 +2600,14 @@ mod tests {
             library_files_dir: Some(files.to_string_lossy().into_owned()),
             ..CoreConfig::default()
         };
-        load_library_store(None, &config)
+        // Keep the keepings and upload temps beside the test's own roots, never
+        // under the real `$HOME/.config/macksie` (absent on a clean machine).
+        let state = pictures
+            .parent()
+            .expect("test roots sit in a tempdir")
+            .join("state");
+        std::fs::create_dir_all(&state).expect("test state dir");
+        load_library_store(Some(&state), &config)
     }
 
     #[test]
