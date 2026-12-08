@@ -1,0 +1,17 @@
+# Macksie Core — serves the house node on 127.0.0.1:7331.
+# The binary is delivered separately to ~/.local/bin/macksie-core after
+# install; until it lands this unit simply fails and retries quietly.
+[Unit]
+Description=Macksie Core
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/home/maxwell/.local/bin/macksie-core
+WorkingDirectory=/home/maxwell
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

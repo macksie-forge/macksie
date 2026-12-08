@@ -1,0 +1,42 @@
+# MacksieOS branding for Calamares. Purple family: #5E2B97 accent,
+# #3B1768 deep purple, lavender wash #EDE5F7, paper #FAFAF7, ink #1D2521.
+---
+componentName: macksieos
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+
+windowExpanding: normal
+windowSize: 800px,520px
+windowPlacement: center
+
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         "MacksieOS"
+    shortProductName:    "MacksieOS"
+    version:             "1"
+    shortVersion:        "1"
+    versionedName:       "MacksieOS 1"
+    shortVersionedName:  "MacksieOS 1"
+    bootloaderEntryName: "MacksieOS"
+    productUrl:          "https://macksie.com"
+    supportUrl:          "https://macksie.com"
+    releaseNotesUrl:     "https://macksie.com"
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "logo.png"
+
+# VERIFY-AT-BUILD: an empty slideshow list is the documented way to have
+# no slideshow; if this Calamares version insists on one, point it at a
+# folder with logo.png in it.
+slideshow: []
+
+style:
+    SidebarBackground:  "#5E2B97"
+    SidebarText:        "#FFFFFF"
+    SidebarTextSelect:  "#FFFFFF"
+    SidebarTextHighlight: "#3B1768"
