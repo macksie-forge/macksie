@@ -351,8 +351,12 @@ jobs:
 
       - name: Secret pattern scan
         run: |
-          ! grep -rl 'BEGIN.*PRIVATE KEY' infra/node-package/ 2>/dev/null
-          ! grep -rl 'CLOUDFLARE' infra/node-package/ 2>/dev/null
+          # verify-package.sh holds these patterns as literals for its own
+          # runtime check, so it is the one file excluded from the scan.
+          ! grep -rl --exclude=verify-package.sh 'BEGIN.*PRIVATE KEY' infra/node-package/ 2>/dev/null
+          # Cloudflare credentials only: the tunnel binary's own name
+          # (CLOUDFLARED, cloudflared.log) is not a secret.
+          ! grep -rlE --exclude=verify-package.sh 'CLOUDFLARE(_[A-Z]+)*_(TOKEN|KEY|SECRET)|CF_API_(TOKEN|KEY)' infra/node-package/ 2>/dev/null
           ! grep -rl 'maxwell@macksie.com' infra/node-package/ 2>/dev/null
           ! grep -rl 'scarlett@macksie.com' infra/node-package/ 2>/dev/null
           ! grep -rl 'trinity@macksie.com' infra/node-package/ 2>/dev/null
