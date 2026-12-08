@@ -377,20 +377,19 @@ impl SavesStore {
     /// install places (the flatpak's data home, then
     /// `~/.local/share/Cemu`) when an `mlc01` stands there.
     pub fn cemu_data_dir(&self) -> Option<PathBuf> {
-        if let Ok(guard) = self.cemu_override.lock() {
-            if let Some(forced) = guard.as_ref() {
-                return forced.clone();
-            }
+        if let Ok(guard) = self.cemu_override.lock()
+            && let Some(forced) = guard.as_ref()
+        {
+            return forced.clone();
         }
         let local_path = self.data_dir.join(SAVES_LOCAL_FILE);
-        if let Ok(bytes) = std::fs::read(&local_path) {
-            if let Ok(local) = serde_json::from_slice::<SavesLocal>(&bytes) {
-                if let Some(dir) = local.cemu_data_dir {
-                    let dir = dir.trim().to_string();
-                    if !dir.is_empty() {
-                        return Some(PathBuf::from(dir));
-                    }
-                }
+        if let Ok(bytes) = std::fs::read(&local_path)
+            && let Ok(local) = serde_json::from_slice::<SavesLocal>(&bytes)
+            && let Some(dir) = local.cemu_data_dir
+        {
+            let dir = dir.trim().to_string();
+            if !dir.is_empty() {
+                return Some(PathBuf::from(dir));
             }
         }
         if let Ok(dir) = std::env::var("MACKSIE_CEMU_DATA_DIR") {
@@ -490,14 +489,14 @@ impl SavesStore {
                     }
                     let bytes = std::fs::read(&path)
                         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
-                    if let Ok(metadata) = entry.metadata() {
-                        if let Ok(modified) = metadata.modified() {
-                            let secs = modified
-                                .duration_since(SystemTime::UNIX_EPOCH)
-                                .map(|d| d.as_secs())
-                                .unwrap_or(0);
-                            newest_mtime = newest_mtime.max(secs);
-                        }
+                    if let Ok(metadata) = entry.metadata()
+                        && let Ok(modified) = metadata.modified()
+                    {
+                        let secs = modified
+                            .duration_since(SystemTime::UNIX_EPOCH)
+                            .map(|d| d.as_secs())
+                            .unwrap_or(0);
+                        newest_mtime = newest_mtime.max(secs);
                     }
                     files.push(SaveFile {
                         sha256: sha256_hex(&bytes),
@@ -951,10 +950,9 @@ impl SavesStore {
                     Some(meta) => {
                         if bundle.stamp > meta.stamp {
                             true
-                        } else if bundle.stamp < meta.stamp {
-                            false
-                        } else if files_content_hash(&bundle.files)
-                            == files_content_hash(&current_files)
+                        } else if bundle.stamp < meta.stamp
+                            || files_content_hash(&bundle.files)
+                                == files_content_hash(&current_files)
                         {
                             false
                         } else if bundle.origin_device > meta.origin_device {
@@ -1045,16 +1043,15 @@ impl SavesStore {
         let settings_path = self.settings_path();
         let mut online_enabled = false;
         let mut active_service_raw: Option<i64> = None;
-        if let Some(path) = &settings_path {
-            if let Ok(text) = std::fs::read_to_string(path) {
-                let account = account_section(&text).unwrap_or(text.as_str());
-                if let Some(value) = element_value(account, "OnlineEnabled") {
-                    online_enabled =
-                        matches!(value.trim().to_ascii_lowercase().as_str(), "true" | "1");
-                }
-                if let Some(value) = element_value(account, "ActiveService") {
-                    active_service_raw = value.trim().parse::<i64>().ok();
-                }
+        if let Some(path) = &settings_path
+            && let Ok(text) = std::fs::read_to_string(path)
+        {
+            let account = account_section(&text).unwrap_or(text.as_str());
+            if let Some(value) = element_value(account, "OnlineEnabled") {
+                online_enabled = matches!(value.trim().to_ascii_lowercase().as_str(), "true" | "1");
+            }
+            if let Some(value) = element_value(account, "ActiveService") {
+                active_service_raw = value.trim().parse::<i64>().ok();
             }
         }
         let active_service_label = match active_service_raw {
@@ -1621,8 +1618,7 @@ mod tests {
     // ---- the multiplayer probe ------------------------------------
 
     fn probe_store(dir: &Path) -> SavesStore {
-        let s = store(dir, "device-a");
-        s
+        store(dir, "device-a")
     }
 
     fn write_settings(data_dir: &Path, online: &str, service: &str) {

@@ -1032,7 +1032,8 @@ async fn mark_message(
                         && case.status == crate::table::CaseStatus::Open
                         && case.kind == crate::table::CaseKind::Hunt
                 });
-            let outcome = match standing {
+
+            match standing {
                 Some(case) => {
                     case_json = json!(case);
                     state
@@ -1091,8 +1092,7 @@ async fn mark_message(
                     notify_founders_of_hunt(&state, &member, &hunt.case, now);
                     outcome
                 }
-            };
-            outcome
+            }
         }
         _ => {
             // The Centre's intake from the marks: when the
@@ -1168,16 +1168,16 @@ fn notify_founders_of_hunt(state: &AppState, actor: &str, case: &Case, now: u64)
         {
             eprintln!("table: the Hunt notice to {founder} went unwritten: {error}");
         }
-        if state.wake.enabled() {
-            if let Some(secret) = state.accounts.wake_secret(&founder) {
-                let wake = state.wake.clone();
-                let http = state.http.clone();
-                let topic = crate::wake::topic_for_secret(&secret);
-                let payload = crate::wake::hunt_payload(case.id);
-                tokio::spawn(async move {
-                    wake.publish_payload(&http, &topic, &payload).await;
-                });
-            }
+        if state.wake.enabled()
+            && let Some(secret) = state.accounts.wake_secret(&founder)
+        {
+            let wake = state.wake.clone();
+            let http = state.http.clone();
+            let topic = crate::wake::topic_for_secret(&secret);
+            let payload = crate::wake::hunt_payload(case.id);
+            tokio::spawn(async move {
+                wake.publish_payload(&http, &topic, &payload).await;
+            });
         }
     }
 }

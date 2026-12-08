@@ -452,7 +452,7 @@ impl GameStore {
                     .to_string(),
             ));
         }
-        position.validate().map_err(|why| GameError::Refused(why))?;
+        position.validate().map_err(GameError::Refused)?;
         let mut data = self.stones.lock().expect("game stones lock");
         Self::sweep_stones(&mut data, now);
         let standing = data
@@ -506,7 +506,7 @@ impl GameStore {
             at: now,
         }
         .validate()
-        .map_err(|why| GameError::Refused(why))?;
+        .map_err(GameError::Refused)?;
         let mut data = self.stones.lock().expect("game stones lock");
         if Self::sweep_stones(&mut data, now) {
             self.save_stones(&data)?;
@@ -544,7 +544,7 @@ impl GameStore {
     /// stone leaves the map and its record drops its
     /// coordinates — the signed gift is what remains.
     pub fn open(&self, id: &str, opener: &str, fix: Position, now: u64) -> GameResult<Stone> {
-        fix.validate().map_err(|why| GameError::Refused(why))?;
+        fix.validate().map_err(GameError::Refused)?;
         let mut data = self.stones.lock().expect("game stones lock");
         Self::sweep_stones(&mut data, now);
         let Some(index) = data.stones.iter().position(|stone| stone.id == id) else {
@@ -696,7 +696,7 @@ impl GameStore {
 
     /// Offer a fix inside the window. Memory only, latest only.
     pub fn rv_fix(&self, member: &str, fix: Position, now: u64) -> GameResult<()> {
-        fix.validate().map_err(|why| GameError::Refused(why))?;
+        fix.validate().map_err(GameError::Refused)?;
         let mut state = self.rendezvous.lock().expect("rendezvous lock");
         Self::rv_sweep(&mut state, now);
         let Some(session) = state
@@ -885,7 +885,7 @@ impl GameStore {
             at: now,
         }
         .validate()
-        .map_err(|why| GameError::Refused(why))?;
+        .map_err(GameError::Refused)?;
         let day = now / 86_400;
         let data = self.bloom.lock().expect("bloom lock");
         let mut flowers = Vec::new();

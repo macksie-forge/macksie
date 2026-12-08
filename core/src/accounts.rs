@@ -795,10 +795,10 @@ fn live_devices(account: &Account) -> Vec<DeviceRecord> {
 /// Called only inside a genuine mutation — never on load,
 /// never on a plain read (accounts.json discipline).
 fn materialize_devices(account: &mut Account) {
-    if account.devices.is_empty() {
-        if let Some(device) = derived_device(account) {
-            account.devices.push(device);
-        }
+    if account.devices.is_empty()
+        && let Some(device) = derived_device(account)
+    {
+        account.devices.push(device);
     }
 }
 
@@ -836,12 +836,12 @@ fn validate_shop(keeping: &ShopKeeping) -> AccountsResult<()> {
         if chars(&listing.words) > 600 {
             return Err(refuse("a listing's words run to at most 600 letters"));
         }
-        if let Some(note) = &listing.printful {
-            if chars(note) > 120 {
-                return Err(refuse(
-                    "a fulfillment note is spoken in at most 120 letters",
-                ));
-            }
+        if let Some(note) = &listing.printful
+            && chars(note) > 120
+        {
+            return Err(refuse(
+                "a fulfillment note is spoken in at most 120 letters",
+            ));
         }
     }
     Ok(())
@@ -2233,7 +2233,7 @@ impl AccountsStore {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
         let mut circle: Vec<String> = Vec::new();
-        let mut push = |who: &str, circle: &mut Vec<String>| {
+        let push = |who: &str, circle: &mut Vec<String>| {
             if who != name && !circle.iter().any(|held| held == who) {
                 circle.push(who.to_string());
             }
@@ -2332,9 +2332,9 @@ impl AccountsStore {
 
     // ---- The door itself ----
 
-    /// Step 1 of activation: present a name + activation code. On success
-    /// the code is burned and a 15-minute activation ticket is returned.
-    /// The ticket — never the code — is what step 2 presents.
+    // Step 1 of activation: present a name + activation code. On success
+    // the code is burned and a 15-minute activation ticket is returned.
+    // The ticket — never the code — is what step 2 presents.
     // ---- Phone numbers (Run #14) ----
 
     /// Whether this account stands in troll state: a demotion
@@ -2922,15 +2922,14 @@ impl AccountsStore {
     /// `other`, if any. An ask is one fact held in two places; it
     /// is only ever cleared whole, from both sides.
     fn clear_ask_with(data: &mut AccountsData, name: &str, other: &str) {
-        if let Some(account) = data.account_mut(name) {
-            if account
+        if let Some(account) = data.account_mut(name)
+            && account
                 .bond_ask
                 .as_ref()
                 .map(|ask| ask.with == other)
                 .unwrap_or(false)
-            {
-                account.bond_ask = None;
-            }
+        {
+            account.bond_ask = None;
         }
     }
 
@@ -3024,12 +3023,12 @@ impl AccountsStore {
             .iter()
             .filter(|refusal| refusal.with == to)
             .max_by_key(|refusal| refusal.at);
-        if let Some(refusal) = refused {
-            if refusal.at.saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS) > now {
-                return Err(AccountsError::Policy(format!(
-                    "'{to}' said not now. Asking again waits 33 days from the refusal, and they have not run yet."
-                )));
-            }
+        if let Some(refusal) = refused
+            && refusal.at.saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS) > now
+        {
+            return Err(AccountsError::Policy(format!(
+                "'{to}' said not now. Asking again waits 33 days from the refusal, and they have not run yet."
+            )));
         }
         if let Some(account) = data.account_mut(&asker) {
             account.bond_ask = Some(StandingAsk {
@@ -3195,12 +3194,12 @@ impl AccountsStore {
             ));
         }
         let letter = letter.map(str::trim).filter(|letter| !letter.is_empty());
-        if let Some(letter) = letter {
-            if letter.split_whitespace().count() > PROPOSAL_LETTER_MAX_WORDS {
-                return Err(AccountsError::Policy(
-                    "A proposal's letter is at most 333 words.".to_string(),
-                ));
-            }
+        if let Some(letter) = letter
+            && letter.split_whitespace().count() > PROPOSAL_LETTER_MAX_WORDS
+        {
+            return Err(AccountsError::Policy(
+                "A proposal's letter is at most 333 words.".to_string(),
+            ));
         }
         let letter = letter.map(str::to_string);
         let mut data = self.inner.lock().expect("accounts store lock");
@@ -3237,13 +3236,13 @@ impl AccountsStore {
             .filter(|proposal| proposal.from == proposer && proposal.state == ProposalState::No)
             .filter_map(|proposal| proposal.answered_at)
             .max();
-        if let Some(answered_at) = last_no {
-            if answered_at.saturating_add(PROPOSAL_REFUSAL_COOLDOWN_SECONDS) > now {
-                return Err(AccountsError::Policy(
+        if let Some(answered_at) = last_no
+            && answered_at.saturating_add(PROPOSAL_REFUSAL_COOLDOWN_SECONDS) > now
+        {
+            return Err(AccountsError::Policy(
                     "The last answer was no. Proposing again waits 33 days from it, and they have not run yet."
                         .to_string(),
                 ));
-            }
         }
         let partner = bond.with.clone();
         let record = ProposalRecord {
@@ -3330,10 +3329,8 @@ impl AccountsStore {
                     own.state = record.state;
                     own.answered_at = record.answered_at;
                 }
-                if yes {
-                    if let Some(bond) = &mut account.bond {
-                        bond.state = BondState::Betrothed;
-                    }
+                if yes && let Some(bond) = &mut account.bond {
+                    bond.state = BondState::Betrothed;
                 }
             }
         }
@@ -4167,16 +4164,16 @@ impl AccountsStore {
         }
         // The device was seen, just now: its last_seen moves
         // on refresh, the cheap honest place (LOG IN ONCE).
-        if let Some(device_id) = &family_device_id {
-            if let Some(account) = data.account_mut(&account_name) {
-                materialize_devices(account);
-                if let Some(device) = account
-                    .devices
-                    .iter_mut()
-                    .find(|device| &device.id == device_id)
-                {
-                    device.last_seen_at = now;
-                }
+        if let Some(device_id) = &family_device_id
+            && let Some(account) = data.account_mut(&account_name)
+        {
+            materialize_devices(account);
+            if let Some(device) = account
+                .devices
+                .iter_mut()
+                .find(|device| &device.id == device_id)
+            {
+                device.last_seen_at = now;
             }
         }
         data.audit(now, "refresh.rotated", &account_name, "self", "rotated");
@@ -4196,18 +4193,15 @@ impl AccountsStore {
             .iter()
             .find(|record| record.token_hash == token_hash)
             .cloned()
-        {
-            if let Some(family) = data
+            && let Some(family) = data
                 .families
                 .iter_mut()
                 .find(|family| family.family_id == record.family_id)
-            {
-                if family.revoked_at.is_none() {
-                    family.revoked_at = Some(now);
-                    let account = family.account.clone();
-                    data.audit(now, "logout", &account, "self", "family revoked");
-                }
-            }
+            && family.revoked_at.is_none()
+        {
+            family.revoked_at = Some(now);
+            let account = family.account.clone();
+            data.audit(now, "logout", &account, "self", "family revoked");
         }
         self.save(&data).map_err(AccountsError::from)?;
         Ok(())

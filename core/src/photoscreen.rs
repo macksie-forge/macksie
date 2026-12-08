@@ -30,7 +30,7 @@
 //! beyond the coarse ninth; finer region-finding is later
 //! work, named as such wherever this module is described.
 
-use image::{DynamicImage, GenericImageView, Pixel};
+use image::{DynamicImage, GenericImageView};
 
 /// The screen's reading of one photograph: whether it could
 /// be read at all, and the flag sentences it raised (empty
@@ -272,10 +272,6 @@ fn words_flag(pixels: &[[u8; 3]], w: usize, h: usize) -> Option<String> {
 mod tests {
     use super::*;
     use image::{Rgb, RgbImage};
-
-    fn solid(width: u32, height: u32, colour: [u8; 3]) -> DynamicImage {
-        DynamicImage::ImageRgb8(RgbImage::from_pixel(width, height, Rgb(colour)))
-    }
 
     #[test]
     fn garbage_bytes_do_not_read() {

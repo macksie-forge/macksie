@@ -162,12 +162,12 @@ impl NotificationStore {
         let mut items = self.items.lock().map_err(|_| {
             "Something went wrong with your notifications. Please try again.".to_string()
         })?;
-        if let Some(key) = &notification.dedupe_key {
-            if let Some(existing) = items.iter().find(|n| {
-                &n.owner == &notification.owner && n.dedupe_key.as_deref() == Some(key.as_str())
-            }) {
-                return Ok(existing.clone());
-            }
+        if let Some(key) = &notification.dedupe_key
+            && let Some(existing) = items.iter().find(|n| {
+                n.owner == notification.owner && n.dedupe_key.as_deref() == Some(key.as_str())
+            })
+        {
+            return Ok(existing.clone());
         }
         items.push(notification.clone());
         // Prune: keep at most the newest CAP entries per owner.

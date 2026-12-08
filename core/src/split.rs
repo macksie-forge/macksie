@@ -1653,9 +1653,11 @@ mod tests {
     fn the_hundred_dollar_month_divides_as_the_sheet_prints() {
         // §4.1: $100 in, $1.00 fee reserve declared, $99.00
         // distributable, five members, Standing 330/231/99/66/33.
-        let mut config = SplitConfig::default();
-        config.fee_reserve_sats = 1_667;
-        config.fee_reserve_declared = true;
+        let config = SplitConfig {
+            fee_reserve_sats: 1_667,
+            fee_reserve_declared: true,
+            ..SplitConfig::default()
+        };
         let (day, shares) = divide_day(
             &config,
             &inputs(
@@ -2039,7 +2041,7 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let dir = dir.path();
         write_accrual(dir, &[("2026-11-27", 10_000), ("2026-11-28", 20_000)]);
-        let (split, bank, accounts, benevolence) = stores(dir);
+        let (split, _bank, accounts, benevolence) = stores(dir);
         activate(&accounts, "knight", T_SEED);
 
         // Divide only the first day: a one-row ledger.

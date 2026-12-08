@@ -272,17 +272,16 @@ async fn announce(
             "Your shop's door is shut — open it before you announce.",
         ));
     }
-    if let Some(listing_id) = &request.listing_id {
-        if !keeping
+    if let Some(listing_id) = &request.listing_id
+        && !keeping
             .listings
             .iter()
             .any(|listing| &listing.id == listing_id)
-        {
-            return Err(api_error(
-                StatusCode::BAD_REQUEST,
-                "No such listing on your shop.",
-            ));
-        }
+    {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "No such listing on your shop.",
+        ));
     }
     let announcement = state
         .shops

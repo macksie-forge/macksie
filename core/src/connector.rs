@@ -25,7 +25,7 @@
 
 use macksie_node_api::{
     ConnectorError, ConnectorSession, ConnectorState, ConnectorStatus, HostnameAuthorization,
-    NodeConnector, NodeIdentity, NodePresence, NodeRevocation, PERMISSION_SERVE_PUBLIC_PROFILE,
+    NodeConnector, NodeIdentity, PERMISSION_SERVE_PUBLIC_PROFILE,
 };
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -338,7 +338,7 @@ impl NodeConnector for MacksieRelayConnector {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use macksie_node_api::PERMISSION_SERVE_PUBLIC_PROFILE;
+    use macksie_node_api::{NodeRevocation, PERMISSION_SERVE_PUBLIC_PROFILE};
 
     fn maxwell_auth() -> HostnameAuthorization {
         HostnameAuthorization {

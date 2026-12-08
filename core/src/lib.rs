@@ -211,7 +211,7 @@ async fn start_inner(
     };
     let pairing = pairing::load_pairing_manager(base_dir_ref, &identity.identity)?;
     let messages = message::load_message_store(base_dir_ref)?;
-    let mut files = files::load_file_store(base_dir_ref)?;
+    let files = files::load_file_store(base_dir_ref)?;
 
     // H-06: Load or create the vault key index for per-object encryption.
     // Private Vault objects are encrypted with AES-256-GCM using per-object
@@ -314,7 +314,7 @@ async fn start_inner(
     // on the mesh or registering with the Directory. Invisible identities
     // must produce no network-visible signal.
     let is_invisible = sanctuary.is_invisible(&identity.identity);
-    let identity_name = identity.identity.clone();
+    let _identity_name = identity.identity.clone();
 
     let bound = server::bind(
         identity,

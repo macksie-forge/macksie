@@ -572,8 +572,8 @@ mod tests {
         let s = store();
         let big: Vec<ContactInput> = (0..=BATCH_MAX).map(|i| input(&format!("P{i}"))).collect();
         assert!(s.import_batch("knight", &big, 100).is_err());
-        let mut bad = vec![input("Good"), input("")];
-        assert!(s.import_batch("knight", &mut bad, 100).is_err());
+        let bad = vec![input("Good"), input("")];
+        assert!(s.import_batch("knight", &bad, 100).is_err());
         assert!(
             s.list_for("knight").expect("list").is_empty(),
             "failed batch writes nothing"

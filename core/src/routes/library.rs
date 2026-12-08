@@ -385,9 +385,7 @@ async fn upload(
 /// goes; the read stops one byte past the cap so an over-cap
 /// upload is refused without ever resting whole.
 async fn stream_to_temp(body: Body, temp: &std::path::Path, cap: u64) -> Result<u64, ApiError> {
-    let stream = body
-        .into_data_stream()
-        .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error));
+    let stream = body.into_data_stream().map_err(std::io::Error::other);
     let reader = tokio_util::io::StreamReader::new(stream);
     tokio::pin!(reader);
     let mut limited = reader.as_mut().take(cap + 1);

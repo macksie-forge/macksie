@@ -433,10 +433,10 @@ impl MessageStore {
         vanish_after_seconds: Option<u64>,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        if let Some(seconds) = vanish_after_seconds {
-            if !vanish_lifetime_supported(seconds) {
-                return Err(VANISH_FUSE_WORDS.to_string());
-            }
+        if let Some(seconds) = vanish_after_seconds
+            && !vanish_lifetime_supported(seconds)
+        {
+            return Err(VANISH_FUSE_WORDS.to_string());
         }
         require_name(from, "Sender")?;
         require_name(to, "Recipient")?;

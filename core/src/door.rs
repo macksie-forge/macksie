@@ -501,14 +501,9 @@ where
     // is not cancel-safe and must never sit inside a select!.
     let (events_tx, mut events_rx) = mpsc::channel::<Frame>(FRAME_QUEUE);
     let reader_task = tokio::spawn(async move {
-        loop {
-            match read_frame(&mut reader).await {
-                Ok(Some(frame)) => {
-                    if events_tx.send(frame).await.is_err() {
-                        break;
-                    }
-                }
-                _ => break,
+        while let Ok(Some(frame)) = read_frame(&mut reader).await {
+            if events_tx.send(frame).await.is_err() {
+                break;
             }
         }
     });

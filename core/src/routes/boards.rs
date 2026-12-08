@@ -293,25 +293,24 @@ async fn post_to_board(
     // A held reply stands for no reader yet, so it notifies no
     // one — the held rule every speaking road in the kingdom
     // keeps. The summary names the actor only, never the words.
-    if !post.held {
-        if let Some(parent_id) = &parent_post_id {
-            if let Ok(Some(parent)) = state.plaza.post_by_id(parent_id) {
-                notify_once(
-                    &state,
-                    &parent.author_identity,
-                    &member,
-                    "reply",
-                    format!("{member} replied to your post"),
-                    json!({
-                        "topic_id": post.topic_id,
-                        "post_id": post.post_id,
-                        "parent_post_id": parent_id,
-                    }),
-                    &format!("reply:{}", post.post_id),
-                    now,
-                );
-            }
-        }
+    if !post.held
+        && let Some(parent_id) = &parent_post_id
+        && let Ok(Some(parent)) = state.plaza.post_by_id(parent_id)
+    {
+        notify_once(
+            &state,
+            &parent.author_identity,
+            &member,
+            "reply",
+            format!("{member} replied to your post"),
+            json!({
+                "topic_id": post.topic_id,
+                "post_id": post.post_id,
+                "parent_post_id": parent_id,
+            }),
+            &format!("reply:{}", post.post_id),
+            now,
+        );
     }
     Ok(Json(json!({
         "post_id": post.post_id,

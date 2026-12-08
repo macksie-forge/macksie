@@ -1161,26 +1161,24 @@ impl ScrollHands {
         };
         if stale {
             let url = format!("{}/api/v1/scroll/hands", base.trim_end_matches('/'));
-            if let Ok(response) = self.client.get(url).send().await {
-                if let Ok(value) = response.json::<serde_json::Value>().await {
-                    if let Some(hands) = value.get("hands").and_then(|hands| hands.as_array()) {
-                        let mut counts: HashMap<String, usize> = HashMap::new();
-                        for hand in hands {
-                            let place = hand.get("place").and_then(|place| place.as_str());
-                            let count = hand.get("count").and_then(|count| count.as_u64());
-                            if let (Some(place), Some(count)) = (place, count) {
-                                *counts.entry(normalize_place_name(place)).or_insert(0) +=
-                                    count as usize;
-                            }
-                        }
-                        let mut cache = self
-                            .cache
-                            .lock()
-                            .unwrap_or_else(|poisoned| poisoned.into_inner());
-                        cache.counts = counts;
-                        cache.fetched_at = now;
+            if let Ok(response) = self.client.get(url).send().await
+                && let Ok(value) = response.json::<serde_json::Value>().await
+                && let Some(hands) = value.get("hands").and_then(|hands| hands.as_array())
+            {
+                let mut counts: HashMap<String, usize> = HashMap::new();
+                for hand in hands {
+                    let place = hand.get("place").and_then(|place| place.as_str());
+                    let count = hand.get("count").and_then(|count| count.as_u64());
+                    if let (Some(place), Some(count)) = (place, count) {
+                        *counts.entry(normalize_place_name(place)).or_insert(0) += count as usize;
                     }
                 }
+                let mut cache = self
+                    .cache
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                cache.counts = counts;
+                cache.fetched_at = now;
             }
         }
         let cache = self

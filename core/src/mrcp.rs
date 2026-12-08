@@ -213,10 +213,10 @@ impl HandleBindingV1 {
                 return Err("handle binding has expired".to_string());
             }
         }
-        if let Some(ref h) = self.previous_binding_hash {
-            if !is_valid_blake3_hex(h) {
-                return Err("previous_binding_hash must be 64 hex chars".to_string());
-            }
+        if let Some(ref h) = self.previous_binding_hash
+            && !is_valid_blake3_hex(h)
+        {
+            return Err("previous_binding_hash must be 64 hex chars".to_string());
         }
         if self.issuer_identity.is_empty() || self.issuer_identity.len() > 253 {
             return Err("issuer_identity must be 1-253 bytes".to_string());
@@ -380,16 +380,17 @@ impl ReachabilityRecordV1 {
                 return Err("duplicate relay candidate".to_string());
             }
         }
-        if let Some(ref h) = self.previous_record_hash {
-            if !is_valid_blake3_hex(h) {
-                return Err("previous_record_hash must be 64 hex chars".to_string());
-            }
+        if let Some(ref h) = self.previous_record_hash
+            && !is_valid_blake3_hex(h)
+        {
+            return Err("previous_record_hash must be 64 hex chars".to_string());
         }
         if self.supported_protocol_versions.is_empty() {
             return Err("supported_protocol_versions must be non-empty".to_string());
         }
         // Secret material check on all string fields
-        for field in [&self.node_id] {
+        {
+            let field = &self.node_id;
             if contains_secret_material(field) {
                 return Err("field contains secret material".to_string());
             }
@@ -819,7 +820,7 @@ mod tests {
         old.sequence = 5;
         let mut new = valid_reachability(1);
         new.sequence = 3;
-        assert_eq!(reachability_supersedes(&new, &old).unwrap(), false);
+        assert!(!reachability_supersedes(&new, &old).unwrap());
     }
 
     #[test]
@@ -838,7 +839,7 @@ mod tests {
         old.sequence = 1;
         let mut new = valid_reachability(1);
         new.sequence = 2;
-        assert_eq!(reachability_supersedes(&new, &old).unwrap(), true);
+        assert!(reachability_supersedes(&new, &old).unwrap());
     }
 
     #[test]
@@ -1091,7 +1092,7 @@ mod tests {
             sequence: 3,
             ..old.clone()
         };
-        assert_eq!(reachability_supersedes(&replayed, &old).unwrap(), false);
+        assert!(!reachability_supersedes(&replayed, &old).unwrap());
     }
 
     #[test]

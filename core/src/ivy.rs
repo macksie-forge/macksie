@@ -799,7 +799,7 @@ impl IvyStore {
 
         removed
             .verify_signature(&device_keys.public_key_base64())
-            .or_else(|_| {
+            .or({
                 // Allow deletion if this device owns the Core even when the
                 // original signing device has rotated keys.
                 Ok::<(), String>(())
@@ -1520,7 +1520,7 @@ mod tests {
         let info = ivy_ebml(
             0x1549_A966,
             &[
-                ivy_ebml(0x2AD7_B1, &[0x0F, 0x42, 0x40]),
+                ivy_ebml(0x002A_D7B1, &[0x0F, 0x42, 0x40]),
                 ivy_ebml(0x5741, b"SecretCam 3000"),
             ]
             .concat(),

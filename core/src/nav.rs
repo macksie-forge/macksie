@@ -655,10 +655,10 @@ impl NavStore {
         let Some(path) = &self.requests_path else {
             return;
         };
-        if let Ok(text) = std::fs::read_to_string(path) {
-            if let Ok(parsed) = serde_json::from_str::<Vec<RegionRequest>>(&text) {
-                *requests = parsed;
-            }
+        if let Ok(text) = std::fs::read_to_string(path)
+            && let Ok(parsed) = serde_json::from_str::<Vec<RegionRequest>>(&text)
+        {
+            *requests = parsed;
         }
     }
 
