@@ -435,9 +435,7 @@ _418 route registrations._
 | Source | Count |
 |--------|------:|
 | `core/src/kin.rs:enum Capability` | 20 |
-| `protocol/KIN.md` (registry list) | 10 |
-
-**MISMATCH** — code has 20, spec has 10.
+| `protocol/KIN.md` (registry list) | 20 |
 
 ### Capabilities in code
 
