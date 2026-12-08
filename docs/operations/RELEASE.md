@@ -12,7 +12,7 @@ Prime Directive is complete.
 | Surface | Artifact | SHA-256 | Evidence |
 | --- | --- | --- | --- |
 | Android | `android/app/build/outputs/apk/debug/app-debug.apk` | Pending current rebuild | Native arm64-v8a/x86_64 Core is current; sandbox socket policy stopped Gradle before APK assembly |
-| Linux desktop | `linux-app/target/release/bundle/deb/Macksie_0.0.1_amd64.deb` | `c77c265250f884e38cbe393c8cc90176b4ad0c1e8651148f6ad2be1e9f3b2712` | Current embedded Core, canonical Ward metadata, functional Ward search, and offline-state UI; local deb bundle green |
+| Linux desktop | `target/release/bundle/deb/Macksie_0.0.1_amd64.deb` | `c77c265250f884e38cbe393c8cc90176b4ad0c1e8651148f6ad2be1e9f3b2712` | Current embedded Core, canonical Ward metadata, functional Ward search, and offline-state UI; local deb bundle green |
 
 Build outputs under `target/` and `app/build/` are local evidence, not committed
 release assets. A release pipeline must reproduce and sign them from reviewed

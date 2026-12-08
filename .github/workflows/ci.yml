@@ -192,8 +192,8 @@ jobs:
         with:
           name: macksie-linux-desktop
           path: |
-            linux-app/target/release/bundle/deb/*.deb
-            linux-app/target/release/bundle/appimage/*.AppImage
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
 
   android:
     name: Android native Core + assemble
@@ -271,7 +271,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary core/target/release/macksie-core \
+            --binary target/release/macksie-core \
             --root "$test_root" \
             --no-start
 
@@ -279,7 +279,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary core/target/release/macksie-core \
+            --binary target/release/macksie-core \
             --root "$test_root" \
             --no-start
           ./infra/node-package/verify-package.sh --root "$test_root"
@@ -288,7 +288,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary core/target/release/macksie-core \
+            --binary target/release/macksie-core \
             --root "$test_root" \
             --dry-run
 
@@ -296,12 +296,12 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary core/target/release/macksie-core \
+            --binary target/release/macksie-core \
             --root "$test_root" \
             --no-start
           # Second install without --upgrade should fail
           ! sudo ./infra/node-package/install-node.sh \
-            --binary core/target/release/macksie-core \
+            --binary target/release/macksie-core \
             --root "$test_root" \
             --no-start
 
@@ -309,7 +309,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary core/target/release/macksie-core \
+            --binary target/release/macksie-core \
             --root "$test_root" \
             --no-start
           # Create a state file
@@ -317,7 +317,7 @@ jobs:
           sudo chown macksie-node:macksie-node "$test_root/var/lib/macksie-node/.config/macksie/test-state"
           # Upgrade
           sudo ./infra/node-package/install-node.sh \
-            --binary core/target/release/macksie-core \
+            --binary target/release/macksie-core \
             --root "$test_root" \
             --upgrade \
             --no-start
@@ -328,7 +328,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary core/target/release/macksie-core \
+            --binary target/release/macksie-core \
             --root "$test_root" \
             --no-start
           sudo ./infra/node-package/uninstall-node.sh \
@@ -341,7 +341,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary core/target/release/macksie-core \
+            --binary target/release/macksie-core \
             --root "$test_root" \
             --no-start
           # Purge with wrong confirmation should fail
