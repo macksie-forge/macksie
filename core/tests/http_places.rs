@@ -96,10 +96,10 @@ async fn spawn_core_with_entrance(
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
-            if response.status() == 200 {
-                break;
-            }
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
+            && response.status() == 200
+        {
+            break;
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -141,12 +141,12 @@ fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     activate(&store, name, &invite.code, now)
 }
 
-async fn call<'a>(
+async fn call(
     client: &reqwest::Client,
     base: &str,
     method: &str,
     path: &str,
-    token: Option<&'a str>,
+    token: Option<&str>,
     body: Option<Value>,
 ) -> (u16, Value) {
     let mut request = match method {

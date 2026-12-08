@@ -50,9 +50,7 @@ async fn spawn_fixture() -> String {
                     .to_string();
                 let base = format!("http://127.0.0.1:{port}");
                 let response: Vec<u8> = match path.as_str() {
-                    "/redir-private" => format!(
-                        "HTTP/1.1 302 Found\r\nLocation: http://192.168.1.239/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-                    )
+                    "/redir-private" => "HTTP/1.1 302 Found\r\nLocation: http://192.168.1.239/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_string()
                     .into_bytes(),
                     "/redir-auth" => format!(
                         "HTTP/1.1 302 Found\r\nLocation: {base}/account\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
@@ -136,10 +134,10 @@ async fn spawn_core(dir: &Path) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
-            if response.status() == 200 {
-                break;
-            }
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
+            && response.status() == 200
+        {
+            break;
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;

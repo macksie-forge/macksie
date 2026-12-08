@@ -66,10 +66,10 @@ async fn boot_restored(dir: &Path) -> (String, macksie_core::CoreHandle) {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
-        if let Ok(response) = client.get(format!("{url}/health")).send().await {
-            if response.status() == 200 {
-                break;
-            }
+        if let Ok(response) = client.get(format!("{url}/health")).send().await
+            && response.status() == 200
+        {
+            break;
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;

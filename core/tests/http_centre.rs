@@ -79,10 +79,10 @@ async fn spawn_core(dir: &Path) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
-            if response.status() == 200 {
-                break;
-            }
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
+            && response.status() == 200
+        {
+            break;
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -280,7 +280,7 @@ async fn table_state(client: &reqwest::Client, base: &str, token: &str) -> Value
     state
 }
 
-fn case_in<'a>(state: &'a Value, case_id: u64) -> &'a Value {
+fn case_in(state: &Value, case_id: u64) -> &Value {
     state["cases"]
         .as_array()
         .expect("cases")
@@ -677,7 +677,7 @@ async fn the_marks_threshold_and_the_held_queue_flow_into_cases() {
     let dir = TempDir::new().expect("tempdir");
     let now = now_unix();
     let author = seed_founder(dir.path(), "author", now);
-    let flagger = seed_invitee(dir.path(), "author", "flagger", now);
+    let _flagger = seed_invitee(dir.path(), "author", "flagger", now);
     let bystander = seed_invitee(dir.path(), "author", "bystander", now);
     let core = spawn_core(dir.path()).await;
     let client = reqwest::Client::new();
@@ -813,15 +813,13 @@ async fn held_ivy_comments_flow_in_and_the_verdicts_land() {
     let clear_case = ivy_cases
         .iter()
         .find(|case| case["ivy"]["comment_id"] == comment_ids[0])
-        .expect("the first comment's case")
-        .clone()
-        .clone();
+        .map(|case| (*case).clone())
+        .expect("the first comment's case");
     let cast_case = ivy_cases
         .iter()
         .find(|case| case["ivy"]["comment_id"] == comment_ids[1])
-        .expect("the second comment's case")
-        .clone()
-        .clone();
+        .map(|case| (*case).clone())
+        .expect("the second comment's case");
 
     // KEEP clears: the comment is placed and stands for every
     // reader, and its case wears the stamp.

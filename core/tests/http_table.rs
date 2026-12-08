@@ -65,10 +65,10 @@ async fn spawn_core(dir: &Path, extra: Value) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
-            if response.status() == 200 {
-                break;
-            }
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
+            && response.status() == 200
+        {
+            break;
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -177,7 +177,7 @@ async fn table_state(client: &reqwest::Client, base: &str, token: &str) -> Value
     state
 }
 
-fn case_in<'a>(state: &'a Value, case_id: u64) -> &'a Value {
+fn case_in(state: &Value, case_id: u64) -> &Value {
     state["cases"]
         .as_array()
         .expect("cases")
