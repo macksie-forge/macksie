@@ -59,6 +59,8 @@ nav a:hover{color:var(--gold2)}
 .post{padding:16px 18px;margin:14px 0}
 .story,.piece{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin:12px 0}
 .src{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+/* round 3: the first card keeps its top edge (the legacy first-of-type rule had removed it, so it looked clipped) */
+.story:first-of-type,.piece:first-of-type,.src:first-of-type{border-top:1px solid var(--line)}
 input[type=text],textarea,.rep select{background:var(--surface2);border-color:var(--line);color:var(--ink)}
 button.small,.markbtn,.rep button{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600}
 .paper{padding:16px 18px;margin:12px 0}

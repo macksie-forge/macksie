@@ -48,6 +48,9 @@ input[type=text],input[type=email],input[type=password],input[type=file],textare
 .bfly-rule::before,.bfly-rule::after{content:'';flex:1;height:1px;background:var(--line)}
 .bfly-rule .bfly{width:18px;height:18px}
 @keyframes flutter{from{transform:rotate(-2.5deg) translateY(0)}to{transform:rotate(3deg) translateY(-6px)}}
+/* round 3: a panel's first heading sits at the panel's padding, not 30px below it; one butterfly rule when the signed-in face is hidden */
+main section > h2:first-child{margin-top:0}
+#signed-face.hidden + .bfly-rule{display:none}
 .flutter{animation:flutter 6s ease-in-out infinite alternate;transform-origin:50% 60%}
 @media (prefers-reduced-motion:reduce){.flutter{animation:none}*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 button.small,button.pick{background:transparent;color:var(--dim);border:1px solid var(--line)}

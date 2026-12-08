@@ -78,3 +78,23 @@ test('round 2: phone porch — door first, the grid stands full width; desktop r
   assert.ok(html.includes('Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy — no ads, no tracking, and your data stays yours.'), 'run #12 homepage sentence stands verbatim');
   assert.ok(html.includes('viewBox="0 0 880 560"'), 'grid geometry untouched');
 });
+
+test('round 3: devices — one butterfly rule, no doubled panel padding', () => {
+  const html = pub('devices.html');
+  assert.ok(/main section > h2:first-child\{margin-top:0\}/.test(html), 'a panel first heading does not stack 30px on the panel padding');
+  assert.ok(/#signed-face\.hidden \+ \.bfly-rule\{display:none\}/.test(html), 'the second rule hides while the signed-in face is hidden');
+  assert.equal((html.match(/<div class="bfly-rule"/g) || []).length, 2, 'both rules still exist for the signed-in layout');
+});
+
+test('round 3: troll — label air and a clean strike, no smudge shadow', () => {
+  const html = pub('troll.html');
+  assert.ok(/label\.gl\{margin:16px 0 6px\}/.test(html), 'labels have air above them');
+  const last = html.slice(html.lastIndexOf('.no::after{'));
+  assert.ok(/box-shadow:none/.test(last.slice(0, 120)), 'the strike no longer casts a blurred shadow');
+  assert.ok(!/teal/i.test(html), 'no teal');
+});
+
+test('round 3: herald — the first story card keeps its top edge', () => {
+  const html = pub('herald.html');
+  assert.ok(/\.story:first-of-type,\.piece:first-of-type,\.src:first-of-type\{border-top:1px solid var\(--line\)\}/.test(html), 'first card is framed on all four sides');
+});
