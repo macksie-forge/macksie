@@ -64,7 +64,7 @@ const WARDS = [
 const FUNCTIONING_NODES = [
   ["talk", "Talk", "Space 1 · Text, Voice Notes & Vanishing", "\u2706", "#/talk", false],
   ["mail", "Mail", "Space 2 · Your Letters, Through Your Home Core", "\u2709", "#/mail", false],
-  ["games", "Play", "Space 3 · Your Library, Launched Locally", "\u25B6", "#/games", false],
+  ["games", "Melee", "Space 3 · Your Library, Launched Locally", "\u25B6", "#/games", false],
   ["melee", "Melee Arcade", "Space 3 · Your ROMs, Local Browser Play", "\u2694", "#/ward/melee", false],
   ["patronage", "Patronage", "Space 5 · The Gifts — Campaigns & Support", "\u2665", "#/ward/patronage", false],
   ["portrait", "Photos", "Space 7 · Your Photos & Files, On This Node", "\u263A", "#/ward/portrait", false],
@@ -780,7 +780,7 @@ function setSystemWard(route) {
     : route === "invite" ? "Invite — Space 6"
     : route === "rooms" ? "Rooms — Space 10"
     : route === "commons" ? "The Commons — Space 14"
-    : route === "centre" ? "The Centre — Heaven and Hell · Space 33"
+    : route === "centre" ? "Centre — Heaven and Hell · Space 33"
     : route === "shops" ? "Shops — Space 15"
     : route === "meetings" ? "Meetings — Space 16"
     : route === "workbench" ? "The Workbench — Space 18"
@@ -7477,7 +7477,7 @@ function renderKnowFace() {
           <div class="item-meta">Founded by ${escapeHtml(b.inviter)} with ${escapeHtml(b.invitee)}${b.foundedAtUnix ? ` · ${escapeHtml(FacesLib.mailDateWords(b.foundedAtUnix))}` : ""}</div>
         </div>`).join("")}</div>`;
   }
-  return bbHead("Know", "The boards and their discussions — what the kingdom has learned, argued in the open.", "Every board below was founded by a seed. Choose one to read it, and speak on it under your own name.", knowState) + body;
+  return bbHead("Lantern", "The boards and their discussions — what the kingdom has learned, argued in the open.", "Every board below was founded by a seed. Choose one to read it, and speak on it under your own name.", knowState) + body;
 }
 async function loadKnowFace() {
   if (knowState.loading) return;
@@ -7825,7 +7825,7 @@ let centreState = { table: null, dark: null, ledger: null, loading: false, faile
 function renderCentreFace() {
   let body = "";
   if (!centreState.table) {
-    body = bbLoading(centreState, "The Centre");
+    body = bbLoading(centreState, "Centre");
   } else {
     const t = centreState.table;
     const seatBlock = t.seated
@@ -7887,7 +7887,7 @@ function renderCentreFace() {
         : centreState.ledger.count === 0 ? `<p class="hint">${escapeHtml(FacesLib.CENTRE_LEDGER_EMPTY_WORDS)}</p>`
         : `<div class="item-list">${centreState.ledger.lines.map((line) => `<div class="item"><div class="item-meta">${escapeHtml(line)}</div></div>`).join("")}</div>`}`;
   }
-  return bbHead("The Centre — Heaven and Hell", "The moderation seat: where the Table's verdicts land.", FacesLib.CENTRE_INTRO, centreState) + body;
+  return bbHead("Centre — Heaven and Hell", "The moderation seat: where the Table's verdicts land.", FacesLib.CENTRE_INTRO, centreState) + body;
 }
 async function loadCentreFace() {
   if (centreState.loading) return;
@@ -8047,7 +8047,7 @@ function renderCommonsFace() {
           <div class="item-meta">${escapeHtml(s.category)}${s.addressWords ? ` · ${escapeHtml(s.addressWords)}` : ""}</div>
         </div>`).join("") || emptyHintHtml(`No business answers to that name.`)}</div>` : ""}`;
   }
-  return bbHead("The Commons", "The common ground — every place's chapter, and every business on the tree.", "Walk the places, stand in a place's room, and find any business in the directory — each with its own page.", commonsState) + body;
+  return bbHead("Commons", "The common ground — every place's chapter, and every business on the tree.", "Walk the places, stand in a place's room, and find any business in the directory — each with its own page.", commonsState) + body;
 }
 async function loadCommonsFace() {
   if (commonsState.loading) return;
@@ -8274,7 +8274,7 @@ let workState = { list: null, mine: null, papers: null, houses: null, loading: f
 function renderWorkbenchFace() {
   let body = "";
   if (!workState.list) {
-    body = bbLoading(workState, "The Workbench");
+    body = bbLoading(workState, "Workbench");
   } else {
     body = `
       <h2 class="section-title">Work — the board</h2>
@@ -8317,7 +8317,7 @@ function renderWorkbenchFace() {
         <div class="item"><div class="item-title"><span>${escapeHtml(h.name)}</span></div>
         <div class="item-meta">Kept by ${escapeHtml(h.owner)}${h.hands.length ? ` · hands: ${h.hands.map(escapeHtml).join(", ")}` : ""}</div></div>`).join("") || emptyHintHtml(`No houses stand.`)}</div>` : `<p class="hint">The houses are being fetched&hellip;</p>`}`;
   }
-  return bbHead("The Workbench", "The member's own makings — Work, Papers and Houses in one room.", "Work is posted and taken here, papers rest here, and houses stand here — the same three the phone draws from this space.", workState) + body;
+  return bbHead("Workbench", "The member's own makings — Work, Papers and Houses in one room.", "Work is posted and taken here, papers rest here, and houses stand here — the same three the phone draws from this space.", workState) + body;
 }
 async function loadWorkbenchFace() {
   if (workState.loading) return;
@@ -8371,7 +8371,7 @@ let fairState = { storage: null, compute: null, mine: null, loading: false, fail
 function renderFairFace() {
   let body = "";
   if (!fairState.storage) {
-    body = bbLoading(fairState, "The Fair");
+    body = bbLoading(fairState, "Fair");
   } else {
     body = `
       <p class="hint">${escapeHtml(FacesLib.FAIR_SEALED_WORDS)}</p>
@@ -8391,7 +8391,7 @@ function renderFairFace() {
           <div class="item-meta">${escapeHtml(j.buyer)} with ${escapeHtml(j.seller)} · ${escapeHtml(j.klass)} · ${escapeHtml(j.privacy)}</div></div>`).join("")}
         ${fairState.mine.contracts.length === 0 && fairState.mine.jobs.length === 0 ? `<p class="hint">You hold no contracts and no jobs at the Fair.</p>` : ""}` : `<p class="hint">Your part is being fetched&hellip;</p>`}`;
   }
-  return bbHead("The Fair", "The market of storage and compute: members sell room and machine-time to members, in the open.", "Browse what stands offered, and see your own contracts and jobs as the Core speaks of them.", fairState) + body;
+  return bbHead("Fair", "The market of storage and compute: members sell room and machine-time to members, in the open.", "Browse what stands offered, and see your own contracts and jobs as the Core speaks of them.", fairState) + body;
 }
 async function loadFairFace() {
   if (fairState.loading) return;
@@ -8414,7 +8414,7 @@ let wallState = { shelf: null, loading: false, failed: false, error: null, note:
 function renderWallFace() {
   let body = "";
   if (!wallState.shelf) {
-    body = bbLoading(wallState, "The Wall");
+    body = bbLoading(wallState, "Wall");
   } else {
     body = `<div class="item-list">${wallState.shelf.kits.map((k) => `
       <div class="item">
@@ -8427,7 +8427,7 @@ function renderWallFace() {
         </div>
       </div>`).join("") || `${emptyStateHtml("No kits stand on the Wall.", "", "compact")}`}</div>`;
   }
-  return bbHead("The Wall", "The Kit Wall — take a kit down, hang it in a space, give it back.", "Every kit on the Wall stands here with its trust tier in words. Taking a kit down puts it on your shelf; giving it back takes it off.", wallState) + body;
+  return bbHead("Wall", "The Kit Wall — take a kit down, hang it in a space, give it back.", "Every kit on the Wall stands here with its trust tier in words. Taking a kit down puts it on your shelf; giving it back takes it off.", wallState) + body;
 }
 async function loadWallFace() {
   if (wallState.loading) return;

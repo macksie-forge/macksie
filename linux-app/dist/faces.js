@@ -2037,7 +2037,7 @@ const TALK_FAMILY_VANISH_WORDS =
  *   Talk (new screen) -> 1 · Mail -> 2 · Games + Melee -> 3 PLAY
  *   Patronage -> 5 THE GIFTS (campaigns are treasure-giving;
  *     Benevolence is where treasure moves, and Standing is
- *     earned there — the Ledger (19) keeps records, it does not
+ *     earned there — the Bank (19) keeps records, it does not
  *     host giving) · Portrait -> 7 PHOTOS (its face also carries
  *     the Library shelves and the Files browse) · Herald -> 8
  *   Ivy ward -> 11, and IPTV -> 11 IVY's channels side (the
@@ -2054,37 +2054,37 @@ const TALK_FAMILY_VANISH_WORDS =
 const SPACES = [
   { n: 1, name: "Talk", line: "One person, spoken to directly — text, voice notes, and calls.", route: "#/talk", face: "Talk" },
   { n: 2, name: "Mail", line: "Letters: the member's own mailbox inside the kingdom.", route: "#/mail", face: "Mail" },
-  { n: 3, name: "Play", line: "The games — Kingdom Kart, Kingdom Clash, Melee, and the road Teddy Quest starts on.", route: "#/games", face: "Play — shelves, Melee, Kart and Clash" },
-  { n: 4, name: "Know", line: "The boards and their discussions — what the kingdom has learned, argued in the open.", route: "#/know", face: "Know — the boards: read a board, speak on it" },
-  { n: 5, name: "The Gifts", line: "Benevolence: offers and asks of time, talent, and treasure; Standing is earned here.", route: "#/ward/patronage", face: "Patronage — campaigns and support, the Gifts' treasure side" },
+  { n: 3, name: "Melee", line: "The games — Kingdom Kart, Kingdom Clash, Melee, and the road Teddy Quest starts on.", route: "#/games", face: "Melee — shelves, Kart and Clash" },
+  { n: 4, name: "Lantern", line: "The boards and their discussions — what the kingdom has learned, argued in the open.", route: "#/know", face: "Lantern — the boards: read a board, speak on it" },
+  { n: 5, name: "Gifts", line: "Benevolence: offers and asks of time, talent, and treasure; Standing is earned here.", route: "#/ward/patronage", face: "Patronage — campaigns and support, the Gifts' treasure side" },
   { n: 6, name: "Invite", line: "The member's invites — the door they hold open for their own people.", route: "#/invite", face: "Invite — your invites: make one, see its state" },
   { n: 7, name: "Photos", line: "Photographs, kept by their owner; a Teddy specimen's pictures stand on its card here.", route: "#/ward/portrait", face: "Portrait — your photos, albums and grants" },
-  { n: 8, name: "The Herald", line: "The news reader and the Soapbox — the kingdom's paper, written by its people.", route: "#/ward/herald", face: "Herald — drafts, publishing and RSS" },
-  { n: 9, name: "The Library", line: "The shelf of kept works — books, sounds, and films anyone may read and keep. The Museum is this space's public face.", route: "#/ward/portrait", face: "The Library shelves stand inside the Portrait face, beside Photos and Files" },
+  { n: 8, name: "Herald", line: "The news reader and the Soapbox — the kingdom's paper, written by its people.", route: "#/ward/herald", face: "Herald — drafts, publishing and RSS" },
+  { n: 9, name: "Library", line: "The shelf of kept works — books, sounds, and films anyone may read and keep. The Museum is this space's public face.", route: "#/ward/portrait", face: "The Library shelves stand inside the Portrait face, beside Photos and Files" },
   { n: 10, name: "Rooms", line: "Chatrooms — many voices in one room, talking as it happens.", route: "#/rooms", face: "Rooms — stand in a room, speak, pin a line to its board" },
   { n: 11, name: "Ivy", line: "The video house: short, middle, and long films. Your own channels (your IPTV, your lists) are kept in this room.", route: "#/ward/ivy", face: "Ivy — films, and your own channels" },
-  { n: 12, name: "The Plaza", line: "The town square — sealed work stands here where everyone can see it.", route: "#/ward/plaza", face: "Plaza — topics and sealed work" },
-  { n: 13, name: "The Table", line: "The Round Table: the court. Cases, panels, appeals, and the public ledger of every judgement.", route: "#/ward/court", face: "The Court — proposals, voting, appeals" },
-  { n: 14, name: "The Commons", line: "The common ground — every place's chapter stands here: its board, its steward, its raised hands.", route: "#/commons", face: "The Commons — places, their rooms, and the business directory" },
+  { n: 12, name: "Plaza", line: "The town square — sealed work stands here where everyone can see it.", route: "#/ward/plaza", face: "Plaza — topics and sealed work" },
+  { n: 13, name: "Table", line: "The Round Table: the court. Cases, panels, appeals, and the public ledger of every judgement.", route: "#/ward/court", face: "The Court — proposals, voting, appeals" },
+  { n: 14, name: "Commons", line: "The common ground — every place's chapter stands here: its board, its steward, its raised hands.", route: "#/commons", face: "Commons — places, their rooms, and the business directory" },
   { n: 15, name: "Shops", line: "Every member's shop, and Pulse — the announcements of the shops you follow, newest first, nothing boosted.", route: "#/shops", face: "Shops — every open shop, and Pulse" },
   { n: 16, name: "Meetings", line: "Gatherings: one-to-one calls and rooms of many. A meeting is never recorded.", route: "#/meetings", face: "Meetings — the rooms, their words, and the lives" },
-  { n: 17, name: "The Forge", line: "Where software is made and published — the kingdom's own workshop and storefront wall.", route: "#/ward/forge", face: "Forge — code and repos" },
-  { n: 18, name: "The Workbench", line: "The member's own makings: what their hands have built, hung where they can tend it.", route: "#/workbench", face: "The Workbench — Work, Papers and Houses" },
-  { n: 19, name: "The Ledger", line: "Standing, shown plain, and the member's own record. The Bank is this space's face: the public watch-only treasury.", route: "#/ward/treasury", face: "Treasury — terms and splits; the Bank is its public face" },
-  { n: 20, name: "The Strings", line: "The Harp: music and podcasts — and the member's tip strings, hung on the same wall.", route: "#/ward/harp", face: "Harp — music and podcasts" },
-  { n: 21, name: "The Fair", line: "The market of storage and compute: members sell room and machine-time to members, in the open.", route: "#/fair", face: "The Fair — the storage and compute market, and your own part in it" },
+  { n: 17, name: "Forge", line: "Where software is made and published — the kingdom's own workshop and storefront wall.", route: "#/ward/forge", face: "Forge — code and repos" },
+  { n: 18, name: "Workbench", line: "The member's own makings: what their hands have built, hung where they can tend it.", route: "#/workbench", face: "Workbench — Work, Papers and Houses" },
+  { n: 19, name: "Bank", line: "Standing, shown plain, and the member's own record. The Bank is this space's face: the public watch-only treasury.", route: "#/ward/treasury", face: "Treasury — terms and splits; the Bank is its public face" },
+  { n: 20, name: "Harp", line: "The Harp: music and podcasts — and the member's tip strings, hung on the same wall.", route: "#/ward/harp", face: "Harp — music and podcasts" },
+  { n: 21, name: "Fair", line: "The market of storage and compute: members sell room and machine-time to members, in the open.", route: "#/fair", face: "Fair — the storage and compute market, and your own part in it" },
   { n: 22, name: "Dù", line: "The fairy's post. Dù the Macksie Fairy lives here — a companion, not a room; this space is never assigned to anything else.", route: null, note: "Dù is a companion, not a room — she is never a door, on any surface." },
-  { n: 23, name: "The Field", line: "The GPS game: the world outside, played on foot.", route: null, note: "The Field is played on foot — it lives in the phone app." },
-  { n: 24, name: "The Watchpost", line: "The first of the sensing three: the house's watch — what its devices notice, kept plain.", route: null, note: "The Watchpost is still being built — a design pass comes before any face, on every surface." },
-  { n: 25, name: "The Beacon", line: "The mesh's voice: this device announcing itself to the kingdom's own network.", route: null, note: "This device's announcing stands in the Core's own evidence on the home page. Pairing and trust live under Kin, at the Centre. No separate desktop face." },
-  { n: 26, name: "The Wake", line: "The knock that wakes a sleeping device when its person is wanted — a sound with nothing in it.", route: null, note: "The Wake is the phone's ear — a knock, not a room. No desktop face." },
+  { n: 23, name: "Field", line: "The GPS game: the world outside, played on foot.", route: null, note: "The Field is played on foot — it lives in the phone app." },
+  { n: 24, name: "Watchpost", line: "The first of the sensing three: the house's watch — what its devices notice, kept plain.", route: null, note: "The Watchpost is still being built — a design pass comes before any face, on every surface." },
+  { n: 25, name: "Beacon", line: "The mesh's voice: this device announcing itself to the kingdom's own network.", route: null, note: "This device's announcing stands in the Core's own evidence on the home page. Pairing and trust live under Kin, at the Centre. No separate desktop face." },
+  { n: 26, name: "Wake", line: "The knock that wakes a sleeping device when its person is wanted — a sound with nothing in it.", route: null, note: "The Wake is the phone's ear — a knock, not a room. No desktop face." },
   { n: 27, name: "Sentry", line: "A device standing guard: an old phone as a camera, its eye and its events the member's own.", route: null, note: "The camera node is not built yet, on any surface. What exists today is location sharing, in the phone app — it does not wear Sentry's name here." },
-  { n: 28, name: "The Road", line: "Navigation: the kingdom's maps and the way home, working with no signal.", route: null, note: "The Road lives in the phone app, where the road is." },
+  { n: 28, name: "Road", line: "Navigation: the kingdom's maps and the way home, working with no signal.", route: null, note: "The Road lives in the phone app, where the road is." },
   { n: 29, name: "Meet", line: "Courting and kindred: the ladder from a blurred card to a name, climbed only by two yeses.", route: null, note: "Meet stands on the website and in the phone app. No desktop face yet." },
-  { n: 30, name: "All-Apps", line: "The drawer: every app and kit the member keeps, in one place.", route: "#/apps", face: "All Apps — every app on this computer" },
-  { n: 31, name: "The Wall", line: "The Kit Wall — the Forge's shopfront for kits: take a kit down, hang it in a space, give it back.", route: "#/wall", face: "The Wall — your kit shelf: take a kit down, give it back" },
+  { n: 30, name: "All Apps", line: "The drawer: every app and kit the member keeps, in one place.", route: "#/apps", face: "All Apps — every app on this computer" },
+  { n: 31, name: "Wall", line: "The Kit Wall — the Forge's shopfront for kits: take a kit down, hang it in a space, give it back.", route: "#/wall", face: "Wall — your kit shelf: take a kit down, give it back" },
   { n: 32, name: "Files", line: "The member's files — everything they keep, named and findable.", route: "#/sync", face: "File Sync — Syncthing, backup and the mesh; your files also browse inside Portrait (space 7)" },
-  { n: 33, name: "The Centre — Heaven and Hell", line: "The member themselves — their mark, their name, their keys and devices. The middle circle represents heaven and hell.", route: "#/", face: "Your own page — identity, devices, and Kin", centre: true },
+  { n: 33, name: "Centre", line: "The member themselves — their mark, their name, their keys and devices. The middle circle represents heaven and hell.", route: "#/", face: "Your own page — identity, devices, and Kin", centre: true },
 ];
 
 /** One space by its canonical number, or null. */
