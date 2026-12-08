@@ -497,10 +497,10 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `identity.json` | 0600 | `core/src/backup.rs:155` |
 | `loosen directory` | 0700 | `core/src/paths.rs:139` |
 | `\n` | 0600 | `core/src/chronicle.rs:219` |
-| `\n` | 0600 | `core/src/herald.rs:366` |
+| `\n` | 0600 | `core/src/herald.rs:369` |
 | `{}\n` | 0600 | `core/src/places.rs:1092` |
 | `\n` | 0600 | `core/src/sanctuary.rs:200` |
-| `\n` | 0600 | `core/src/sentinel.rs:229` |
+| `\n` | 0600 | `core/src/sentinel.rs:230` |
 | `new-complete-value` | 0600 | `core/src/paths.rs:176` |
 | `old` | 0600 | `core/src/paths.rs:174` |
 | `private` | 0600 | `core/src/paths.rs:161` |
@@ -537,7 +537,7 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `(runtime)` | 0600 | `core/src/library.rs:1213` |
 | `(runtime)` | 0600 | `core/src/library.rs:43` |
 | `(runtime)` | 0600 | `core/src/location.rs:28` |
-| `(runtime)` | 0600 | `core/src/market.rs:2776` |
+| `(runtime)` | 0600 | `core/src/market.rs:2779` |
 | `(runtime)` | 0600 | `core/src/market.rs:38` |
 | `(runtime)` | 0600 | `core/src/meetings.rs:32` |
 | `(runtime)` | 0600 | `core/src/member_backup.rs:1366` |
@@ -634,8 +634,8 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/federation.rs:838` |
 | `protocol_version` | 1 | `core/src/federation.rs:916` |
 | `protocol_version` | 1 | `core/src/federation.rs:949` |
-| `protocol_version` | 1 | `core/src/files.rs:1221` |
-| `protocol_version` | 1 | `core/src/files.rs:1250` |
+| `protocol_version` | 1 | `core/src/files.rs:1222` |
+| `protocol_version` | 1 | `core/src/files.rs:1251` |
 | `protocol_version` | 1 | `core/src/governance.rs:1162` |
 | `protocol_version` | 1 | `core/src/governance.rs:350` |
 | `protocol_version` | 1 | `core/src/governance.rs:514` |
@@ -665,7 +665,7 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/server.rs:3749` |
 | `protocol_version` | 1 | `core/src/server.rs:3772` |
 | `protocol_version` | 1 | `core/src/sync.rs:125` |
-| `protocol_version` | 1 | `core/src/sync.rs:484` |
+| `protocol_version` | 1 | `core/src/sync.rs:487` |
 | `protocol_version` | 1 | `core/src/sync.rs:84` |
 | `protocol_version` | 1 | `core/src/vault_key_index.rs:108` |
 | `protocol_version` | 2 | `core/src/governance.rs:1096` |
