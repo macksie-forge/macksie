@@ -4,6 +4,8 @@
  * accounts door the phone uses:
  *
  *   POST /api/v1/accounts/login            {username, password} -> session
+ *   POST /api/v1/accounts/activate         {username, code} -> {account_name, ticket, ticket_expires_at_ms}
+ *   POST /api/v1/accounts/activate/complete {ticket, password, backup_email, device_pubkey, claim?} -> session
  *   POST /api/v1/door/device-join          {device_pubkey, class, name} -> code
  *   POST /api/v1/door/device-join/poll     {join_id, poll_secret} -> session, once
  *   POST /api/v1/accounts/refresh/challenge {refresh_token} -> nonce
@@ -64,6 +66,7 @@ function createSession(deps) {
   const onChange = deps.onChange || function () {};
 
   let current = null; // {accountName, accessToken, refreshToken, familyId, deviceId, joined, accessExpiresAtMs, refreshExpiresAtMs}
+  let pendingActivation = null; // {accountName, ticket, expiresAtMs}
   let pendingJoin = null; // {joinId, userCode, pollSecret, expiresAtMs}
   let refreshInFlight = null;
 
@@ -201,6 +204,55 @@ function createSession(deps) {
       return publicMember();
     },
 
+    /** First activation, step 1: the name and the one-time code
+     *  become a ticket that lives fifteen minutes. The code is
+     *  consumed by this call. */
+    async beginActivation(username, code) {
+      const answer = await request("POST", "/api/v1/accounts/activate", {
+        username: String(username || "").trim(),
+        code: String(code || "").trim(),
+      }, null);
+      pendingActivation = {
+        accountName: answer.account_name,
+        ticket: answer.ticket,
+        expiresAtMs: answer.ticket_expires_at_ms,
+      };
+      return { accountName: pendingActivation.accountName, expiresAtMs: pendingActivation.expiresAtMs };
+    },
+
+    /** Milliseconds the standing ticket still lives (0 when none). */
+    activationTicketLeftMs() {
+      return pendingActivation ? Math.max(0, pendingActivation.expiresAtMs - now()) : 0;
+    },
+
+    cancelActivation() {
+      pendingActivation = null;
+    },
+
+    /** First activation, step 2: password, backup email, this
+     *  computer's own device key, and the optional sealed note
+     *  (claim). The session that comes back rides THIS computer's
+     *  key, so it is adopted as a joined device through the same
+     *  adopt() path login uses. A failed step 2 keeps the ticket
+     *  so the caller can retry while it lives. */
+    async completeActivation({ password, backupEmail, claim }) {
+      if (!pendingActivation) throw new Error("This activation has no ticket. Start over with your name and code.");
+      if (!devicePublicKey) throw new Error("This computer cannot hold a device key here, so it cannot activate an account.");
+      const devicePubkey = await devicePublicKey();
+      const body = {
+        ticket: pendingActivation.ticket,
+        password: String(password || ""),
+        backup_email: String(backupEmail || "").trim(),
+        device_pubkey: devicePubkey,
+      };
+      const note = String(claim || "").trim();
+      if (note) body.claim = note;
+      const session = await request("POST", "/api/v1/accounts/activate/complete", body, null);
+      pendingActivation = null;
+      await adopt(session, session.device_id || null);
+      return publicMember();
+    },
+
     /** Join this computer: make (or reuse) this computer's
      *  device key, open a join at the door, and answer the code
      *  to show big. Poll with pollJoin() until it lands. */
@@ -321,6 +373,7 @@ function createSession(deps) {
       const refreshToken = current ? current.refreshToken : null;
       dropSession();
       pendingJoin = null;
+      pendingActivation = null;
       await clearSecret(SESSION_SECRET_NAME);
       await clearSecret(DEVICE_ID_SECRET_NAME);
       await clearSecret(ACCOUNT_SECRET_NAME);

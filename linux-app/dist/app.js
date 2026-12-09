@@ -36,6 +36,7 @@ const WARDS = [
   ["ivy", "Ivy", "Video for your people. No opaque feed.", "▶", "Clips & Culture"],
   ["treasury", "Treasury", "Creator terms and collaborator splits. Payments are next.", "⚡", "Funds & Balance"],
   ["patronage", "Patronage", "Signed campaigns and updates. Payments are not connected.", "♥", "Support Creators"],
+  ["benevolence", "Benevolence", "Space 5 · The Gifts — Offers & Asks by Place", "\u2740", "Offers & Asks"],
   ["faire", "Faire", "Commerce, marketplace and auctions, Lightning-first.", "⚑", "Market & Auctions"],
   ["guild", "Guild", "Groups and shared projects that stay under members' control.", "⚙", "Plugins & Extensions"],
   ["melee", "Melee", "Bring your game files. Play in your own arcade.", "⚔", "Games & Arcade"],
@@ -67,6 +68,7 @@ const FUNCTIONING_NODES = [
   ["games", "Melee", "Space 3 · Your Library, Launched Locally", "\u25B6", "#/games", false],
   ["melee", "Melee Arcade", "Space 3 · Your ROMs, Local Browser Play", "\u2694", "#/ward/melee", false],
   ["patronage", "Patronage", "Space 5 · The Gifts — Campaigns & Support", "\u2665", "#/ward/patronage", false],
+  ["benevolence", "Benevolence", "Space 5 · The Gifts — Offers & Asks by Place", "\u2740", "#/ward/benevolence", false],
   ["portrait", "Photos", "Space 7 · Your Photos & Files, On This Node", "\u263A", "#/ward/portrait", false],
   ["herald", "Herald", "Space 8 · Signed Drafts, Publishing & RSS", "\u25A4", "#/ward/herald", false],
   ["ivy", "Ivy", "Space 11 · Films & Your Own Channels", "\u2767", "#/ward/ivy", false],
@@ -699,6 +701,7 @@ function render(opts) {
   else if (route === "picker") el.innerHTML = renderPickerFace();
   else if (route === "apps") el.innerHTML = renderAllApps();
   else if (route === "ward/vault") el.innerHTML = renderVault();
+  else if (route === "ward/benevolence") el.innerHTML = renderBenevolenceFace();
   else if (FacesLib.integratedWardSlug(route)) mountWardFrame(el, renderWardFrame(FacesLib.integratedWardSlug(route)));
   else if (route === "ward/ivy") el.innerHTML = renderIvy();
   else if (route === "messages") el.innerHTML = renderCom();
@@ -719,6 +722,7 @@ function render(opts) {
   if (route === "talk") bindTalkFace();
   if (route === "know") bindKnowFace();
   if (route === "invite") bindInviteFace();
+  if (route === "ward/benevolence") bindBenevolenceFace();
   if (route === "rooms") bindRoomsFace();
   if (route === "commons") bindCommonsFace();
   if (route === "centre") bindCentreFace();
@@ -778,6 +782,7 @@ function setSystemWard(route) {
     : route === "inbox" ? "Notifications — your own inbox"
     : route === "know" ? "Know — Space 4"
     : route === "invite" ? "Invite — Space 6"
+    : route === "ward/benevolence" ? "Benevolence — Space 5"
     : route === "rooms" ? "Rooms — Space 10"
     : route === "commons" ? "The Commons — Space 14"
     : route === "centre" ? "Centre — Heaven and Hell · Space 33"
@@ -1154,6 +1159,7 @@ function spaceDetailHtml() {
     standing = `<p>${escapeHtml(space.line)}</p>${spaceCardStandingHtml(space, card)}<p class="hint">Card ${index + 1} of ${cards.length} — ${escapeHtml(label)}. This space holds a stack of cards, turned by hand — nothing here rotates on its own.</p><button type="button" class="btn small" data-space-flip="1">Flip to the next card</button>`;
   } else if (space.route) {
     standing = `<p>${escapeHtml(space.line)}</p><p class="hint">This space opens a room on this desk: <a href="${escapeHtml(space.route)}">${escapeHtml(space.face || space.name)}</a>.</p>`;
+    for (const more of space.also || []) standing += `<p class="hint">It has another room: <a href="${escapeHtml(more.route)}">${escapeHtml(more.face || more.name)}</a>.</p>`;
   } else {
     standing = `<p>${escapeHtml(space.line)}</p><p class="hint">${escapeHtml(space.note || "")}</p>`;
   }
@@ -7120,6 +7126,7 @@ function dp0SignInDialog() {
     <p class="bp-error" id="dp0-login-error"></p>
     <div class="bp-dialog-actions">
       <button type="button" class="bp-primary" id="dp0-login-go">SIGN IN</button>
+      <button type="button" id="dp0-activate-go">ACTIVATE WITH A CODE</button>
       <button type="button" id="dp0-login-cancel">BACK</button>
     </div>
     <p><small>A password sign-in lasts about fifteen minutes, because
@@ -7135,6 +7142,10 @@ function dp0SignInDialog() {
   </section>`;
   dp0OpenDialog(overlay);
   overlay.querySelector("#dp0-login-cancel").addEventListener("click", () => dp0CloseDialog());
+  overlay.querySelector("#dp0-activate-go").addEventListener("click", () => {
+    dp0CloseDialog();
+    dp0ActivateDialog({ step: 1 });
+  });
   overlay.querySelector("#dp0-join-go").addEventListener("click", async () => {
     const panel = overlay.querySelector("#dp0-join-panel");
     const error = overlay.querySelector("#dp0-login-error");
@@ -7177,6 +7188,137 @@ function dp0SignInDialog() {
       toast("Signed in", `This house is open to ${member.accountName}.`, "");
     } catch (err) {
       error.textContent = String(err && err.message ? err.message : err).replace(/^Core returned HTTP \d+: /, "");
+    }
+  });
+}
+
+/* ---------------- first activation from a code ---------------- */
+
+/** Plain words for an activation failure. Core's throttle and
+ *  policy messages show verbatim; a 401 becomes plain words. */
+function dp0ActivationError(err, step) {
+  const raw = String(err && err.message ? err.message : err);
+  const status = Number((/HTTP (\d{3})/.exec(raw) || [])[1]) || 0;
+  let text = raw.replace(/^Core returned HTTP \d+: /, "");
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed.error === "string") text = parsed.error;
+  } catch { /* not JSON: the message stands as it is */ }
+  if (status === 429 || /^Too many attempts/i.test(text)) return { kind: "throttle", text };
+  if (status === 401 || /not accepted/i.test(text)) {
+    return step === 1
+      ? { kind: "refused", text: "That name and code don't match. Check the code and try again." }
+      : { kind: "ticket", text: "This activation ticket is no longer good. Start over with your name and code." };
+  }
+  return { kind: "other", text };
+}
+
+/** Activation needs this computer's own device key, which only the
+ *  desktop shell holds. Outside it the dialog refuses up front so a
+ *  one-time code is never spent on a step that cannot finish. */
+function dp0CanActivateHere() {
+  return typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__?.invoke);
+}
+
+function dp0ActivateDialog(opts) {
+  const step = opts && opts.step === 2 ? 2 : 1;
+  const overlay = document.createElement("div");
+  overlay.className = "bp-dialog-overlay";
+  overlay.dataset.dialogKind = "activate";
+  const name = (opts && opts.accountName) || "";
+  overlay.innerHTML = step === 1
+    ? `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Activate with a code">
+    <h2>Activate with a code</h2>
+    <p>Your name and the one-time code you were given. The code is used up the moment it is accepted.</p>
+    <label for="dp0-act-name">NAME</label>
+    <input id="dp0-act-name" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" />
+    <small class="bp-field-hint">The name the code was made for.</small>
+    <label for="dp0-act-code">CODE</label>
+    <input id="dp0-act-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <small class="bp-field-hint">Paste the whole code as it was given to you.</small>
+    <p class="bp-error" id="dp0-act-error" role="alert"></p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-act-next">CONTINUE</button>
+      <button type="button" id="dp0-act-back">BACK TO SIGN IN</button>
+    </div>
+  </section>`
+    : `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Finish activating">
+    <h2>Finish activating ${escapeHtml(name)}</h2>
+    <p>The code was accepted. Choose your word and a backup email within fifteen minutes.</p>
+    <label for="dp0-act-pass">PASSWORD</label>
+    <input id="dp0-act-pass" type="password" autocomplete="new-password" />
+    <small class="bp-field-hint">At least 12 characters. Use words that are hard to guess.</small>
+    <label for="dp0-act-email">BACKUP EMAIL</label>
+    <input id="dp0-act-email" type="email" autocomplete="email" spellcheck="false" />
+    <small class="bp-field-hint">Where a way back in can be sent if you ever lose your word.</small>
+    <label for="dp0-act-claim">SEALED NOTE (OPTIONAL) — ONLY IF YOU WERE GIVEN ONE</label>
+    <input id="dp0-act-claim" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+    <small class="bp-field-hint">Only if another house gave you a sealed note to bring with you. Otherwise leave it empty.</small>
+    <p class="bp-error" id="dp0-act-error" role="alert"></p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-act-finish">ACTIVATE</button>
+      <button type="button" id="dp0-act-restart">START OVER</button>
+    </div>
+  </section>`;
+  dp0OpenDialog(overlay);
+  const error = overlay.querySelector("#dp0-act-error");
+  const show = (text) => { error.textContent = text; };
+  if (opts && opts.notice) show(opts.notice);
+  if (!dp0CanActivateHere()) {
+    show("Activation only works in the Macksie desktop app, which holds this computer's own key. Open the desktop app to activate.");
+    const primary = overlay.querySelector(step === 1 ? "#dp0-act-next" : "#dp0-act-finish");
+    if (primary) primary.disabled = true;
+  }
+  if (step === 1) {
+    overlay.querySelector("#dp0-act-back").addEventListener("click", () => {
+      dp0CloseDialog();
+      dp0SignInDialog();
+    });
+    overlay.querySelector("#dp0-act-next").addEventListener("click", async () => {
+      const username = overlay.querySelector("#dp0-act-name").value;
+      const code = overlay.querySelector("#dp0-act-code").value;
+      if (!dp0CanActivateHere()) return;
+      if (!username.trim() || !code.trim()) { show("Write your name and paste your code first — a box is empty."); return; }
+      try {
+        const begun = await dp0.session.beginActivation(username, code);
+        dp0CloseDialog();
+        dp0ActivateDialog({ step: 2, accountName: begun.accountName });
+      } catch (err) {
+        show(dp0ActivationError(err, 1).text);
+      }
+    });
+    return;
+  }
+  const startOver = (notice) => {
+    dp0.session.cancelActivation();
+    dp0CloseDialog();
+    dp0ActivateDialog({ step: 1, notice });
+  };
+  overlay.querySelector("#dp0-act-restart").addEventListener("click", () => startOver(""));
+  overlay.querySelector("#dp0-act-finish").addEventListener("click", async () => {
+    const password = overlay.querySelector("#dp0-act-pass").value;
+    const backupEmail = overlay.querySelector("#dp0-act-email").value;
+    const claim = overlay.querySelector("#dp0-act-claim").value;
+    if (!dp0CanActivateHere()) return;
+    if (!dp0.session.activationTicketLeftMs()) {
+      startOver("That ticket lasted fifteen minutes and has run out. Start over with your name and a new code.");
+      return;
+    }
+    if (password.length < 12) { show("Your password needs at least 12 characters."); return; }
+    if (!backupEmail.trim()) { show("Write a backup email first — the box is empty."); return; }
+    try {
+      const member = await dp0.session.completeActivation({ password, backupEmail, claim });
+      dp0CloseDialog();
+      toast("Activated", `This house is open to ${member.accountName}.`, "");
+    } catch (err) {
+      const failure = dp0ActivationError(err, 2);
+      if (failure.kind === "ticket") {
+        // The ticket is gone for good: retrying cannot help.
+        startOver(failure.text);
+        return;
+      }
+      // Anything else: the ticket still lives, so step 2 can be retried.
+      show(failure.text);
     }
   });
 }
@@ -7571,6 +7713,79 @@ function bindInviteFace() {
     bbRepaint("invite", renderInviteFace, bindInviteFace);
   });
   if (FacesLib.loadGate(inviteState, !!inviteState.standing, Date.now())) loadInviteFace();
+}
+
+/* ---------------- Benevolence — space 5, the Gifts' boards ---------------- */
+let benevolenceState = { list: null, board: null, openPlace: "", loading: false, failed: false, boardLoading: false, error: null, note: "", noteTone: "" };
+function benevolenceCardHtml(c) {
+  return `
+    <div class="item">
+      <div class="item-title"><span>${escapeHtml(c.title || "A card with no title")}</span><span class="badge neutral">${escapeHtml(c.kind)}</span><span class="badge info">${escapeHtml(c.state)}</span></div>
+      ${c.words ? `<p style="white-space:pre-wrap">${escapeHtml(c.words)}</p>` : ""}
+      <div class="item-meta">Posted by ${escapeHtml(c.author)}${c.band ? ` · size: ${escapeHtml(c.band)}` : ""}${c.hearthName ? ` · hearth: ${escapeHtml(c.hearthName)}` : ""}</div>
+      ${c.riskNote ? `<div class="item-meta">${escapeHtml(c.riskNote)}</div>` : ""}
+    </div>`;
+}
+function renderBenevolenceFace() {
+  const st = benevolenceState;
+  let body = "";
+  if (st.board) {
+    const b = st.board;
+    body = `
+      <h2 class="section-title">${escapeHtml(b.place)}</h2>
+      ${b.words ? `<p class="hint">${escapeHtml(b.words)}</p>` : ""}
+      ${b.emergency ? `<p class="hint"><b>${escapeHtml(b.emergency)}</b></p>` : ""}
+      <p class="hint">${b.cards.length} ${b.cards.length === 1 ? "card stands" : "cards stand"} on this board${b.unmetNeeds ? `, and ${b.unmetNeeds} ${b.unmetNeeds === 1 ? "need has" : "needs have"} gone unmet` : ""}.</p>
+      <div class="item-list">${b.cards.map(benevolenceCardHtml).join("") || emptyHintHtml("No cards stand on this board just now.")}</div>
+      ${b.composted.length ? `<h2 class="section-title">Cards that have lapsed</h2><div class="item-list">${b.composted.map(benevolenceCardHtml).join("")}</div>` : ""}
+      <div class="item-actions" style="margin-top:10px"><button class="btn" id="benevolence-back">Back to all boards</button></div>`;
+  } else if (st.boardLoading) {
+    body = `<p class="hint">The board for ${escapeHtml(st.openPlace)} is being fetched&hellip;</p>`;
+  } else if (!st.list) {
+    body = bbLoading(st, "The boards");
+  } else {
+    body = st.list.length === 0
+      ? emptyStateHtml("No boards stand yet. A board appears for a place when its first card is posted.", "", "compact")
+      : `<div class="item-list">${st.list.map((p) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(p.place)}</span></div>
+          <div class="item-meta">${p.open} open · ${p.cards} ${p.cards === 1 ? "card" : "cards"} in all · ${p.unmetNeeds} unmet ${p.unmetNeeds === 1 ? "need" : "needs"}</div>
+          <div class="item-actions"><button class="btn small" data-benevolence-open="${escapeHtml(p.place)}">Open the board for ${escapeHtml(p.place)}</button></div>
+        </div>`).join("")}</div>`;
+  }
+  return `<header class="module-head"><div><span class="eyebrow">GIFTS — SPACE 5</span><h1 class="page-title ward-title">Benevolence</h1><p class="page-sub">${escapeHtml(FacesLib.BENEVOLENCE_INTRO)}</p></div></header>
+    ${st.error ? `<div class="banner bad">${escapeHtml(st.error)}</div>` : ""}
+    ${body}
+    <div class="item-actions" style="margin-top:10px"><a class="btn secondary" href="#/ward/patronage">Patronage — campaigns and support</a></div>`;
+}
+async function loadBenevolenceFace() {
+  const st = benevolenceState;
+  if (st.loading) return;
+  st.loading = true;
+  try { st.list = await dp0Faces().benevolenceBoards(); st.failed = false; st.error = null; }
+  catch (error) { st.failed = true; st.error = `The boards could not be read just now. ${playCleanError(error)}`; }
+  st.loading = false;
+  bbRepaint("ward/benevolence", renderBenevolenceFace, bindBenevolenceFace);
+}
+async function openBenevolenceBoard(place) {
+  const st = benevolenceState;
+  st.openPlace = place; st.boardLoading = true; st.error = null;
+  bbRepaint("ward/benevolence", renderBenevolenceFace, bindBenevolenceFace);
+  try { st.board = await dp0Faces().benevolenceBoard(place); }
+  catch (error) { st.board = null; st.error = `The board for ${place} could not be read just now. ${playCleanError(error)}`; }
+  st.boardLoading = false;
+  bbRepaint("ward/benevolence", renderBenevolenceFace, bindBenevolenceFace);
+}
+function bindBenevolenceFace() {
+  document.querySelectorAll("[data-benevolence-open]").forEach((btn) => {
+    btn.addEventListener("click", () => openBenevolenceBoard(btn.getAttribute("data-benevolence-open")));
+  });
+  document.getElementById("benevolence-back")?.addEventListener("click", () => {
+    benevolenceState.board = null; benevolenceState.error = null;
+    bbRepaint("ward/benevolence", renderBenevolenceFace, bindBenevolenceFace);
+    loadBenevolenceFace();
+  });
+  if (FacesLib.loadGate(benevolenceState, !!benevolenceState.list, Date.now())) loadBenevolenceFace();
 }
 
 /* ---------------- Rooms — space 10 ---------------- */

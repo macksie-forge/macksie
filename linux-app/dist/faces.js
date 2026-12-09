@@ -831,6 +831,53 @@ function firstCommentRequest(body) {
   return { body: String(body || "") };
 }
 
+/* ---- Benevolence (5, the Gifts) ----
+ * GET /api/v1/benevolence/boards -> {places: [{place, open, cards, unmet_needs}]}
+ * GET /api/v1/benevolence/boards/{place} -> {place, words, emergency,
+ *     cards: [card], unmet_needs, composted: [card]}
+ * card: {id, author, board, hearth, kind ("offer"|"ask"), family, gift,
+ *     title, words, band, risky, risk_note, state, expires_at, ...}
+ * Read-only here: the numbers are the Core's own, the kind and the
+ * state are spoken in the Core's own words, nothing is invented. */
+const BENEVOLENCE_INTRO =
+  "The boards are where members post offers and asks of time, talent, and treasure, sorted by place. You can read the boards here; posting from this face is not built yet.";
+function benevolenceBoardsView(answer) {
+  const places = (answer && Array.isArray(answer.places)) ? answer.places : [];
+  return places.map((p) => ({
+    place: String((p && p.place) || ""),
+    open: Number(p && p.open) || 0,
+    cards: Number(p && p.cards) || 0,
+    unmetNeeds: Number(p && p.unmet_needs) || 0,
+  })).filter((p) => p.place);
+}
+function benevolenceCardView(card) {
+  if (!card) return null;
+  return {
+    id: String(card.id || ""),
+    author: String(card.author || ""),
+    kind: String(card.kind || ""),
+    title: String(card.title || ""),
+    words: String(card.words || ""),
+    state: String(card.state || ""),
+    band: String(card.band || ""),
+    risky: !!card.risky,
+    riskNote: card.risk_note ? String(card.risk_note) : "",
+    hearthName: card.hearth && card.hearth.name ? String(card.hearth.name) : "",
+    expiresAt: card.expires_at != null ? Number(card.expires_at) : null,
+  };
+}
+function benevolenceBoardView(answer) {
+  if (!answer) return null;
+  return {
+    place: String(answer.place || ""),
+    words: String(answer.words || ""),
+    emergency: String(answer.emergency || ""),
+    unmetNeeds: Number(answer.unmet_needs) || 0,
+    cards: (Array.isArray(answer.cards) ? answer.cards : []).map(benevolenceCardView).filter(Boolean),
+    composted: (Array.isArray(answer.composted) ? answer.composted : []).map(benevolenceCardView).filter(Boolean),
+  };
+}
+
 /* ---- Invite (6) ---- */
 /** The member's invite standing, from /accounts/me. The numbers
  *  are the Core's own counts — invites_left null is a founder's
@@ -1557,6 +1604,14 @@ function createFaces(deps) {
       };
     },
 
+    /* Gifts (5) — Benevolence boards, read-only */
+    async benevolenceBoards() {
+      return benevolenceBoardsView(await authedRequest("GET", "/api/v1/benevolence/boards", null));
+    },
+    async benevolenceBoard(place) {
+      return benevolenceBoardView(await authedRequest("GET", `/api/v1/benevolence/boards/${encodeURIComponent(place)}`, null));
+    },
+
     /* Batch B — Invite (6) */
     async inviteStanding() {
       return inviteStandingView(await authedRequest("GET", "/api/v1/accounts/me", null));
@@ -2056,7 +2111,7 @@ const SPACES = [
   { n: 2, name: "Mail", line: "Letters: the member's own mailbox inside the kingdom.", route: "#/mail", face: "Mail" },
   { n: 3, name: "Melee", line: "The games — Kingdom Kart, Kingdom Clash, Melee, and the road Teddy Quest starts on.", route: "#/games", face: "Melee — shelves, Kart and Clash" },
   { n: 4, name: "Lantern", line: "The boards and their discussions — what the kingdom has learned, argued in the open.", route: "#/know", face: "Lantern — the boards: read a board, speak on it" },
-  { n: 5, name: "Gifts", line: "Benevolence: offers and asks of time, talent, and treasure; Standing is earned here.", route: "#/ward/patronage", face: "Patronage — campaigns and support, the Gifts' treasure side" },
+  { n: 5, name: "Gifts", line: "Benevolence: offers and asks of time, talent, and treasure; Standing is earned here.", route: "#/ward/patronage", face: "Patronage — campaigns and support, the Gifts' treasure side", also: [{ name: "Benevolence", route: "#/ward/benevolence", face: "Benevolence — the boards: offers and asks by place" }] },
   { n: 6, name: "Invite", line: "The member's invites — the door they hold open for their own people.", route: "#/invite", face: "Invite — your invites: make one, see its state" },
   { n: 7, name: "Photos", line: "Photographs, kept by their owner; a Teddy specimen's pictures stand on its card here.", route: "#/ward/portrait", face: "Portrait — your photos, albums and grants" },
   { n: 8, name: "Herald", line: "The news reader and the Soapbox — the kingdom's paper, written by its people.", route: "#/ward/herald", face: "Herald — drafts, publishing and RSS" },
@@ -2586,6 +2641,7 @@ if (typeof window !== "undefined" && window.MacksieFaces) {
     STACK_SPACES, GROUPING_KIND_WORDS, GROUPING_INTRO, groupingView, groupingsView, groupingRequest, groupingIdFor, groupingsForSpace, groupingsById,
     PICKER_FRAME_SPACES, PICKER_INTRO, PICKER_FRAME_WORDS, pickerNeeded, pickerBlankArrangement, pickerHouseArrangement,
     SEARCH_GROUP_ORDER, unifiedSearch,
+    BENEVOLENCE_INTRO, benevolenceBoardsView, benevolenceBoardView, benevolenceCardView,
   });
 }
 if (typeof module !== "undefined" && module.exports) {
@@ -2593,6 +2649,7 @@ if (typeof module !== "undefined" && module.exports) {
     STACK_SPACES, GROUPING_KIND_WORDS, GROUPING_INTRO, groupingView, groupingsView, groupingRequest, groupingIdFor, groupingsForSpace, groupingsById,
     PICKER_FRAME_SPACES, PICKER_INTRO, PICKER_FRAME_WORDS, pickerNeeded, pickerBlankArrangement, pickerHouseArrangement,
     SEARCH_GROUP_ORDER, unifiedSearch,
+    BENEVOLENCE_INTRO, benevolenceBoardsView, benevolenceBoardView, benevolenceCardView,
   });
 }
 

@@ -288,6 +288,8 @@ input:focus, textarea:focus, select:focus { box-shadow: var(--ring); }
 /* a note that follows a row of buttons breathes below it */
 .bp-dialog .bp-dialog-actions + p { margin-top: var(--s4); }
 .bp-dialog .bp-error:empty { min-height: 0; margin: 0; }
+/* the hint that sits below a text box */
+.bp-dialog .bp-field-hint { display: block; margin: var(--s1) 0 0; font-size: 12.5px; line-height: 1.45; color: var(--text-dim); }
 
 /* ---------- Modules: the 33 doors as finished tiles ---------- */
 .module-grid { gap: var(--s4); }
