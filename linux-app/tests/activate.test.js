@@ -162,7 +162,7 @@ test("step 2 form: PASSWORD with the 12+ rule in words, BACKUP EMAIL, SEALED NOT
   assert.match(o.innerHTML, /<label for="dp0-act-pass">PASSWORD<\/label>/);
   assert.match(o.innerHTML, /At least 12 characters/);
   assert.match(o.innerHTML, /<label for="dp0-act-email">BACKUP EMAIL<\/label>/);
-  assert.match(o.innerHTML, /<label for="dp0-act-claim">SEALED NOTE \(OPTIONAL\) — ONLY IF YOU WERE GIVEN ONE<\/label>/);
+  assert.match(o.innerHTML, /<label for="dp0-act-claim">Sealed note \(optional\) — only if you were given one<\/label>/);
   assert.match(o.innerHTML, /type="password"/);
 });
 

@@ -7251,7 +7251,7 @@ function dp0ActivateDialog(opts) {
     <label for="dp0-act-email">BACKUP EMAIL</label>
     <input id="dp0-act-email" type="email" autocomplete="email" spellcheck="false" />
     <small class="bp-field-hint">Where a way back in can be sent if you ever lose your word.</small>
-    <label for="dp0-act-claim">SEALED NOTE (OPTIONAL) — ONLY IF YOU WERE GIVEN ONE</label>
+    <label for="dp0-act-claim">Sealed note (optional) — only if you were given one</label>
     <input id="dp0-act-claim" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
     <small class="bp-field-hint">Only if another house gave you a sealed note to bring with you. Otherwise leave it empty.</small>
     <p class="bp-error" id="dp0-act-error" role="alert"></p>
