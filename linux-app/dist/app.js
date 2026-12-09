@@ -7674,7 +7674,18 @@ function bindKnowFace() {
 }
 
 /* ---------------- Invite — space 6 ---------------- */
-let inviteState = { standing: null, issued: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftInvitee: "" };
+let inviteState = { standing: null, issued: null, waiting: null, waitingFailed: "", waitingHidden: false, loading: false, failed: false, error: null, note: "", noteTone: "", draftInvitee: "" };
+function inviteWaitingHtml() {
+  const st = inviteState;
+  if (!st.standing || st.standing.invitesLeft !== null || st.waitingHidden) return "";
+  let inner;
+  if (st.waitingFailed) inner = `<p class="hint">${escapeHtml(st.waitingFailed)}</p>`;
+  else if (!st.waiting) inner = `<p class="hint">Reading the waiting list…</p>`;
+  else if (!st.waiting.length) inner = `<p class="hint">${escapeHtml(FacesLib.WAITING_EMPTY_WORDS)}</p>`;
+  else inner = st.waiting.map((w) => `<div class="item"><div class="item-title"><span>${escapeHtml(w.name || "A name left blank")}</span></div>
+      <div class="item-meta">${w.place ? `${escapeHtml(w.place)} · ` : "No place given · "}${w.createdAtUnix ? `asked ${escapeHtml(FacesLib.mailDateWords(w.createdAtUnix))}` : "date not known"}</div></div>`).join("");
+  return `<h2 class="section-title">Waiting on the Scroll</h2><p class="hint">${escapeHtml(FacesLib.WAITING_WORDS)}</p>${inner}`;
+}
 function renderInviteFace() {
   let body = "";
   if (!inviteState.standing) {
@@ -7685,6 +7696,7 @@ function renderInviteFace() {
       ${inviteState.issued ? `<div class="item"><div class="item-title"><span>An invite for ${escapeHtml(inviteState.issued.invitee)}</span></div>
         <div class="item-meta">Carry this code to them by hand — it is shown once, and it is theirs alone:</div>
         <p class="mono" style="white-space:pre-wrap">${escapeHtml(inviteState.issued.code)}</p></div>` : ""}
+      ${inviteWaitingHtml()}
       <h2 class="section-title">Give an invite</h2>
       <label class="field"><span>The name they will stand under</span><input type="text" id="invite-name" value="${escapeHtml(inviteState.draftInvitee)}" /></label>
       <div class="item-actions" style="margin-top:10px"><button class="btn" id="invite-give">Give the invite</button></div>`;
@@ -7696,6 +7708,14 @@ async function loadInviteFace() {
   inviteState.loading = true;
   try { inviteState.standing = await dp0Faces().inviteStanding(); inviteState.failed = false; inviteState.error = null; }
   catch (error) { inviteState.failed = true; inviteState.error = playCleanError(error); }
+  if (inviteState.standing && inviteState.standing.invitesLeft === null) {
+    try { inviteState.waiting = await dp0Faces().inviteWaiting(); inviteState.waitingFailed = ""; inviteState.waitingHidden = false; }
+    catch (error) {
+      const said = playCleanError(error);
+      if (/HTTP 403|founders' to read/.test(String(error && error.message ? error.message : error))) { inviteState.waitingHidden = true; inviteState.waitingFailed = ""; }
+      else inviteState.waitingFailed = "The waiting list could not be read just now. Your invites below still work. (" + said + ")";
+    }
+  } else { inviteState.waiting = null; inviteState.waitingFailed = ""; }
   inviteState.loading = false;
   bbRepaint("invite", renderInviteFace, bindInviteFace);
 }
