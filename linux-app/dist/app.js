@@ -768,7 +768,7 @@ function activeWardSlug(route) {
 function setSystemWard(route) {
   const label = route === "modules" ? "The 33 Spaces"
     : route === "kin" ? "Kin — the Centre's Business"
-    : route === "games" || route.startsWith("games/") ? "Play — Space 3"
+    : route === "games" || route.startsWith("games/") ? "Melee — Space 3"
     : route === "messages" ? "Messages"
     : route === "talk" ? "Talk — Space 1"
     : route === "sync" ? "Files — Space 32"
@@ -1599,7 +1599,7 @@ function renderPlayHome() {
   else if (!playState.systems) shelvesHtml = `<p class="hint">Walking to your shelves&hellip;</p>`;
   else if (!playState.systems.length) shelvesHtml = emptyStateHtml("This desk has no library yet. When games stand on its shelves, they will stand here.", `<a class="btn" href="#/">Back to the butterfly</a>`);
   else shelvesHtml = playState.systems.map(playShelfSection).join("");
-  return `<header class="module-head"><div><span class="eyebrow">PLAY &mdash; THE MELEE ARCADE</span><h1 class="page-title">Play</h1><p class="page-sub">Your library on this desk, shelf by shelf. A game that cannot run on this desk stands dim, with its reason in plain words.</p></div></header>
+  return `<header class="module-head"><div><span class="eyebrow">MELEE &mdash; SPACE 3</span><h1 class="page-title">Melee</h1><p class="page-sub">Your library on this desk, shelf by shelf. A game that cannot run on this desk stands dim, with its reason in plain words. Macksie never downloads game files — you play the games you already own.</p></div></header>
     <label class="module-search"><span>SEARCH YOUR LIBRARY</span><input id="play-search" type="search" autocomplete="off" placeholder="A game's name or its system" /><small id="play-search-count"></small></label>
     <p id="play-status" class="hint">${playState.loading ? "Walking your shelves&hellip;" : ""}</p>
     <div id="play-search-results"></div>
@@ -5497,7 +5497,7 @@ function renderMailFace() {
   }
   return `
     <h1 class="page-title">Mail</h1>
-    <p class="page-sub">Your letters, read and written through your home Core. The letters live on the kingdom's mail server; this face is the road to them.</p>
+    <p class="page-sub">Your letters, read and written through your home Core. The letters live on the Macksie mail server (mail.macksie.com), not on this computer — and any mail app can read them too, over IMAP. This face is one road to them, not the only one.</p>
     <p class="hint">${escapeHtml(FacesLib.MAIL_INTRO)}</p>
     ${mailState.error ? `<div class="banner bad">${escapeHtml(mailState.error)}</div>` : ""}
     ${body}
