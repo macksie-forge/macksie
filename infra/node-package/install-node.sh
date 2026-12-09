@@ -263,20 +263,31 @@ if [[ "$DRY_RUN" == true ]]; then
         echo "  [dry-run] Would start macksie-node-unclaimed.service"
     fi
 else
-    systemctl daemon-reload
-    if [[ "$NO_ENABLE" == false ]]; then
-        systemctl enable macksie-core.service
-        systemctl enable macksie-node-unclaimed.service
-        systemctl enable macksie-node-public-profile.service
-    fi
-    if [[ "$NO_START" == false ]]; then
-        systemctl start macksie-node-unclaimed.service
-        # Start public profile if node is already claimed
-        if [[ -f "${EFFECTIVE_STATE_DIR}/claimed" ]]; then
-            systemctl start macksie-node-public-profile.service
+    if [[ -n "$ROOT_PREFIX" ]]; then
+        # Alternate root (packaging and CI): enable the units offline,
+        # against the root only. The live systemd is never touched and
+        # nothing is started - there is no running system under a root.
+        if [[ "$NO_ENABLE" == false ]]; then
+            systemctl --root="$ROOT_PREFIX" enable macksie-core.service
+            systemctl --root="$ROOT_PREFIX" enable macksie-node-unclaimed.service
+            systemctl --root="$ROOT_PREFIX" enable macksie-node-public-profile.service
+        fi
+    else
+        systemctl daemon-reload
+        if [[ "$NO_ENABLE" == false ]]; then
+            systemctl enable macksie-core.service
+            systemctl enable macksie-node-unclaimed.service
+            systemctl enable macksie-node-public-profile.service
+        fi
+        if [[ "$NO_START" == false ]]; then
+            systemctl start macksie-node-unclaimed.service
+            # Start public profile if node is already claimed
+            if [[ -f "${EFFECTIVE_STATE_DIR}/claimed" ]]; then
+                systemctl start macksie-node-public-profile.service
+            fi
         fi
     fi
-    # Re-enforce state directory permissions — systemd's StateDirectory=
+    # Re-enforce state directory permissions - systemd's StateDirectory=
     # may reset mode to 755 when creating/managing the directory.
     chmod 700 "$EFFECTIVE_STATE_DIR"
     chown "$NODE_USER:$NODE_GROUP" "$EFFECTIVE_STATE_DIR"
