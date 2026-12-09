@@ -769,6 +769,9 @@ async fn forward_inner(state: &Arc<DoorState>, request: Request) -> Response {
 /// then `ChunkEnd`. At no point does this relay hold a whole large
 /// body. Past `MAX_STREAM_BODY` the stream is aborted and the phone
 /// is refused 413, the door's standing word for too large.
+// The Err is a ready-made refusal response on a cold path; boxing it
+// would ripple through every caller for no runtime gain.
+#[allow(clippy::result_large_err)]
 async fn stream_request_body(
     tunnel: &Arc<Tunnel>,
     id: u64,
@@ -887,7 +890,7 @@ where
         .await;
         return;
     };
-    if state.config.cores.get(&core_id).is_none() {
+    if !state.config.cores.contains_key(&core_id) {
         let _ = write_frame(
             &mut writer,
             &Frame::Error {
@@ -973,14 +976,9 @@ where
     // socket read is not cancel-safe and must never sit in a select!.
     let (events_tx, mut events_rx) = mpsc::channel::<Frame>(FRAME_QUEUE);
     let reader_task = tokio::spawn(async move {
-        loop {
-            match read_frame(&mut reader).await {
-                Ok(Some(frame)) => {
-                    if events_tx.send(frame).await.is_err() {
-                        break;
-                    }
-                }
-                _ => break,
+        while let Ok(Some(frame)) = read_frame(&mut reader).await {
+            if events_tx.send(frame).await.is_err() {
+                break;
             }
         }
     });
