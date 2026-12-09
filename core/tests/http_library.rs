@@ -114,7 +114,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -259,10 +261,18 @@ async fn library_round_trip_over_http() {
         ("GET", "/api/v1/library", None),
         ("GET", "/api/v1/library/photos", None),
         ("GET", "/api/v1/library/files", None),
-        ("GET", "/api/v1/library/bytes?shelf=pictures&path=plain.jpg", None),
+        (
+            "GET",
+            "/api/v1/library/bytes?shelf=pictures&path=plain.jpg",
+            None,
+        ),
         ("POST", "/api/v1/library/rescan", None),
         ("GET", "/api/v1/library/albums", None),
-        ("POST", "/api/v1/library/albums", Some(json!({ "name": "x" }))),
+        (
+            "POST",
+            "/api/v1/library/albums",
+            Some(json!({ "name": "x" })),
+        ),
         (
             "POST",
             "/api/v1/library/label",
@@ -319,10 +329,19 @@ async fn library_round_trip_over_http() {
     .await;
     assert_eq!(status, 200, "upload: {answer}");
     assert_eq!(answer["stripped"], "yes");
-    assert_eq!(answer["size"].as_u64().expect("size"), jpeg_clean.len() as u64);
+    assert_eq!(
+        answer["size"].as_u64().expect("size"),
+        jpeg_clean.len() as u64
+    );
     let landed = answer["path"].as_str().expect("path").to_string();
-    assert!(landed.starts_with("Inbox/") && landed.ends_with("/gate.jpg"), "{landed}");
-    assert_eq!(std::fs::read(pictures.join(&landed)).expect("landed"), jpeg_clean);
+    assert!(
+        landed.starts_with("Inbox/") && landed.ends_with("/gate.jpg"),
+        "{landed}"
+    );
+    assert_eq!(
+        std::fs::read(pictures.join(&landed)).expect("landed"),
+        jpeg_clean
+    );
 
     // The bytes road serves the stripped bytes whole…
     let response = client
@@ -335,7 +354,12 @@ async fn library_round_trip_over_http() {
         .expect("bytes");
     assert_eq!(response.status().as_u16(), 200);
     assert_eq!(
-        response.headers().get("content-type").expect("ct").to_str().unwrap(),
+        response
+            .headers()
+            .get("content-type")
+            .expect("ct")
+            .to_str()
+            .unwrap(),
         "image/jpeg"
     );
     let whole = response.bytes().await.expect("whole").to_vec();
@@ -353,7 +377,12 @@ async fn library_round_trip_over_http() {
         .expect("range");
     assert_eq!(response.status().as_u16(), 206);
     assert_eq!(
-        response.headers().get("content-range").expect("cr").to_str().unwrap(),
+        response
+            .headers()
+            .get("content-range")
+            .expect("cr")
+            .to_str()
+            .unwrap(),
         format!("bytes 2-5/{}", jpeg_clean.len())
     );
     let slice = response.bytes().await.expect("slice").to_vec();
@@ -435,7 +464,12 @@ async fn library_round_trip_over_http() {
     )
     .await;
     assert_eq!(status, 400, "malformed: {refusal}");
-    assert!(refusal["error"].as_str().expect("words").contains("not whole"));
+    assert!(
+        refusal["error"]
+            .as_str()
+            .expect("words")
+            .contains("not whole")
+    );
     let (status, photos) = call(
         &client,
         base,
@@ -659,11 +693,7 @@ async fn unlit_shelves_answer_honestly_over_http() {
     let dir = TempDir::new().expect("tempdir");
     let now = now_unix();
     let knight = seed_founder(dir.path(), "knight", now);
-    let core = spawn_core(
-        dir.path(),
-        json!({ "backup_member_name": "knight" }),
-    )
-    .await;
+    let core = spawn_core(dir.path(), json!({ "backup_member_name": "knight" })).await;
     let client = reqwest::Client::new();
     let base = core.url.as_str();
     let knight = knight.as_str();
@@ -676,13 +706,16 @@ async fn unlit_shelves_answer_honestly_over_http() {
     for (method, path, body) in [
         ("GET", "/api/v1/library/photos", None),
         ("GET", "/api/v1/library/files", None),
-        ("GET", "/api/v1/library/bytes?shelf=pictures&path=x.jpg", None),
+        (
+            "GET",
+            "/api/v1/library/bytes?shelf=pictures&path=x.jpg",
+            None,
+        ),
     ] {
         let (status, refusal) = call(&client, base, method, path, Some(knight), body).await;
         assert_eq!(status, 400, "unlit {path}: {refusal}");
         assert_eq!(
-            refusal["error"],
-            "This shelf is not set on this house yet.",
+            refusal["error"], "This shelf is not set on this house yet.",
             "unlit {path} speaks the plain sentence"
         );
     }
@@ -695,10 +728,7 @@ async fn unlit_shelves_answer_honestly_over_http() {
     )
     .await;
     assert_eq!(status, 400, "unlit upload: {refusal}");
-    assert_eq!(
-        refusal["error"],
-        "This shelf is not set on this house yet."
-    );
+    assert_eq!(refusal["error"], "This shelf is not set on this house yet.");
 }
 
 // ----- the music shelf + the sweep, on the wire -----
@@ -769,7 +799,10 @@ async fn music_shelf_and_disk_arrivals_over_http() {
             .unwrap(),
         "audio/x-ms-wma"
     );
-    assert_eq!(response.bytes().await.expect("slice").to_vec(), b"wma-".to_vec());
+    assert_eq!(
+        response.bytes().await.expect("slice").to_vec(),
+        b"wma-".to_vec()
+    );
 
     // A track dropped onto disk alone — the sync's delivery —
     // appears with NO rescan call, on the sweep's minute.
@@ -878,17 +911,17 @@ async fn library_belongs_to_the_owner_alone_over_http() {
         ),
         ("POST", "/api/v1/library/rescan", None),
         ("GET", "/api/v1/library/albums", None),
-        ("POST", "/api/v1/library/albums", Some(json!({ "name": "x" }))),
+        (
+            "POST",
+            "/api/v1/library/albums",
+            Some(json!({ "name": "x" })),
+        ),
         (
             "POST",
             "/api/v1/library/label",
             Some(json!({ "shelf": "pictures", "path": "plain.jpg", "labels": [] })),
         ),
-        (
-            "GET",
-            "/api/v1/library/versions?path=plain.jpg",
-            None,
-        ),
+        ("GET", "/api/v1/library/versions?path=plain.jpg", None),
         (
             "POST",
             "/api/v1/library/versions",

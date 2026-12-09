@@ -92,14 +92,20 @@ async fn start_stub(script: Script) -> String {
         let _ = &_addr;
         match &*state.script.address.lock().unwrap() {
             Reply::Json(value) => (StatusCode::OK, Json(value.clone())),
-            Reply::Status(code) => (StatusCode::from_u16(*code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR), Json(Value::Null)),
+            Reply::Status(code) => (
+                StatusCode::from_u16(*code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+                Json(Value::Null),
+            ),
         }
     }
 
     async fn price(State(state): State<StubState>) -> (StatusCode, Json<Value>) {
         match &*state.script.price.lock().unwrap() {
             Reply::Json(value) => (StatusCode::OK, Json(value.clone())),
-            Reply::Status(code) => (StatusCode::from_u16(*code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR), Json(Value::Null)),
+            Reply::Status(code) => (
+                StatusCode::from_u16(*code).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+                Json(Value::Null),
+            ),
         }
     }
 
@@ -295,7 +301,11 @@ async fn the_split_over_http() {
     let client = reqwest::Client::new();
 
     // No token, no view — on any of the three roads.
-    for path in ["/api/v1/split", "/api/v1/split/table", "/api/v1/split/ledger"] {
+    for path in [
+        "/api/v1/split",
+        "/api/v1/split/table",
+        "/api/v1/split/ledger",
+    ] {
         let response = client
             .get(format!("{}{path}", core.url))
             .send()
@@ -358,7 +368,11 @@ async fn the_split_over_http() {
     assert_eq!(table["settlement_status"], "counsel_pending");
     assert_eq!(table["days_divided"], 1);
     assert_eq!(table["members_sats"], 2800);
-    assert_eq!(table["inflow_by_stream"], Value::Null, "streams are not invented");
+    assert_eq!(
+        table["inflow_by_stream"],
+        Value::Null,
+        "streams are not invented"
+    );
     let members = table["members"].as_array().expect("member lines");
     let knight_line = members
         .iter()
@@ -400,7 +414,10 @@ async fn the_split_over_http() {
         .expect("the split ledger stands on disk");
     assert!(accrual.contains(&yesterday));
     assert!(dir.path().join("commons-ledger.jsonl").exists());
-    assert!(dir.path().join("split.json").exists(), "the Charter text stands");
+    assert!(
+        dir.path().join("split.json").exists(),
+        "the Charter text stands"
+    );
 }
 
 #[tokio::test]

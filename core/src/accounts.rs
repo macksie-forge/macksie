@@ -2360,7 +2360,8 @@ impl AccountsStore {
     pub fn phone_record(&self, name: &str) -> Option<PhoneRecord> {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
-        data.account(&name).and_then(|account| account.phone.clone())
+        data.account(&name)
+            .and_then(|account| account.phone.clone())
     }
 
     /// Open (or reopen) the verification check for a number:
@@ -3959,12 +3960,12 @@ impl AccountsStore {
             0
         } else {
             read_note("backup-ledger.json")
-            .filter(|ledger| {
-                ledger.get("day").and_then(|day| day.as_str())
-                    == Some(format!("{}", now_seconds / 86_400).as_str())
-            })
-            .and_then(|ledger| ledger.get("sent_bytes").and_then(|v| v.as_u64()))
-            .unwrap_or(0)
+                .filter(|ledger| {
+                    ledger.get("day").and_then(|day| day.as_str())
+                        == Some(format!("{}", now_seconds / 86_400).as_str())
+                })
+                .and_then(|ledger| ledger.get("sent_bytes").and_then(|v| v.as_u64()))
+                .unwrap_or(0)
         };
         let schedule_field = |key: &str| {
             schedule
@@ -4663,13 +4664,17 @@ mod tests {
         store
             .phone_begin("phonemember", "+15551234567", &good, now)
             .expect("begin again");
-        store.phone_confirm("phonemember", &good, now).expect("confirm");
+        store
+            .phone_confirm("phonemember", &good, now)
+            .expect("confirm");
         assert!(store.phone_record("phonemember").expect("record").verified);
         store.phone_remove("phonemember", now).expect("remove");
         assert!(store.phone_record("phonemember").is_none());
         // The troll gate reads demotion as troll state.
         assert!(!store.is_troll_state("phonemember"));
-        store.set_demotion("phonemember", 7, 6, now).expect("demote");
+        store
+            .set_demotion("phonemember", 7, 6, now)
+            .expect("demote");
         assert!(store.is_troll_state("phonemember"));
     }
 
@@ -6609,5 +6614,4 @@ mod tests {
             Err(AccountsError::Rejected)
         ));
     }
-
 }

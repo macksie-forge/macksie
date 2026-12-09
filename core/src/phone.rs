@@ -33,12 +33,7 @@ use crate::{
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::{
-    fs::OpenOptions,
-    io::Write,
-    path::PathBuf,
-    sync::Mutex,
-};
+use std::{fs::OpenOptions, io::Write, path::PathBuf, sync::Mutex};
 
 /// The lab outbox file: one JSON line per "sent" text, resting
 /// in the state dir beside the other lab spools.
@@ -46,8 +41,7 @@ pub const LAB_OUTBOX_FILE: &str = "phone-lab-outbox.jsonl";
 
 /// The plain words every surface uses when phone numbers are
 /// not switched on — the shipped default state of the world.
-pub const NOT_SWITCHED_ON: &str =
-    "Phone numbers are not switched on yet. When they are, you will be able to add your number here.";
+pub const NOT_SWITCHED_ON: &str = "Phone numbers are not switched on yet. When they are, you will be able to add your number here.";
 
 /// Check a number's shape before anything is stored or sent:
 /// an optional leading `+`, then 7 to 15 digits (the E.164
@@ -77,7 +71,14 @@ pub fn normalize_phone_number(raw: &str) -> AppResult<String> {
 /// payload beyond the owner's own settings read may carry.
 pub fn last4(number: &str) -> String {
     let digits: String = number.chars().filter(|c| c.is_ascii_digit()).collect();
-    digits.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect()
+    digits
+        .chars()
+        .rev()
+        .take(4)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect()
 }
 
 /// The state word the payloads speak: "none" | "pending" |
@@ -116,7 +117,11 @@ pub fn own_phone_json(record: Option<&PhoneRecord>) -> serde_json::Value {
 /// The Talk faces' phone shape: the member's own standing plus
 /// one plain sentence saying where phone calls and texts
 /// stand, so the clients can show the number's place honestly.
-pub fn talk_phone_json(accounts: &AccountsStore, member: &str, provider_on: bool) -> serde_json::Value {
+pub fn talk_phone_json(
+    accounts: &AccountsStore,
+    member: &str,
+    provider_on: bool,
+) -> serde_json::Value {
     let record = accounts.phone_record(member);
     let mut value = public_phone_json(record.as_ref());
     let note = match (phone_state(record.as_ref()), provider_on) {
@@ -129,7 +134,9 @@ pub fn talk_phone_json(accounts: &AccountsStore, member: &str, provider_on: bool
         (_, false) => {
             "No phone number yet — phone calls and texts will work from here once numbers are switched on."
         }
-        (_, true) => "No phone number yet. Add yours in your settings to use phone calls and texts here.",
+        (_, true) => {
+            "No phone number yet. Add yours in your settings to use phone calls and texts here."
+        }
     };
     value["note"] = serde_json::Value::String(note.to_string());
     value
@@ -289,8 +296,7 @@ pub fn provider_from_config(
 ) -> std::sync::Arc<dyn PhoneProvider> {
     match config.phone_provider.as_deref().map(str::trim) {
         Some("lab") => {
-            let dir = crate::paths::state_dir(base_dir)
-                .unwrap_or_else(|_| std::env::temp_dir());
+            let dir = crate::paths::state_dir(base_dir).unwrap_or_else(|_| std::env::temp_dir());
             std::sync::Arc::new(LabPhoneProvider::new(dir.join(LAB_OUTBOX_FILE)))
         }
         _ => std::sync::Arc::new(UnconfiguredPhoneProvider),
@@ -303,7 +309,10 @@ mod tests {
 
     #[test]
     fn number_shapes_are_checked_in_plain_words() {
-        assert_eq!(normalize_phone_number("+1 555 123 4567").unwrap(), "+15551234567");
+        assert_eq!(
+            normalize_phone_number("+1 555 123 4567").unwrap(),
+            "+15551234567"
+        );
         assert_eq!(normalize_phone_number("5551234567").unwrap(), "+5551234567");
         assert!(normalize_phone_number("123").is_err());
         assert!(normalize_phone_number("call me maybe").is_err());
@@ -326,13 +335,15 @@ mod tests {
         assert_eq!(code, LabPhoneProvider::code_for(number));
         assert_eq!(code.len(), 6);
         assert!(code.chars().all(|c| c.is_ascii_digit()));
-        provider.send_verification(number, &code, 123).expect("lab send");
+        provider
+            .send_verification(number, &code, 123)
+            .expect("lab send");
         let sent = provider.sent_texts();
         assert_eq!(sent.len(), 1);
         assert_eq!(sent[0].to, number);
         assert_eq!(sent[0].code, code);
-        let file = std::fs::read_to_string(directory.path().join(LAB_OUTBOX_FILE))
-            .expect("outbox file");
+        let file =
+            std::fs::read_to_string(directory.path().join(LAB_OUTBOX_FILE)).expect("outbox file");
         assert!(file.contains(number) && file.contains(&code));
     }
 

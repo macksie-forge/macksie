@@ -117,9 +117,7 @@ async fn refs(
     token: &str,
     bearer: bool,
 ) -> (u16, String) {
-    let path = format!(
-        "/api/v1/forge/git/{owner}/{repo}.git/info/refs?service=git-upload-pack"
-    );
+    let path = format!("/api/v1/forge/git/{owner}/{repo}.git/info/refs?service=git-upload-pack");
     let request = client.get(format!("{base}{path}"));
     let request = if bearer {
         request.bearer_auth(token)
@@ -230,7 +228,11 @@ async fn scoped_token_case_tricks_and_oversized_scope_list() {
         .send()
         .await
         .expect("info/refs reaches the Core");
-    assert_eq!(response.status().as_u16(), 401, "doubled .git suffix refuses");
+    assert_eq!(
+        response.status().as_u16(),
+        401,
+        "doubled .git suffix refuses"
+    );
 
     // The scoped token opens no general API road.
     let (status, _) = call(
@@ -333,7 +335,14 @@ async fn harp_creation_abuse_and_bounds() {
     let core = common::TestCore::spawn().await;
     let client = reqwest::Client::new();
 
-    let audio_id = upload(&client, &core, "ep1.mp3", "audio/mpeg", b"ID3\x04\x00\x00\x00\x00\x00\x00\x00fake mp3 bytes").await;
+    let audio_id = upload(
+        &client,
+        &core,
+        "ep1.mp3",
+        "audio/mpeg",
+        b"ID3\x04\x00\x00\x00\x00\x00\x00\x00fake mp3 bytes",
+    )
+    .await;
     let text_id = upload(&client, &core, "notes.txt", "text/plain", b"not audio").await;
     let image_id = upload(&client, &core, "cover.png", "image/png", b"\x89PNG\x0d\x0a\x1a\x0a\x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00IEND\xaeB\x60\x82").await;
 
@@ -341,12 +350,8 @@ async fn harp_creation_abuse_and_bounds() {
     // Vault: a text file and an unknown id both refuse.
     let (status, _) = create_show(&client, &core, json!({ "artwork_file_id": text_id })).await;
     assert_eq!(status, 400, "text file as artwork refuses");
-    let (status, _) = create_show(
-        &client,
-        &core,
-        json!({ "artwork_file_id": "no-such-file" }),
-    )
-    .await;
+    let (status, _) =
+        create_show(&client, &core, json!({ "artwork_file_id": "no-such-file" })).await;
     assert_eq!(status, 400, "unknown artwork id refuses");
 
     // Category bounds: 11 categories refuse, and a single
@@ -354,21 +359,11 @@ async fn harp_creation_abuse_and_bounds() {
     let many: Vec<String> = (0..11).map(|i| format!("cat{i}")).collect();
     let (status, _) = create_show(&client, &core, json!({ "categories": many })).await;
     assert_eq!(status, 400, "11 categories refuse");
-    let (status, _) = create_show(
-        &client,
-        &core,
-        json!({ "categories": ["x".repeat(101)] }),
-    )
-    .await;
+    let (status, _) = create_show(&client, &core, json!({ "categories": ["x".repeat(101)] })).await;
     assert_eq!(status, 400, "a 101-byte category refuses");
 
     // Show description boundary: 4000 bytes stands, 4001 refuses.
-    let (status, _) = create_show(
-        &client,
-        &core,
-        json!({ "description": "d".repeat(4001) }),
-    )
-    .await;
+    let (status, _) = create_show(&client, &core, json!({ "description": "d".repeat(4001) })).await;
     assert_eq!(status, 400, "4001-byte show description refuses");
 
     let (status, show) = create_show(
@@ -438,7 +433,10 @@ async fn harp_creation_abuse_and_bounds() {
         .expect("episode audio reaches the Core");
     assert_eq!(response.status().as_u16(), 200, "episode audio serves");
     let bytes = response.bytes().await.expect("audio bytes");
-    assert_eq!(&bytes[..], b"ID3\x04\x00\x00\x00\x00\x00\x00\x00fake mp3 bytes");
+    assert_eq!(
+        &bytes[..],
+        b"ID3\x04\x00\x00\x00\x00\x00\x00\x00fake mp3 bytes"
+    );
 
     // An episode id that was never made answers 404, and an
     // episode cannot be added to a show that does not exist.
@@ -496,7 +494,14 @@ async fn episode_into_another_members_show_refuses_like_a_missing_show() {
 
     let core = common::TestCore::spawn_in_dir(dir.path().to_path_buf()).await;
     let client = reqwest::Client::new();
-    let audio_id = upload(&client, &core, "ep.mp3", "audio/mpeg", b"ID3\x04\x00\x00\x00\x00\x00\x00\x00fake mp3 bytes").await;
+    let audio_id = upload(
+        &client,
+        &core,
+        "ep.mp3",
+        "audio/mpeg",
+        b"ID3\x04\x00\x00\x00\x00\x00\x00\x00fake mp3 bytes",
+    )
+    .await;
 
     let (status, body) = node_call(
         &client,
@@ -512,5 +517,8 @@ async fn episode_into_another_members_show_refuses_like_a_missing_show() {
     let (status, shows) = node_call(&client, &core, "GET", "/api/v1/harp/my-shows", None).await;
     assert_eq!(status, 200);
     let shows = shows.as_array().expect("show list");
-    assert!(shows.is_empty(), "the foreign show is not listed as mine: {shows:?}");
+    assert!(
+        shows.is_empty(),
+        "the foreign show is not listed as mine: {shows:?}"
+    );
 }

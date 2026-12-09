@@ -182,7 +182,8 @@ impl PlayStore {
         let dir = self
             .uploads_dir()
             .ok_or("This node keeps no staging area for uploads.")?;
-        std::fs::create_dir_all(&dir).map_err(|error| format!("Could not open staging: {error}"))?;
+        std::fs::create_dir_all(&dir)
+            .map_err(|error| format!("Could not open staging: {error}"))?;
         let meta = UploadMeta {
             id: staging_id(),
             filename: sanitize_filename(filename)?,
@@ -362,10 +363,9 @@ impl PlayStore {
         tray_id: String,
         reason: String,
     ) -> Result<CompleteOutcome, String> {
-        let dir = self
-            .tray_dir()
-            .ok_or("This node keeps no doorstep tray.")?;
-        std::fs::create_dir_all(&dir).map_err(|error| format!("Could not open the tray: {error}"))?;
+        let dir = self.tray_dir().ok_or("This node keeps no doorstep tray.")?;
+        std::fs::create_dir_all(&dir)
+            .map_err(|error| format!("Could not open the tray: {error}"))?;
         let held = dir.join(format!("{tray_id}.bin"));
         if source != held {
             move_file(source, &held)?;
@@ -376,7 +376,10 @@ impl PlayStore {
             reason: reason.clone(),
         };
         write_meta(&dir.join(format!("{tray_id}.json")), &meta)?;
-        Ok(CompleteOutcome::Tray { id: tray_id, reason })
+        Ok(CompleteOutcome::Tray {
+            id: tray_id,
+            reason,
+        })
     }
 
     // -- the tray ----------------------------------------------------
@@ -401,9 +404,7 @@ impl PlayStore {
     }
 
     pub fn tray_shelve(&self, id: &str, system: &str) -> Result<CompleteOutcome, String> {
-        let dir = self
-            .tray_dir()
-            .ok_or("This node keeps no doorstep tray.")?;
+        let dir = self.tray_dir().ok_or("This node keeps no doorstep tray.")?;
         let meta = read_meta::<TrayMeta>(&dir.join(format!("{id}.json")))?;
         let held = dir.join(format!("{id}.bin"));
         let outcome = self.shelve_or_tray(&held, &meta.filename, Some(system), id.to_string())?;
@@ -425,9 +426,7 @@ impl PlayStore {
     /// Take a tray item back: it was never shelved, never backed
     /// up, and it stops being the node's business at all.
     pub fn tray_take_back(&self, id: &str) -> Result<(), String> {
-        let dir = self
-            .tray_dir()
-            .ok_or("This node keeps no doorstep tray.")?;
+        let dir = self.tray_dir().ok_or("This node keeps no doorstep tray.")?;
         let meta_path = dir.join(format!("{id}.json"));
         if !meta_path.exists() {
             return Err("Nothing waits in the tray under that name.".to_string());
@@ -650,9 +649,7 @@ fn resolve_root(configured: Option<&str>) -> Option<PathBuf> {
         probes.push(home.join("Emulation").join("Retrodeck"));
         probes.push(home.join("Retrodeck"));
     }
-    probes
-        .into_iter()
-        .find(|path| path.join("roms").is_dir())
+    probes.into_iter().find(|path| path.join("roms").is_dir())
 }
 
 /// The desk owner's home, from the account record rather than
@@ -797,7 +794,9 @@ fn bundled_file(name: &str) -> Option<PathBuf> {
     if let Some(home) = home_dir() {
         bases.push(home.join(".local/share/flatpak/app/net.retrodeck.retrodeck"));
     }
-    bases.push(PathBuf::from("/var/lib/flatpak/app/net.retrodeck.retrodeck"));
+    bases.push(PathBuf::from(
+        "/var/lib/flatpak/app/net.retrodeck.retrodeck",
+    ));
     for base in bases {
         // <base>/x86_64/stable/<hash>/files/retrodeck/components/es-de/share/es-de/resources/systems/linux/<name>
         let arch_dir = base.join("x86_64").join("stable");
@@ -952,7 +951,13 @@ fn scan_library(root: &Path, table: &SystemTable) -> Library {
         if !dir.is_dir() {
             continue;
         }
-        let gamelist = parse_gamelist(&root.join("ES-DE").join("gamelists").join(&def.name).join("gamelist.xml"));
+        let gamelist = parse_gamelist(
+            &root
+                .join("ES-DE")
+                .join("gamelists")
+                .join(&def.name)
+                .join("gamelist.xml"),
+        );
         let mut entries = Vec::new();
         let mut seen: HashSet<String> = HashSet::new();
         collect_entries(def, &dir, &dir, 0, &mut seen, &mut entries);
@@ -961,7 +966,11 @@ fn scan_library(root: &Path, table: &SystemTable) -> Library {
         // above (collection walks the disk), so it simply never
         // appears. Enrich what the disk offered.
         for entry in &mut entries {
-            let rel = entry.id.split_once('/').map(|(_, rel)| rel.to_string()).unwrap_or_default();
+            let rel = entry
+                .id
+                .split_once('/')
+                .map(|(_, rel)| rel.to_string())
+                .unwrap_or_default();
             if let Some(meta) = gamelist.get(&rel) {
                 if !meta.name.is_empty() {
                     entry.title = meta.name.clone();
@@ -1132,7 +1141,15 @@ fn dim_reason(
         }
         let rel = entry.id.split_once('/').map(|(_, rel)| rel).unwrap_or("");
         let rom_abs = root.join("roms").join(&def.name).join(rel);
-        if launch_plan(def, rules, &rom_abs, &root.join("roms"), &flatpak_app_installed).is_err() {
+        if launch_plan(
+            def,
+            rules,
+            &rom_abs,
+            &root.join("roms"),
+            &flatpak_app_installed,
+        )
+        .is_err()
+        {
             return Some("Its launch path speaks a word this desk does not know yet.".to_string());
         }
         return None;
@@ -1216,7 +1233,10 @@ fn bios_missing(system: &str, bios: &HashSet<String>) -> Option<String> {
         "psx" => &[("a PlayStation BIOS", &["scph*.bin"])],
         "ps2" => &[("a PlayStation 2 BIOS", &["*.bin"])],
         "segacd" => &[("a Sega CD BIOS", &["bios_cd_*.bin"])],
-        "3do" => &[("a 3DO BIOS", &["panafz*.bin", "goldstar.bin", "sanyotry.bin"])],
+        "3do" => &[(
+            "a 3DO BIOS",
+            &["panafz*.bin", "goldstar.bin", "sanyotry.bin"],
+        )],
         "saturn" => &[(
             "a Saturn BIOS",
             &["sega_101.bin", "mpr-17933.bin", "saturn_bios.bin"],
@@ -1226,7 +1246,8 @@ fn bios_missing(system: &str, bios: &HashSet<String>) -> Option<String> {
     for (display, candidates) in groups {
         let held = candidates.iter().any(|candidate| {
             if let Some(prefix) = candidate.strip_suffix("*.bin") {
-                bios.iter().any(|name| name.starts_with(prefix) && name.ends_with(".bin"))
+                bios.iter()
+                    .any(|name| name.starts_with(prefix) && name.ends_with(".bin"))
             } else {
                 bios.contains(*candidate)
             }
@@ -1295,9 +1316,9 @@ fn cdimono1_missing(root: &Path) -> Option<String> {
         return Some("cdimono1.zip".to_string());
     }
     let holds = |chip: &str| {
-        names.iter().any(|name| {
-            name.rsplit('/').next().unwrap_or(name).contains(chip)
-        })
+        names
+            .iter()
+            .any(|name| name.rsplit('/').next().unwrap_or(name).contains(chip))
     };
     if !holds("cdi_servo") {
         return Some(CDI_SERVO_ROM.to_string());
@@ -1344,15 +1365,13 @@ fn zip_entry_names(path: &Path) -> HashSet<String> {
         }
         let name_len = u16::from_le_bytes([data[pos + 28], data[pos + 29]]) as usize;
         let extra_len = u16::from_le_bytes([data[pos + 30], data[pos + 31]]) as usize;
-        let comment_len =
-            u16::from_le_bytes([data[pos + 32], data[pos + 33]]) as usize;
+        let comment_len = u16::from_le_bytes([data[pos + 32], data[pos + 33]]) as usize;
         let name_start = pos + 46;
         if name_start + name_len > data.len() {
             break;
         }
         names.insert(
-            String::from_utf8_lossy(&data[name_start..name_start + name_len])
-                .to_lowercase(),
+            String::from_utf8_lossy(&data[name_start..name_start + name_len]).to_lowercase(),
         );
         pos = name_start + name_len + extra_len + comment_len;
     }
@@ -1408,9 +1427,7 @@ fn core_named_by(command: &str) -> Option<String> {
 fn core_present(core: &str) -> bool {
     let mut dirs = Vec::new();
     if let Some(home) = home_dir() {
-        dirs.push(
-            home.join(".var/app/net.retrodeck.retrodeck/config/retroarch/cores"),
-        );
+        dirs.push(home.join(".var/app/net.retrodeck.retrodeck/config/retroarch/cores"));
     }
     if let Some(path) = bundled_file("es_systems.xml") {
         // .../components/es-de/share/es-de/resources/systems/linux/<file>
@@ -1482,10 +1499,7 @@ fn parse_gamelist(path: &Path) -> HashMap<String, GameMeta> {
         if tag_text(block, "hidden").as_deref() == Some("true") {
             continue;
         }
-        let rel = raw_path
-            .trim()
-            .trim_start_matches("./")
-            .replace('\\', "/");
+        let rel = raw_path.trim().trim_start_matches("./").replace('\\', "/");
         let meta = GameMeta {
             name: tag_text(block, "name").unwrap_or_default(),
             last_played_unix: tag_text(block, "lastplayed")
@@ -1538,7 +1552,14 @@ fn build_command(
     rom_abs: &Path,
     roms_root: &Path,
 ) -> Result<String, String> {
-    build_command_inner(def, rules, rom_abs, roms_root, false, &flatpak_app_installed)
+    build_command_inner(
+        def,
+        rules,
+        rom_abs,
+        roms_root,
+        false,
+        &flatpak_app_installed,
+    )
 }
 
 /// The direct build: the same template, resolved for the HOST —
@@ -1782,7 +1803,9 @@ fn flatpak_files_dir() -> Option<PathBuf> {
     if let Some(home) = home_dir() {
         bases.push(home.join(".local/share/flatpak/app/net.retrodeck.retrodeck"));
     }
-    bases.push(PathBuf::from("/var/lib/flatpak/app/net.retrodeck.retrodeck"));
+    bases.push(PathBuf::from(
+        "/var/lib/flatpak/app/net.retrodeck.retrodeck",
+    ));
     for base in bases {
         let files = base.join("current").join("active").join("files");
         if files.is_dir() {
@@ -1865,9 +1888,8 @@ fn static_entry_exists(entry: &str) -> bool {
     let Ok(read) = std::fs::read_dir(parent) else {
         return false;
     };
-    read.flatten().any(|item| {
-        wildcard_match(&pattern, &item.file_name().to_string_lossy())
-    })
+    read.flatten()
+        .any(|item| wildcard_match(&pattern, &item.file_name().to_string_lossy()))
 }
 
 /// The one-star matcher the AppImage globs need.
@@ -1875,9 +1897,7 @@ fn wildcard_match(pattern: &str, name: &str) -> bool {
     match pattern.split_once('*') {
         None => pattern == name,
         Some((head, tail)) => {
-            name.len() >= head.len() + tail.len()
-                && name.starts_with(head)
-                && name.ends_with(tail)
+            name.len() >= head.len() + tail.len() && name.starts_with(head) && name.ends_with(tail)
         }
     }
 }
@@ -1910,7 +1930,13 @@ fn session_env() -> Vec<(String, String)> {
         return env.into_iter().collect();
     }
     let my_uid = self_uid();
-    for name in ["plasmashell", "kwin_wayland", "gnome-shell", "xfce4-session", "Xorg"] {
+    for name in [
+        "plasmashell",
+        "kwin_wayland",
+        "gnome-shell",
+        "xfce4-session",
+        "Xorg",
+    ] {
         if let Some(found) = harvest_env(name, my_uid, &KEYS) {
             env.extend(found);
             break;
@@ -2025,8 +2051,9 @@ fn write_meta<T: Serialize>(path: &Path, meta: &T) -> Result<(), String> {
 }
 
 fn read_meta<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|_| "No game with that name was found. Check the name and try again.".to_string())?;
+    let text = std::fs::read_to_string(path).map_err(|_| {
+        "No game with that name was found. Check the name and try again.".to_string()
+    })?;
     serde_json::from_str(&text).map_err(|error| format!("The record cannot be read: {error}"))
 }
 
@@ -2057,7 +2084,9 @@ fn blocks<'a>(xml: &'a str, tag: &str) -> Vec<&'a str> {
 
 /// The text of the first `<tag>` inside a block, entities decoded.
 fn tag_text(block: &str, tag: &str) -> Option<String> {
-    blocks(block, tag).first().map(|text| decode_entities(text.trim()))
+    blocks(block, tag)
+        .first()
+        .map(|text| decode_entities(text.trim()))
 }
 
 /// The texts of every `<tag>` inside a block, entities decoded.
@@ -2384,9 +2413,17 @@ mod tests {
         );
         let library = scan_library(&root, &seed_table(&root));
         let o2 = library.shelf("odyssey2").expect("odyssey2 shelf");
-        assert_eq!(o2.entries[0].state, "ready", "{:?}", o2.entries[0].dim_reason);
+        assert_eq!(
+            o2.entries[0].state, "ready",
+            "{:?}",
+            o2.entries[0].dim_reason
+        );
         let cdi = library.shelf("cdimono1").expect("cdimono1 shelf");
-        assert_eq!(cdi.entries[0].state, "ready", "{:?}", cdi.entries[0].dim_reason);
+        assert_eq!(
+            cdi.entries[0].state, "ready",
+            "{:?}",
+            cdi.entries[0].dim_reason
+        );
         // Neighbours do not move: gb stays ready, Dreamcast stays dim.
         assert_eq!(library.shelf("gb").unwrap().entries[0].state, "ready");
         assert_eq!(library.shelf("dreamcast").unwrap().entries[0].state, "dim");
@@ -2486,7 +2523,10 @@ mod tests {
         rules.emulators.insert(
             "TESTEMU".to_string(),
             vec![
-                ("systempath".to_string(), "macksie-no-such-binary".to_string()),
+                (
+                    "systempath".to_string(),
+                    "macksie-no-such-binary".to_string(),
+                ),
                 (
                     "staticpath".to_string(),
                     launcher.to_string_lossy().to_string(),
@@ -2628,7 +2668,10 @@ mod tests {
         );
         // The custom file changes behind the Core's back: the
         // owned table does NOT re-seed — the kingdom's data wins.
-        let custom = root.join("ES-DE").join("custom_systems").join("es_systems.xml");
+        let custom = root
+            .join("ES-DE")
+            .join("custom_systems")
+            .join("es_systems.xml");
         let mut text = std::fs::read_to_string(&custom).unwrap();
         text = text.replace("<name>gb</name>", "<name>gbx</name>");
         std::fs::write(&custom, text).unwrap();
@@ -2656,7 +2699,11 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("play-plan-{}", staging_id()));
         std::fs::create_dir_all(&dir).unwrap();
         let script = dir.join("Portal 2.sh");
-        std::fs::write(&script, "#!/bin/bash\nexec bash \"$HOME/launch-portal2.sh\"\n").unwrap();
+        std::fs::write(
+            &script,
+            "#!/bin/bash\nexec bash \"$HOME/launch-portal2.sh\"\n",
+        )
+        .unwrap();
         let pcgames = parse_systems(
             "<systemList><system><name>pcgames</name><extension>.sh</extension>\
              <command>%EMULATOR_OS-SHELL% %ROM%</command></system></systemList>",
@@ -2669,7 +2716,11 @@ mod tests {
         }
         // An ECWolf script naming /app/ paths keeps the sandbox.
         let wolf = dir.join("Wolfenstein 3D.sh");
-        std::fs::write(&wolf, "#!/bin/bash\nexec /app/retrodeck/components/retroarch/bin/retroarch\n").unwrap();
+        std::fs::write(
+            &wolf,
+            "#!/bin/bash\nexec /app/retrodeck/components/retroarch/bin/retroarch\n",
+        )
+        .unwrap();
         let mut shell_rules = FindRules::default();
         shell_rules.emulators.insert(
             "OS-SHELL".to_string(),
@@ -2749,7 +2800,10 @@ mod tests {
         .unwrap()
         {
             LaunchPlan::Retrodeck(command) => {
-                assert!(command.contains("gambatte_libretro.so"), "command: {command}")
+                assert!(
+                    command.contains("gambatte_libretro.so"),
+                    "command: {command}"
+                )
             }
             other => panic!("gb must stay retrodeck, got {other:?}"),
         }
@@ -2780,7 +2834,12 @@ mod tests {
             CompleteOutcome::Shelved(system) => assert_eq!(system, "gb"),
             other => panic!("expected shelving, got {other:?}"),
         }
-        assert!(root.join("roms").join("gb").join("Pocket Game.gb").is_file());
+        assert!(
+            root.join("roms")
+                .join("gb")
+                .join("Pocket Game.gb")
+                .is_file()
+        );
 
         // Detection alone, unambiguous: only the fixture's testboy
         // takes .tb, on any host.
@@ -2803,7 +2862,9 @@ mod tests {
             }
             other => panic!("expected the tray, got {other:?}"),
         }
-        store.tray_take_back(&store.tray_list()[0].id.clone()).unwrap();
+        store
+            .tray_take_back(&store.tray_list()[0].id.clone())
+            .unwrap();
 
         let meta = store.begin_upload("Mystery.zzz", Some(3), None).unwrap();
         store.append_chunk(&meta.id, 0, b"rom").unwrap();

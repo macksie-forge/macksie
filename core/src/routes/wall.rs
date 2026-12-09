@@ -88,10 +88,7 @@ fn store_error(error: String) -> ApiError {
 
 /// The shelf: every kit in publish order, this member's
 /// standing set, and the publish chain's head hash.
-async fn read_wall(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn read_wall(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let member = member(&state, &headers)?;
     let kits = state.wall.kits().map_err(server_error)?;
     let kits: Vec<Value> = kits.iter().map(kit_json).collect();

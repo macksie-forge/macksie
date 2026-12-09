@@ -69,7 +69,6 @@ fn now() -> Result<u64, ApiError> {
     now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
-
 /// Best-effort social notification (run #8, lane B): a failed
 /// push never fails the mark that caused it, and a member is
 /// never notified of their own act. Summaries and payloads
@@ -172,16 +171,18 @@ fn room_of(state: &AppState, topic_id: &str) -> Result<ChatRoom, ApiError> {
 }
 
 fn presence_json(state: &AppState, topic_id: &str) -> Value {
-    json!(state
-        .chatrooms
-        .presence(topic_id)
-        .iter()
-        .map(|held| json!({
-            "member": held.member,
-            "worn_name": held.worn_name,
-            "joined_at": held.joined_at,
-        }))
-        .collect::<Vec<_>>())
+    json!(
+        state
+            .chatrooms
+            .presence(topic_id)
+            .iter()
+            .map(|held| json!({
+                "member": held.member,
+                "worn_name": held.worn_name,
+                "joined_at": held.joined_at,
+            }))
+            .collect::<Vec<_>>()
+    )
 }
 
 fn room_json(state: &AppState, room: &ChatRoom, with_messages: bool) -> Value {
@@ -198,18 +199,19 @@ fn room_json(state: &AppState, room: &ChatRoom, with_messages: bool) -> Value {
         "presence": presence_json(state, &room.topic_id),
     });
     if with_messages {
-        view["messages"] = json!(room
-            .messages
-            .iter()
-            .map(|held| json!({
-                "id": held.id,
-                "author": held.author,
-                "worn_name": held.worn_name,
-                "body": held.body,
-                "at": held.at,
-                "pinned": room.pinned.contains(&held.id),
-            }))
-            .collect::<Vec<_>>());
+        view["messages"] = json!(
+            room.messages
+                .iter()
+                .map(|held| json!({
+                    "id": held.id,
+                    "author": held.author,
+                    "worn_name": held.worn_name,
+                    "body": held.body,
+                    "at": held.at,
+                    "pinned": room.pinned.contains(&held.id),
+                }))
+                .collect::<Vec<_>>()
+        );
     }
     view
 }
@@ -412,7 +414,10 @@ async fn leave_room(
     let member = session_member(&state, &headers, now)?;
     require_not_family(&state, &member)?;
     room_of(&state, &topic_id)?;
-    state.chatrooms.leave(&topic_id, &member).map_err(bad_request)?;
+    state
+        .chatrooms
+        .leave(&topic_id, &member)
+        .map_err(bad_request)?;
     Ok(Json(json!({
         "topic_id": topic_id,
         "presence": presence_json(&state, &topic_id),
@@ -551,7 +556,11 @@ async fn mark_line(
                 "mark",
                 format!("{member} gave your message a mark"),
                 json!({ "topic_id": topic_id, "message_id": request.message_id, "mark": mark.as_str() }),
-                &format!("room-mark:{topic_id}:{}:{member}:{}", request.message_id, mark.as_str()),
+                &format!(
+                    "room-mark:{topic_id}:{}:{member}:{}",
+                    request.message_id,
+                    mark.as_str()
+                ),
                 now,
             );
         }
@@ -666,7 +675,10 @@ async fn report_stretch(
         .table
         .flag(case_id, &first_author, &snapshot, &member, now)
         .map_err(bad_request)?;
-    if let Err(error) = state.table.record_mark(&member, case_id, crate::table::Mark::Flag, now) {
+    if let Err(error) = state
+        .table
+        .record_mark(&member, case_id, crate::table::Mark::Flag, now)
+    {
         eprintln!("rooms: the flag mark on room report {case_id} went unrecorded: {error}");
     }
     Ok(Json(json!({

@@ -308,7 +308,8 @@ pub struct TrafficSegment {
 /// road forgets, and nothing on disk ever knew.
 #[derive(Default)]
 pub struct TrafficState {
-    contributions: std::collections::HashMap<(String, i64), std::collections::HashMap<String, (u64, u32)>>,
+    contributions:
+        std::collections::HashMap<(String, i64), std::collections::HashMap<String, (u64, u32)>>,
     intake_minute: u64,
     intake_count: u32,
 }
@@ -385,7 +386,9 @@ impl NavStore {
                 .contributions
                 .entry((pack.to_string(), probe.edge))
                 .or_default();
-            let entry = salts.entry(probe.salt.clone()).or_insert((probe.bucket, probe.speed_kmh));
+            let entry = salts
+                .entry(probe.salt.clone())
+                .or_insert((probe.bucket, probe.speed_kmh));
             if probe.bucket >= entry.0 {
                 *entry = (probe.bucket, probe.speed_kmh);
             }
@@ -464,7 +467,11 @@ mod traffic_tests {
         let now = 100;
         // Two trips on segment 7: silence — k is not met.
         store
-            .take_probes("florida", &[probe(7, 30, now, salt(1)), probe(7, 40, now, salt(2))], now)
+            .take_probes(
+                "florida",
+                &[probe(7, 30, now, salt(1)), probe(7, 40, now, salt(2))],
+                now,
+            )
             .expect("batch taken");
         assert!(store.traffic("florida", now).is_empty());
         // The same trip twice is still one trip.
@@ -487,22 +494,22 @@ mod traffic_tests {
     fn the_window_forgets() {
         let (_dir, store) = shelf();
         let now = 100;
-        let batch: Vec<ProbeIn> = (1..=3)
-            .map(|n| probe(9, 25, now, salt(n)))
-            .collect();
+        let batch: Vec<ProbeIn> = (1..=3).map(|n| probe(9, 25, now, salt(n))).collect();
         store.take_probes("florida", &batch, now).expect("taken");
         assert_eq!(store.traffic("florida", now).len(), 1);
         // Three buckets later the window has slid past them.
-        assert!(store.traffic("florida", now + TRAFFIC_WINDOW_BUCKETS).is_empty());
+        assert!(
+            store
+                .traffic("florida", now + TRAFFIC_WINDOW_BUCKETS)
+                .is_empty()
+        );
     }
 
     #[test]
     fn published_traffic_carries_no_salt_and_no_names() {
         let (_dir, store) = shelf();
         let now = 100;
-        let batch: Vec<ProbeIn> = (1..=3)
-            .map(|n| probe(4, 33, now, salt(n)))
-            .collect();
+        let batch: Vec<ProbeIn> = (1..=3).map(|n| probe(4, 33, now, salt(n))).collect();
         store.take_probes("florida", &batch, now).expect("taken");
         let published = serde_json::to_string(&store.traffic("florida", now)).expect("json");
         for n in 1..=3 {
@@ -529,10 +536,10 @@ mod traffic_tests {
         let batch = vec![
             probe(5, 30, now, salt(1)),
             probe(5, 30, now, "not-a-salt".to_string()),
-            probe(5, 999, now, salt(2)),        // impossible speed
-            probe(5, 30, now - 5, salt(3)),     // stale bucket
-            probe(-1, 30, now, salt(4)),        // impossible segment
-            probe(5, 30, now + 9, salt(5)),     // future bucket
+            probe(5, 999, now, salt(2)),    // impossible speed
+            probe(5, 30, now - 5, salt(3)), // stale bucket
+            probe(-1, 30, now, salt(4)),    // impossible segment
+            probe(5, 30, now + 9, salt(5)), // future bucket
         ];
         let taken = store.take_probes("florida", &batch, now).expect("taken");
         assert_eq!(taken, 1);
@@ -865,17 +872,28 @@ mod requests_tests {
     fn refusals_are_plain() {
         let (_dir, store) = bench();
         assert!(store.add_request("knight", "  ", "", 1).is_err());
-        assert!(store
-            .add_request("knight", &"x".repeat(REQUEST_REGION_MAX_CHARS + 1), "", 1)
-            .is_err());
-        assert!(store
-            .add_request("knight", "Georgia", &"x".repeat(REQUEST_NOTE_MAX_CHARS + 1), 1)
-            .is_err());
+        assert!(
+            store
+                .add_request("knight", &"x".repeat(REQUEST_REGION_MAX_CHARS + 1), "", 1)
+                .is_err()
+        );
+        assert!(
+            store
+                .add_request(
+                    "knight",
+                    "Georgia",
+                    &"x".repeat(REQUEST_NOTE_MAX_CHARS + 1),
+                    1
+                )
+                .is_err()
+        );
         // Florida already stands on the shelf, by name and by slug.
         assert!(store.add_request("knight", "Florida", "", 1).is_err());
         assert!(store.add_request("knight", "florida", "", 1).is_err());
         // The same ask twice stands once.
-        store.add_request("knight", "Georgia", "", 1).expect("first");
+        store
+            .add_request("knight", "Georgia", "", 1)
+            .expect("first");
         assert!(store.add_request("knight", "georgia", "", 2).is_err());
         // The bench has a size: ten open asks, no more.
         for n in 0..REQUEST_OPEN_MAX_PER_MEMBER - 1 {
@@ -885,7 +903,9 @@ mod requests_tests {
         }
         assert!(store.add_request("knight", "One Too Many", "", 4).is_err());
         // …but the cap is per member.
-        store.add_request("dame", "Alabama", "", 5).expect("dame's own bench");
+        store
+            .add_request("dame", "Alabama", "", 5)
+            .expect("dame's own bench");
     }
 
     #[test]
@@ -902,7 +922,9 @@ mod requests_tests {
         std::fs::write(dir.path().join("us-georgia.zip"), b"pack-bytes").expect("zip");
         assert_eq!(store.requests_for("knight")[0]["status"], "built");
         // And the founder's mark answers an ask no name matches.
-        let other = store.add_request("knight", "The Panhandle", "", 11).expect("ask");
+        let other = store
+            .add_request("knight", "The Panhandle", "", 11)
+            .expect("ask");
         assert_eq!(store.requests_for("knight")[1]["status"], "waiting");
         assert!(store.mark_request_built(&other.id).expect("marked"));
         assert_eq!(store.requests_for("knight")[1]["status"], "built");
@@ -953,7 +975,9 @@ mod requests_tests {
         // The Core side reads the mark on its next look…
         assert_eq!(core_side.requests_for("knight")[0]["status"], "built");
         // …and a fresh ask from the Core side does not lose it.
-        core_side.add_request("knight", "Alabama", "", 8).expect("ask");
+        core_side
+            .add_request("knight", "Alabama", "", 8)
+            .expect("ask");
         let (reloaded, _) = load_requests(Some(dir.path()));
         assert_eq!(reloaded.len(), 2);
         assert!(reloaded[0].built);

@@ -225,7 +225,10 @@ impl WorldTree {
         for (child, line) in raw.iter().enumerate() {
             if let Some(parent_id) = &line.p {
                 let parent = index.get(parent_id).copied().ok_or_else(|| {
-                    format!("World Pack place {} names a parent that is not in the pack", line.i)
+                    format!(
+                        "World Pack place {} names a parent that is not in the pack",
+                        line.i
+                    )
                 })?;
                 nodes[child].parent = Some(parent);
                 children[parent].push(child);
@@ -586,11 +589,7 @@ impl PlacesStore {
     }
 
     /// A place's light, read against the tree and the lit path.
-    pub fn light(
-        &self,
-        tree: &WorldTree,
-        place_id: &str,
-    ) -> AppResult<(PlaceLight, usize)> {
+    pub fn light(&self, tree: &WorldTree, place_id: &str) -> AppResult<(PlaceLight, usize)> {
         let activation = self.activation(place_id)?;
         let count = activation
             .as_ref()
@@ -683,9 +682,9 @@ impl PlacesStore {
         // Lay the new one down.
         let mut newly_woken: Vec<String> = Vec::new();
         let place_in = |data: &mut PlacesData,
-                            place_id: &str,
-                            list: fn(&mut PlaceActivation) -> &mut Vec<String>,
-                            newly_woken: &mut Vec<String>| {
+                        place_id: &str,
+                        list: fn(&mut PlaceActivation) -> &mut Vec<String>,
+                        newly_woken: &mut Vec<String>| {
             let activation = data.entry(place_id.to_string()).or_default();
             let was_dormant = activation.dormant;
             let was_empty = activation.member_count() == 0;
@@ -841,8 +840,9 @@ impl PlacePetitionsStore {
             if bytes.is_empty() {
                 PlacePetitionsData::default()
             } else {
-                serde_json::from_slice(&bytes)
-                    .map_err(|error| format!("Could not parse the place petitions store: {error}"))?
+                serde_json::from_slice(&bytes).map_err(|error| {
+                    format!("Could not parse the place petitions store: {error}")
+                })?
             }
         } else {
             PlacePetitionsData::default()
@@ -909,9 +909,7 @@ impl PlacePetitionsStore {
             );
         }
         if name.chars().count() > 80 {
-            return Err(
-                "That name is too long for a place. Eighty letters at most.".to_string(),
-            );
+            return Err("That name is too long for a place. Eighty letters at most.".to_string());
         }
         let parent = tree.get(parent_id).ok_or_else(|| {
             format!(
@@ -1399,7 +1397,11 @@ mod tests {
             .map(|node| node.name.as_str())
             .collect();
         assert_eq!(children, vec!["Florida", "Pennsylvania"]);
-        assert!(tree.get("pl:US:FL:Okaloosa:999999999").expect("stub").retired);
+        assert!(
+            tree.get("pl:US:FL:Okaloosa:999999999")
+                .expect("stub")
+                .retired
+        );
         assert!(tree.get("pl:NOWHERE").is_none());
     }
 
@@ -1463,7 +1465,9 @@ mod tests {
         store
             .declare(&tree, "ada", CRESTVIEW, &[], &[], 100)
             .expect("declare home");
-        store.set_board_topic(CRESTVIEW, "topic-1").expect("board topic");
+        store
+            .set_board_topic(CRESTVIEW, "topic-1")
+            .expect("board topic");
         // Ada moves away: Crestview empties.
         let outcome = store
             .declare(&tree, "ada", ROBESONIA, &[], &[], 200)
@@ -1581,7 +1585,10 @@ mod tests {
         let err = petitions
             .propose(&tree, "ada", &long, CRESTVIEW, 100)
             .expect_err("long name refuses");
-        assert_eq!(err, "That name is too long for a place. Eighty letters at most.");
+        assert_eq!(
+            err,
+            "That name is too long for a place. Eighty letters at most."
+        );
         let err = petitions
             .propose(&tree, "ada", "Wrights", "pl:US:XX", 100)
             .expect_err("unknown parent refuses");
@@ -1654,7 +1661,10 @@ mod tests {
         assert_eq!(decided.status, "placed");
         assert_eq!(decided.decided_by.as_deref(), Some("cara"));
         assert_eq!(decided.decided_at, Some(200));
-        assert_eq!(decided.decision_words.as_deref(), Some("The map missed it."));
+        assert_eq!(
+            decided.decision_words.as_deref(),
+            Some("The map missed it.")
+        );
         let place_id = format!("{CRESTVIEW}:local:wrights");
         assert_eq!(decided.place_id.as_deref(), Some(place_id.as_str()));
         assert_eq!(decided.place_level, Some(6));
@@ -1701,7 +1711,10 @@ mod tests {
         let first = petitions
             .decide(&mut tree, first.id, "cara", "place", None, 200)
             .expect("place first");
-        assert_eq!(first.place_id.as_deref(), Some(format!("{CRESTVIEW}:local:wrights").as_str()));
+        assert_eq!(
+            first.place_id.as_deref(),
+            Some(format!("{CRESTVIEW}:local:wrights").as_str())
+        );
         let second = petitions
             .decide(&mut tree, second.id, "cara", "place", None, 200)
             .expect("place second");
@@ -1795,7 +1808,10 @@ mod tests {
             .iter()
             .map(|child| child.id.as_str())
             .collect();
-        assert_eq!(children, vec![format!("{CRESTVIEW}:local:wrights").as_str()]);
+        assert_eq!(
+            children,
+            vec![format!("{CRESTVIEW}:local:wrights").as_str()]
+        );
         // The overlay artifact parses and matches: header, then
         // the one planted line in the pack's compact keys.
         petitions

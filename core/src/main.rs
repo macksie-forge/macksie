@@ -38,9 +38,7 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
     let store = macksie_core::accounts::load_accounts_store(None)?;
     let now = macksie_core::accounts::now_seconds();
     let name = arguments.get(1).map(String::as_str);
-    let need_name = |usage: &str| -> AppResult<&str> {
-        name.ok_or_else(|| usage.to_string())
-    };
+    let need_name = |usage: &str| -> AppResult<&str> { name.ok_or_else(|| usage.to_string()) };
     match arguments.first().map(String::as_str) {
         Some("seed") => {
             let name = need_name("Usage: macksie-core accounts seed <name>")?;
@@ -275,11 +273,8 @@ fn run_forge_command(arguments: &[String]) -> AppResult<()> {
                 .ok_or_else(|| "Usage: macksie-core forge publish <recipe-dir>".to_string())?;
             let store = macksie_core::wall::load_wall_store(None)?;
             let now = macksie_core::accounts::now_seconds();
-            let line = macksie_core::wall::publish_recipe(
-                &store,
-                std::path::Path::new(recipe_dir),
-                now,
-            )?;
+            let line =
+                macksie_core::wall::publish_recipe(&store, std::path::Path::new(recipe_dir), now)?;
             println!("{line}");
             Ok(())
         }
@@ -300,9 +295,7 @@ fn run_mail_command(arguments: &[String]) -> AppResult<()> {
     // and never appears in argv, a log, or this tool's output.
     let store = macksie_core::mail::load_mail_store(None)?;
     let name = arguments.get(1).map(String::as_str);
-    let need_name = |usage: &str| -> AppResult<&str> {
-        name.ok_or_else(|| usage.to_string())
-    };
+    let need_name = |usage: &str| -> AppResult<&str> { name.ok_or_else(|| usage.to_string()) };
     match arguments.first().map(String::as_str) {
         Some("set") => {
             let name = need_name("Usage: macksie-core mail set <name>  (password on stdin)")?;
@@ -363,8 +356,7 @@ fn run_seeds_command(arguments: &[String]) -> AppResult<()> {
                 arguments.get(3).map(String::as_str),
             ) else {
                 return Err(
-                    "Usage: macksie-core seeds plant <inviter> <invitee> <drafts.json>"
-                        .to_string(),
+                    "Usage: macksie-core seeds plant <inviter> <invitee> <drafts.json>".to_string(),
                 );
             };
             let accounts = macksie_core::accounts::load_accounts_store(None)?;
@@ -382,10 +374,8 @@ fn run_seeds_command(arguments: &[String]) -> AppResult<()> {
             }
             let text = std::fs::read_to_string(drafts_path)
                 .map_err(|error| format!("Could not read {drafts_path}: {error}"))?;
-            let drafts: Vec<macksie_core::seeds::SeedDraft> =
-                serde_json::from_str(&text).map_err(|error| {
-                    format!("{drafts_path} is not a seed drafts file: {error}")
-                })?;
+            let drafts: Vec<macksie_core::seeds::SeedDraft> = serde_json::from_str(&text)
+                .map_err(|error| format!("{drafts_path} is not a seed drafts file: {error}"))?;
             let set = store.plant(inviter, invitee, drafts, now)?;
             println!(
                 "Planted {} seeds: {inviter} -> {invitee} (set {}).",
@@ -427,8 +417,7 @@ fn run_seeds_command(arguments: &[String]) -> AppResult<()> {
                 Some(set) => {
                     println!(
                         "{}",
-                        serde_json::to_string_pretty(&set)
-                            .map_err(|error| error.to_string())?
+                        serde_json::to_string_pretty(&set).map_err(|error| error.to_string())?
                     );
                     Ok(())
                 }

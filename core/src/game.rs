@@ -150,9 +150,9 @@ impl std::fmt::Display for GameError {
             GameError::NotSharing => {
                 write!(f, "Sharing is off — the Field opens only while you share.")
             }
-            GameError::Refused(why)
-            | GameError::RateLimited(why)
-            | GameError::Store(why) => write!(f, "{why}"),
+            GameError::Refused(why) | GameError::RateLimited(why) | GameError::Store(why) => {
+                write!(f, "{why}")
+            }
         }
     }
 }
@@ -235,11 +235,7 @@ impl RvSession {
         self.a == member || self.b == member
     }
     fn partner_of(&self, member: &str) -> &str {
-        if self.a == member {
-            &self.b
-        } else {
-            &self.a
-        }
+        if self.a == member { &self.b } else { &self.a }
     }
     fn fix_of(&self, member: &str) -> Option<Position> {
         if self.a == member {
@@ -383,17 +379,16 @@ pub fn load_game_store(base_dir: Option<&Path>) -> AppResult<GameStore> {
 
 impl GameStore {
     fn save_stones(&self, data: &StoneData) -> GameResult<()> {
-        let text = serde_json::to_string_pretty(data)
-            .map_err(|error| GameError::Store(format!("Could not serialize the stones: {error}")))?;
-        write_private_file_atomic(&self.stones_path, format!("{text}\n"))
-            .map_err(GameError::Store)
+        let text = serde_json::to_string_pretty(data).map_err(|error| {
+            GameError::Store(format!("Could not serialize the stones: {error}"))
+        })?;
+        write_private_file_atomic(&self.stones_path, format!("{text}\n")).map_err(GameError::Store)
     }
 
     fn save_bloom(&self, data: &BloomData) -> GameResult<()> {
         let text = serde_json::to_string_pretty(data)
             .map_err(|error| GameError::Store(format!("Could not serialize the bloom: {error}")))?;
-        write_private_file_atomic(&self.bloom_path, format!("{text}\n"))
-            .map_err(GameError::Store)
+        write_private_file_atomic(&self.bloom_path, format!("{text}\n")).map_err(GameError::Store)
     }
 
     /// The fade sweep: a standing stone past its 33 days fades
@@ -457,9 +452,7 @@ impl GameStore {
                     .to_string(),
             ));
         }
-        position
-            .validate()
-            .map_err(|why| GameError::Refused(why))?;
+        position.validate().map_err(|why| GameError::Refused(why))?;
         let mut data = self.stones.lock().expect("game stones lock");
         Self::sweep_stones(&mut data, now);
         let standing = data
@@ -551,8 +544,7 @@ impl GameStore {
     /// stone leaves the map and its record drops its
     /// coordinates — the signed gift is what remains.
     pub fn open(&self, id: &str, opener: &str, fix: Position, now: u64) -> GameResult<Stone> {
-        fix.validate()
-            .map_err(|why| GameError::Refused(why))?;
+        fix.validate().map_err(|why| GameError::Refused(why))?;
         let mut data = self.stones.lock().expect("game stones lock");
         Self::sweep_stones(&mut data, now);
         let Some(index) = data.stones.iter().position(|stone| stone.id == id) else {
@@ -704,8 +696,7 @@ impl GameStore {
 
     /// Offer a fix inside the window. Memory only, latest only.
     pub fn rv_fix(&self, member: &str, fix: Position, now: u64) -> GameResult<()> {
-        fix.validate()
-            .map_err(|why| GameError::Refused(why))?;
+        fix.validate().map_err(|why| GameError::Refused(why))?;
         let mut state = self.rendezvous.lock().expect("rendezvous lock");
         Self::rv_sweep(&mut state, now);
         let Some(session) = state
@@ -908,8 +899,14 @@ impl GameStore {
             }
             let mut parts = key.split(',');
             let cell = (
-                parts.next().and_then(|p| p.parse::<i64>().ok()).unwrap_or(0),
-                parts.next().and_then(|p| p.parse::<i64>().ok()).unwrap_or(0),
+                parts
+                    .next()
+                    .and_then(|p| p.parse::<i64>().ok())
+                    .unwrap_or(0),
+                parts
+                    .next()
+                    .and_then(|p| p.parse::<i64>().ok())
+                    .unwrap_or(0),
             );
             let (clat, clon) = cell_center(cell);
             if haversine_m(lat, lon, clat, clon) <= radius_m {
@@ -991,12 +988,26 @@ mod tests {
         let now = 1_000_000;
         // Short dwell refused.
         assert!(matches!(
-            store.plant("knight", "time", "an hour of my hands", fix(HOME.0, HOME.1, now), 60, now),
+            store.plant(
+                "knight",
+                "time",
+                "an hour of my hands",
+                fix(HOME.0, HOME.1, now),
+                60,
+                now
+            ),
             Err(GameError::Refused(_))
         ));
         // Bad kind refused.
         assert!(matches!(
-            store.plant("knight", "gold", "shiny", fix(HOME.0, HOME.1, now), 200, now),
+            store.plant(
+                "knight",
+                "gold",
+                "shiny",
+                fix(HOME.0, HOME.1, now),
+                200,
+                now
+            ),
             Err(GameError::Refused(_))
         ));
         // Empty note refused.
@@ -1018,7 +1029,14 @@ mod tests {
                 .expect("plant");
         }
         assert!(matches!(
-            store.plant("knight", "time", "one too many", fix(HOME.0, HOME.1, now), 200, now),
+            store.plant(
+                "knight",
+                "time",
+                "one too many",
+                fix(HOME.0, HOME.1, now),
+                200,
+                now
+            ),
             Err(GameError::Refused(_))
         ));
         let view = store.mine("knight", now).expect("mine");
@@ -1031,7 +1049,14 @@ mod tests {
         let (_dir, store) = store();
         let now = 1_000_000;
         store
-            .plant("knight", "time", "an hour", fix(HOME.0, HOME.1, now), 200, now)
+            .plant(
+                "knight",
+                "time",
+                "an hour",
+                fix(HOME.0, HOME.1, now),
+                200,
+                now,
+            )
             .expect("plant");
         let later = now + STONE_LIFE_SECONDS + 1;
         let view = store.mine("knight", later).expect("mine");
@@ -1053,7 +1078,14 @@ mod tests {
         let (_dir, store) = store();
         let now = 1_000_000;
         let stone = store
-            .plant("knight", "treasure", "three dollars' worth of pie", fix(HOME.0, HOME.1, now), 200, now)
+            .plant(
+                "knight",
+                "treasure",
+                "three dollars' worth of pie",
+                fix(HOME.0, HOME.1, now),
+                200,
+                now,
+            )
             .expect("plant");
         // The planter cannot open their own stone.
         assert!(matches!(
@@ -1093,13 +1125,28 @@ mod tests {
         let (_dir, store) = store();
         let now = 1_000_000;
         store
-            .plant("knight", "time", "secret words", fix(HOME.0, HOME.1, now), 200, now)
+            .plant(
+                "knight",
+                "time",
+                "secret words",
+                fix(HOME.0, HOME.1, now),
+                200,
+                now,
+            )
             .expect("plant");
-        let near = store.near("dame", HOME.0, HOME.1, 500.0, now).expect("near");
+        let near = store
+            .near("dame", HOME.0, HOME.1, 500.0, now)
+            .expect("near");
         assert_eq!(near.len(), 1);
         let text = serde_json::to_string(&near[0]).expect("json");
-        assert!(!text.contains("secret words"), "the note never rides the map: {text}");
-        assert!(!text.contains("knight"), "the planter never rides the map: {text}");
+        assert!(
+            !text.contains("secret words"),
+            "the note never rides the map: {text}"
+        );
+        assert!(
+            !text.contains("knight"),
+            "the planter never rides the map: {text}"
+        );
     }
 
     #[test]
@@ -1149,7 +1196,11 @@ mod tests {
         assert_eq!(partner_view.ended.as_deref(), Some("left"));
         assert_eq!(store.rv_state("dame", now + 100).ended, None);
         // Nothing stands to fix into any more.
-        assert!(store.rv_fix("dame", fix(HOME.0, HOME.1, now + 100), now + 100).is_err());
+        assert!(
+            store
+                .rv_fix("dame", fix(HOME.0, HOME.1, now + 100), now + 100)
+                .is_err()
+        );
     }
 
     #[test]
@@ -1162,7 +1213,10 @@ mod tests {
         let view = store.rv_state("knight", later);
         assert_eq!(view.standing, "none");
         assert_eq!(view.ended.as_deref(), Some("window"));
-        assert_eq!(store.rv_state("dame", later).ended.as_deref(), Some("window"));
+        assert_eq!(
+            store.rv_state("dame", later).ended.as_deref(),
+            Some("window")
+        );
     }
 
     fn token(seed: &str) -> String {
@@ -1184,15 +1238,23 @@ mod tests {
         let (_dir, store) = store();
         let now = 86_400 * 100;
         let cell = (30_762, -86_571);
-        store.bloom_contribute(cell, &token("aaaa"), now).expect("one");
-        store.bloom_contribute(cell, &token("bbbb"), now).expect("two");
+        store
+            .bloom_contribute(cell, &token("aaaa"), now)
+            .expect("one");
+        store
+            .bloom_contribute(cell, &token("bbbb"), now)
+            .expect("two");
         // One token again is still one token.
-        store.bloom_contribute(cell, &token("aaaa"), now).expect("one again");
+        store
+            .bloom_contribute(cell, &token("aaaa"), now)
+            .expect("one again");
         let flowers = store
             .bloom_flowers(HOME.0, HOME.1, 1000.0, now)
             .expect("flowers");
         assert!(flowers.is_empty(), "two tokens must not bloom: {flowers:?}");
-        store.bloom_contribute(cell, &token("cccc"), now).expect("three");
+        store
+            .bloom_contribute(cell, &token("cccc"), now)
+            .expect("three");
         let flowers = store
             .bloom_flowers(HOME.0, HOME.1, 1000.0, now)
             .expect("flowers");
@@ -1208,7 +1270,9 @@ mod tests {
         let day0 = 86_400 * 100;
         let cell = (30_762, -86_571);
         for seed in ["aaaa", "bbbb", "cccc"] {
-            store.bloom_contribute(cell, &token(seed), day0).expect("plant");
+            store
+                .bloom_contribute(cell, &token(seed), day0)
+                .expect("plant");
         }
         let later = day0 + (BLOOM_WINDOW_DAYS + 1) * 86_400;
         let flowers = store
@@ -1217,7 +1281,11 @@ mod tests {
         assert!(flowers.is_empty(), "a 33-day-old bloom has closed");
         // Malformed contributions are refused in words.
         assert!(store.bloom_contribute(cell, "not-a-token", day0).is_err());
-        assert!(store.bloom_contribute((999_999, 0), &token("aaaa"), day0).is_err());
+        assert!(
+            store
+                .bloom_contribute((999_999, 0), &token("aaaa"), day0)
+                .is_err()
+        );
     }
 
     #[test]

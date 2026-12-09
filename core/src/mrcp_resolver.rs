@@ -8,8 +8,8 @@
 use crate::{
     error::AppResult,
     mrcp::{
-        HandleBindingV1, MacksieIdentityId, ReachabilityRecordV1,
-        RelayReservationV1, reachability_supersedes,
+        HandleBindingV1, MacksieIdentityId, ReachabilityRecordV1, RelayReservationV1,
+        reachability_supersedes,
     },
     paths::{state_dir, write_private_file},
 };
@@ -276,9 +276,7 @@ impl MrcpResolver {
         state
             .reachability_records
             .retain(|r| r.expires_at_unix > now);
-        state
-            .relay_reservations
-            .retain(|r| r.expires_at_unix > now);
+        state.relay_reservations.retain(|r| r.expires_at_unix > now);
 
         let after = state.handle_bindings.len()
             + state.reachability_records.len()
@@ -302,7 +300,10 @@ impl MrcpResolver {
     fn persist(&self, state: &MrcpCache) -> AppResult<()> {
         write_private_file(
             &self.path,
-            format!("{}\n", serde_json::to_string_pretty(state).unwrap_or_default()),
+            format!(
+                "{}\n",
+                serde_json::to_string_pretty(state).unwrap_or_default()
+            ),
         )
     }
 }
@@ -405,7 +406,8 @@ mod tests {
     }
 
     fn tmp_path(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("mrcp-resolver-test-{name}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("mrcp-resolver-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_file(&dir);
         dir
     }
@@ -496,7 +498,9 @@ mod tests {
             resolver.persist(&state).unwrap();
         }
 
-        let chain = resolver.resolve_handle_chain("macksie.com", "carol").unwrap();
+        let chain = resolver
+            .resolve_handle_chain("macksie.com", "carol")
+            .unwrap();
         assert_eq!(chain.len(), 2);
         assert!(chain[0].issued_at_unix <= chain[1].issued_at_unix);
         let _ = std::fs::remove_file(&path);
@@ -506,7 +510,9 @@ mod tests {
     fn resolver_unknown_handle_returns_none() {
         let path = tmp_path("unknown");
         let resolver = MrcpResolver::load_from_path(path.clone()).unwrap();
-        let result = resolver.resolve_handle("macksie.com", "nonexistent").unwrap();
+        let result = resolver
+            .resolve_handle("macksie.com", "nonexistent")
+            .unwrap();
         assert_eq!(result, None);
         let _ = std::fs::remove_file(&path);
     }

@@ -95,7 +95,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -139,12 +141,25 @@ async fn benevolence_two_hands_over_http() {
     let base = &core.url;
 
     // No session, no board: the roads refuse the anonymous.
-    let (status, _) = call(&client, base, "GET", "/api/v1/benevolence/boards", None, None).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards",
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, 401);
 
     // The one board stands, empty.
     let (status, boards) = call(
-        &client, base, "GET", "/api/v1/benevolence/boards", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{boards}");
@@ -177,11 +192,20 @@ async fn benevolence_two_hands_over_http() {
         "{refusal}"
     );
     let (status, board) = call(
-        &client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards/Crestview",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(board["cards"].as_array().expect("cards").len(), 0, "the refusal wrote nothing");
+    assert_eq!(
+        board["cards"].as_array().expect("cards").len(),
+        0,
+        "the refusal wrote nothing"
+    );
     assert!(
         !dir.path().join("benevolence.json").exists()
             || !std::fs::read_to_string(dir.path().join("benevolence.json"))
@@ -224,7 +248,12 @@ async fn benevolence_two_hands_over_http() {
     )
     .await;
     assert_eq!(status, 400);
-    assert!(refusal["error"].as_str().expect("error").contains("your own card"));
+    assert!(
+        refusal["error"]
+            .as_str()
+            .expect("error")
+            .contains("your own card")
+    );
 
     // Dame answers: for an OFFER, she receives knight's help.
     let (status, act) = call(
@@ -268,7 +297,15 @@ async fn benevolence_two_hands_over_http() {
     assert_eq!(accepted["talk_thread_id"], "dame:knight");
     assert_eq!(accepted["thread_opened"], true);
     // The opening line stands in the pair's Talk conversation.
-    let (status, talk) = call(&client, base, "GET", "/api/v1/talk?since=0", Some(&dame), None).await;
+    let (status, talk) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/talk?since=0",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{talk}");
     let bodies: Vec<String> = talk["messages"]
         .as_array()
@@ -277,7 +314,9 @@ async fn benevolence_two_hands_over_http() {
         .filter_map(|message| message["body"].as_str().map(str::to_string))
         .collect();
     assert!(
-        bodies.iter().any(|body| body.contains("A Benevolence act is accepted")),
+        bodies
+            .iter()
+            .any(|body| body.contains("A Benevolence act is accepted")),
         "the Talk thread opened with its line: {bodies:?}"
     );
 
@@ -295,7 +334,10 @@ async fn benevolence_two_hands_over_http() {
     assert_eq!(first["close_pending"], true);
     assert_eq!(first["act"]["close_pending_by"], "dame");
     assert_eq!(first["minted"].as_array().expect("minted").len(), 0);
-    assert!(!dir.path().join("standing.jsonl").exists(), "no mint before the close completes");
+    assert!(
+        !dir.path().join("standing.jsonl").exists(),
+        "no mint before the close completes"
+    );
 
     // The same key again completes nothing.
     let (status, again) = call(
@@ -337,7 +379,12 @@ async fn benevolence_two_hands_over_http() {
 
     // The Book shows the act, to either member who asks.
     let (status, book) = call(
-        &client, base, "GET", "/api/v1/benevolence/book?member=dame", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/book?member=dame",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{book}");
@@ -349,7 +396,12 @@ async fn benevolence_two_hands_over_http() {
     // dame's own Book does.
     assert!(book.get("standing").is_none(), "{book}");
     let (status, own_book) = call(
-        &client, base, "GET", "/api/v1/benevolence/book?member=dame", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/book?member=dame",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200);
@@ -357,14 +409,24 @@ async fn benevolence_two_hands_over_http() {
 
     // The Standing roads read the totals from the ledger.
     let (status, standing) = call(
-        &client, base, "GET", "/api/v1/benevolence/standing?member=knight", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/standing?member=knight",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{standing}");
     assert_eq!(standing["total"], 9);
     assert_eq!(standing["lines"].as_array().expect("lines").len(), 1);
     let (status, standing) = call(
-        &client, base, "GET", "/api/v1/benevolence/standing?member=dame", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/standing?member=dame",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200);
@@ -395,7 +457,12 @@ async fn benevolence_two_hands_over_http() {
     // A family account is refused at the roads, in the family
     // sentence (§5.5).
     let (status, refusal) = call(
-        &client, base, "GET", "/api/v1/benevolence/boards", Some(&kid), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards",
+        Some(&kid),
+        None,
     )
     .await;
     assert_eq!(status, 403, "{refusal}");
@@ -505,10 +572,22 @@ async fn benevolence_suspensions_over_http() {
 
     // No session, no suspensions: the roads refuse the
     // anonymous, reading and writing alike.
-    let (status, _) = call(&client, base, "GET", "/api/v1/benevolence/suspensions", None, None).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/suspensions",
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, 401);
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/benevolence/suspend", None,
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/suspend",
+        None,
         Some(json!({ "member": "dame", "reason": "A pattern." })),
     )
     .await;
@@ -516,7 +595,11 @@ async fn benevolence_suspensions_over_http() {
 
     // A member who holds no seat cannot suspend a mint.
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/benevolence/suspend", Some(&sage),
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/suspend",
+        Some(&sage),
         Some(json!({ "member": "dame", "reason": "A pattern." })),
     )
     .await;
@@ -529,7 +612,11 @@ async fn benevolence_suspensions_over_http() {
     // Knight takes his seat at the Table (the seat road is
     // voluntary), then the suspension stands.
     let (status, seat) = call(
-        &client, base, "POST", "/api/v1/table/seat", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/seat",
+        Some(&knight),
         Some(json!({ "sit": true })),
     )
     .await;
@@ -542,14 +629,22 @@ async fn benevolence_suspensions_over_http() {
     assert_eq!(status, 200, "{suspension}");
     assert_eq!(suspension["member"], "dame");
     assert_eq!(suspension["by"], "knight");
-    assert_eq!(suspension["reason"], "Reciprocal closes, one afternoon, no witnesses.");
+    assert_eq!(
+        suspension["reason"],
+        "Reciprocal closes, one afternoon, no witnesses."
+    );
     assert_eq!(suspension["standing"], true);
     assert_eq!(suspension["lifted_by"], Value::Null);
     assert_eq!(suspension["lifted_at"], Value::Null);
 
     // The standing road names it for the target.
     let (status, standing) = call(
-        &client, base, "GET", "/api/v1/benevolence/standing?member=dame", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/standing?member=dame",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{standing}");
@@ -574,7 +669,12 @@ async fn benevolence_suspensions_over_http() {
 
     // The suspensions road lists the record, standing.
     let (status, list) = call(
-        &client, base, "GET", "/api/v1/benevolence/suspensions", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/suspensions",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{list}");
@@ -586,7 +686,11 @@ async fn benevolence_suspensions_over_http() {
     // The lift, by the seat: the record stands lifted, and the
     // standing road reads clear again.
     let (status, lifted) = call(
-        &client, base, "POST", "/api/v1/benevolence/suspend/lift", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/suspend/lift",
+        Some(&knight),
         Some(json!({ "member": "dame" })),
     )
     .await;
@@ -595,7 +699,12 @@ async fn benevolence_suspensions_over_http() {
     assert_eq!(lifted["lifted_by"], "knight");
     assert!(lifted["lifted_at"].as_u64().is_some(), "{lifted}");
     let (status, standing) = call(
-        &client, base, "GET", "/api/v1/benevolence/standing?member=dame", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/standing?member=dame",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{standing}");
@@ -671,7 +780,12 @@ async fn benevolence_mine_over_http() {
 
     // Empty hands at the start.
     let (status, mine) = call(
-        &client, base, "GET", "/api/v1/benevolence/mine", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/mine",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{mine}");
@@ -710,7 +824,12 @@ async fn benevolence_mine_over_http() {
     // The answered act stands in BOTH parties' mine, each view
     // naming the other party and the caller's own role.
     let (status, mine) = call(
-        &client, base, "GET", "/api/v1/benevolence/mine", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/mine",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{mine}");
@@ -728,7 +847,12 @@ async fn benevolence_mine_over_http() {
     assert_eq!(acts[0]["close_pending_by"], Value::Null);
     assert!(acts[0]["created_at"].as_u64().is_some(), "{mine}");
     let (status, mine) = call(
-        &client, base, "GET", "/api/v1/benevolence/mine", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/mine",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{mine}");
@@ -741,7 +865,12 @@ async fn benevolence_mine_over_http() {
     // hand still reads knight's own acts, and sage's hand is
     // empty even when he asks for knight's.
     let (status, mine) = call(
-        &client, base, "GET", "/api/v1/benevolence/mine?member=dame", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/mine?member=dame",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{mine}");
@@ -749,7 +878,12 @@ async fn benevolence_mine_over_http() {
     assert_eq!(mine["acts"].as_array().expect("acts").len(), 1);
     assert_eq!(mine["acts"][0]["other"], "dame");
     let (status, mine) = call(
-        &client, base, "GET", "/api/v1/benevolence/mine?member=knight", Some(&sage), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/mine?member=knight",
+        Some(&sage),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{mine}");
@@ -779,7 +913,12 @@ async fn benevolence_mine_over_http() {
     .await;
     assert_eq!(status, 200);
     let (status, mine) = call(
-        &client, base, "GET", "/api/v1/benevolence/mine", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/mine",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{mine}");
@@ -802,14 +941,24 @@ async fn benevolence_mine_over_http() {
     assert_eq!(status, 200);
     for token in [&knight, &dame] {
         let (status, mine) = call(
-            &client, base, "GET", "/api/v1/benevolence/mine", Some(token), None,
+            &client,
+            base,
+            "GET",
+            "/api/v1/benevolence/mine",
+            Some(token),
+            None,
         )
         .await;
         assert_eq!(status, 200, "{mine}");
         assert_eq!(mine["acts"].as_array().expect("acts").len(), 0, "{mine}");
     }
     let (status, book) = call(
-        &client, base, "GET", "/api/v1/benevolence/book?member=dame", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/book?member=dame",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{book}");
@@ -846,7 +995,12 @@ async fn benevolence_mine_over_http() {
     assert_eq!(status, 200, "{act2}");
     // While it stands, sage (the helper on an ask) holds it.
     let (status, mine) = call(
-        &client, base, "GET", "/api/v1/benevolence/mine", Some(&sage), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/mine",
+        Some(&sage),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{mine}");
@@ -866,7 +1020,12 @@ async fn benevolence_mine_over_http() {
     assert_eq!(status, 200);
     for token in [&dame, &sage] {
         let (status, mine) = call(
-            &client, base, "GET", "/api/v1/benevolence/mine", Some(token), None,
+            &client,
+            base,
+            "GET",
+            "/api/v1/benevolence/mine",
+            Some(token),
+            None,
         )
         .await;
         assert_eq!(status, 200, "{mine}");
@@ -876,7 +1035,12 @@ async fn benevolence_mine_over_http() {
     // A family account is refused on the mine road too, in the
     // family sentence.
     let (status, refusal) = call(
-        &client, base, "GET", "/api/v1/benevolence/mine", Some(&kid), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/mine",
+        Some(&kid),
+        None,
     )
     .await;
     assert_eq!(status, 403, "{refusal}");
@@ -901,10 +1065,22 @@ async fn benevolence_places_expiry_patterns_over_http() {
 
     // No session on the new roads: the patterns list and the
     // pattern mark both refuse the anonymous.
-    let (status, _) = call(&client, base, "GET", "/api/v1/benevolence/patterns", None, None).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/patterns",
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, 401);
     let (status, _) = call(
-        &client, base, "POST", "/api/v1/benevolence/acts/some-act/pattern", None,
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/acts/some-act/pattern",
+        None,
         Some(json!({ "note": "How we did it." })),
     )
     .await;
@@ -965,11 +1141,19 @@ async fn benevolence_places_expiry_patterns_over_http() {
     )
     .await;
     assert_eq!(status, 400, "{refusal}");
-    assert_eq!(refusal["error"].as_str().expect("error"), "A card stands for 1 to 365 days.");
+    assert_eq!(
+        refusal["error"].as_str().expect("error"),
+        "A card stands for 1 to 365 days."
+    );
 
     // The boards list carries both boards and the new count.
     let (status, boards) = call(
-        &client, base, "GET", "/api/v1/benevolence/boards", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{boards}");
@@ -983,7 +1167,12 @@ async fn benevolence_places_expiry_patterns_over_http() {
     // The board reads under a folded name, answers with its
     // canonical spelling, its unmet count, and empty compost.
     let (status, board) = call(
-        &client, base, "GET", "/api/v1/benevolence/boards/niceville", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards/niceville",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{board}");
@@ -993,14 +1182,24 @@ async fn benevolence_places_expiry_patterns_over_http() {
     assert_eq!(board["composted"].as_array().expect("composted").len(), 0);
     // Crestview stands empty of that card: boards are apart.
     let (status, board) = call(
-        &client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards/Crestview",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200);
     assert_eq!(board["cards"].as_array().expect("cards").len(), 0);
     // An unknown place is no board at all.
     let (status, refusal) = call(
-        &client, base, "GET", "/api/v1/benevolence/boards/Nowhere", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards/Nowhere",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 404, "{refusal}");
@@ -1042,7 +1241,12 @@ async fn benevolence_places_expiry_patterns_over_http() {
     );
     // The commons shelf lists it for any member.
     let (status, list) = call(
-        &client, base, "GET", "/api/v1/benevolence/patterns", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/patterns",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{list}");
@@ -1052,14 +1256,24 @@ async fn benevolence_places_expiry_patterns_over_http() {
     // The Book shows the caller their own patterns: dame's
     // Book carries hers; knight's carries none of them.
     let (status, book) = call(
-        &client, base, "GET", "/api/v1/benevolence/book?member=dame", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/book?member=dame",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{book}");
     assert_eq!(book["patterns"].as_array().expect("patterns").len(), 1);
     assert_eq!(book["patterns"][0]["act_id"], act_id);
     let (status, book) = call(
-        &client, base, "GET", "/api/v1/benevolence/book?member=knight", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/book?member=knight",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{book}");
@@ -1081,9 +1295,21 @@ async fn benevolence_hearths_over_http() {
     // anonymous.
     for (method, path, body) in [
         ("GET", "/api/v1/benevolence/hearths", None),
-        ("POST", "/api/v1/benevolence/hearths", Some(json!({ "name": "Pantry", "neighborhood": "Downtown", "about": "Food." }))),
-        ("POST", "/api/v1/benevolence/hearths/some-hearth/witness", Some(json!({}))),
-        ("POST", "/api/v1/benevolence/hearths/some-hearth/fall", Some(json!({ "reason": "Gone." }))),
+        (
+            "POST",
+            "/api/v1/benevolence/hearths",
+            Some(json!({ "name": "Pantry", "neighborhood": "Downtown", "about": "Food." })),
+        ),
+        (
+            "POST",
+            "/api/v1/benevolence/hearths/some-hearth/witness",
+            Some(json!({})),
+        ),
+        (
+            "POST",
+            "/api/v1/benevolence/hearths/some-hearth/fall",
+            Some(json!({ "reason": "Gone." })),
+        ),
     ] {
         let (status, _) = call(&client, base, method, path, None, body).await;
         assert_eq!(status, 401, "{method} {path}");
@@ -1092,7 +1318,11 @@ async fn benevolence_hearths_over_http() {
     // Knight raises the food bank's hearth on Crestview: it
     // stands UNPROVEN, kept by him.
     let (status, hearth) = call(
-        &client, base, "POST", "/api/v1/benevolence/hearths", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/hearths",
+        Some(&knight),
         Some(json!({
             "name": "Crestview Food Bank", "neighborhood": "Downtown",
             "about": "We hand out groceries every Saturday morning."
@@ -1109,7 +1339,12 @@ async fn benevolence_hearths_over_http() {
 
     // The hearths list reads it, under a folded place filter.
     let (status, list) = call(
-        &client, base, "GET", "/api/v1/benevolence/hearths?place=crestview", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/hearths?place=crestview",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{list}");
@@ -1117,7 +1352,12 @@ async fn benevolence_hearths_over_http() {
     assert_eq!(hearths.len(), 1);
     assert_eq!(hearths[0]["id"], hearth_id.as_str());
     let (status, list) = call(
-        &client, base, "GET", "/api/v1/benevolence/hearths?place=Niceville", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/hearths?place=Niceville",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{list}");
@@ -1126,7 +1366,11 @@ async fn benevolence_hearths_over_http() {
     // The steward posts a shift card for the hearth; the
     // board read wears the hearth, UNPROVEN in plain sight.
     let (status, card) = call(
-        &client, base, "POST", "/api/v1/benevolence/cards", Some(&knight),
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&knight),
         Some(json!({
             "kind": "ask", "family": "SHIFTS", "gift": "time",
             "title": "Saturday hands", "words": "Two hands for the Saturday work.",
@@ -1140,17 +1384,31 @@ async fn benevolence_hearths_over_http() {
     assert_eq!(card["hearth"]["state"], "unproven");
     let card_id = card["id"].as_str().expect("card id").to_string();
     let (status, board) = call(
-        &client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards/Crestview",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{board}");
-    let board_card = board["cards"].as_array().expect("cards").iter().find(|c| c["id"] == card_id).expect("hearth card on board");
+    let board_card = board["cards"]
+        .as_array()
+        .expect("cards")
+        .iter()
+        .find(|c| c["id"] == card_id)
+        .expect("hearth card on board");
     assert_eq!(board_card["hearth"]["name"], "Crestview Food Bank");
     assert_eq!(board_card["hearth"]["state"], "unproven");
 
     // Dame cannot post for the hearth.
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/benevolence/cards", Some(&dame),
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&dame),
         Some(json!({
             "kind": "ask", "family": "SHIFTS", "gift": "time",
             "title": "Saturday hands", "words": "Two hands for the Saturday work.",
@@ -1166,7 +1424,11 @@ async fn benevolence_hearths_over_http() {
 
     // An unknown hearth is a 404 in the one sentence.
     let (status, refusal) = call(
-        &client, base, "POST", "/api/v1/benevolence/hearths/no-such-hearth/witness", Some(&dame),
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/hearths/no-such-hearth/witness",
+        Some(&dame),
         Some(json!({})),
     )
     .await;
@@ -1176,7 +1438,11 @@ async fn benevolence_hearths_over_http() {
     // The steward cannot prove his own hearth; dame's visit
     // proves it, and the board's card now wears proven.
     let (status, refusal) = call(
-        &client, base, "POST", &format!("/api/v1/benevolence/hearths/{hearth_id}/witness"), Some(&knight),
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/hearths/{hearth_id}/witness"),
+        Some(&knight),
         Some(json!({})),
     )
     .await;
@@ -1186,7 +1452,11 @@ async fn benevolence_hearths_over_http() {
         "A hearth is proven by another member's visit — its own steward cannot prove it."
     );
     let (status, proven) = call(
-        &client, base, "POST", &format!("/api/v1/benevolence/hearths/{hearth_id}/witness"), Some(&dame),
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/hearths/{hearth_id}/witness"),
+        Some(&dame),
         Some(json!({})),
     )
     .await;
@@ -1194,16 +1464,30 @@ async fn benevolence_hearths_over_http() {
     assert_eq!(proven["state"], "proven");
     assert_eq!(proven["proven_by"], "dame");
     let (status, board) = call(
-        &client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards/Crestview",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{board}");
-    let board_card = board["cards"].as_array().expect("cards").iter().find(|c| c["id"] == card_id).expect("hearth card on board");
+    let board_card = board["cards"]
+        .as_array()
+        .expect("cards")
+        .iter()
+        .find(|c| c["id"] == card_id)
+        .expect("hearth card on board");
     assert_eq!(board_card["hearth"]["state"], "proven");
 
     // A member who holds no seat cannot mark a hearth fallen.
     let (status, refusal) = call(
-        &client, base, "POST", &format!("/api/v1/benevolence/hearths/{hearth_id}/fall"), Some(&dame),
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/hearths/{hearth_id}/fall"),
+        Some(&dame),
         Some(json!({ "reason": "The pantry closed its doors." })),
     )
     .await;
@@ -1217,13 +1501,21 @@ async fn benevolence_hearths_over_http() {
     // the record carries it whole, and the hearth's open card
     // stops on the board.
     let (status, seat) = call(
-        &client, base, "POST", "/api/v1/table/seat", Some(&sage),
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/seat",
+        Some(&sage),
         Some(json!({ "sit": true })),
     )
     .await;
     assert_eq!(status, 200, "{seat}");
     let (status, fallen) = call(
-        &client, base, "POST", &format!("/api/v1/benevolence/hearths/{hearth_id}/fall"), Some(&sage),
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/hearths/{hearth_id}/fall"),
+        Some(&sage),
         Some(json!({ "reason": "The pantry closed its doors." })),
     )
     .await;
@@ -1232,17 +1524,35 @@ async fn benevolence_hearths_over_http() {
     assert_eq!(fallen["fallen_by"], "sage");
     assert_eq!(fallen["fallen_reason"], "The pantry closed its doors.");
     let (status, board) = call(
-        &client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards/Crestview",
+        Some(&dame),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{board}");
-    let board_card = board["cards"].as_array().expect("cards").iter().find(|c| c["id"] == card_id).expect("hearth card on board");
-    assert_eq!(board_card["state"], "withdrawn", "the fallen hearth's cards stop");
+    let board_card = board["cards"]
+        .as_array()
+        .expect("cards")
+        .iter()
+        .find(|c| c["id"] == card_id)
+        .expect("hearth card on board");
+    assert_eq!(
+        board_card["state"], "withdrawn",
+        "the fallen hearth's cards stop"
+    );
     assert_eq!(board_card["hearth"]["state"], "fallen");
     // The fallen hearth still reads on the list — its history
     // stays readable.
     let (status, list) = call(
-        &client, base, "GET", "/api/v1/benevolence/hearths", Some(&knight), None,
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/hearths",
+        Some(&knight),
+        None,
     )
     .await;
     assert_eq!(status, 200, "{list}");
@@ -1263,28 +1573,76 @@ async fn benevolence_witness_and_gifts_over_http() {
     let base = &core.url;
 
     // No session, no gifts.
-    let (status, _) = call(&client, base, "GET", "/api/v1/benevolence/gifts", None, None).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/gifts",
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, 401);
 
     // A Task walk with witness "sage" named on dame's first close key.
-    let (status, card) = call(&client, base, "POST", "/api/v1/benevolence/cards", Some(&knight), Some(json!({
-        "kind": "offer", "family": "WHEELS", "gift": "talent",
-        "title": "Brakes, batteries, alternators",
-        "words": "My driveway, your parts, Saturday.",
-        "band": "task"
-    }))).await;
+    let (status, card) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/cards",
+        Some(&knight),
+        Some(json!({
+            "kind": "offer", "family": "WHEELS", "gift": "talent",
+            "title": "Brakes, batteries, alternators",
+            "words": "My driveway, your parts, Saturday.",
+            "band": "task"
+        })),
+    )
+    .await;
     assert_eq!(status, 200, "{card}");
     let card_id = card["id"].as_str().expect("card id").to_string();
-    let (status, act) = call(&client, base, "POST", &format!("/api/v1/benevolence/cards/{card_id}/answer"), Some(&dame), None).await;
+    let (status, act) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card_id}/answer"),
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{act}");
     let act_id = act["id"].as_str().expect("act id").to_string();
-    let (status, _) = call(&client, base, "POST", &format!("/api/v1/benevolence/cards/{card_id}/accept"), Some(&knight), Some(json!({ "act_id": act_id }))).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/cards/{card_id}/accept"),
+        Some(&knight),
+        Some(json!({ "act_id": act_id })),
+    )
+    .await;
     assert_eq!(status, 200);
-    let (status, first) = call(&client, base, "POST", &format!("/api/v1/benevolence/acts/{act_id}/close"), Some(&dame), Some(json!({ "witness": "sage" }))).await;
+    let (status, first) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/close"),
+        Some(&dame),
+        Some(json!({ "witness": "sage" })),
+    )
+    .await;
     assert_eq!(status, 200, "{first}");
     assert_eq!(first["close_pending"], true);
     assert_eq!(first["minted"].as_array().expect("minted").len(), 0);
-    let (status, closed) = call(&client, base, "POST", &format!("/api/v1/benevolence/acts/{act_id}/close"), Some(&knight), None).await;
+    let (status, closed) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/benevolence/acts/{act_id}/close"),
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{closed}");
     let minted = closed["minted"].as_array().expect("minted");
     assert_eq!(minted.len(), 3, "{closed}");
@@ -1299,15 +1657,32 @@ async fn benevolence_witness_and_gifts_over_http() {
     assert_eq!(closed["act"]["third_key_form"], "named_witness");
     assert_eq!(closed["act"]["witness"], "sage");
     // The Book shows it.
-    let (status, book) = call(&client, base, "GET", "/api/v1/benevolence/book?member=dame", Some(&knight), None).await;
+    let (status, book) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/book?member=dame",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{book}");
-    let book_act = book["acts"].as_array().expect("acts").iter().find(|a| a["id"] == act_id).expect("act in book");
+    let book_act = book["acts"]
+        .as_array()
+        .expect("acts")
+        .iter()
+        .find(|a| a["id"] == act_id)
+        .expect("act in book");
     assert_eq!(book_act["third_key_form"], "named_witness");
     assert_eq!(book_act["witness"], "sage");
 
     // An Errand walk with NO witness: no third key form, exactly 2 lines.
     let closed_errand = close_errand_over_http(&client, base, &knight, &dame).await;
-    assert_eq!(closed_errand["act"]["third_key_form"], Value::Null, "{closed_errand}");
+    assert_eq!(
+        closed_errand["act"]["third_key_form"],
+        Value::Null,
+        "{closed_errand}"
+    );
     assert_eq!(closed_errand["minted"].as_array().expect("minted").len(), 2);
 
     // Gifts: knight plants seeds for dame; dame answers all three in text.
@@ -1320,17 +1695,37 @@ async fn benevolence_witness_and_gifts_over_http() {
         ]
     }))).await;
     assert_eq!(status, 200, "{planted}");
-    let bodies = ["Saturday mornings, a truck and a strong back", "Brakes and batteries on Saturdays", "A ladder and a spare mower"];
+    let bodies = [
+        "Saturday mornings, a truck and a strong back",
+        "Brakes and batteries on Saturdays",
+        "A ladder and a spare mower",
+    ];
     let seeds = planted["seeds"].as_array().expect("seeds").clone();
     assert_eq!(seeds.len(), 3, "{planted}");
     for (seed, body) in seeds.iter().zip(bodies.iter()) {
         let seed_id = seed["seed_id"].as_str().expect("seed id");
-        let (status, answered) = call(&client, base, "POST", &format!("/api/v1/seeds/{seed_id}/answer"), Some(&dame), Some(json!({ "kind": "text", "body": body }))).await;
+        let (status, answered) = call(
+            &client,
+            base,
+            "POST",
+            &format!("/api/v1/seeds/{seed_id}/answer"),
+            Some(&dame),
+            Some(json!({ "kind": "text", "body": body })),
+        )
+        .await;
         assert_eq!(status, 200, "{answered}");
     }
 
     // GET gifts as dame: her answers, all rested, no cards.
-    let (status, gifts) = call(&client, base, "GET", "/api/v1/benevolence/gifts", Some(&dame), None).await;
+    let (status, gifts) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/gifts",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{gifts}");
     assert_eq!(gifts["member"], "dame");
     let entries = gifts["gifts"].as_array().expect("gifts");
@@ -1342,7 +1737,15 @@ async fn benevolence_witness_and_gifts_over_http() {
     }
 
     // Light talent.
-    let (status, lit) = call(&client, base, "POST", "/api/v1/benevolence/gifts/talent/light", Some(&dame), Some(json!({ "band": "task" }))).await;
+    let (status, lit) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/gifts/talent/light",
+        Some(&dame),
+        Some(json!({ "band": "task" })),
+    )
+    .await;
     assert_eq!(status, 200, "{lit}");
     assert_eq!(lit["gift"], "talent");
     assert_eq!(lit["state"], "lit");
@@ -1352,38 +1755,113 @@ async fn benevolence_witness_and_gifts_over_http() {
     let lit_card_id = lit["card"]["id"].as_str().expect("lit card id").to_string();
 
     // The standing card stands open on the Crestview board.
-    let (status, board) = call(&client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None).await;
+    let (status, board) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards/Crestview",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{board}");
-    let standing_card = board["cards"].as_array().expect("cards").iter().find(|c| c["id"] == lit_card_id).expect("standing card on board");
+    let standing_card = board["cards"]
+        .as_array()
+        .expect("cards")
+        .iter()
+        .find(|c| c["id"] == lit_card_id)
+        .expect("standing card on board");
     assert_eq!(standing_card["state"], "open");
 
     // Light again refuses whole.
-    let (status, refusal) = call(&client, base, "POST", "/api/v1/benevolence/gifts/talent/light", Some(&dame), Some(json!({ "band": "task" }))).await;
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/gifts/talent/light",
+        Some(&dame),
+        Some(json!({ "band": "task" })),
+    )
+    .await;
     assert_eq!(status, 400, "{refusal}");
-    assert_eq!(refusal["error"].as_str().expect("error"), "This gift already stands turned outward on the board.");
+    assert_eq!(
+        refusal["error"].as_str().expect("error"),
+        "This gift already stands turned outward on the board."
+    );
 
     // Rest it: the entry rests and the board shows the card withdrawn.
-    let (status, rested) = call(&client, base, "POST", "/api/v1/benevolence/gifts/talent/rest", Some(&dame), None).await;
+    let (status, rested) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/gifts/talent/rest",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{rested}");
     assert_eq!(rested["state"], "rested");
-    let (status, board) = call(&client, base, "GET", "/api/v1/benevolence/boards/Crestview", Some(&dame), None).await;
+    let (status, board) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/boards/Crestview",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{board}");
-    let rested_card = board["cards"].as_array().expect("cards").iter().find(|c| c["id"] == lit_card_id).expect("rested card on board");
+    let rested_card = board["cards"]
+        .as_array()
+        .expect("cards")
+        .iter()
+        .find(|c| c["id"] == lit_card_id)
+        .expect("rested card on board");
     assert_eq!(rested_card["state"], "withdrawn");
 
     // Rest again refuses whole.
-    let (status, refusal) = call(&client, base, "POST", "/api/v1/benevolence/gifts/talent/rest", Some(&dame), None).await;
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/gifts/talent/rest",
+        Some(&dame),
+        None,
+    )
+    .await;
     assert_eq!(status, 400, "{refusal}");
-    assert_eq!(refusal["error"].as_str().expect("error"), "This gift is not turned outward. It is resting.");
+    assert_eq!(
+        refusal["error"].as_str().expect("error"),
+        "This gift is not turned outward. It is resting."
+    );
 
     // Knight has no door answers: his gifts read with null answers, and lighting refuses with the no-words sentence.
-    let (status, gifts) = call(&client, base, "GET", "/api/v1/benevolence/gifts", Some(&knight), None).await;
+    let (status, gifts) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/benevolence/gifts",
+        Some(&knight),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{gifts}");
     for entry in gifts["gifts"].as_array().expect("gifts") {
         assert_eq!(entry["answer"], Value::Null, "{entry}");
     }
-    let (status, refusal) = call(&client, base, "POST", "/api/v1/benevolence/gifts/time/light", Some(&knight), Some(json!({ "band": "task" }))).await;
+    let (status, refusal) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/benevolence/gifts/time/light",
+        Some(&knight),
+        Some(json!({ "band": "task" })),
+    )
+    .await;
     assert_eq!(status, 400, "{refusal}");
-    assert_eq!(refusal["error"].as_str().expect("error"), "This gift has no words to turn outward. The words are the answer you gave at the door.");
+    assert_eq!(
+        refusal["error"].as_str().expect("error"),
+        "This gift has no words to turn outward. The words are the answer you gave at the door."
+    );
     let _ = sage;
 }

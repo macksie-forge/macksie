@@ -223,7 +223,9 @@ pub const UNSET_WORDS: &str = "Mail is not set for this member.";
 
 fn member_key(store: &MailStore, member: &str) -> Result<(String, String), String> {
     let address = mail_address(member).map_err(|error| error.to_string())?;
-    let password = store.credential_for(member).ok_or_else(|| UNSET_WORDS.to_string())?;
+    let password = store
+        .credential_for(member)
+        .ok_or_else(|| UNSET_WORDS.to_string())?;
     Ok((address, password))
 }
 
@@ -281,7 +283,12 @@ pub async fn send_letter(
 ) -> Result<String, String> {
     let (address, password) = member_key(store, member)?;
     let to = to.trim();
-    if to.len() > 254 || !to.contains('@') || to.chars().any(|c| c.is_whitespace() || c == '<' || c == '>') {
+    if to.len() > 254
+        || !to.contains('@')
+        || to
+            .chars()
+            .any(|c| c.is_whitespace() || c == '<' || c == '>')
+    {
         return Err("That is not an address a letter can travel to.".to_string());
     }
     if subject.chars().count() > 200 {
@@ -307,7 +314,8 @@ pub async fn send_letter(
 // ---------------------------------------------------------------------
 
 fn tls_client_config() -> Result<Arc<ClientConfig>, String> {
-    static CONFIG: std::sync::OnceLock<Result<Arc<ClientConfig>, String>> = std::sync::OnceLock::new();
+    static CONFIG: std::sync::OnceLock<Result<Arc<ClientConfig>, String>> =
+        std::sync::OnceLock::new();
     CONFIG
         .get_or_init(|| {
             let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
@@ -350,7 +358,11 @@ struct Conn<S> {
 
 impl<S: AsyncRead + AsyncWrite + Unpin> Conn<S> {
     fn new(stream: S) -> Self {
-        Self { stream, buf: Vec::new(), pos: 0 }
+        Self {
+            stream,
+            buf: Vec::new(),
+            pos: 0,
+        }
     }
 
     async fn fill(&mut self) -> Result<bool, String> {
@@ -423,7 +435,10 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Conn<S> {
             .write_all(b"\r\n")
             .await
             .map_err(|_| ERR_CLOSED.to_string())?;
-        self.stream.flush().await.map_err(|_| ERR_CLOSED.to_string())
+        self.stream
+            .flush()
+            .await
+            .map_err(|_| ERR_CLOSED.to_string())
     }
 
     async fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), String> {
@@ -431,7 +446,10 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Conn<S> {
             .write_all(bytes)
             .await
             .map_err(|_| ERR_CLOSED.to_string())?;
-        self.stream.flush().await.map_err(|_| ERR_CLOSED.to_string())
+        self.stream
+            .flush()
+            .await
+            .map_err(|_| ERR_CLOSED.to_string())
     }
 }
 
@@ -479,7 +497,10 @@ impl Imap {
             .map_err(|_| ERR_CLOSED.to_string())?
             .map_err(|_| ERR_CLOSED.to_string())?;
         let tls = tls_wrap(tcp).await?;
-        let mut imap = Imap { conn: Conn::new(tls), tag: 0 };
+        let mut imap = Imap {
+            conn: Conn::new(tls),
+            tag: 0,
+        };
         let _greeting = imap.conn.read_line().await?;
         let parts = imap
             .command(&format!(
@@ -625,12 +646,14 @@ fn parse_fetch_summaries(parts: &[Part]) -> Vec<LetterSummary> {
             Part::Literal(bytes) => {
                 if let Some(letter) = pending.as_mut() {
                     let headers = parse_headers(bytes);
-                    letter.from = decode_header_value(&header(&headers, "from").unwrap_or_default());
+                    letter.from =
+                        decode_header_value(&header(&headers, "from").unwrap_or_default());
                     letter.subject =
                         decode_header_value(&header(&headers, "subject").unwrap_or_default());
                     let content_type = header(&headers, "content-type").unwrap_or_default();
-                    letter.has_attachment =
-                        content_type.to_ascii_lowercase().contains("multipart/mixed");
+                    letter.has_attachment = content_type
+                        .to_ascii_lowercase()
+                        .contains("multipart/mixed");
                 }
             }
         }
@@ -683,8 +706,8 @@ impl Smtp {
         let tls = tls_wrap(conn.stream).await?;
         let mut conn = Conn::new(tls);
         smtp_ehlo(&mut conn).await?;
-        let auth = base64::engine::general_purpose::STANDARD
-            .encode(format!("\0{address}\0{password}"));
+        let auth =
+            base64::engine::general_purpose::STANDARD.encode(format!("\0{address}\0{password}"));
         conn.write_line(&format!("AUTH PLAIN {auth}")).await?;
         expect_code(&mut conn, 235).await.map_err(|error| {
             if error == "554" {
@@ -742,7 +765,9 @@ async fn expect_code<S: AsyncRead + AsyncWrite + Unpin>(
 
 async fn smtp_ehlo<S: AsyncRead + AsyncWrite + Unpin>(conn: &mut Conn<S>) -> Result<(), String> {
     conn.write_line(&format!("EHLO {MAIL_HOST}")).await?;
-    expect_code(conn, 250).await.map_err(|_| ERR_CLOSED.to_string())
+    expect_code(conn, 250)
+        .await
+        .map_err(|_| ERR_CLOSED.to_string())
 }
 
 fn build_message(from: &str, to: &str, subject: &str, body: &str) -> String {
@@ -952,13 +977,19 @@ fn split_head_body(bytes: &[u8]) -> (Vec<(String, String)>, &[u8]) {
         if bytes[i] == b'\n' {
             let line_start = i + 1;
             if line_start < bytes.len() && bytes[line_start] == b'\n' {
-                return (parse_headers(&bytes[..line_start]), &bytes[line_start + 1..]);
+                return (
+                    parse_headers(&bytes[..line_start]),
+                    &bytes[line_start + 1..],
+                );
             }
             if line_start + 1 < bytes.len()
                 && bytes[line_start] == b'\r'
                 && bytes[line_start + 1] == b'\n'
             {
-                return (parse_headers(&bytes[..line_start]), &bytes[line_start + 2..]);
+                return (
+                    parse_headers(&bytes[..line_start]),
+                    &bytes[line_start + 2..],
+                );
             }
         }
         i += 1;
@@ -1000,8 +1031,7 @@ pub fn parse_message(bytes: &[u8]) -> LetterBody {
 
 fn extract_text(bytes: &[u8]) -> (String, bool) {
     let (headers, body) = split_head_body(bytes);
-    let ctype = header(&headers, "content-type")
-        .unwrap_or_else(|| "text/plain".to_string());
+    let ctype = header(&headers, "content-type").unwrap_or_else(|| "text/plain".to_string());
     let (main, params) = content_type_params(&ctype);
     let charset = params
         .get("charset")
@@ -1145,7 +1175,10 @@ fn decode_entities(text: &str) -> String {
             "apos" => Some("'".to_string()),
             "nbsp" => Some(" ".to_string()),
             _ => {
-                if let Some(num) = entity.strip_prefix("#x").or_else(|| entity.strip_prefix("#X")) {
+                if let Some(num) = entity
+                    .strip_prefix("#x")
+                    .or_else(|| entity.strip_prefix("#X"))
+                {
                     u32::from_str_radix(num, 16)
                         .ok()
                         .and_then(char::from_u32)
@@ -1177,12 +1210,13 @@ fn decode_entities(text: &str) -> String {
 fn normalize_text(text: &str) -> String {
     let mut lines: Vec<String> = Vec::new();
     for line in text.lines() {
-        let line = line
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ");
+        let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
         if line.is_empty() {
-            if lines.last().map(|l: &String| !l.is_empty()).unwrap_or(false) {
+            if lines
+                .last()
+                .map(|l: &String| !l.is_empty())
+                .unwrap_or(false)
+            {
                 lines.push(String::new());
             }
         } else {
@@ -1238,7 +1272,11 @@ pub fn parse_mail_date(value: &str) -> Option<i64> {
         if raw.is_empty() {
             continue;
         }
-        if raw.contains('-') && MONTHS.iter().any(|m| raw.to_ascii_lowercase().contains(&m.to_ascii_lowercase())) {
+        if raw.contains('-')
+            && MONTHS
+                .iter()
+                .any(|m| raw.to_ascii_lowercase().contains(&m.to_ascii_lowercase()))
+        {
             tokens.extend(raw.split('-').filter(|t| !t.is_empty()));
         } else {
             tokens.push(raw);
@@ -1279,8 +1317,7 @@ fn format_mail_date(unix: i64) -> String {
     let days = unix.div_euclid(86400);
     let secs = unix.rem_euclid(86400);
     let (year, month, day) = civil_from_days(days);
-    let weekday = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"]
-        [((days % 7) + 7) as usize % 7];
+    let weekday = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][((days % 7) + 7) as usize % 7];
     format!(
         "{weekday}, {day:02} {} {year} {:02}:{:02}:{:02} +0000",
         MONTHS[(month - 1) as usize],
@@ -1293,7 +1330,10 @@ fn format_mail_date(unix: i64) -> String {
 /// An RFC 2047 encoded word when the subject leaves ASCII;
 /// plain subjects travel as they are.
 fn encode_header_word(value: &str) -> String {
-    if value.chars().all(|c| c.is_ascii() && c != '\r' && c != '\n') {
+    if value
+        .chars()
+        .all(|c| c.is_ascii() && c != '\r' && c != '\n')
+    {
         return value.to_string();
     }
     let encoded = base64::engine::general_purpose::STANDARD.encode(value.as_bytes());
@@ -1370,7 +1410,10 @@ mod tests {
             parse_mail_date("Sat, 28 Nov 2026 07:00:00 -0500"),
             Some(1795867200)
         );
-        assert_eq!(format_mail_date(1795867200), "Sat, 28 Nov 2026 12:00:00 +0000");
+        assert_eq!(
+            format_mail_date(1795867200),
+            "Sat, 28 Nov 2026 12:00:00 +0000"
+        );
     }
 
     #[test]
@@ -1418,10 +1461,15 @@ mod tests {
     #[test]
     fn credentials_round_trip_in_a_temp_dir() {
         let dir = tempfile::tempdir().unwrap();
-        let store = MailStore { path: dir.path().join("mail-credentials.json") };
+        let store = MailStore {
+            path: dir.path().join("mail-credentials.json"),
+        };
         assert_eq!(store.credential_for("knight"), None);
         store.set("knight", "a-test-value").unwrap();
-        assert_eq!(store.credential_for("knight").as_deref(), Some("a-test-value"));
+        assert_eq!(
+            store.credential_for("knight").as_deref(),
+            Some("a-test-value")
+        );
         assert_eq!(store.members(), vec!["knight".to_string()]);
         let mode = fs::metadata(dir.path().join("mail-credentials.json"))
             .unwrap()
@@ -1434,7 +1482,12 @@ mod tests {
 
     #[test]
     fn built_messages_dot_stuff_and_date() {
-        let message = build_message("knight@macksie.com", "dame@macksie.com", "Hi", ".dot line\nplain");
+        let message = build_message(
+            "knight@macksie.com",
+            "dame@macksie.com",
+            "Hi",
+            ".dot line\nplain",
+        );
         assert!(message.contains("Subject: Hi\r\n"));
         assert!(message.contains("..dot line\r\n"));
         assert!(message.ends_with(".\r\n"));

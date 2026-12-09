@@ -109,7 +109,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -175,7 +177,15 @@ async fn market_compute_over_http() {
     let base = &core.url;
 
     // Anonymous is refused at the board.
-    let (status, _) = call(&client, base, "GET", "/api/v1/market/compute/offers", None, None).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/market/compute/offers",
+        None,
+        None,
+    )
+    .await;
     assert_eq!(status, 401);
 
     // A family account is refused at the compute roads, in
@@ -191,7 +201,10 @@ async fn market_compute_over_http() {
     .await;
     assert_eq!(status, 403);
     assert!(
-        body["error"].as_str().unwrap_or("").contains("family version has no compute market"),
+        body["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("family version has no compute market"),
         "family sentence missing: {body}"
     );
 
@@ -214,12 +227,23 @@ async fn market_compute_over_http() {
     assert!(!offer["hardware"]["cpu"].as_str().unwrap_or("").is_empty());
     assert_eq!(offer["model"], macksie_core::market::TRANSCRIBE_MODEL);
     assert!(
-        offer["words"].as_str().unwrap_or("").contains("Compute sees its inputs"),
+        offer["words"]
+            .as_str()
+            .unwrap_or("")
+            .contains("Compute sees its inputs"),
         "privacy truth missing: {offer}"
     );
 
     // The board shows it to bob.
-    let (status, board) = call(&client, base, "GET", "/api/v1/market/compute/offers", Some(&bob), None).await;
+    let (status, board) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/market/compute/offers",
+        Some(&bob),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(board["offers"].as_array().map(|a| a.len()), Some(1));
     assert_eq!(board["offers"][0]["member"], "ada");
@@ -239,7 +263,10 @@ async fn market_compute_over_http() {
     .await;
     assert_eq!(status, 400, "sealed: {body}");
     assert!(
-        body["error"].as_str().unwrap_or("").contains("cannot run a sealed job"),
+        body["error"]
+            .as_str()
+            .unwrap_or("")
+            .contains("cannot run a sealed job"),
         "sealed sentence missing: {body}"
     );
 
@@ -405,7 +432,15 @@ async fn market_compute_over_http() {
     assert_eq!(settlements[0]["payment_hash"], "receipt-hash-c1");
 
     // Mine shows both sides the one job.
-    let (status, mine) = call(&client, base, "GET", "/api/v1/market/compute/jobs/mine", Some(&ada), None).await;
+    let (status, mine) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/market/compute/jobs/mine",
+        Some(&ada),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
     assert_eq!(mine["jobs"].as_array().map(|a| a.len()), Some(1));
 
@@ -453,7 +488,9 @@ async fn market_compute_over_http() {
         (
             "deliver",
             &ada,
-            Some(json!({"text": "words the buyer disputes", "seconds_wall": 2.0, "seconds_cpu": 2.0, "input_seconds": 3.0, "model": ""})),
+            Some(
+                json!({"text": "words the buyer disputes", "seconds_wall": 2.0, "seconds_cpu": 2.0, "input_seconds": 3.0, "model": ""}),
+            ),
         ),
     ] {
         let (status, answer) = call(
@@ -485,8 +522,24 @@ async fn market_compute_over_http() {
     );
 
     // Ada takes her offer down.
-    let (status, removed) = call(&client, base, "DELETE", "/api/v1/market/compute/offers/mine", Some(&ada), None).await;
+    let (status, removed) = call(
+        &client,
+        base,
+        "DELETE",
+        "/api/v1/market/compute/offers/mine",
+        Some(&ada),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "remove: {removed}");
-    let (_, board) = call(&client, base, "GET", "/api/v1/market/compute/offers", Some(&bob), None).await;
+    let (_, board) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/market/compute/offers",
+        Some(&bob),
+        None,
+    )
+    .await;
     assert_eq!(board["offers"].as_array().map(|a| a.len()), Some(0));
 }

@@ -39,8 +39,8 @@ const KEY2_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE76dTacHloayTv4Tpd1t
 fn sign_hash(pkcs8_b64: &str, text: &str) -> String {
     let pkcs8 = STANDARD.decode(pkcs8_b64).expect("pkcs8");
     let rng = SystemRandom::new();
-    let pair = EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &pkcs8, &rng)
-        .expect("keypair");
+    let pair =
+        EcdsaKeyPair::from_pkcs8(&ECDSA_P256_SHA256_ASN1_SIGNING, &pkcs8, &rng).expect("keypair");
     let digest = Sha256::digest(text.as_bytes());
     let signature = pair.sign(&rng, &digest).expect("sign");
     STANDARD.encode(signature.as_ref())
@@ -149,7 +149,9 @@ fn seed_founder(dir: &Path, name: &str, spki: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, spki: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate_with_key(&store, name, &invite.code, spki, now)
 }
 
@@ -216,7 +218,10 @@ async fn papers_walk_over_http() {
     let deed_id = paper["id"].as_str().expect("paper id").to_string();
     assert_eq!(paper["kind"], "private");
     assert_eq!(paper["other"], Value::Null);
-    assert_eq!(paper["text_hash"], text_hash_hex("The house on the farm road."));
+    assert_eq!(
+        paper["text_hash"],
+        text_hash_hex("The house on the farm road.")
+    );
     assert_eq!(paper["signed"], false);
     let (status, _) = call(
         &client,
@@ -549,11 +554,7 @@ async fn papers_walk_over_http() {
             format!("/api/v1/papers/{agreement_id}/sign"),
             Some(json!({ "pubkey": KEY1_SPKI, "signature": "AAAA" })),
         ),
-        (
-            "GET",
-            format!("/api/v1/papers/{agreement_id}/verify"),
-            None,
-        ),
+        ("GET", format!("/api/v1/papers/{agreement_id}/verify"), None),
     ] {
         let (status, answer) = call(&client, base, method, &path, Some(&kid), body).await;
         assert_eq!(status, 403, "{method} {path}: {answer}");

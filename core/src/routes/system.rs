@@ -161,10 +161,26 @@ fn secured_html_with_media(page: &str, token: Option<&str>, provider_media: bool
         .replace("<script>", &format!("<script nonce=\"{nonce}\">"))
         .replace("<style>", &format!("<style nonce=\"{nonce}\">"));
 
-    let media_src = if provider_media { "'self' blob: http: https:" } else { "'self' blob:" };
-    let image_src = if provider_media { "'self' data: blob: http: https:" } else { "'self' data: blob:" };
-    let connect_src = if provider_media { "'self' http: https:" } else { "'self'" };
-    let script_src = if provider_media { format!("'nonce-{nonce}' https://cdn.jsdelivr.net") } else { format!("'nonce-{nonce}'") };
+    let media_src = if provider_media {
+        "'self' blob: http: https:"
+    } else {
+        "'self' blob:"
+    };
+    let image_src = if provider_media {
+        "'self' data: blob: http: https:"
+    } else {
+        "'self' data: blob:"
+    };
+    let connect_src = if provider_media {
+        "'self' http: https:"
+    } else {
+        "'self'"
+    };
+    let script_src = if provider_media {
+        format!("'nonce-{nonce}' https://cdn.jsdelivr.net")
+    } else {
+        format!("'nonce-{nonce}'")
+    };
     let policy = format!(
         "default-src 'none'; script-src {script_src}; style-src 'nonce-{nonce}'; \
          img-src {image_src}; connect-src {connect_src}; font-src 'self'; \
@@ -308,7 +324,8 @@ async fn iptv_root(
         .filter(|presented| state.auth.consume_dev_launch(presented))
         .map(|_| state.auth.token());
 
-    let mut response = secured_html_with_media(IPTV_HTML, bearer.as_ref().map(AuthToken::as_str), true);
+    let mut response =
+        secured_html_with_media(IPTV_HTML, bearer.as_ref().map(AuthToken::as_str), true);
     // Browser playback needs a cookie because exposing the long-lived Core
     // bearer token to page JavaScript would weaken the local API boundary.
     // This random credential is HttpOnly, SameSite strict, short-lived, and

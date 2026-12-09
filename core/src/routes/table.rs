@@ -185,7 +185,10 @@ fn chapter_view(
         .map_err(store_error)?
         .map(|record| record.declarers())
         .unwrap_or_default();
-    state.chapters.view(place_id, &declarers).map_err(store_error)
+    state
+        .chapters
+        .view(place_id, &declarers)
+        .map_err(store_error)
 }
 
 /// A case is about to be born into a place: validate the
@@ -204,12 +207,10 @@ fn place_case_birth(
     let Some(place_id) = place_id.map(str::trim).filter(|id| !id.is_empty()) else {
         return Ok(None);
     };
-    let tree = state.places_tree.as_ref().ok_or_else(|| {
-        api_error(
-            StatusCode::SERVICE_UNAVAILABLE,
-            crate::places::NOT_SHELVED,
-        )
-    })?;
+    let tree = state
+        .places_tree
+        .as_ref()
+        .ok_or_else(|| api_error(StatusCode::SERVICE_UNAVAILABLE, crate::places::NOT_SHELVED))?;
     let belongs = {
         let tree = tree
             .read()
@@ -301,10 +302,7 @@ fn court_json(case: &Case, place_name: Option<&str>) -> Value {
 /// ordered for reading — an open Hunt case stands at the
 /// top, then the open ordinary cases, then the decided —
 /// while the record itself keeps its own order.
-async fn table_state(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn table_state(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     let store_error = |error: String| api_error(StatusCode::INTERNAL_SERVER_ERROR, error);
@@ -322,7 +320,10 @@ async fn table_state(
     // lines: every opening, verdict, crossing, and appeal the
     // record holds, with removals counted by their ground.
     let mut by_ground = serde_json::Map::new();
-    for entry in ledger.iter().filter(|entry| entry.kind == LedgerKind::Verdict) {
+    for entry in ledger
+        .iter()
+        .filter(|entry| entry.kind == LedgerKind::Verdict)
+    {
         if let Some(ground) = entry.ground {
             let count = by_ground
                 .get(ground.as_str())
@@ -397,7 +398,11 @@ async fn table_state(
                     let due = quarantined_at + HUNT_REVIEW_SECONDS;
                     json!({ "stage": "hunt_review", "due_at_unix": due, "overdue": now > due })
                 })
-            } else if let Some(appeal) = case.appeal.as_ref().filter(|appeal| appeal.status == AppealStatus::Open) {
+            } else if let Some(appeal) = case
+                .appeal
+                .as_ref()
+                .filter(|appeal| appeal.status == AppealStatus::Open)
+            {
                 let due = appeal.opened_at_unix + APPEAL_SECONDS;
                 Some(json!({ "stage": "appeal", "due_at_unix": due, "overdue": now > due }))
             } else if case.status == crate::table::CaseStatus::Open {
@@ -520,8 +525,14 @@ async fn flag_message(
     // The 🚩 stands beside the case it opened. Best-effort:
     // the case is the court's fact; a mark that failed to
     // record must not un-open it.
-    if let Err(error) = state.table.record_mark(&member, message.id, Mark::Flag, now) {
-        eprintln!("table: the flag mark on message {} went unrecorded: {error}", message.id);
+    if let Err(error) = state
+        .table
+        .record_mark(&member, message.id, Mark::Flag, now)
+    {
+        eprintln!(
+            "table: the flag mark on message {} went unrecorded: {error}",
+            message.id
+        );
     }
     Ok(Json(case))
 }
@@ -564,7 +575,7 @@ async fn cast_vote(
             return Err(api_error(
                 StatusCode::BAD_REQUEST,
                 "A verdict is spoken as 'keep', 'remove', or 'cast'",
-            ))
+            ));
         }
     };
     let ground = match request.ground.as_deref() {
@@ -816,7 +827,10 @@ fn execute_centre(
             if let Some(ivy) = &case.ivy {
                 let (kind, source) = ivy_dark_address(ivy);
                 if illegal {
-                    state.darkside.purge_for_case(case.id).map_err(store_error)?;
+                    state
+                        .darkside
+                        .purge_for_case(case.id)
+                        .map_err(store_error)?;
                     state
                         .darkside
                         .purge_for_source(kind, &source)
@@ -857,7 +871,10 @@ fn execute_centre(
                     .talk_messages
                     .purge_words(case.message_id)
                     .map_err(store_error)?;
-                state.darkside.purge_for_case(case.id).map_err(store_error)?;
+                state
+                    .darkside
+                    .purge_for_case(case.id)
+                    .map_err(store_error)?;
                 state
                     .darkside
                     .purge_for_source(
@@ -960,14 +977,12 @@ async fn mark_message(
                 .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
                 .into_iter()
                 .find(|case| {
-                    case.message_id == message.id
-                        && case.status == crate::table::CaseStatus::Open
+                    case.message_id == message.id && case.status == crate::table::CaseStatus::Open
                 });
             let case = match open {
                 Some(case) => case,
                 None => {
-                    let birth =
-                        place_case_birth(&state, &member, request.place_id.as_deref())?;
+                    let birth = place_case_birth(&state, &member, request.place_id.as_deref())?;
                     match &birth {
                         Some((place_id, view)) => state
                             .table
@@ -1032,8 +1047,7 @@ async fn mark_message(
                     // duty-holders of its own (§5.3): the
                     // Hunt-class stays with the founding Table
                     // until it does.
-                    let birth =
-                        place_case_birth(&state, &member, request.place_id.as_deref())?;
+                    let birth = place_case_birth(&state, &member, request.place_id.as_deref())?;
                     let (place_id, trustee) = match &birth {
                         Some((place_id, view)) => (
                             Some(place_id.as_str()),
@@ -1059,9 +1073,7 @@ async fn mark_message(
                         state
                             .talk_messages
                             .mark_quarantined(message.id)
-                            .map_err(|error| {
-                                api_error(StatusCode::INTERNAL_SERVER_ERROR, error)
-                            })?;
+                            .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
                         // The quarantine freezes the posting
                         // account at the same moment (§4.2
                         // step 4): frozen until the Table's
@@ -1110,20 +1122,15 @@ async fn mark_message(
                             && case.status == crate::table::CaseStatus::Open
                     });
                 if !open {
-                    match state.table.flag(
-                        message.id,
-                        &message.from,
-                        &message.body,
-                        &member,
-                        now,
-                    ) {
+                    match state
+                        .table
+                        .flag(message.id, &message.from, &message.body, &member, now)
+                    {
                         Ok(case) => case_json = json!(case),
                         // A case opened in the same breath by
                         // another hand is the same intake.
                         Err(error) if error.contains("already before the Table") => {}
-                        Err(error) => {
-                            return Err(api_error(StatusCode::BAD_REQUEST, error))
-                        }
+                        Err(error) => return Err(api_error(StatusCode::BAD_REQUEST, error)),
                     }
                 }
             }
@@ -1155,7 +1162,10 @@ fn notify_founders_of_hunt(state: &AppState, actor: &str, case: &Case, now: u64)
             "🔥 The Hunt rides. Case {} stands at the top of the ledger.",
             case.id
         );
-        if let Err(error) = state.talk_messages.send_system_notice(&founder, &notice, now) {
+        if let Err(error) = state
+            .talk_messages
+            .send_system_notice(&founder, &notice, now)
+        {
             eprintln!("table: the Hunt notice to {founder} went unwritten: {error}");
         }
         if state.wake.enabled() {
@@ -1235,7 +1245,7 @@ async fn cast_appeal_vote(
             return Err(api_error(
                 StatusCode::BAD_REQUEST,
                 "An appeal verdict is spoken as 'restore' or 'uphold'",
-            ))
+            ));
         }
     };
     let case = state
@@ -1359,7 +1369,9 @@ fn execute_conduct(state: &AppState, case: &Case, now: u64) -> Result<(), ApiErr
                         .table
                         .case(*cited)
                         .map(|found| {
-                            found.map(|found| found.kind == CaseKind::Warning).unwrap_or(false)
+                            found
+                                .map(|found| found.kind == CaseKind::Warning)
+                                .unwrap_or(false)
                         })
                         .unwrap_or(false)
                 })
@@ -1388,7 +1400,10 @@ fn fail_account(error: crate::accounts::AccountsError) -> ApiError {
             api_error(StatusCode::BAD_REQUEST, "No member stands under that name.")
         }
         AccountsError::Forbidden(message) => api_error(StatusCode::FORBIDDEN, message),
-        _ => api_error(StatusCode::INTERNAL_SERVER_ERROR, "The record could not be written."),
+        _ => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "The record could not be written.",
+        ),
     }
 }
 
@@ -1429,7 +1444,7 @@ async fn bring_conduct(
             return Err(api_error(
                 StatusCode::BAD_REQUEST,
                 "A conduct case is brought as 'warning' or 'demotion' — restoration is knocked for",
-            ))
+            ));
         }
     };
     let subject = request.subject.trim().to_lowercase();
@@ -1445,10 +1460,7 @@ async fn bring_conduct(
             // A chapter judges its own members' conduct: the
             // subject belongs to the place too, or the case is
             // not the place's to hear.
-            let tree = state
-                .places_tree
-                .as_ref()
-                .expect("the birth read the tree");
+            let tree = state.places_tree.as_ref().expect("the birth read the tree");
             let belongs = {
                 let tree = tree.read().map_err(|_| {
                     api_error(StatusCode::INTERNAL_SERVER_ERROR, "Places lock failed")
@@ -1624,7 +1636,10 @@ async fn read_hunt_record(
         .case(request.case_id)
         .map_err(store_error)?
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No case by that number"))?;
-    let standing = state.table.evidence_for(request.case_id).map_err(store_error)?;
+    let standing = state
+        .table
+        .evidence_for(request.case_id)
+        .map_err(store_error)?;
     if case.kind != CaseKind::Hunt || standing.is_none() {
         return Err(api_error(
             StatusCode::NOT_FOUND,
@@ -1652,9 +1667,7 @@ async fn read_hunt_record(
         .table
         .hunt_evidence(request.case_id, &member, "record_read", now)
         .map_err(store_error)?
-        .ok_or_else(|| {
-            api_error(StatusCode::NOT_FOUND, "No Hunt record stands on that case.")
-        })?;
+        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No Hunt record stands on that case."))?;
     Ok(Json(json!({
         "case_id": case.id,
         "category": case.category,

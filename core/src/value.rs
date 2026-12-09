@@ -11,7 +11,11 @@ use crate::{crypto::DeviceKeys, error::AppResult, paths::write_private_file_atom
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
-use std::{fs, path::{Path, PathBuf}, sync::Mutex};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
 use uuid::Uuid;
 
 pub const VALUE_PROTOCOL_VERSION: u8 = 2;
@@ -73,8 +77,15 @@ impl ValueBlock {
         created_at_unix: u64,
         keys: &DeviceKeys,
     ) -> AppResult<Self> {
-        Self::signed_with_visibility(content_id, creator_identity, collaborators, suggested_amount_msat,
-            ValueBlockVisibility::Private, created_at_unix, keys)
+        Self::signed_with_visibility(
+            content_id,
+            creator_identity,
+            collaborators,
+            suggested_amount_msat,
+            ValueBlockVisibility::Private,
+            created_at_unix,
+            keys,
+        )
     }
 
     pub fn signed_with_visibility(
@@ -321,30 +332,51 @@ impl ValueStore {
             let text = fs::read_to_string(&path)
                 .map_err(|error| format!("Could not read value-block catalog: {error}"))?;
             serde_json::from_str::<ValueBlockFile>(&text)
-                .map_err(|error| format!("Invalid value-block catalog: {error}"))?.blocks
-        } else { Vec::new() };
+                .map_err(|error| format!("Invalid value-block catalog: {error}"))?
+                .blocks
+        } else {
+            Vec::new()
+        };
         if blocks.len() > MAX_VALUE_BLOCKS {
-            return Err(format!("Value-block catalog exceeds {MAX_VALUE_BLOCKS} entries"));
+            return Err(format!(
+                "Value-block catalog exceeds {MAX_VALUE_BLOCKS} entries"
+            ));
         }
         for block in &blocks {
             block.validate()?;
-            if block.protocol_version >= 2 { block.verify_embedded_key()?; }
+            if block.protocol_version >= 2 {
+                block.verify_embedded_key()?;
+            }
         }
-        Ok(Self { path, blocks: Mutex::new(blocks) })
+        Ok(Self {
+            path,
+            blocks: Mutex::new(blocks),
+        })
     }
 
     pub fn list(&self) -> AppResult<Vec<ValueBlock>> {
-        let blocks = self.blocks.lock().map_err(|error| format!("Value catalog lock poisoned: {error}"))?;
+        let blocks = self
+            .blocks
+            .lock()
+            .map_err(|error| format!("Value catalog lock poisoned: {error}"))?;
         Ok(blocks.clone())
     }
 
     pub fn list_public(&self) -> AppResult<Vec<ValueBlock>> {
-        Ok(self.list()?.into_iter().filter(|block| block.visibility == ValueBlockVisibility::Public).collect())
+        Ok(self
+            .list()?
+            .into_iter()
+            .filter(|block| block.visibility == ValueBlockVisibility::Public)
+            .collect())
     }
 
     pub fn get(&self, block_id: &str) -> AppResult<ValueBlock> {
-        self.blocks.lock().map_err(|error| format!("Value catalog lock poisoned: {error}"))?
-            .iter().find(|block| block.block_id == block_id).cloned()
+        self.blocks
+            .lock()
+            .map_err(|error| format!("Value catalog lock poisoned: {error}"))?
+            .iter()
+            .find(|block| block.block_id == block_id)
+            .cloned()
             .ok_or_else(|| "Value block not found".to_string())
     }
 
@@ -354,13 +386,22 @@ impl ValueStore {
         if block.creator_identity != owner_identity {
             return Err("A Core can only publish value terms for its own identity".to_string());
         }
-        let mut blocks = self.blocks.lock().map_err(|error| format!("Value catalog lock poisoned: {error}"))?;
-        if blocks.len() >= MAX_VALUE_BLOCKS { return Err(format!("Value catalog limit is {MAX_VALUE_BLOCKS} entries")); }
-        if blocks.iter().any(|item| item.block_id == block.block_id) { return Err("Value block ID already exists".to_string()); }
+        let mut blocks = self
+            .blocks
+            .lock()
+            .map_err(|error| format!("Value catalog lock poisoned: {error}"))?;
+        if blocks.len() >= MAX_VALUE_BLOCKS {
+            return Err(format!("Value catalog limit is {MAX_VALUE_BLOCKS} entries"));
+        }
+        if blocks.iter().any(|item| item.block_id == block.block_id) {
+            return Err("Value block ID already exists".to_string());
+        }
         let mut next = blocks.clone();
         next.push(block.clone());
-        let bytes = serde_json::to_vec_pretty(&ValueBlockFile { blocks: next.clone() })
-            .map_err(|error| format!("Could not serialize value-block catalog: {error}"))?;
+        let bytes = serde_json::to_vec_pretty(&ValueBlockFile {
+            blocks: next.clone(),
+        })
+        .map_err(|error| format!("Could not serialize value-block catalog: {error}"))?;
         write_private_file_atomic(&self.path, bytes)?;
         *blocks = next;
         Ok(block)

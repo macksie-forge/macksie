@@ -47,7 +47,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/game/rendezvous/answer", post(rendezvous_answer))
         .route("/api/v1/game/rendezvous/fix", post(rendezvous_fix))
         .route("/api/v1/game/rendezvous/leave", post(rendezvous_leave))
-        .route("/api/v1/game/bloom", post(bloom_contribute).get(bloom_flowers))
+        .route(
+            "/api/v1/game/bloom",
+            post(bloom_contribute).get(bloom_flowers),
+        )
         .with_state(state)
 }
 
@@ -180,10 +183,7 @@ fn partners(state: &AppState, member: &str) -> Vec<String> {
 /// the Sentry flag, the pouch and the stones, the gift
 /// history, who they may ask to meet, and how their
 /// rendezvous stands.
-async fn mine(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn mine(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now()?;
     let member = session_member(&state, &headers, now)?;
     grown(&state, &member)?;
@@ -226,7 +226,14 @@ async fn plant(
     let position = fix(&body.fix, now)?;
     let stone = state
         .game
-        .plant(&member, &body.kind, &body.note, position, body.dwell_seconds, now)
+        .plant(
+            &member,
+            &body.kind,
+            &body.note,
+            position,
+            body.dwell_seconds,
+            now,
+        )
         .map_err(fail)?;
     Ok(Json(json!({ "ok": true, "stone": stone })))
 }
@@ -394,12 +401,7 @@ async fn bloom_contribute(
     let cell = body
         .get("cell")
         .and_then(|cell| cell.as_array())
-        .and_then(|pair| {
-            Some((
-                pair.first()?.as_i64()?,
-                pair.get(1)?.as_i64()?,
-            ))
-        })
+        .and_then(|pair| Some((pair.first()?.as_i64()?, pair.get(1)?.as_i64()?)))
         .ok_or_else(|| {
             api_error(
                 StatusCode::BAD_REQUEST,

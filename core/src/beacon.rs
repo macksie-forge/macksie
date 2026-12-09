@@ -19,8 +19,8 @@
 //! WireGuard public key to a Kin-authorized identity.
 
 use macksie_node_api::{
-    BeaconAddress, BeaconConnectionState, BeaconDeviceAuthorization, BeaconError, BeaconNetworkConfig,
-    BeaconPeerInfo, BeaconPermission, BeaconRoute, BeaconStatus,
+    BeaconAddress, BeaconConnectionState, BeaconDeviceAuthorization, BeaconError,
+    BeaconNetworkConfig, BeaconPeerInfo, BeaconPermission, BeaconRoute, BeaconStatus,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -197,13 +197,12 @@ impl BeaconDirectory {
         // identity. In production, Ed25519 signature verification would prove
         // this conclusively. This heuristic check prevents the most obvious
         // attack: Maxwell's device key claiming Scarlett's identity.
-        let identity_prefix = auth
-            .identity_id
-            .split('@')
-            .next()
-            .unwrap_or("");
+        let identity_prefix = auth.identity_id.split('@').next().unwrap_or("");
         if !identity_prefix.is_empty()
-            && !auth.device_key_id.to_lowercase().contains(&identity_prefix.to_lowercase())
+            && !auth
+                .device_key_id
+                .to_lowercase()
+                .contains(&identity_prefix.to_lowercase())
         {
             return Err(BeaconError::Unauthorized);
         }
@@ -234,20 +233,15 @@ impl BeaconDirectory {
         }
 
         // Assign address.
-        let address = self.assigner.assign(&auth.identity_id, &auth.device_key_id)?;
+        let address = self
+            .assigner
+            .assign(&auth.identity_id, &auth.device_key_id)?;
 
         // Generate private name: device_type.identity_prefix
-        let identity_prefix = auth
-            .identity_id
-            .split('@')
-            .next()
-            .unwrap_or("unknown");
+        let identity_prefix = auth.identity_id.split('@').next().unwrap_or("unknown");
         let private_name = format!(
             "{}.{}",
-            auth.device_key_id
-                .split('-')
-                .last()
-                .unwrap_or("device"),
+            auth.device_key_id.split('-').last().unwrap_or("device"),
             identity_prefix
         );
 
@@ -277,11 +271,7 @@ impl BeaconDirectory {
     /// The device key is added to the revocation set so it cannot
     /// be re-enrolled. A replacement device must use a fresh key
     /// with a new signed authorization.
-    pub fn revoke_device(
-        &self,
-        identity_id: &str,
-        device_key_id: &str,
-    ) -> Result<(), BeaconError> {
+    pub fn revoke_device(&self, identity_id: &str, device_key_id: &str) -> Result<(), BeaconError> {
         let peer_key = format!("{}:{}", identity_id, device_key_id);
         let mut peers = self
             .peers
@@ -328,11 +318,7 @@ impl BeaconDirectory {
     }
 
     /// Mark a peer as offline.
-    pub fn mark_offline(
-        &self,
-        identity_id: &str,
-        device_key_id: &str,
-    ) -> Result<(), BeaconError> {
+    pub fn mark_offline(&self, identity_id: &str, device_key_id: &str) -> Result<(), BeaconError> {
         let peer_key = format!("{}:{}", identity_id, device_key_id);
         let mut peers = self
             .peers
@@ -380,7 +366,10 @@ impl BeaconDirectory {
             .map_err(|_| BeaconError::Internal("lock poisoned".into()))?;
 
         // Check for overlapping CIDR.
-        if routes.iter().any(|r| r.cidr == route.cidr && r.route_id != route.route_id) {
+        if routes
+            .iter()
+            .any(|r| r.cidr == route.cidr && r.route_id != route.route_id)
+        {
             return Err(BeaconError::RouteConflict(format!(
                 "Route {} overlaps with existing route",
                 route.cidr
@@ -595,7 +584,10 @@ mod tests {
         assert_eq!(addr1, addr2, "same device should get same address");
 
         let addr3 = assigner.assign("scarlett@macksie.com", "dk-002").unwrap();
-        assert_ne!(addr1, addr3, "different devices should get different addresses");
+        assert_ne!(
+            addr1, addr3,
+            "different devices should get different addresses"
+        );
     }
 
     #[test]
@@ -620,10 +612,14 @@ mod tests {
         assert!(dir.enroll(&maxwell_auth()).is_err());
 
         // Revoke succeeds.
-        dir.revoke_device("maxwell@macksie.com", "dk-maxwell-001").unwrap();
+        dir.revoke_device("maxwell@macksie.com", "dk-maxwell-001")
+            .unwrap();
 
         // Double revoke fails.
-        assert!(dir.revoke_device("maxwell@macksie.com", "dk-maxwell-001").is_err());
+        assert!(
+            dir.revoke_device("maxwell@macksie.com", "dk-maxwell-001")
+                .is_err()
+        );
     }
 
     #[test]
@@ -695,24 +691,42 @@ mod tests {
         dir.enroll(&maxwell_auth()).unwrap();
         dir.enroll(&scarlett_auth()).unwrap();
 
-        dir.update_endpoints("maxwell@macksie.com", "dk-maxwell-001", vec!["1.2.3.4:51820".into()])
-            .unwrap();
+        dir.update_endpoints(
+            "maxwell@macksie.com",
+            "dk-maxwell-001",
+            vec!["1.2.3.4:51820".into()],
+        )
+        .unwrap();
 
-        let status = dir.status_for("maxwell@macksie.com", "dk-maxwell-001").unwrap();
+        let status = dir
+            .status_for("maxwell@macksie.com", "dk-maxwell-001")
+            .unwrap();
         assert_eq!(status.direct_links, 0); // Scarlett is not online yet
 
-        dir.update_endpoints("scarlett@macksie.com", "dk-scarlett-001", vec!["5.6.7.8:51820".into()])
-            .unwrap();
+        dir.update_endpoints(
+            "scarlett@macksie.com",
+            "dk-scarlett-001",
+            vec!["5.6.7.8:51820".into()],
+        )
+        .unwrap();
 
-        let status = dir.status_for("maxwell@macksie.com", "dk-maxwell-001").unwrap();
+        let status = dir
+            .status_for("maxwell@macksie.com", "dk-maxwell-001")
+            .unwrap();
         assert_eq!(status.direct_links, 1); // Scarlett is now online
 
         // Stopping Maxwell does not affect Scarlett.
-        dir.mark_offline("maxwell@macksie.com", "dk-maxwell-001").unwrap();
+        dir.mark_offline("maxwell@macksie.com", "dk-maxwell-001")
+            .unwrap();
         let scarlett_status = dir
             .status_for("scarlett@macksie.com", "dk-scarlett-001")
             .unwrap();
-        assert!(scarlett_status.peers.iter().any(|p| p.identity_id == "maxwell@macksie.com"));
+        assert!(
+            scarlett_status
+                .peers
+                .iter()
+                .any(|p| p.identity_id == "maxwell@macksie.com")
+        );
     }
 
     #[test]
@@ -721,7 +735,8 @@ mod tests {
         dir.enroll(&maxwell_auth()).unwrap();
 
         // Revoke the device.
-        dir.revoke_device("maxwell@macksie.com", "dk-maxwell-001").unwrap();
+        dir.revoke_device("maxwell@macksie.com", "dk-maxwell-001")
+            .unwrap();
 
         // Re-enrollment with the SAME revoked device key must FAIL.
         // A replacement device must use a fresh key with a new authorization.
@@ -738,7 +753,8 @@ mod tests {
         dir.enroll(&maxwell_auth()).unwrap();
 
         // Revoke the old device.
-        dir.revoke_device("maxwell@macksie.com", "dk-maxwell-001").unwrap();
+        dir.revoke_device("maxwell@macksie.com", "dk-maxwell-001")
+            .unwrap();
 
         // A replacement device with a NEW key and fresh authorization can enroll.
         let mut new_auth = maxwell_auth();
@@ -818,9 +834,21 @@ mod tests {
         let auth = maxwell_auth();
         // Maxwell's auth has JoinPrivateNetwork + ReachSharedServices + AdministerNode
         // but NOT ReachVaultService, ManageVpnProvider, or other sensitive perms.
-        assert!(!auth.permissions.contains(&BeaconPermission::ReachVaultService));
-        assert!(!auth.permissions.contains(&BeaconPermission::ManageVpnProvider));
-        assert!(!auth.permissions.contains(&BeaconPermission::ServeAsBeaconRelay));
+        assert!(
+            !auth
+                .permissions
+                .contains(&BeaconPermission::ReachVaultService)
+        );
+        assert!(
+            !auth
+                .permissions
+                .contains(&BeaconPermission::ManageVpnProvider)
+        );
+        assert!(
+            !auth
+                .permissions
+                .contains(&BeaconPermission::ServeAsBeaconRelay)
+        );
     }
 
     #[test]
@@ -828,7 +856,9 @@ mod tests {
         let dir = BeaconDirectory::new(test_network());
         dir.enroll(&maxwell_auth()).unwrap();
 
-        let peers = dir.get_peer_map("maxwell@macksie.com", "dk-maxwell-001").unwrap();
+        let peers = dir
+            .get_peer_map("maxwell@macksie.com", "dk-maxwell-001")
+            .unwrap();
         for peer in &peers {
             // Private names should NOT be public DNS names.
             assert!(!peer.private_name.ends_with(".macksie.com"));
