@@ -206,8 +206,8 @@ async fn search_podcasts(
         ));
     }
     let credentials = podcast_credentials(&state)?;
-    let timestamp =
-        now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let timestamp = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let request = podcast_index::search_request(&credentials, term, timestamp);
     let response: PodcastIndexSearchResponse = podcast_index::get_json(&request)
         .await
@@ -226,8 +226,8 @@ async fn list_episodes(
         ));
     }
     let credentials = podcast_credentials(&state)?;
-    let timestamp =
-        now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let timestamp = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let request = podcast_index::episodes_request(&credentials, query.feed_id, timestamp);
     let response: PodcastIndexEpisodeResponse = podcast_index::get_json(&request)
         .await
@@ -269,8 +269,8 @@ async fn save_show(
             "Feed ID must be greater than zero",
         ));
     }
-    let saved_at_unix =
-        now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let saved_at_unix = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     state
         .harp
         .save_show(SavedShow {
@@ -328,9 +328,7 @@ async fn get_playback(
                 .harp
                 .playback_for(&state.identity.identity, &key)
                 .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
-            Ok(Json(
-                serde_json::to_value(found).unwrap_or(serde_json::Value::Null),
-            ))
+            Ok(Json(serde_json::to_value(found).unwrap_or(serde_json::Value::Null)))
         }
         None => state
             .harp
@@ -360,8 +358,8 @@ async fn set_playback(
     State(state): State<Arc<AppState>>,
     Json(request): Json<SetPlaybackRequest>,
 ) -> ApiResult<PlaybackState> {
-    let updated_at_unix =
-        now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let updated_at_unix = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     state
         .harp
         .set_playback(PlaybackState {
@@ -440,7 +438,8 @@ async fn start_download(
     State(state): State<Arc<AppState>>,
     Json(request): Json<StartDownloadRequest>,
 ) -> ApiResult<DownloadRecord> {
-    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let day_start = now - (now % 86_400);
     let already = state
         .harp
@@ -585,12 +584,18 @@ async fn download_content(
         }
     };
     let Some(local_file) = record.local_file.clone() else {
-        return api_error(StatusCode::NOT_FOUND, "That download has not finished").into_response();
+        return api_error(StatusCode::NOT_FOUND, "That download has not finished")
+            .into_response();
     };
     let path = state.harp.downloads_dir().join(&local_file);
     match tokio::fs::read(&path).await {
-        Ok(bytes) => ([(header::CONTENT_TYPE, "application/octet-stream")], bytes).into_response(),
-        Err(_) => api_error(StatusCode::NOT_FOUND, "The downloaded file is gone").into_response(),
+        Ok(bytes) => (
+            [(header::CONTENT_TYPE, "application/octet-stream")],
+            bytes,
+        )
+            .into_response(),
+        Err(_) => api_error(StatusCode::NOT_FOUND, "The downloaded file is gone")
+            .into_response(),
     }
 }
 
@@ -673,8 +678,8 @@ async fn create_my_show(
             }
         }
     }
-    let created_at_unix =
-        now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let created_at_unix = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     state
         .harp
         .create_show(
@@ -734,8 +739,8 @@ async fn add_my_episode(
             "Episode audio must be an audio file from your Vault",
         ));
     }
-    let published_at_unix =
-        now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let published_at_unix = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let episode = CreatedEpisode {
         episode_id: uuid::Uuid::new_v4().to_string(),
         show_id: show_id.clone(),
@@ -763,7 +768,10 @@ fn feed_base_url(state: &AppState) -> String {
 /// The show's RSS feed, hosted from this Core at a stable URL. Public by
 /// nature — a feed only works if podcast apps can fetch it — and it
 /// contains only what the creator put in the show itself.
-async fn show_feed(State(state): State<Arc<AppState>>, Path(show_id): Path<String>) -> Response {
+async fn show_feed(
+    State(state): State<Arc<AppState>>,
+    Path(show_id): Path<String>,
+) -> Response {
     let show = match state.harp.created_show(&show_id) {
         Ok(Some(show)) => show,
         Ok(None) => {
@@ -804,9 +812,11 @@ async fn show_episode_audio(
         return api_error(StatusCode::NOT_FOUND, "Episode not found").into_response();
     };
     match state.files.read(&episode.audio_file_id) {
-        Ok((stored, bytes)) => {
-            ([(header::CONTENT_TYPE, stored.content_type.clone())], bytes).into_response()
-        }
+        Ok((stored, bytes)) => (
+            [(header::CONTENT_TYPE, stored.content_type.clone())],
+            bytes,
+        )
+            .into_response(),
         Err(_) => api_error(StatusCode::NOT_FOUND, "Episode audio is gone").into_response(),
     }
 }
@@ -826,8 +836,8 @@ async fn submit_my_show(
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "Show not found"))?;
     let _ = show;
     let credentials = podcast_credentials(&state)?;
-    let timestamp =
-        now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let timestamp = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let feed_url = format!(
         "{}/api/v1/harp/shows/{}/feed.xml",
         feed_base_url(&state).trim_end_matches('/'),
@@ -1107,7 +1117,10 @@ fn playlist_error(error: String) -> ApiError {
     }
 }
 
-async fn view_for(state: &AppState, playlist: Playlist) -> Result<PlaylistView, ApiError> {
+async fn view_for(
+    state: &AppState,
+    playlist: Playlist,
+) -> Result<PlaylistView, ApiError> {
     let catalog = state
         .harp
         .list_tracks()
@@ -1141,7 +1154,8 @@ async fn create_playlist(
     State(state): State<Arc<AppState>>,
     Json(request): Json<CreatePlaylistRequest>,
 ) -> ApiResult<PlaylistView> {
-    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let playlist = state
         .harp
         .create_playlist(&state.identity.identity, &request.name, now)
@@ -1171,7 +1185,8 @@ async fn rename_playlist(
     Path(playlist_id): Path<String>,
     Json(request): Json<RenamePlaylistRequest>,
 ) -> ApiResult<PlaylistView> {
-    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let playlist = state
         .harp
         .rename_playlist(&state.identity.identity, &playlist_id, &request.name, now)
@@ -1200,7 +1215,8 @@ async fn add_playlist_track(
     Path(playlist_id): Path<String>,
     Json(request): Json<PlaylistTrackRequest>,
 ) -> ApiResult<PlaylistView> {
-    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let playlist = state
         .harp
         .add_track_to_playlist(
@@ -1217,7 +1233,8 @@ async fn remove_playlist_track(
     State(state): State<Arc<AppState>>,
     Path((playlist_id, track_id)): Path<(String, String)>,
 ) -> ApiResult<PlaylistView> {
-    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let playlist = state
         .harp
         .remove_track_from_playlist(&state.identity.identity, &playlist_id, &track_id, now)
@@ -1235,7 +1252,8 @@ async fn reorder_playlist(
     Path(playlist_id): Path<String>,
     Json(request): Json<ReorderPlaylistRequest>,
 ) -> ApiResult<PlaylistView> {
-    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let now = now_unix()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let playlist = state
         .harp
         .reorder_playlist(

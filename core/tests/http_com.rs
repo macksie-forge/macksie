@@ -298,10 +298,7 @@ async fn spawn_core_with_mesh_peer(
         .json()
         .await
         .expect("identity JSON");
-    let own_identity = identity["identity"]
-        .as_str()
-        .expect("own identity")
-        .to_string();
+    let own_identity = identity["identity"].as_str().expect("own identity").to_string();
     probe.stop().await;
 
     let peer_table = serde_json::json!({
@@ -352,10 +349,7 @@ async fn own_identity(core: &common::TestCore) -> String {
         .json()
         .await
         .expect("identity JSON");
-    identity["identity"]
-        .as_str()
-        .expect("own identity")
-        .to_string()
+    identity["identity"].as_str().expect("own identity").to_string()
 }
 
 #[tokio::test]
@@ -363,7 +357,8 @@ async fn federated_message_from_known_mesh_peer_accepted_without_directory() {
     let sender_dir = tempfile::TempDir::new().expect("sender dir");
     let sender_keys =
         macksie_core::crypto::load_device_keys(Some(sender_dir.path())).expect("sender keys");
-    let (core, _dir) = spawn_core_with_mesh_peer(&sender_keys, &["peer.macksie.local"]).await;
+    let (core, _dir) =
+        spawn_core_with_mesh_peer(&sender_keys, &["peer.macksie.local"]).await;
     let to = own_identity(&core).await;
 
     let message = signed_federated_message(&sender_keys, "peer.macksie.local", &to, "lan hello");
@@ -402,7 +397,8 @@ async fn federated_message_from_mesh_peer_with_forged_signature_refused() {
     let forger_dir = tempfile::TempDir::new().expect("forger dir");
     let forger_keys =
         macksie_core::crypto::load_device_keys(Some(forger_dir.path())).expect("forger keys");
-    let (core, _dir) = spawn_core_with_mesh_peer(&sender_keys, &["peer.macksie.local"]).await;
+    let (core, _dir) =
+        spawn_core_with_mesh_peer(&sender_keys, &["peer.macksie.local"]).await;
     let to = own_identity(&core).await;
 
     // The message claims the known peer's identity but is signed with

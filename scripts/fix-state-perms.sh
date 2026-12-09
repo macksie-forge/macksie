@@ -23,4 +23,4 @@ stat -c "%a" /var/lib/macksie-node
 
 echo ""
 echo "Re-running verification..."
-bash /home/member/macksie/infra/node-package/verify-package.sh
+bash /home/maxwell/macksie/infra/node-package/verify-package.sh

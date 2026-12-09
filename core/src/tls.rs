@@ -128,7 +128,7 @@ fn decode_fingerprint(value: &str) -> AppResult<[u8; 32]> {
         );
     }
     let mut output = [0_u8; 32];
-    for (index, chunk) in value.as_bytes().as_chunks::<2>().0.iter().enumerate() {
+    for (index, chunk) in value.as_bytes().chunks_exact(2).enumerate() {
         let text = std::str::from_utf8(chunk).expect("hex input is ASCII");
         output[index] = u8::from_str_radix(text, 16)
             .map_err(|_| "TLS certificate fingerprint is invalid".to_string())?;

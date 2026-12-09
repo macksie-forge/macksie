@@ -27,14 +27,12 @@
 
 use crate::{
     accounts::AccountsStore,
+    table::{Mark, MarkCounts},
     config::CoreConfig,
     error::AppResult,
     paths::{state_dir, write_private_file_atomic},
-    table::{Mark, MarkCounts},
 };
-use base64::{
-    Engine as _, engine::general_purpose::STANDARD as B64, engine::general_purpose::URL_SAFE_NO_PAD,
-};
+use base64::{Engine as _, engine::general_purpose::STANDARD as B64, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -168,11 +166,7 @@ pub enum LiveDoor {
 
 impl LiveDoor {
     pub fn as_str(&self) -> &'static str {
-        match self {
-            LiveDoor::Public => "public",
-            LiveDoor::Members => "members",
-            LiveDoor::Invited => "invited",
-        }
+        match self { LiveDoor::Public => "public", LiveDoor::Members => "members", LiveDoor::Invited => "invited" }
     }
     pub fn parse(raw: &str) -> Option<LiveDoor> {
         match raw.trim().to_ascii_lowercase().as_str() {
@@ -252,8 +246,7 @@ pub fn live_visible(live: &Live, accounts: &AccountsStore, caller: &str) -> bool
         return true;
     }
     if live.ended_at.is_some() {
-        return live.members.iter().any(|m| m == &caller)
-            || live.stage.iter().any(|m| m == &caller);
+        return live.members.iter().any(|m| m == &caller) || live.stage.iter().any(|m| m == &caller);
     }
     if accounts.is_family(&caller) {
         if live.door == LiveDoor::Public {
@@ -265,9 +258,7 @@ pub fn live_visible(live: &Live, accounts: &AccountsStore, caller: &str) -> bool
     }
     match live.door {
         LiveDoor::Public | LiveDoor::Members => true,
-        LiveDoor::Invited => {
-            live.members.iter().any(|m| m == &caller) || live.stage.iter().any(|m| m == &caller)
-        }
+        LiveDoor::Invited => live.members.iter().any(|m| m == &caller) || live.stage.iter().any(|m| m == &caller),
     }
 }
 
@@ -360,11 +351,7 @@ impl MeetingStore {
         Ok(Self {
             path,
             data: Mutex::new(data),
-            hearth_cap: if hearth_cap == 0 {
-                DEFAULT_HEARTH_CAP
-            } else {
-                hearth_cap
-            },
+            hearth_cap: if hearth_cap == 0 { DEFAULT_HEARTH_CAP } else { hearth_cap },
         })
     }
 
@@ -398,18 +385,7 @@ impl MeetingStore {
         requested_cap: Option<u32>,
         now: u64,
     ) -> AppResult<Room> {
-        self.create_room_ex(
-            accounts,
-            caller,
-            name,
-            members_in,
-            placement,
-            persistent,
-            scheduled_at,
-            requested_cap,
-            None,
-            now,
-        )
+        self.create_room_ex(accounts, caller, name, members_in, placement, persistent, scheduled_at, requested_cap, None, now)
     }
 
     /// Create with an explicit seal choice: hearth defaults
@@ -448,9 +424,7 @@ impl MeetingStore {
         }
         family_gate(accounts, &caller, &members)?;
         let cap = match placement {
-            Placement::Hearth => requested_cap
-                .unwrap_or(self.hearth_cap)
-                .min(self.hearth_cap),
+            Placement::Hearth => requested_cap.unwrap_or(self.hearth_cap).min(self.hearth_cap),
             Placement::Relay => requested_cap.unwrap_or(RELAY_CAP).min(RELAY_CAP),
         };
         if cap == 0 {
@@ -483,10 +457,7 @@ impl MeetingStore {
             posts: Vec::new(),
             created_at: now,
         };
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         data.rooms.push(room.clone());
         self.save(&data)?;
         Ok(room)
@@ -496,10 +467,7 @@ impl MeetingStore {
     /// (§4.5), when one stands: the room whose `house_id` names
     /// the house. A house holds at most one.
     pub fn house_room(&self, house_id: &str) -> AppResult<Option<Room>> {
-        let data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         Ok(data
             .rooms
             .iter()
@@ -539,10 +507,7 @@ impl MeetingStore {
             None,
             now,
         )?;
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         // A second room for this house may have stood up in the
         // same moment; if one did, it is the house's room and
         // this new one stands as a plain room beside it.
@@ -570,10 +535,7 @@ impl MeetingStore {
     /// house's no-oracle shape, so the two are one answer.
     pub fn room_for_member(&self, id: &str, caller: &str) -> AppResult<Option<Room>> {
         let caller = normalize(caller);
-        let data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         Ok(data
             .rooms
             .iter()
@@ -584,10 +546,7 @@ impl MeetingStore {
     /// Every room the caller stands in, oldest first.
     pub fn rooms_for(&self, caller: &str) -> AppResult<Vec<Room>> {
         let caller = normalize(caller);
-        let data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         Ok(data
             .rooms
             .iter()
@@ -620,17 +579,9 @@ impl MeetingStore {
         if body.chars().count() > POST_MAX_CHARS {
             return Err("a post is spoken in at most 2000 letters".to_string());
         }
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         let room = Self::room_mut(&mut data, id, &caller)?;
-        room.posts.push(RoomPost {
-            author: caller,
-            body,
-            at: now,
-            system: false,
-        });
+        room.posts.push(RoomPost { author: caller, body, at: now, system: false });
         Self::keep_posts_capped(room);
         let room = room.clone();
         self.save(&data)?;
@@ -642,10 +593,7 @@ impl MeetingStore {
     /// no-op, lowering removes the hand where it stands.
     pub fn set_hand(&self, id: &str, caller: &str, up: bool) -> AppResult<Room> {
         let caller = normalize(caller);
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         let room = Self::room_mut(&mut data, id, &caller)?;
         if up {
             if !room.hands.iter().any(|hand| hand == &caller) {
@@ -665,10 +613,7 @@ impl MeetingStore {
     /// theirs; they have only stepped out of the meeting.
     pub fn leave(&self, id: &str, caller: &str) -> AppResult<Room> {
         let caller = normalize(caller);
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         let room = Self::room_mut(&mut data, id, &caller)?;
         room.stage.retain(|name| name != &caller);
         room.hands.retain(|name| name != &caller);
@@ -700,10 +645,7 @@ impl MeetingStore {
     ) -> AppResult<Room> {
         let host = normalize(host);
         let member = normalize(member);
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         // Host-only, checked where the record lives: the caller
         // must be this room's host, the target its member.
         let room = data
@@ -722,7 +664,8 @@ impl MeetingStore {
                 if !room.stage.iter().any(|held| held == &member) {
                     if room.stage.len() >= STAGE_CAP {
                         return Err(
-                            "The stage holds 9 — move someone back to the floor first.".to_string()
+                            "The stage holds 9 — move someone back to the floor first."
+                                .to_string(),
                         );
                     }
                     room.stage.push(member.clone());
@@ -757,12 +700,7 @@ impl MeetingStore {
             }
             _ => return Err("That is not a host action.".to_string()),
         };
-        room.posts.push(RoomPost {
-            author: host.clone(),
-            body: line,
-            at: now,
-            system: true,
-        });
+        room.posts.push(RoomPost { author: host.clone(), body: line, at: now, system: true });
         Self::keep_posts_capped(room);
         let room = room.clone();
         self.save(&data)?;
@@ -777,14 +715,8 @@ impl MeetingStore {
     /// and the app re-enters.
     pub fn move_room(&self, id: &str, host: &str, to: Placement, now: u64) -> AppResult<Room> {
         let host = normalize(host);
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
-        let room = data
-            .rooms
-            .iter_mut()
-            .find(|room| room.id == id)
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        let room = data.rooms.iter_mut().find(|room| room.id == id)
             .ok_or_else(|| "No such meeting room.".to_string())?;
         if room.host != host {
             return Err("Only the room's host may do that.".to_string());
@@ -803,12 +735,7 @@ impl MeetingStore {
             Placement::Relay => "This room has outgrown the house — it stands on the kingdom's relay now. The relay carries it and can see it.".to_string(),
             Placement::Hearth => "This room came home — it stands in the host's house now.".to_string(),
         };
-        room.posts.push(RoomPost {
-            author: host.clone(),
-            body: line,
-            at: now,
-            system: true,
-        });
+        room.posts.push(RoomPost { author: host.clone(), body: line, at: now, system: true });
         Self::keep_posts_capped(room);
         let room = room.clone();
         self.save(&data)?;
@@ -821,15 +748,7 @@ impl MeetingStore {
     /// family version has no stage of its own to start. An
     /// invited live names its list, non-empty; every named
     /// member must stand in the house.
-    pub fn create_live(
-        &self,
-        accounts: &AccountsStore,
-        caller: &str,
-        title: &str,
-        door: LiveDoor,
-        members_in: &[String],
-        now: u64,
-    ) -> AppResult<Live> {
+    pub fn create_live(&self, accounts: &AccountsStore, caller: &str, title: &str, door: LiveDoor, members_in: &[String], now: u64) -> AppResult<Live> {
         let caller = normalize(caller);
         if accounts.is_family(&caller) {
             return Err("A family member cannot start a live.".to_string());
@@ -841,13 +760,9 @@ impl MeetingStore {
         let mut members: Vec<String> = Vec::new();
         for raw in members_in {
             let member = normalize(raw);
-            if member.is_empty() || member == caller || members.iter().any(|h| h == &member) {
-                continue;
-            }
+            if member.is_empty() || member == caller || members.iter().any(|h| h == &member) { continue; }
             if !accounts.member_exists(&member) {
-                return Err(format!(
-                    "No member named '{member}' stands in this house, so the live cannot name them."
-                ));
+                return Err(format!("No member named '{member}' stands in this house, so the live cannot name them."));
             }
             members.push(member);
         }
@@ -867,36 +782,22 @@ impl MeetingStore {
             ended_at: None,
             cap: LIVE_CAP,
         };
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         data.lives.push(live.clone());
         self.save(&data)?;
         Ok(live)
     }
 
     pub fn live_by_id(&self, id: &str) -> AppResult<Option<Live>> {
-        let data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         Ok(data.lives.iter().find(|live| live.id == id).cloned())
     }
 
     /// Lives the caller may see, on-air first, then newest.
     pub fn lives_for(&self, accounts: &AccountsStore, caller: &str) -> AppResult<Vec<Live>> {
         let caller = normalize(caller);
-        let data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
-        let mut lives: Vec<Live> = data
-            .lives
-            .iter()
-            .filter(|live| live_visible(live, accounts, &caller))
-            .cloned()
-            .collect();
+        let data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
+        let mut lives: Vec<Live> = data.lives.iter().filter(|live| live_visible(live, accounts, &caller)).cloned().collect();
         lives.sort_by(|a, b| {
             let air = |l: &Live| if l.ended_at.is_none() { 0 } else { 1 };
             air(a).cmp(&air(b)).then(b.started_at.cmp(&a.started_at))
@@ -905,10 +806,7 @@ impl MeetingStore {
     }
 
     fn live_mut<'a>(data: &'a mut MeetingData, id: &str) -> AppResult<&'a mut Live> {
-        data.lives
-            .iter_mut()
-            .find(|live| live.id == id)
-            .ok_or_else(|| "No such live.".to_string())
+        data.lives.iter_mut().find(|live| live.id == id).ok_or_else(|| "No such live.".to_string())
     }
 
     fn keep_live_posts_capped(live: &mut Live) {
@@ -921,23 +819,11 @@ impl MeetingStore {
     pub fn post_to_live(&self, id: &str, caller: &str, body: &str, now: u64) -> AppResult<Live> {
         let caller = normalize(caller);
         let body = body.trim().to_string();
-        if body.is_empty() {
-            return Err("a post needs words".to_string());
-        }
-        if body.chars().count() > POST_MAX_CHARS {
-            return Err("a post is spoken in at most 2000 letters".to_string());
-        }
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        if body.is_empty() { return Err("a post needs words".to_string()); }
+        if body.chars().count() > POST_MAX_CHARS { return Err("a post is spoken in at most 2000 letters".to_string()); }
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         let live = Self::live_mut(&mut data, id)?;
-        live.posts.push(RoomPost {
-            author: caller,
-            body,
-            at: now,
-            system: false,
-        });
+        live.posts.push(RoomPost { author: caller, body, at: now, system: false });
         Self::keep_live_posts_capped(live);
         let live = live.clone();
         self.save(&data)?;
@@ -948,30 +834,15 @@ impl MeetingStore {
     /// mirrored: one of each kind per member; placing a held
     /// kind withdraws it). Answers the live, whether the mark
     /// now stands, and the whole count.
-    pub fn toggle_live_mark(
-        &self,
-        id: &str,
-        caller: &str,
-        mark: Mark,
-    ) -> AppResult<(Live, bool, MarkCounts)> {
+    pub fn toggle_live_mark(&self, id: &str, caller: &str, mark: Mark) -> AppResult<(Live, bool, MarkCounts)> {
         let caller = normalize(caller);
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         let live = Self::live_mut(&mut data, id)?;
-        let held = live
-            .marks
-            .iter()
-            .any(|placed| placed.member == caller && placed.mark == mark);
+        let held = live.marks.iter().any(|placed| placed.member == caller && placed.mark == mark);
         if held {
-            live.marks
-                .retain(|placed| !(placed.member == caller && placed.mark == mark));
+            live.marks.retain(|placed| !(placed.member == caller && placed.mark == mark));
         } else {
-            live.marks.push(LiveMark {
-                member: caller,
-                mark,
-            });
+            live.marks.push(LiveMark { member: caller, mark });
         }
         let counts = live_mark_counts(live);
         let live = live.clone();
@@ -982,29 +853,17 @@ impl MeetingStore {
     /// Host stage acts on a live, recorded only after the road
     /// has spoken the media truth to the relay. `end` also sets
     /// ended_at and speaks its line in the thread.
-    pub fn apply_live_host_action(
-        &self,
-        id: &str,
-        host: &str,
-        action: &str,
-        member: &str,
-        now: u64,
-    ) -> AppResult<Live> {
+    pub fn apply_live_host_action(&self, id: &str, host: &str, action: &str, member: &str, now: u64) -> AppResult<Live> {
         let host = normalize(host);
         let member = normalize(member);
-        let mut data = self
-            .data
-            .lock()
-            .map_err(|_| "Meetings lock failed".to_string())?;
+        let mut data = self.data.lock().map_err(|_| "Meetings lock failed".to_string())?;
         let live = Self::live_mut(&mut data, id)?;
         if live.host != host {
             return Err("Only the live's host may do that.".to_string());
         }
         match action {
             "pull_up" => {
-                if live.ended_at.is_some() {
-                    return Err("This live has ended.".to_string());
-                }
+                if live.ended_at.is_some() { return Err("This live has ended.".to_string()); }
                 if !live.stage.iter().any(|held| held == &member) {
                     if live.stage.len() >= STAGE_CAP {
                         return Err("The stage holds 9 — drop someone first.".to_string());
@@ -1018,12 +877,7 @@ impl MeetingStore {
             "end" => {
                 if live.ended_at.is_none() {
                     live.ended_at = Some(now);
-                    live.posts.push(RoomPost {
-                        author: host.clone(),
-                        body: "The live has ended.".to_string(),
-                        at: now,
-                        system: true,
-                    });
+                    live.posts.push(RoomPost { author: host.clone(), body: "The live has ended.".to_string(), at: now, system: true });
                     Self::keep_live_posts_capped(live);
                 }
             }
@@ -1111,11 +965,7 @@ fn jwt_hs256(secret: &str, claims: &Value) -> String {
             .expect("header serializes")
             .as_bytes(),
     );
-    let payload = b64url(
-        serde_json::to_string(claims)
-            .expect("claims serialize")
-            .as_bytes(),
-    );
+    let payload = b64url(serde_json::to_string(claims).expect("claims serialize").as_bytes());
     let input = format!("{header}.{payload}");
     format!("{input}.{}", sign_hs256(secret, &input))
 }
@@ -1153,11 +1003,7 @@ pub fn grant_for(stage: bool, voice: bool) -> Grant {
             can_publish_sources: Some(vec!["microphone".to_string()]),
         }
     } else {
-        Grant {
-            can_publish: false,
-            can_publish_data: false,
-            can_publish_sources: None,
-        }
+        Grant { can_publish: false, can_publish_data: false, can_publish_sources: None }
     }
 }
 
@@ -1182,36 +1028,15 @@ impl LiveKit {
     /// never sits in the config). A secret file that cannot be
     /// read leaves the house unlit, logged plainly — never fatal.
     pub fn from_config(config: &CoreConfig, http: reqwest::Client) -> Option<LiveKit> {
-        Self::from_parts(
-            config.livekit_hearth_url.clone(),
-            config.livekit_api_url.clone(),
-            config.livekit_api_key.clone(),
-            config.livekit_api_secret_file.clone(),
-            http,
-            "hearth",
-        )
+        Self::from_parts(config.livekit_hearth_url.clone(), config.livekit_api_url.clone(), config.livekit_api_key.clone(), config.livekit_api_secret_file.clone(), http, "hearth")
     }
 
     /// The relay pipe (M2): same shape, the relay keys.
     pub fn from_config_relay(config: &CoreConfig, http: reqwest::Client) -> Option<LiveKit> {
-        Self::from_parts(
-            config.livekit_relay_url.clone(),
-            config.livekit_relay_api_url.clone(),
-            config.livekit_relay_api_key.clone(),
-            config.livekit_relay_api_secret_file.clone(),
-            http,
-            "relay",
-        )
+        Self::from_parts(config.livekit_relay_url.clone(), config.livekit_relay_api_url.clone(), config.livekit_relay_api_key.clone(), config.livekit_relay_api_secret_file.clone(), http, "relay")
     }
 
-    fn from_parts(
-        client_url: Option<String>,
-        api_url: Option<String>,
-        api_key: Option<String>,
-        secret_file: Option<String>,
-        http: reqwest::Client,
-        label: &str,
-    ) -> Option<LiveKit> {
+    fn from_parts(client_url: Option<String>, api_url: Option<String>, api_key: Option<String>, secret_file: Option<String>, http: reqwest::Client, label: &str) -> Option<LiveKit> {
         let hearth_url = client_url?;
         let api_url = api_url?;
         let api_key = api_key?;
@@ -1226,9 +1051,7 @@ impl LiveKit {
             }
         };
         if secret.is_empty() {
-            eprintln!(
-                "meetings: the LiveKit {label} secret file {secret_path} is empty; that placement stands unlit"
-            );
+            eprintln!("meetings: the LiveKit {label} secret file {secret_path} is empty; that placement stands unlit");
             return None;
         }
         Some(LiveKit {
@@ -1302,10 +1125,7 @@ impl LiveKit {
         let response = self
             .http
             .post(&url)
-            .header(
-                "Authorization",
-                format!("Bearer {}", self.server_token(room_id, now)),
-            )
+            .header("Authorization", format!("Bearer {}", self.server_token(room_id, now)))
             .header("Content-Type", "application/json")
             .json(&body)
             .timeout(std::time::Duration::from_secs(5))
@@ -1408,9 +1228,8 @@ impl LiveKit {
     /// host action, resolved from the SFU's own participant list.
     pub async fn mute_participant(&self, room_id: &str, identity: &str, now: u64) -> AppResult<()> {
         let participants = self.list_participants(room_id, now).await?;
-        let Some(participant) = participants
-            .iter()
-            .find(|participant| participant.identity == identity)
+        let Some(participant) =
+            participants.iter().find(|participant| participant.identity == identity)
         else {
             return Err(format!("'{identity}' is not in the meeting right now."));
         };
@@ -1439,10 +1258,7 @@ impl LiveKit {
         let response = self
             .http
             .post(&url)
-            .header(
-                "Authorization",
-                format!("Bearer {}", self.server_token(room_id, now)),
-            )
+            .header("Authorization", format!("Bearer {}", self.server_token(room_id, now)))
             .header("Content-Type", "application/json")
             .json(&json!({ "room": room_id }))
             .timeout(std::time::Duration::from_secs(5))
@@ -1507,36 +1323,22 @@ mod tests {
         let (_adir, accounts) = accounts_with(&["knight", "dame"]);
         let (_dir, store) = store(12);
         // An empty name and a long name both refuse.
-        assert!(
-            store
-                .create_room(
-                    &accounts,
-                    "knight",
-                    "  ",
-                    &[],
-                    Placement::Hearth,
-                    false,
-                    None,
-                    None,
-                    100
-                )
-                .is_err()
-        );
-        assert!(
-            store
-                .create_room(
-                    &accounts,
-                    "knight",
-                    &"x".repeat(81),
-                    &[],
-                    Placement::Hearth,
-                    false,
-                    None,
-                    None,
-                    100
-                )
-                .is_err()
-        );
+        assert!(store
+            .create_room(&accounts, "knight", "  ", &[], Placement::Hearth, false, None, None, 100)
+            .is_err());
+        assert!(store
+            .create_room(
+                &accounts,
+                "knight",
+                &"x".repeat(81),
+                &[],
+                Placement::Hearth,
+                false,
+                None,
+                None,
+                100
+            )
+            .is_err());
         // An unknown member refuses in plain words, naming them.
         let error = store
             .create_room(
@@ -1554,17 +1356,7 @@ mod tests {
         assert!(error.contains("ghost"), "{error}");
         // Relay (M2): cap clamps at 100, unsealed by default.
         let relay = store
-            .create_room(
-                &accounts,
-                "knight",
-                "Big",
-                &[],
-                Placement::Relay,
-                false,
-                None,
-                Some(500),
-                100,
-            )
+            .create_room(&accounts, "knight", "Big", &[], Placement::Relay, false, None, Some(500), 100)
             .unwrap();
         assert_eq!(relay.cap, 100);
         assert!(!relay.sealed, "relay rooms are unsealed by default");
@@ -1590,23 +1382,14 @@ mod tests {
         assert_eq!(room.stage, vec!["knight".to_string()]);
         assert!(room.sealed, "hearth rooms are sealed by default");
         // The key is 32 random bytes, base64 — and never on the door.
-        let key = B64
-            .decode(room.e2ee_key.as_deref().expect("key"))
-            .expect("base64");
+        let key = B64.decode(room.e2ee_key.as_deref().expect("key")).expect("base64");
         assert_eq!(key.len(), 32);
         let door = door_json(&room, Some(0));
-        assert!(
-            door.get("e2ee_key").is_none(),
-            "the door must not carry the key: {door}"
-        );
+        assert!(door.get("e2ee_key").is_none(), "the door must not carry the key: {door}");
         assert!(!door.to_string().contains(room.e2ee_key.as_deref().unwrap()));
         let detail = detail_json(&room, None);
         assert!(detail.get("e2ee_key").is_none());
-        assert_eq!(
-            detail["present"],
-            Value::Null,
-            "unreachable SFU reads null, never a figure"
-        );
+        assert_eq!(detail["present"], Value::Null, "unreachable SFU reads null, never a figure");
     }
 
     #[test]
@@ -1618,26 +1401,13 @@ mod tests {
         accounts.seed_account("knight", now).expect("seed parent");
         accounts.mark_founding("knight", now).expect("founding");
         let code = accounts.issue_code("knight", now).expect("code");
-        let ticket = accounts
-            .begin_activation("knight", &code, now)
-            .expect("ticket");
+        let ticket = accounts.begin_activation("knight", &code, now).expect("ticket");
         let pubkey = B64.encode([7_u8; 32]);
         accounts
-            .complete_activation(
-                &ticket,
-                "correct horse battery",
-                "k@example.com",
-                &pubkey,
-                None,
-                now,
-            )
+            .complete_activation(&ticket, "correct horse battery", "k@example.com", &pubkey, None, now)
             .expect("activate parent");
-        accounts
-            .bring_in_child("knight", "kid", 2018, true, now + 10)
-            .expect("bring in");
-        accounts
-            .seed_account("stranger", now)
-            .expect("seed stranger");
+        accounts.bring_in_child("knight", "kid", 2018, true, now + 10).expect("bring in");
+        accounts.seed_account("stranger", now).expect("seed stranger");
         let (_dir, store) = store(12);
         // The kid may room with their linked parent…
         let room = store
@@ -1708,21 +1478,15 @@ mod tests {
         assert!(store.set_hand(&room.id, "outsider", true).is_err());
         // The stage fills to 9 and no further (the host holds one).
         for name in &names[1..9] {
-            store
-                .apply_host_action(&room.id, "m0", "stage", name, 200)
-                .unwrap();
+            store.apply_host_action(&room.id, "m0", "stage", name, 200).unwrap();
         }
         let view = store.room_for_member(&room.id, "m0").unwrap().unwrap();
         assert_eq!(view.stage.len(), 9);
-        let error = store
-            .apply_host_action(&room.id, "m0", "stage", "m9", 200)
-            .unwrap_err();
+        let error = store.apply_host_action(&room.id, "m0", "stage", "m9", 200).unwrap_err();
         assert!(error.contains("stage holds 9"), "{error}");
         // Posts cap at the last 500.
         for i in 0..505 {
-            store
-                .post(&room.id, "m1", &format!("word {i}"), 300 + i as u64)
-                .unwrap();
+            store.post(&room.id, "m1", &format!("word {i}"), 300 + i as u64).unwrap();
         }
         let view = store.room_for_member(&room.id, "m0").unwrap().unwrap();
         assert_eq!(view.posts.len(), 500);
@@ -1750,45 +1514,24 @@ mod tests {
             )
             .unwrap();
         // Only the host acts.
-        assert!(
-            store
-                .apply_host_action(&room.id, "dame", "stage", "sage", 200)
-                .is_err()
-        );
+        assert!(store.apply_host_action(&room.id, "dame", "stage", "sage", 200).is_err());
         // Voice, then stage (which also clears a raised hand).
         store.set_hand(&room.id, "dame", true).unwrap();
-        store
-            .apply_host_action(&room.id, "knight", "voice", "dame", 210)
-            .unwrap();
-        let view = store
-            .apply_host_action(&room.id, "knight", "stage", "dame", 220)
-            .unwrap();
+        store.apply_host_action(&room.id, "knight", "voice", "dame", 210).unwrap();
+        let view = store.apply_host_action(&room.id, "knight", "stage", "dame", 220).unwrap();
         assert!(view.stage.contains(&"dame".to_string()));
         assert!(view.hands.is_empty(), "staging clears the hand");
-        assert!(
-            view.posts
-                .iter()
-                .any(|post| post.system && post.body == "knight raised dame to the stage")
-        );
-        assert!(
-            view.posts
-                .iter()
-                .any(|post| post.system && post.body == "knight gave dame the voice")
-        );
+        assert!(view.posts.iter().any(|post| post.system
+            && post.body == "knight raised dame to the stage"));
+        assert!(view.posts.iter().any(|post| post.system
+            && post.body == "knight gave dame the voice"));
         // Remove: out of the live standing, still a member.
-        let view = store
-            .apply_host_action(&room.id, "knight", "remove", "dame", 230)
-            .unwrap();
+        let view = store.apply_host_action(&room.id, "knight", "remove", "dame", 230).unwrap();
         assert!(!view.stage.contains(&"dame".to_string()));
         assert!(!view.voice.contains(&"dame".to_string()));
-        assert!(
-            view.members.contains(&"dame".to_string()),
-            "a room is not a ban"
-        );
+        assert!(view.members.contains(&"dame".to_string()), "a room is not a ban");
         // Pass the host: the role moves, the stage does not.
-        let view = store
-            .apply_host_action(&room.id, "knight", "pass_host", "sage", 240)
-            .unwrap();
+        let view = store.apply_host_action(&room.id, "knight", "pass_host", "sage", 240).unwrap();
         assert_eq!(view.host, "sage");
         assert_eq!(view.stage, vec!["knight".to_string()]);
         // Leave strips the leaver's standing; the host role stays.
@@ -1812,11 +1555,7 @@ mod tests {
         let parts: Vec<&str> = token.split('.').collect();
         assert_eq!(parts.len(), 3);
         let input = format!("{}.{}", parts[0], parts[1]);
-        assert_eq!(
-            parts[2],
-            sign_hs256(secret, &input),
-            "the signature must verify"
-        );
+        assert_eq!(parts[2], sign_hs256(secret, &input), "the signature must verify");
         (decode_segment(parts[0]), decode_segment(parts[1]))
     }
 
@@ -1885,69 +1624,18 @@ mod tests {
         assert_ne!(parts[2], sign_hs256("other-secret", &input));
     }
 
+
     #[test]
     fn seal_defaults_per_placement_and_explicit_wins() {
         let (_adir, accounts) = accounts_with(&["knight", "dame"]);
         let (_dir, store) = store(12);
-        let h = store
-            .create_room_ex(
-                &accounts,
-                "knight",
-                "H",
-                &[],
-                Placement::Hearth,
-                false,
-                None,
-                None,
-                None,
-                100,
-            )
-            .unwrap();
+        let h = store.create_room_ex(&accounts, "knight", "H", &[], Placement::Hearth, false, None, None, None, 100).unwrap();
         assert!(h.sealed && h.e2ee_key.is_some());
-        let h2 = store
-            .create_room_ex(
-                &accounts,
-                "knight",
-                "H2",
-                &[],
-                Placement::Hearth,
-                false,
-                None,
-                None,
-                Some(false),
-                100,
-            )
-            .unwrap();
+        let h2 = store.create_room_ex(&accounts, "knight", "H2", &[], Placement::Hearth, false, None, None, Some(false), 100).unwrap();
         assert!(!h2.sealed && h2.e2ee_key.is_none());
-        let r = store
-            .create_room_ex(
-                &accounts,
-                "knight",
-                "R",
-                &[],
-                Placement::Relay,
-                false,
-                None,
-                None,
-                Some(true),
-                100,
-            )
-            .unwrap();
+        let r = store.create_room_ex(&accounts, "knight", "R", &[], Placement::Relay, false, None, None, Some(true), 100).unwrap();
         assert!(r.sealed && r.e2ee_key.is_some());
-        let r2 = store
-            .create_room_ex(
-                &accounts,
-                "knight",
-                "R2",
-                &[],
-                Placement::Relay,
-                false,
-                None,
-                None,
-                None,
-                100,
-            )
-            .unwrap();
+        let r2 = store.create_room_ex(&accounts, "knight", "R2", &[], Placement::Relay, false, None, None, None, 100).unwrap();
         assert_eq!(r2.cap, 100, "relay default cap is 100");
     }
 
@@ -1955,48 +1643,17 @@ mod tests {
     fn move_flips_speaks_and_refuses_same() {
         let (_adir, accounts) = accounts_with(&["knight", "dame"]);
         let (_dir, store) = store(12);
-        let room = store
-            .create_room(
-                &accounts,
-                "knight",
-                "Tea",
-                &["dame".to_string()],
-                Placement::Hearth,
-                false,
-                None,
-                None,
-                100,
-            )
-            .unwrap();
+        let room = store.create_room(&accounts, "knight", "Tea", &["dame".to_string()], Placement::Hearth, false, None, None, 100).unwrap();
         // Same placement refuses; a non-host refuses.
-        assert!(
-            store
-                .move_room(&room.id, "knight", Placement::Hearth, 110)
-                .unwrap_err()
-                .contains("already stands")
-        );
-        assert!(
-            store
-                .move_room(&room.id, "dame", Placement::Relay, 110)
-                .is_err()
-        );
-        let moved = store
-            .move_room(&room.id, "knight", Placement::Relay, 120)
-            .unwrap();
+        assert!(store.move_room(&room.id, "knight", Placement::Hearth, 110).unwrap_err().contains("already stands"));
+        assert!(store.move_room(&room.id, "dame", Placement::Relay, 110).is_err());
+        let moved = store.move_room(&room.id, "knight", Placement::Relay, 120).unwrap();
         assert_eq!(moved.placement, Placement::Relay);
         let line = &moved.posts.last().unwrap();
         assert!(line.system);
-        assert_eq!(
-            line.body,
-            "This room has outgrown the house — it stands on the kingdom's relay now. The relay carries it and can see it."
-        );
-        let back = store
-            .move_room(&room.id, "knight", Placement::Hearth, 130)
-            .unwrap();
-        assert_eq!(
-            back.posts.last().unwrap().body,
-            "This room came home — it stands in the host's house now."
-        );
+        assert_eq!(line.body, "This room has outgrown the house — it stands on the kingdom's relay now. The relay carries it and can see it.");
+        let back = store.move_room(&room.id, "knight", Placement::Hearth, 130).unwrap();
+        assert_eq!(back.posts.last().unwrap().body, "This room came home — it stands in the host's house now.");
     }
 
     #[test]
@@ -2008,162 +1665,68 @@ mod tests {
         accounts.seed_account("knight", now).expect("seed parent");
         accounts.mark_founding("knight", now).expect("founding");
         let code = accounts.issue_code("knight", now).expect("code");
-        let ticket = accounts
-            .begin_activation("knight", &code, now)
-            .expect("ticket");
+        let ticket = accounts.begin_activation("knight", &code, now).expect("ticket");
         let pubkey = B64.encode([7_u8; 32]);
-        accounts
-            .complete_activation(
-                &ticket,
-                "correct horse battery",
-                "k@example.com",
-                &pubkey,
-                None,
-                now,
-            )
-            .expect("activate parent");
-        accounts
-            .bring_in_child("knight", "kid", 2018, true, now + 10)
-            .expect("bring in");
+        accounts.complete_activation(&ticket, "correct horse battery", "k@example.com", &pubkey, None, now).expect("activate parent");
+        accounts.bring_in_child("knight", "kid", 2018, true, now + 10).expect("bring in");
         accounts.seed_account("dame", now).expect("seed dame");
         accounts.seed_account("sage", now).expect("seed sage");
         let (_dir, store) = store(12);
 
         // A family caller may not start a live.
-        assert!(
-            store
-                .create_live(&accounts, "kid", "Kid live", LiveDoor::Members, &[], 100)
-                .unwrap_err()
-                .contains("family")
-        );
+        assert!(store.create_live(&accounts, "kid", "Kid live", LiveDoor::Members, &[], 100).unwrap_err().contains("family"));
 
         // Public: everyone but family callers sees it.
-        let public = store
-            .create_live(&accounts, "knight", "Plaza", LiveDoor::Public, &[], 100)
-            .unwrap();
+        let public = store.create_live(&accounts, "knight", "Plaza", LiveDoor::Public, &[], 100).unwrap();
         assert_eq!(public.cap, 200);
         assert_eq!(public.stage, vec!["knight".to_string()]);
         assert!(live_visible(&public, &accounts, "dame"));
-        assert!(
-            !live_visible(&public, &accounts, "kid"),
-            "family callers never see a public live"
-        );
+        assert!(!live_visible(&public, &accounts, "kid"), "family callers never see a public live");
 
         // Invited: only the listed (+ host); the list is required.
-        assert!(
-            store
-                .create_live(&accounts, "knight", "No list", LiveDoor::Invited, &[], 100)
-                .is_err()
-        );
-        let invited = store
-            .create_live(
-                &accounts,
-                "knight",
-                "Small",
-                LiveDoor::Invited,
-                &["dame".to_string()],
-                100,
-            )
-            .unwrap();
+        assert!(store.create_live(&accounts, "knight", "No list", LiveDoor::Invited, &[], 100).is_err());
+        let invited = store.create_live(&accounts, "knight", "Small", LiveDoor::Invited, &["dame".to_string()], 100).unwrap();
         assert!(live_visible(&invited, &accounts, "dame"));
         assert!(!live_visible(&invited, &accounts, "sage"));
 
         // Members door + family circle: kid sees a members live
         // whose people are all in the circle, not one with a stranger.
-        let fam = store
-            .create_live(&accounts, "knight", "Fam", LiveDoor::Members, &[], 100)
-            .unwrap();
+        let fam = store.create_live(&accounts, "knight", "Fam", LiveDoor::Members, &[], 100).unwrap();
         assert!(live_visible(&fam, &accounts, "kid"));
-        let mixed = store
-            .create_live(
-                &accounts,
-                "knight",
-                "Mixed",
-                LiveDoor::Invited,
-                &["dame".to_string()],
-                100,
-            )
-            .unwrap();
-        assert!(
-            !live_visible(&mixed, &accounts, "kid"),
-            "dame stands outside kid's circle"
-        );
+        let mixed = store.create_live(&accounts, "knight", "Mixed", LiveDoor::Invited, &["dame".to_string()], 100).unwrap();
+        assert!(!live_visible(&mixed, &accounts, "kid"), "dame stands outside kid's circle");
 
         // Marks toggle with table semantics: place, withdraw, counts.
-        let (live, placed, counts) = store
-            .toggle_live_mark(&public.id, "dame", Mark::Rise)
-            .unwrap();
+        let (live, placed, counts) = store.toggle_live_mark(&public.id, "dame", Mark::Rise).unwrap();
         assert!(placed && counts.rise == 1 && counts.of(Mark::Rise) == 1);
-        let (_, placed, counts) = store
-            .toggle_live_mark(&public.id, "dame", Mark::Rise)
-            .unwrap();
+        let (_, placed, counts) = store.toggle_live_mark(&public.id, "dame", Mark::Rise).unwrap();
         assert!(!placed && counts.rise == 0);
-        store
-            .toggle_live_mark(&public.id, "dame", Mark::Witness)
-            .unwrap();
-        let (_, _, counts) = store
-            .toggle_live_mark(&public.id, "sage", Mark::Rise)
-            .unwrap();
+        store.toggle_live_mark(&public.id, "dame", Mark::Witness).unwrap();
+        let (_, _, counts) = store.toggle_live_mark(&public.id, "sage", Mark::Rise).unwrap();
         assert_eq!(counts.rise, 1);
         assert_eq!(counts.witness, 1);
         let _ = live;
 
         // Posts cap and end semantics: ended is a record for
         // host + listed/stage only, and its line stands.
-        store
-            .post_to_live(&invited.id, "dame", "hello", 200)
-            .unwrap();
-        let ended = store
-            .apply_live_host_action(&invited.id, "knight", "end", "knight", 300)
-            .unwrap();
+        store.post_to_live(&invited.id, "dame", "hello", 200).unwrap();
+        let ended = store.apply_live_host_action(&invited.id, "knight", "end", "knight", 300).unwrap();
         assert_eq!(ended.ended_at, Some(300));
         assert_eq!(ended.posts.last().unwrap().body, "The live has ended.");
         assert!(ended.posts.last().unwrap().system);
-        assert!(
-            live_visible(&ended, &accounts, "dame"),
-            "a listed member keeps the record"
-        );
+        assert!(live_visible(&ended, &accounts, "dame"), "a listed member keeps the record");
         assert!(!live_visible(&ended, &accounts, "sage"));
         // Stage acts: pull_up adds, drop removes, host-only.
-        assert!(
-            store
-                .apply_live_host_action(&public.id, "dame", "pull_up", "sage", 300)
-                .is_err()
-        );
-        let live = store
-            .apply_live_host_action(&public.id, "knight", "pull_up", "sage", 300)
-            .unwrap();
+        assert!(store.apply_live_host_action(&public.id, "dame", "pull_up", "sage", 300).is_err());
+        let live = store.apply_live_host_action(&public.id, "knight", "pull_up", "sage", 300).unwrap();
         assert!(live.stage.contains(&"sage".to_string()));
-        let live = store
-            .apply_live_host_action(&public.id, "knight", "drop", "sage", 300)
-            .unwrap();
+        let live = store.apply_live_host_action(&public.id, "knight", "drop", "sage", 300).unwrap();
         assert!(!live.stage.contains(&"sage".to_string()));
         // Title bounds.
-        assert!(
-            store
-                .create_live(
-                    &accounts,
-                    "knight",
-                    &"x".repeat(81),
-                    LiveDoor::Public,
-                    &[],
-                    100
-                )
-                .is_err()
-        );
-        assert!(
-            store
-                .create_live(
-                    &accounts,
-                    "knight",
-                    "Ok",
-                    LiveDoor::Invited,
-                    &["ghost".to_string()],
-                    100
-                )
-                .is_err()
-        );
+        assert!(store.create_live(&accounts, "knight", &"x".repeat(81), LiveDoor::Public, &[], 100).is_err());
+        assert!(store.create_live(&accounts, "knight", "Ok", LiveDoor::Invited, &["ghost".to_string()], 100).is_err());
     }
+
 
     #[test]
     fn relay_pipe_tokens_verify_against_the_relay_secret() {
@@ -2225,10 +1788,7 @@ mod tests {
                 .and_then(|value| value.to_str().ok())
                 .unwrap_or("")
                 .to_string();
-            stub.calls
-                .lock()
-                .unwrap()
-                .push((method.clone(), body, auth));
+            stub.calls.lock().unwrap().push((method.clone(), body, auth));
             if method == "ListParticipants" {
                 return (
                     axum::http::StatusCode::OK,
@@ -2251,16 +1811,9 @@ mod tests {
             (axum::http::StatusCode::OK, axum::Json(json!({})))
         }
         let app = axum::Router::new()
-            .route(
-                "/twirp/livekit.RoomService/{method}",
-                axum::routing::post(handle),
-            )
-            .with_state(Stub {
-                calls: calls.clone(),
-            });
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .expect("bind stub");
+            .route("/twirp/livekit.RoomService/{method}", axum::routing::post(handle))
+            .with_state(Stub { calls: calls.clone() });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind stub");
         let address = listener.local_addr().expect("addr");
         tokio::spawn(async move {
             axum::serve(listener, app).await.expect("serve stub");
@@ -2272,34 +1825,19 @@ mod tests {
             "test-secret".to_string(),
         );
         let now = 1_800_000_000;
-        let participants = livekit
-            .list_participants("room-1", now)
-            .await
-            .expect("list");
+        let participants = livekit.list_participants("room-1", now).await.expect("list");
         assert_eq!(participants.len(), 2);
         assert_eq!(participants[0].identity, "knight");
-        assert_eq!(
-            participants[0].track_sids,
-            vec!["TR_1".to_string(), "TR_2".to_string()]
-        );
+        assert_eq!(participants[0].track_sids, vec!["TR_1".to_string(), "TR_2".to_string()]);
         livekit
             .update_permission("room-1", "dame", &grant_for(true, false), now)
             .await
             .expect("update");
-        livekit
-            .mute_participant("room-1", "knight", now)
-            .await
-            .expect("mute");
-        livekit
-            .remove_participant("room-1", "dame", now)
-            .await
-            .expect("remove");
+        livekit.mute_participant("room-1", "knight", now).await.expect("mute");
+        livekit.remove_participant("room-1", "dame", now).await.expect("remove");
         // DeleteRoom's 404 (a room the SFU never heard of) is
         // success for delete_room — the room is already gone.
-        livekit
-            .delete_room("room-1", now)
-            .await
-            .expect("delete tolerates the SFU's 404");
+        livekit.delete_room("room-1", now).await.expect("delete tolerates the SFU's 404");
         let calls = calls.lock().unwrap().clone();
         let methods: Vec<&str> = calls.iter().map(|(method, _, _)| method.as_str()).collect();
         assert_eq!(

@@ -121,10 +121,10 @@ async fn spawn_core(dir: &Path, world_pack: &str, packs_dir: &str) -> RunningCor
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -160,9 +160,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -224,14 +222,8 @@ async fn directory_the_whole_walk_over_http() {
         ("GET", "/api/v1/directory/search?q=sunrise".to_string()),
         ("GET", format!("/api/v1/directory/places/{CRESTVIEW}")),
         ("GET", format!("/api/v1/directory/businesses/{BAKERY}")),
-        (
-            "GET",
-            format!("/api/v1/directory/businesses/{BAKERY}/comments"),
-        ),
-        (
-            "POST",
-            format!("/api/v1/directory/businesses/{BAKERY}/comments"),
-        ),
+        ("GET", format!("/api/v1/directory/businesses/{BAKERY}/comments")),
+        ("POST", format!("/api/v1/directory/businesses/{BAKERY}/comments")),
         (
             "POST",
             format!("/api/v1/directory/businesses/{BAKERY}/comments/some-post/mark"),
@@ -252,15 +244,7 @@ async fn directory_the_whole_walk_over_http() {
     // Coverage answers the fixture's own counts, its release,
     // and its attribution — the directory's only boast is a
     // count it can prove.
-    let (status, coverage) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/directory/coverage",
-        Some(&ada),
-        None,
-    )
-    .await;
+    let (status, coverage) = call(&client, base, "GET", "/api/v1/directory/coverage", Some(&ada), None).await;
     assert_eq!(status, 200);
     assert_eq!(coverage["total_businesses"], 4);
     assert_eq!(coverage["total_records"], 5);
@@ -268,34 +252,25 @@ async fn directory_the_whole_walk_over_http() {
     assert_eq!(coverage["regions"][0]["count"], 5);
     assert_eq!(coverage["regions"][0]["overture_release"], "2026-11-18.0");
     assert!(
-        coverage["attribution"]
-            .as_str()
-            .unwrap_or("")
-            .contains("Overture Maps"),
+        coverage["attribution"].as_str().unwrap_or("").contains("Overture Maps"),
         "attribution carried: {coverage}"
     );
 
     // The place list: Crestview holds its three; the county
     // holds the whole subtree, the office included.
     let (status, list) = call(
-        &client,
-        base,
-        "GET",
+        &client, base, "GET",
         &format!("/api/v1/directory/places/{CRESTVIEW}"),
-        Some(&ada),
-        None,
+        Some(&ada), None,
     )
     .await;
     assert_eq!(status, 200);
     assert_eq!(list["count"], 3);
     assert_eq!(list["businesses"].as_array().expect("list").len(), 3);
     let (status, county) = call(
-        &client,
-        base,
-        "GET",
+        &client, base, "GET",
         &format!("/api/v1/directory/places/{OKALOOSA}"),
-        Some(&ada),
-        None,
+        Some(&ada), None,
     )
     .await;
     assert_eq!(status, 200);
@@ -303,12 +278,9 @@ async fn directory_the_whole_walk_over_http() {
 
     // The place room's furniture carries the same count.
     let (status, room) = call(
-        &client,
-        base,
-        "GET",
+        &client, base, "GET",
         &format!("/api/v1/places/{CRESTVIEW}"),
-        Some(&ada),
-        None,
+        Some(&ada), None,
     )
     .await;
     assert_eq!(status, 200);
@@ -316,24 +288,16 @@ async fn directory_the_whole_walk_over_http() {
 
     // Search finds by name, and by name within a place.
     let (status, found) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/directory/search?q=sunrise",
-        Some(&bob),
-        None,
+        &client, base, "GET", "/api/v1/directory/search?q=sunrise", Some(&bob), None,
     )
     .await;
     assert_eq!(status, 200);
     assert_eq!(found["count"], 1);
     assert_eq!(found["businesses"][0]["id"], BAKERY);
     let (status, found) = call(
-        &client,
-        base,
-        "GET",
+        &client, base, "GET",
         &format!("/api/v1/directory/search?q=hardware&place={CRESTVIEW}"),
-        Some(&bob),
-        None,
+        Some(&bob), None,
     )
     .await;
     assert_eq!(status, 200);
@@ -343,69 +307,33 @@ async fn directory_the_whole_walk_over_http() {
     // The bakery's page: facts, sources with their licence,
     // the "in" words, and a thread that does not exist yet.
     let (status, page) = call(
-        &client,
-        base,
-        "GET",
+        &client, base, "GET",
         &format!("/api/v1/directory/businesses/{BAKERY}"),
-        Some(&ada),
-        None,
+        Some(&ada), None,
     )
     .await;
     assert_eq!(status, 200);
     assert_eq!(page["business"]["name"], "Sunrise Bakery");
     assert_eq!(page["business"]["anchor"]["words"], "in Crestview");
-    assert_eq!(
-        page["business"]["sources"][0]["license"],
-        "CDLA-Permissive-2.0"
-    );
+    assert_eq!(page["business"]["sources"][0]["license"], "CDLA-Permissive-2.0");
     // The pack's Overture source entry as shipped: a null
     // record id, carried as null, never a refusal.
     assert_eq!(page["business"]["sources"][1]["dataset"], "Overture");
     assert!(page["business"]["sources"][1]["id"].is_null());
-    assert_eq!(
-        page["business"]["refresh"]["overture_release"],
-        "2026-11-18.0"
-    );
+    assert_eq!(page["business"]["refresh"]["overture_release"], "2026-11-18.0");
     assert_eq!(page["thread"]["materialized"], false);
     assert_eq!(page["thread"]["comment_count"], 0);
 
     // The diner is "near", the office is "listed under", and
     // the retired stub speaks its closed/moved words with its
     // (empty) thread summary intact.
-    let (_, page) = call(
-        &client,
-        base,
-        "GET",
-        &format!("/api/v1/directory/businesses/{DINER}"),
-        Some(&ada),
-        None,
-    )
-    .await;
+    let (_, page) = call(&client, base, "GET", &format!("/api/v1/directory/businesses/{DINER}"), Some(&ada), None).await;
     assert_eq!(page["business"]["anchor"]["words"], "near Crestview");
     assert_eq!(page["business"]["anchor"]["distance_m"], json!(4200.0));
     assert_eq!(page["business"]["anchor"]["gazetteer_name"], "Baker");
-    let (_, page) = call(
-        &client,
-        base,
-        "GET",
-        &format!("/api/v1/directory/businesses/{OFFICE}"),
-        Some(&ada),
-        None,
-    )
-    .await;
-    assert_eq!(
-        page["business"]["anchor"]["words"],
-        "listed under Okaloosa County"
-    );
-    let (status, page) = call(
-        &client,
-        base,
-        "GET",
-        &format!("/api/v1/directory/businesses/{RETIRED}"),
-        Some(&ada),
-        None,
-    )
-    .await;
+    let (_, page) = call(&client, base, "GET", &format!("/api/v1/directory/businesses/{OFFICE}"), Some(&ada), None).await;
+    assert_eq!(page["business"]["anchor"]["words"], "listed under Okaloosa County");
+    let (status, page) = call(&client, base, "GET", &format!("/api/v1/directory/businesses/{RETIRED}"), Some(&ada), None).await;
     assert_eq!(status, 200);
     assert_eq!(
         page["words"],
@@ -415,12 +343,9 @@ async fn directory_the_whole_walk_over_http() {
 
     // The thread reads honest-empty before anyone speaks.
     let (status, thread) = call(
-        &client,
-        base,
-        "GET",
+        &client, base, "GET",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
-        Some(&ada),
-        None,
+        Some(&ada), None,
     )
     .await;
     assert_eq!(status, 200);
@@ -428,32 +353,20 @@ async fn directory_the_whole_walk_over_http() {
 
     // An empty comment is refused — and founds nothing.
     let (status, _) = call(
-        &client,
-        base,
-        "POST",
+        &client, base, "POST",
         &format!("/api/v1/directory/businesses/{HARDWARE}/comments"),
         Some(&bob),
         Some(json!({ "body": "   " })),
     )
     .await;
     assert_eq!(status, 400);
-    let (_, page) = call(
-        &client,
-        base,
-        "GET",
-        &format!("/api/v1/directory/businesses/{HARDWARE}"),
-        Some(&ada),
-        None,
-    )
-    .await;
+    let (_, page) = call(&client, base, "GET", &format!("/api/v1/directory/businesses/{HARDWARE}"), Some(&ada), None).await;
     assert_eq!(page["thread"]["materialized"], false);
 
     // The first comment founds the thread: the topic stands,
     // the mapping is persisted, the comment carries number 1.
     let (status, spoken) = call(
-        &client,
-        base,
-        "POST",
+        &client, base, "POST",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
         Some(&bob),
         Some(json!({ "body": "The morning rolls are worth the drive." })),
@@ -463,19 +376,8 @@ async fn directory_the_whole_walk_over_http() {
     assert_eq!(spoken["materialized"], true);
     assert_eq!(spoken["comment"]["comment_no"], 1);
     assert_eq!(spoken["comment"]["author"], "bob");
-    let first_post = spoken["comment"]["post_id"]
-        .as_str()
-        .expect("post id")
-        .to_string();
-    let (_, page) = call(
-        &client,
-        base,
-        "GET",
-        &format!("/api/v1/directory/businesses/{BAKERY}"),
-        Some(&ada),
-        None,
-    )
-    .await;
+    let first_post = spoken["comment"]["post_id"].as_str().expect("post id").to_string();
+    let (_, page) = call(&client, base, "GET", &format!("/api/v1/directory/businesses/{BAKERY}"), Some(&ada), None).await;
     assert_eq!(page["thread"]["materialized"], true);
     assert_eq!(page["thread"]["comment_count"], 1);
     assert_eq!(page["thread"]["founded_by"], "bob");
@@ -483,9 +385,7 @@ async fn directory_the_whole_walk_over_http() {
     // A second member comments, with a proposed correction —
     // the label stands on the comment and the count on the page.
     let (status, spoken) = call(
-        &client,
-        base,
-        "POST",
+        &client, base, "POST",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
         Some(&ada),
         Some(json!({ "body": "The phone number has changed.", "correction": true })),
@@ -494,53 +394,29 @@ async fn directory_the_whole_walk_over_http() {
     assert_eq!(status, 200);
     assert_eq!(spoken["comment"]["comment_no"], 2);
     assert_eq!(spoken["comment"]["correction_label"], "Correction proposed");
-    let (_, page) = call(
-        &client,
-        base,
-        "GET",
-        &format!("/api/v1/directory/businesses/{BAKERY}"),
-        Some(&bob),
-        None,
-    )
-    .await;
+    let (_, page) = call(&client, base, "GET", &format!("/api/v1/directory/businesses/{BAKERY}"), Some(&bob), None).await;
     assert_eq!(page["thread"]["comment_count"], 2);
     assert_eq!(page["thread"]["correction_count"], 1);
 
     // Both comments read back, oldest first.
     let (status, thread) = call(
-        &client,
-        base,
-        "GET",
+        &client, base, "GET",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
-        Some(&bob),
-        None,
+        Some(&bob), None,
     )
     .await;
     assert_eq!(status, 200);
     assert_eq!(thread["count"], 2);
-    assert_eq!(
-        thread["comments"][0]["body"],
-        "The morning rolls are worth the drive."
-    );
+    assert_eq!(thread["comments"][0]["body"], "The morning rolls are worth the drive.");
     assert_eq!(thread["comments"][1]["correction"], true);
 
     // A family account is refused on read and on write, with
     // the exact family sentence.
-    let (status, refused) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/directory/coverage",
-        Some(&kiddo),
-        None,
-    )
-    .await;
+    let (status, refused) = call(&client, base, "GET", "/api/v1/directory/coverage", Some(&kiddo), None).await;
     assert_eq!(status, 403);
     assert_eq!(refused["error"], FAMILY_WORDS);
     let (status, refused) = call(
-        &client,
-        base,
-        "POST",
+        &client, base, "POST",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
         Some(&kiddo),
         Some(json!({ "body": "I like the bakery." })),
@@ -553,9 +429,7 @@ async fn directory_the_whole_walk_over_http() {
     // arithmetic's crossing), and the Table's own marks view
     // never shows the namespaced id.
     let (status, marked) = call(
-        &client,
-        base,
-        "POST",
+        &client, base, "POST",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments/{first_post}/mark"),
         Some(&ada),
         Some(json!({ "mark": "sink" })),
@@ -565,12 +439,9 @@ async fn directory_the_whole_walk_over_http() {
     assert_eq!(marked["counts"]["sink"], 1);
     assert_eq!(marked["collapsed"], true);
     let (_, thread) = call(
-        &client,
-        base,
-        "GET",
+        &client, base, "GET",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
-        Some(&bob),
-        None,
+        Some(&bob), None,
     )
     .await;
     assert_eq!(thread["comments"][0]["state"], "collapsed");
@@ -587,23 +458,16 @@ async fn directory_the_whole_walk_over_http() {
     // A flag stands as a business-comment case at the Table,
     // born into the anchor place; the seated verdict removes.
     let (status, spoken) = call(
-        &client,
-        base,
-        "POST",
+        &client, base, "POST",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
         Some(&bob),
         Some(json!({ "body": "BUY FOLLOWERS CHEAP CHEAP CHEAP" })),
     )
     .await;
     assert_eq!(status, 200);
-    let spam_post = spoken["comment"]["post_id"]
-        .as_str()
-        .expect("post id")
-        .to_string();
+    let spam_post = spoken["comment"]["post_id"].as_str().expect("post id").to_string();
     let (status, marked) = call(
-        &client,
-        base,
-        "POST",
+        &client, base, "POST",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments/{spam_post}/mark"),
         Some(&ada),
         Some(json!({ "mark": "flag" })),
@@ -616,20 +480,14 @@ async fn directory_the_whole_walk_over_http() {
     assert_eq!(marked["case"]["place_id"], CRESTVIEW);
     let case_id = marked["case"]["id"].as_u64().expect("case id");
     let (status, _) = call(
-        &client,
-        base,
-        "POST",
-        "/api/v1/table/seat",
+        &client, base, "POST", "/api/v1/table/seat",
         Some(&ada),
         Some(json!({ "sit": true })),
     )
     .await;
     assert_eq!(status, 200);
     let (status, decided) = call(
-        &client,
-        base,
-        "POST",
-        "/api/v1/table/vote",
+        &client, base, "POST", "/api/v1/table/vote",
         Some(&ada),
         Some(json!({
             "case_id": case_id,
@@ -642,12 +500,9 @@ async fn directory_the_whole_walk_over_http() {
     assert_eq!(status, 200, "vote: {decided}");
     assert_eq!(decided["status"], "removed");
     let (_, thread) = call(
-        &client,
-        base,
-        "GET",
+        &client, base, "GET",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
-        Some(&ada),
-        None,
+        Some(&ada), None,
     )
     .await;
     let spam = thread["comments"]
@@ -663,23 +518,16 @@ async fn directory_the_whole_walk_over_http() {
     // at once and freezes bob: the comment leaves every read's
     // body, and bob cannot speak until the review.
     let (status, spoken) = call(
-        &client,
-        base,
-        "POST",
+        &client, base, "POST",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
         Some(&bob),
         Some(json!({ "body": "Words the Hunt must look at." })),
     )
     .await;
     assert_eq!(status, 200);
-    let hunted_post = spoken["comment"]["post_id"]
-        .as_str()
-        .expect("post id")
-        .to_string();
+    let hunted_post = spoken["comment"]["post_id"].as_str().expect("post id").to_string();
     let (status, marked) = call(
-        &client,
-        base,
-        "POST",
+        &client, base, "POST",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments/{hunted_post}/mark"),
         Some(&ada),
         Some(json!({ "mark": "quarantine", "category": "child_safety" })),
@@ -689,12 +537,9 @@ async fn directory_the_whole_walk_over_http() {
     assert_eq!(marked["case"]["kind"], "hunt");
     assert_eq!(marked["case"]["business"]["biz_id"], BAKERY);
     let (_, thread) = call(
-        &client,
-        base,
-        "GET",
+        &client, base, "GET",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
-        Some(&ada),
-        None,
+        Some(&ada), None,
     )
     .await;
     let hunted = thread["comments"]
@@ -706,9 +551,7 @@ async fn directory_the_whole_walk_over_http() {
     assert_eq!(hunted["state"], "quarantined");
     assert!(hunted["body"].is_null());
     let (status, refused) = call(
-        &client,
-        base,
-        "POST",
+        &client, base, "POST",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
         Some(&bob),
         Some(json!({ "body": "Can I still speak?" })),
@@ -733,9 +576,7 @@ async fn directory_a_thread_survives_a_restart() {
     let core = spawn_core(dir.path(), &world, &packs).await;
     let client = reqwest::Client::new();
     let (status, spoken) = call(
-        &client,
-        &core.url,
-        "POST",
+        &client, &core.url, "POST",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
         Some(&ada),
         Some(json!({ "body": "Still here after the house sleeps." })),
@@ -748,12 +589,9 @@ async fn directory_a_thread_survives_a_restart() {
     // the comment stand — founded in the store, not in memory.
     let core = spawn_core(dir.path(), &world, &packs).await;
     let (status, thread) = call(
-        &client,
-        &core.url,
-        "GET",
+        &client, &core.url, "GET",
         &format!("/api/v1/directory/businesses/{BAKERY}/comments"),
-        Some(&ada),
-        None,
+        Some(&ada), None,
     )
     .await;
     assert_eq!(status, 200);

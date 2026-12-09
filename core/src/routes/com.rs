@@ -413,10 +413,7 @@ pub(crate) async fn post_federated_message(
 
     // Sanctuary contact policy: reject messages from unknown senders when
     // the local identity's contact policy is ApprovedOnly or AllowList.
-    if !state
-        .sanctuary
-        .can_receive_from(&state.identity.identity, &message.from_identity)
-    {
+    if !state.sanctuary.can_receive_from(&state.identity.identity, &message.from_identity) {
         return Err(api_error(
             StatusCode::FORBIDDEN,
             "Contact policy does not permit messages from this sender",

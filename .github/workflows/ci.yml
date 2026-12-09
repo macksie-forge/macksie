@@ -178,17 +178,7 @@ jobs:
         run: cargo test --all-targets
       - name: Test offline and partial Core state
         working-directory: linux-app
-        run: |
-          # linux-app/dist/core-state.js is hand-written legacy JS that exists only in
-          # developer working trees (**/dist/ is gitignored; no repo script, build.rs or
-          # `npm run build:desktop` emits it - that only writes dist/ui). Until its source
-          # is committed, this test cannot run in CI. Skip LOUDLY, never silently.
-          if [ -f dist/core-state.js ]; then
-            node --test tests/core-state.test.js
-          else
-            echo "::warning title=SKIP core-state.test.js::linux-app/dist/core-state.js is not produced by any committed build step (gitignored hand-written legacy file); test NOT run"
-            echo "SKIP core-state.test.js: linux-app/dist/core-state.js is not produced by any committed build step (gitignored hand-written legacy file); test NOT run"
-          fi
+        run: node --test tests/core-state.test.js
       - name: Clippy
         working-directory: linux-app
         run: cargo clippy --all-targets -- -D warnings
@@ -202,8 +192,8 @@ jobs:
         with:
           name: macksie-linux-desktop
           path: |
-            target/release/bundle/deb/*.deb
-            target/release/bundle/appimage/*.AppImage
+            linux-app/target/release/bundle/deb/*.deb
+            linux-app/target/release/bundle/appimage/*.AppImage
 
   android:
     name: Android native Core + assemble
@@ -281,7 +271,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary target/release/macksie-core \
+            --binary core/target/release/macksie-core \
             --root "$test_root" \
             --no-start
 
@@ -289,7 +279,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary target/release/macksie-core \
+            --binary core/target/release/macksie-core \
             --root "$test_root" \
             --no-start
           ./infra/node-package/verify-package.sh --root "$test_root"
@@ -298,7 +288,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary target/release/macksie-core \
+            --binary core/target/release/macksie-core \
             --root "$test_root" \
             --dry-run
 
@@ -306,12 +296,12 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary target/release/macksie-core \
+            --binary core/target/release/macksie-core \
             --root "$test_root" \
             --no-start
           # Second install without --upgrade should fail
           ! sudo ./infra/node-package/install-node.sh \
-            --binary target/release/macksie-core \
+            --binary core/target/release/macksie-core \
             --root "$test_root" \
             --no-start
 
@@ -319,7 +309,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary target/release/macksie-core \
+            --binary core/target/release/macksie-core \
             --root "$test_root" \
             --no-start
           # Create a state file
@@ -327,7 +317,7 @@ jobs:
           sudo chown macksie-node:macksie-node "$test_root/var/lib/macksie-node/.config/macksie/test-state"
           # Upgrade
           sudo ./infra/node-package/install-node.sh \
-            --binary target/release/macksie-core \
+            --binary core/target/release/macksie-core \
             --root "$test_root" \
             --upgrade \
             --no-start
@@ -338,7 +328,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary target/release/macksie-core \
+            --binary core/target/release/macksie-core \
             --root "$test_root" \
             --no-start
           sudo ./infra/node-package/uninstall-node.sh \
@@ -351,7 +341,7 @@ jobs:
         run: |
           test_root="$(mktemp -d)"
           sudo ./infra/node-package/install-node.sh \
-            --binary target/release/macksie-core \
+            --binary core/target/release/macksie-core \
             --root "$test_root" \
             --no-start
           # Purge with wrong confirmation should fail
@@ -361,12 +351,8 @@ jobs:
 
       - name: Secret pattern scan
         run: |
-          # verify-package.sh holds these patterns as literals for its own
-          # runtime check, so it is the one file excluded from the scan.
-          ! grep -rl --exclude=verify-package.sh 'BEGIN.*PRIVATE KEY' infra/node-package/ 2>/dev/null
-          # Cloudflare credentials only: the tunnel binary's own name
-          # (CLOUDFLARED, cloudflared.log) is not a secret.
-          ! grep -rlE --exclude=verify-package.sh 'CLOUDFLARE(_[A-Z]+)*_(TOKEN|KEY|SECRET)|CF_API_(TOKEN|KEY)' infra/node-package/ 2>/dev/null
+          ! grep -rl 'BEGIN.*PRIVATE KEY' infra/node-package/ 2>/dev/null
+          ! grep -rl 'CLOUDFLARE' infra/node-package/ 2>/dev/null
           ! grep -rl 'maxwell@macksie.com' infra/node-package/ 2>/dev/null
           ! grep -rl 'scarlett@macksie.com' infra/node-package/ 2>/dev/null
           ! grep -rl 'trinity@macksie.com' infra/node-package/ 2>/dev/null

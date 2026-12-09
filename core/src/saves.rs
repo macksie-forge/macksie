@@ -140,9 +140,7 @@ pub fn saves_owner_for_identity(identity: &str) -> Option<String> {
     if first.is_empty() { None } else { Some(first) }
 }
 
-fn normalize(name: &str) -> String {
-    name.trim().to_lowercase()
-}
+fn normalize(name: &str) -> String { name.trim().to_lowercase() }
 
 fn now_unix() -> u64 {
     SystemTime::now()
@@ -160,10 +158,8 @@ fn sha256_hex(bytes: &[u8]) -> String {
 /// (path, sha256) pairs. Two snapshots with the same hash hold
 /// the same bytes under the same names.
 fn files_content_hash(files: &[SaveFile]) -> String {
-    let mut pairs: Vec<(&str, &str)> = files
-        .iter()
-        .map(|f| (f.path.as_str(), f.sha256.as_str()))
-        .collect();
+    let mut pairs: Vec<(&str, &str)> =
+        files.iter().map(|f| (f.path.as_str(), f.sha256.as_str())).collect();
     pairs.sort();
     let mut hasher = Sha256::new();
     for (path, hash) in pairs {
@@ -172,11 +168,7 @@ fn files_content_hash(files: &[SaveFile]) -> String {
         hasher.update(hash.as_bytes());
         hasher.update(b"\n");
     }
-    hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    hasher.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// A save-file path is only ever a plain relative path inside
@@ -211,9 +203,7 @@ fn valid_bundle(bundle: &SaveBundle) -> bool {
             return false;
         }
         seen.push(file.path.as_str());
-        let Ok(bytes) = B64.decode(file.data_b64.as_bytes()) else {
-            return false;
-        };
+        let Ok(bytes) = B64.decode(file.data_b64.as_bytes()) else { return false };
         if bytes.len() > MAX_FILE_BYTES {
             return false;
         }
@@ -338,9 +328,7 @@ impl SavesStore {
     }
 
     fn lock(&self) -> AppResult<std::sync::MutexGuard<'_, SavesData>> {
-        self.inner
-            .lock()
-            .map_err(|_| "Saves lock failed".to_string())
+        self.inner.lock().map_err(|_| "Saves lock failed".to_string())
     }
 
     // ---- folders -------------------------------------------------
@@ -364,9 +352,7 @@ impl SavesStore {
     }
 
     fn backup_dir(&self, owner: &str, game_id: &str, backup_id: &str) -> AppResult<PathBuf> {
-        Ok(self
-            .backups_root(owner, game_id)?
-            .join(safe_segment(backup_id)?))
+        Ok(self.backups_root(owner, game_id)?.join(safe_segment(backup_id)?))
     }
 
     // ---- Cemu data dir resolution --------------------------------
@@ -377,19 +363,20 @@ impl SavesStore {
     /// install places (the flatpak's data home, then
     /// `~/.local/share/Cemu`) when an `mlc01` stands there.
     pub fn cemu_data_dir(&self) -> Option<PathBuf> {
-        if let Ok(guard) = self.cemu_override.lock()
-            && let Some(forced) = guard.as_ref()
-        {
-            return forced.clone();
+        if let Ok(guard) = self.cemu_override.lock() {
+            if let Some(forced) = guard.as_ref() {
+                return forced.clone();
+            }
         }
         let local_path = self.data_dir.join(SAVES_LOCAL_FILE);
-        if let Ok(bytes) = std::fs::read(&local_path)
-            && let Ok(local) = serde_json::from_slice::<SavesLocal>(&bytes)
-            && let Some(dir) = local.cemu_data_dir
-        {
-            let dir = dir.trim().to_string();
-            if !dir.is_empty() {
-                return Some(PathBuf::from(dir));
+        if let Ok(bytes) = std::fs::read(&local_path) {
+            if let Ok(local) = serde_json::from_slice::<SavesLocal>(&bytes) {
+                if let Some(dir) = local.cemu_data_dir {
+                    let dir = dir.trim().to_string();
+                    if !dir.is_empty() {
+                        return Some(PathBuf::from(dir));
+                    }
+                }
             }
         }
         if let Ok(dir) = std::env::var("MACKSIE_CEMU_DATA_DIR") {
@@ -442,9 +429,7 @@ impl SavesStore {
                     .to_string(),
             );
         }
-        let local = SavesLocal {
-            cemu_data_dir: Some(dir),
-        };
+        let local = SavesLocal { cemu_data_dir: Some(dir) };
         let text = serde_json::to_string_pretty(&local)
             .map_err(|error| format!("Could not serialize the saves settings: {error}"))?;
         write_private_file_atomic(&self.data_dir.join(SAVES_LOCAL_FILE), format!("{text}\n"))
@@ -467,8 +452,8 @@ impl SavesStore {
             let entries = std::fs::read_dir(&current)
                 .map_err(|error| format!("Could not read {}: {error}", current.display()))?;
             for entry in entries {
-                let entry =
-                    entry.map_err(|error| format!("Could not read a save entry: {error}"))?;
+                let entry = entry
+                    .map_err(|error| format!("Could not read a save entry: {error}"))?;
                 let path = entry.path();
                 let file_type = entry
                     .file_type()
@@ -489,14 +474,14 @@ impl SavesStore {
                     }
                     let bytes = std::fs::read(&path)
                         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
-                    if let Ok(metadata) = entry.metadata()
-                        && let Ok(modified) = metadata.modified()
-                    {
-                        let secs = modified
-                            .duration_since(SystemTime::UNIX_EPOCH)
-                            .map(|d| d.as_secs())
-                            .unwrap_or(0);
-                        newest_mtime = newest_mtime.max(secs);
+                    if let Ok(metadata) = entry.metadata() {
+                        if let Ok(modified) = metadata.modified() {
+                            let secs = modified
+                                .duration_since(SystemTime::UNIX_EPOCH)
+                                .map(|d| d.as_secs())
+                                .unwrap_or(0);
+                            newest_mtime = newest_mtime.max(secs);
+                        }
                     }
                     files.push(SaveFile {
                         sha256: sha256_hex(&bytes),
@@ -586,14 +571,7 @@ impl SavesStore {
         if files.is_empty() {
             return Ok(None);
         }
-        let info = self.write_backup(
-            data,
-            owner,
-            game_id,
-            meta.stamp,
-            &meta.origin_device,
-            &files,
-        )?;
+        let info = self.write_backup(data, owner, game_id, meta.stamp, &meta.origin_device, &files)?;
         Ok(Some(info))
     }
 
@@ -608,29 +586,15 @@ impl SavesStore {
         origin_device: &str,
         files: &[SaveFile],
     ) -> AppResult<SaveBackupInfo> {
-        let origin = if origin_device.is_empty() {
-            "unknown-device"
-        } else {
-            origin_device
-        };
+        let origin = if origin_device.is_empty() { "unknown-device" } else { origin_device };
         let id_part: String = origin
             .chars()
-            .map(|c| {
-                if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
-                    c
-                } else {
-                    '-'
-                }
-            })
+            .map(|c| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '-' })
             .collect();
         let base_id = format!("{stamp}-{id_part}");
         let mut id = base_id.clone();
         let mut suffix = 2;
-        while data
-            .backups
-            .iter()
-            .any(|b| b.id == id && b.owner == owner && b.game_id == game_id)
-        {
+        while data.backups.iter().any(|b| b.id == id && b.owner == owner && b.game_id == game_id) {
             id = format!("{base_id}-{suffix}");
             suffix += 1;
         }
@@ -638,11 +602,7 @@ impl SavesStore {
         Self::write_folder_files(&dir, files)?;
         let total_bytes: u64 = files
             .iter()
-            .map(|f| {
-                B64.decode(f.data_b64.as_bytes())
-                    .map(|b| b.len() as u64)
-                    .unwrap_or(0)
-            })
+            .map(|f| B64.decode(f.data_b64.as_bytes()).map(|b| b.len() as u64).unwrap_or(0))
             .sum();
         let info = SaveBackupInfo {
             id: id.clone(),
@@ -671,16 +631,14 @@ impl SavesStore {
         if mine.len() > MAX_BACKUPS_PER_GAME {
             mine.sort();
             let excess = mine.len() - MAX_BACKUPS_PER_GAME;
-            let drop_ids: Vec<String> =
-                mine.iter().take(excess).map(|(_, id)| id.clone()).collect();
+            let drop_ids: Vec<String> = mine.iter().take(excess).map(|(_, id)| id.clone()).collect();
             for drop_id in &drop_ids {
                 if let Ok(dir) = self.backup_dir(owner, game_id, drop_id) {
                     let _ = std::fs::remove_dir_all(&dir);
                 }
             }
-            data.backups.retain(|b| {
-                !(b.owner == owner && b.game_id == game_id && drop_ids.contains(&b.id))
-            });
+            data.backups
+                .retain(|b| !(b.owner == owner && b.game_id == game_id && drop_ids.contains(&b.id)));
         }
         Ok(info)
     }
@@ -697,15 +655,11 @@ impl SavesStore {
     /// anything changed.
     pub fn reconcile_import(&self, owner: &str) -> AppResult<bool> {
         let owner = normalize(owner);
-        let Some(_cemu) = self.cemu_data_dir() else {
-            return Ok(false);
-        };
+        let Some(_cemu) = self.cemu_data_dir() else { return Ok(false) };
         let mut changed = false;
         let mut data = self.lock()?;
         for game in WIRED_GAMES {
-            let Some(folder) = self.disk_save_folder(game) else {
-                continue;
-            };
+            let Some(folder) = self.disk_save_folder(game) else { continue };
             if !folder.is_dir() {
                 continue;
             }
@@ -747,9 +701,7 @@ impl SavesStore {
     /// never cleared just because this device holds no copy.
     pub fn export_to_disk(&self, owner: &str) -> AppResult<bool> {
         let owner = normalize(owner);
-        let Some(_cemu) = self.cemu_data_dir() else {
-            return Ok(false);
-        };
+        let Some(_cemu) = self.cemu_data_dir() else { return Ok(false) };
         let mut changed = false;
         let data = self.lock()?;
         for game in WIRED_GAMES {
@@ -760,9 +712,7 @@ impl SavesStore {
             if snapshot.is_empty() {
                 continue;
             }
-            let Some(folder) = self.disk_save_folder(game) else {
-                continue;
-            };
+            let Some(folder) = self.disk_save_folder(game) else { continue };
             let (disk_files, _) = Self::read_folder_files(&folder)?;
             if files_content_hash(&disk_files) == files_content_hash(&snapshot) {
                 continue;
@@ -786,20 +736,13 @@ impl SavesStore {
         };
         let total_bytes: u64 = files
             .iter()
-            .map(|f| {
-                B64.decode(f.data_b64.as_bytes())
-                    .map(|b| b.len() as u64)
-                    .unwrap_or(0)
-            })
+            .map(|f| B64.decode(f.data_b64.as_bytes()).map(|b| b.len() as u64).unwrap_or(0))
             .sum();
         Ok(GameSaveStatus {
             game_id: game_id.to_string(),
             has_save: meta.is_some() && !files.is_empty(),
             stamp: meta.as_ref().map(|m| m.stamp).unwrap_or(0),
-            origin_device: meta
-                .as_ref()
-                .map(|m| m.origin_device.clone())
-                .unwrap_or_default(),
+            origin_device: meta.as_ref().map(|m| m.origin_device.clone()).unwrap_or_default(),
             file_count: files.len(),
             total_bytes,
             backups: data
@@ -950,9 +893,10 @@ impl SavesStore {
                     Some(meta) => {
                         if bundle.stamp > meta.stamp {
                             true
-                        } else if bundle.stamp < meta.stamp
-                            || files_content_hash(&bundle.files)
-                                == files_content_hash(&current_files)
+                        } else if bundle.stamp < meta.stamp {
+                            false
+                        } else if files_content_hash(&bundle.files)
+                            == files_content_hash(&current_files)
                         {
                             false
                         } else if bundle.origin_device > meta.origin_device {
@@ -1043,15 +987,18 @@ impl SavesStore {
         let settings_path = self.settings_path();
         let mut online_enabled = false;
         let mut active_service_raw: Option<i64> = None;
-        if let Some(path) = &settings_path
-            && let Ok(text) = std::fs::read_to_string(path)
-        {
-            let account = account_section(&text).unwrap_or(text.as_str());
-            if let Some(value) = element_value(account, "OnlineEnabled") {
-                online_enabled = matches!(value.trim().to_ascii_lowercase().as_str(), "true" | "1");
-            }
-            if let Some(value) = element_value(account, "ActiveService") {
-                active_service_raw = value.trim().parse::<i64>().ok();
+        if let Some(path) = &settings_path {
+            if let Ok(text) = std::fs::read_to_string(path) {
+                let account = account_section(&text).unwrap_or(text.as_str());
+                if let Some(value) = element_value(account, "OnlineEnabled") {
+                    online_enabled = matches!(
+                        value.trim().to_ascii_lowercase().as_str(),
+                        "true" | "1"
+                    );
+                }
+                if let Some(value) = element_value(account, "ActiveService") {
+                    active_service_raw = value.trim().parse::<i64>().ok();
+                }
             }
         }
         let active_service_label = match active_service_raw {
@@ -1139,8 +1086,9 @@ impl SavesStore {
             now_unix()
         );
         let backup_path = path.with_file_name(backup_name);
-        std::fs::copy(&path, &backup_path)
-            .map_err(|error| format!("Could not keep a backup of the Cemu settings: {error}"))?;
+        std::fs::copy(&path, &backup_path).map_err(|error| {
+            format!("Could not keep a backup of the Cemu settings: {error}")
+        })?;
         let new_section = set_element_value(section, "OnlineEnabled", "true")?;
         let new_section = set_element_value(&new_section, "ActiveService", "2")?;
         let mut out = String::with_capacity(text.len());
@@ -1183,12 +1131,10 @@ fn set_element_value(text: &str, tag: &str, value: &str) -> AppResult<String> {
     let close = format!("</{tag}>");
     let start = text
         .find(&open)
-        .ok_or_else(|| format!("The settings hold no <{tag}> element."))?
-        + open.len();
+        .ok_or_else(|| format!("The settings hold no <{tag}> element."))? + open.len();
     let end = text[start..]
         .find(&close)
-        .ok_or_else(|| format!("The settings hold no </{tag}> element."))?
-        + start;
+        .ok_or_else(|| format!("The settings hold no </{tag}> element."))? + start;
     let mut out = String::with_capacity(text.len());
     out.push_str(&text[..start]);
     out.push_str(value);
@@ -1266,21 +1212,10 @@ mod tests {
             "device-b",
             vec![save_file("save.dat", b"lap-two")],
         );
-        s.merge_slice(
-            SavesSlice {
-                bundles: vec![incoming],
-            },
-            "knight.macksie.local",
-        )
-        .expect("merge");
-        assert_eq!(
-            std::fs::read(folder.join("save.dat")).expect("read"),
-            b"lap-two"
-        );
-        assert!(
-            !folder.join("sub/extra.dat").exists(),
-            "export removes files the snapshot does not name"
-        );
+        s.merge_slice(SavesSlice { bundles: vec![incoming] }, "knight.macksie.local")
+            .expect("merge");
+        assert_eq!(std::fs::read(folder.join("save.dat")).expect("read"), b"lap-two");
+        assert!(!folder.join("sub/extra.dat").exists(), "export removes files the snapshot does not name");
         // A stray file standing in the folder goes on the next export.
         std::fs::write(folder.join("stray.dat"), b"stray").expect("stray");
         assert!(s.export_to_disk("knight").expect("export"));
@@ -1296,8 +1231,7 @@ mod tests {
         assert_eq!(slice.bundles.len(), 1);
         assert_eq!(slice.bundles[0].files.len(), 1);
         assert_eq!(
-            B64.decode(slice.bundles[0].files[0].data_b64.as_bytes())
-                .expect("decode"),
+            B64.decode(slice.bundles[0].files[0].data_b64.as_bytes()).expect("decode"),
             b"lap-three"
         );
     }
@@ -1308,45 +1242,21 @@ mod tests {
         let s = store(dir.path(), "device-a");
         s.set_cemu_data_dir_override(None);
         let first = bundle("knight", 100, "device-a", vec![save_file("a.dat", b"one")]);
-        s.merge_slice(
-            SavesSlice {
-                bundles: vec![first],
-            },
-            "knight.macksie.local",
-        )
-        .expect("merge 1");
+        s.merge_slice(SavesSlice { bundles: vec![first] }, "knight.macksie.local").expect("merge 1");
         let second = bundle("knight", 200, "device-b", vec![save_file("a.dat", b"two")]);
-        s.merge_slice(
-            SavesSlice {
-                bundles: vec![second],
-            },
-            "knight.macksie.local",
-        )
-        .expect("merge 2");
+        s.merge_slice(SavesSlice { bundles: vec![second] }, "knight.macksie.local").expect("merge 2");
         let slice = s.slice_for_owner("knight", 0).expect("slice");
         assert_eq!(slice.bundles[0].stamp, 200);
         assert_eq!(
-            B64.decode(slice.bundles[0].files[0].data_b64.as_bytes())
-                .expect("decode"),
+            B64.decode(slice.bundles[0].files[0].data_b64.as_bytes()).expect("decode"),
             b"two"
         );
         let backups = s.list_backups("knight", GAME).expect("backups");
         assert_eq!(backups.len(), 1);
         assert_eq!(backups[0].stamp, 100);
         // An older bundle does not displace the newer standing one.
-        let stale = bundle(
-            "knight",
-            150,
-            "device-b",
-            vec![save_file("a.dat", b"stale")],
-        );
-        s.merge_slice(
-            SavesSlice {
-                bundles: vec![stale],
-            },
-            "knight.macksie.local",
-        )
-        .expect("merge stale");
+        let stale = bundle("knight", 150, "device-b", vec![save_file("a.dat", b"stale")]);
+        s.merge_slice(SavesSlice { bundles: vec![stale] }, "knight.macksie.local").expect("merge stale");
         let slice = s.slice_for_owner("knight", 0).expect("slice");
         assert_eq!(slice.bundles[0].stamp, 200);
     }
@@ -1357,72 +1267,29 @@ mod tests {
         let s = store(dir.path(), "device-m");
         s.set_cemu_data_dir_override(None);
         let standing = bundle("knight", 500, "device-m", vec![save_file("a.dat", b"mine")]);
-        s.merge_slice(
-            SavesSlice {
-                bundles: vec![standing],
-            },
-            "knight.macksie.local",
-        )
-        .expect("merge mine");
+        s.merge_slice(SavesSlice { bundles: vec![standing] }, "knight.macksie.local").expect("merge mine");
         // Same stamp, different bytes, earlier-sorting origin: loses, kept as backup.
-        let loser = bundle(
-            "knight",
-            500,
-            "device-a",
-            vec![save_file("a.dat", b"theirs")],
-        );
-        s.merge_slice(
-            SavesSlice {
-                bundles: vec![loser],
-            },
-            "knight.macksie.local",
-        )
-        .expect("merge loser");
+        let loser = bundle("knight", 500, "device-a", vec![save_file("a.dat", b"theirs")]);
+        s.merge_slice(SavesSlice { bundles: vec![loser] }, "knight.macksie.local").expect("merge loser");
         let slice = s.slice_for_owner("knight", 0).expect("slice");
         assert_eq!(slice.bundles[0].origin_device, "device-m");
         let backups = s.list_backups("knight", GAME).expect("backups");
         assert_eq!(backups.len(), 1);
         assert_eq!(backups[0].origin_device, "device-a");
         // Same stamp, different bytes, later-sorting origin: wins.
-        let winner = bundle(
-            "knight",
-            500,
-            "device-z",
-            vec![save_file("a.dat", b"winning")],
-        );
-        s.merge_slice(
-            SavesSlice {
-                bundles: vec![winner],
-            },
-            "knight.macksie.local",
-        )
-        .expect("merge winner");
+        let winner = bundle("knight", 500, "device-z", vec![save_file("a.dat", b"winning")]);
+        s.merge_slice(SavesSlice { bundles: vec![winner] }, "knight.macksie.local").expect("merge winner");
         let slice = s.slice_for_owner("knight", 0).expect("slice");
         assert_eq!(slice.bundles[0].origin_device, "device-z");
         assert_eq!(
-            B64.decode(slice.bundles[0].files[0].data_b64.as_bytes())
-                .expect("decode"),
+            B64.decode(slice.bundles[0].files[0].data_b64.as_bytes()).expect("decode"),
             b"winning"
         );
         // Identical content at the same stamp is a no-op.
-        let same = bundle(
-            "knight",
-            500,
-            "device-z",
-            vec![save_file("a.dat", b"winning")],
-        );
+        let same = bundle("knight", 500, "device-z", vec![save_file("a.dat", b"winning")]);
         let before = s.list_backups("knight", GAME).expect("backups").len();
-        s.merge_slice(
-            SavesSlice {
-                bundles: vec![same],
-            },
-            "knight.macksie.local",
-        )
-        .expect("merge same");
-        assert_eq!(
-            s.list_backups("knight", GAME).expect("backups").len(),
-            before
-        );
+        s.merge_slice(SavesSlice { bundles: vec![same] }, "knight.macksie.local").expect("merge same");
+        assert_eq!(s.list_backups("knight", GAME).expect("backups").len(), before);
     }
 
     #[test]
@@ -1430,31 +1297,10 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let s = store(dir.path(), "device-a");
         s.set_cemu_data_dir_override(None);
-        let forged = bundle(
-            "dame",
-            900,
-            "device-b",
-            vec![save_file("a.dat", b"not yours")],
-        );
-        s.merge_slice(
-            SavesSlice {
-                bundles: vec![forged],
-            },
-            "knight.macksie.local",
-        )
-        .expect("merge forged");
-        assert!(
-            s.slice_for_owner("knight", 0)
-                .expect("slice")
-                .bundles
-                .is_empty()
-        );
-        assert!(
-            s.slice_for_owner("dame", 0)
-                .expect("slice")
-                .bundles
-                .is_empty()
-        );
+        let forged = bundle("dame", 900, "device-b", vec![save_file("a.dat", b"not yours")]);
+        s.merge_slice(SavesSlice { bundles: vec![forged] }, "knight.macksie.local").expect("merge forged");
+        assert!(s.slice_for_owner("knight", 0).expect("slice").bundles.is_empty());
+        assert!(s.slice_for_owner("dame", 0).expect("slice").bundles.is_empty());
         assert!(!s.status_for("dame", GAME).expect("status").has_save);
     }
 
@@ -1463,13 +1309,7 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let s = store(dir.path(), "device-a");
         s.set_cemu_data_dir_override(None);
-        for bad_path in [
-            "../evil.dat",
-            "/abs.dat",
-            "a\\b.dat",
-            "ok/../evil.dat",
-            "./x.dat",
-        ] {
+        for bad_path in ["../evil.dat", "/abs.dat", "a\\b.dat", "ok/../evil.dat", "./x.dat"] {
             let bad = bundle(
                 "knight",
                 900,
@@ -1479,10 +1319,7 @@ mod tests {
             s.merge_slice(SavesSlice { bundles: vec![bad] }, "knight.macksie.local")
                 .expect("merge bad");
             assert!(
-                s.slice_for_owner("knight", 0)
-                    .expect("slice")
-                    .bundles
-                    .is_empty(),
+                s.slice_for_owner("knight", 0).expect("slice").bundles.is_empty(),
                 "bundle with path {bad_path} must be refused whole"
             );
         }
@@ -1490,14 +1327,8 @@ mod tests {
         let mut lying = save_file("a.dat", b"real");
         lying.sha256 = sha256_hex(b"different");
         let bad = bundle("knight", 900, "device-b", vec![lying]);
-        s.merge_slice(SavesSlice { bundles: vec![bad] }, "knight.macksie.local")
-            .expect("merge lying");
-        assert!(
-            s.slice_for_owner("knight", 0)
-                .expect("slice")
-                .bundles
-                .is_empty()
-        );
+        s.merge_slice(SavesSlice { bundles: vec![bad] }, "knight.macksie.local").expect("merge lying");
+        assert!(s.slice_for_owner("knight", 0).expect("slice").bundles.is_empty());
     }
 
     #[test]
@@ -1507,27 +1338,15 @@ mod tests {
         s.set_cemu_data_dir_override(None);
         let big = vec![7u8; MAX_FILE_BYTES + 1];
         let bad = bundle("knight", 900, "device-b", vec![save_file("big.dat", &big)]);
-        s.merge_slice(SavesSlice { bundles: vec![bad] }, "knight.macksie.local")
-            .expect("merge big");
-        assert!(
-            s.slice_for_owner("knight", 0)
-                .expect("slice")
-                .bundles
-                .is_empty()
-        );
+        s.merge_slice(SavesSlice { bundles: vec![bad] }, "knight.macksie.local").expect("merge big");
+        assert!(s.slice_for_owner("knight", 0).expect("slice").bundles.is_empty());
         // Too many files is refused as well.
         let many: Vec<SaveFile> = (0..=MAX_FILES_PER_BUNDLE)
             .map(|i| save_file(&format!("f{i}.dat"), b"x"))
             .collect();
         let bad = bundle("knight", 900, "device-b", many);
-        s.merge_slice(SavesSlice { bundles: vec![bad] }, "knight.macksie.local")
-            .expect("merge many");
-        assert!(
-            s.slice_for_owner("knight", 0)
-                .expect("slice")
-                .bundles
-                .is_empty()
-        );
+        s.merge_slice(SavesSlice { bundles: vec![bad] }, "knight.macksie.local").expect("merge many");
+        assert!(s.slice_for_owner("knight", 0).expect("slice").bundles.is_empty());
     }
 
     #[test]
@@ -1536,33 +1355,18 @@ mod tests {
         let s = store(dir.path(), "device-a");
         let cemu = fake_cemu(dir.path());
         s.set_cemu_data_dir_override(Some(cemu.clone()));
-        let one = bundle(
-            "knight",
-            100,
-            "device-a",
-            vec![save_file("a.dat", b"first")],
-        );
-        s.merge_slice(SavesSlice { bundles: vec![one] }, "knight.macksie.local")
-            .expect("merge 1");
-        let two = bundle(
-            "knight",
-            200,
-            "device-a",
-            vec![save_file("a.dat", b"second")],
-        );
-        s.merge_slice(SavesSlice { bundles: vec![two] }, "knight.macksie.local")
-            .expect("merge 2");
+        let one = bundle("knight", 100, "device-a", vec![save_file("a.dat", b"first")]);
+        s.merge_slice(SavesSlice { bundles: vec![one] }, "knight.macksie.local").expect("merge 1");
+        let two = bundle("knight", 200, "device-a", vec![save_file("a.dat", b"second")]);
+        s.merge_slice(SavesSlice { bundles: vec![two] }, "knight.macksie.local").expect("merge 2");
         let backups = s.list_backups("knight", GAME).expect("backups");
         assert_eq!(backups.len(), 1);
-        let status = s
-            .restore_backup("knight", GAME, &backups[0].id)
-            .expect("restore");
+        let status = s.restore_backup("knight", GAME, &backups[0].id).expect("restore");
         assert!(status.has_save);
         // The restored bytes stand in the snapshot and on disk.
         let slice = s.slice_for_owner("knight", 0).expect("slice");
         assert_eq!(
-            B64.decode(slice.bundles[0].files[0].data_b64.as_bytes())
-                .expect("decode"),
+            B64.decode(slice.bundles[0].files[0].data_b64.as_bytes()).expect("decode"),
             b"first"
         );
         assert_eq!(
@@ -1589,13 +1393,9 @@ mod tests {
                 "device-a",
                 vec![save_file("a.dat", format!("v{i}").as_bytes())],
             );
-            s.merge_slice(SavesSlice { bundles: vec![b] }, "knight.macksie.local")
-                .expect("merge");
+            s.merge_slice(SavesSlice { bundles: vec![b] }, "knight.macksie.local").expect("merge");
         }
-        assert_eq!(
-            s.list_backups("knight", GAME).expect("backups").len(),
-            MAX_BACKUPS_PER_GAME
-        );
+        assert_eq!(s.list_backups("knight", GAME).expect("backups").len(), MAX_BACKUPS_PER_GAME);
     }
 
     #[test]
@@ -1605,20 +1405,17 @@ mod tests {
         assert!(s.set_local_cemu_dir("/no/such/place").is_err());
         let plain = dir.path().join("plain");
         std::fs::create_dir_all(&plain).expect("plain dir");
-        assert!(
-            s.set_local_cemu_dir(&plain.to_string_lossy()).is_err(),
-            "no mlc01, no setup"
-        );
+        assert!(s.set_local_cemu_dir(&plain.to_string_lossy()).is_err(), "no mlc01, no setup");
         std::fs::create_dir_all(plain.join("mlc01")).expect("mlc01");
-        s.set_local_cemu_dir(&plain.to_string_lossy())
-            .expect("setup");
+        s.set_local_cemu_dir(&plain.to_string_lossy()).expect("setup");
         assert_eq!(s.cemu_data_dir(), Some(plain));
     }
 
     // ---- the multiplayer probe ------------------------------------
 
     fn probe_store(dir: &Path) -> SavesStore {
-        store(dir, "device-a")
+        let s = store(dir, "device-a");
+        s
     }
 
     fn write_settings(data_dir: &Path, online: &str, service: &str) {
@@ -1650,10 +1447,7 @@ mod tests {
         assert_eq!(probe.setup_state, "missing_console_files");
         std::fs::write(data.join("otp.bin"), b"otp").expect("otp");
         let probe = s.probe_multiplayer();
-        assert_eq!(
-            probe.setup_state, "missing_console_files",
-            "seeprom still missing"
-        );
+        assert_eq!(probe.setup_state, "missing_console_files", "seeprom still missing");
         std::fs::write(data.join("seeprom.bin"), b"seeprom").expect("seeprom");
         let probe = s.probe_multiplayer();
         assert_eq!(probe.setup_state, "missing_account");
@@ -1726,9 +1520,7 @@ mod tests {
             .map(|e| e.file_name().to_string_lossy().to_string())
             .collect();
         assert!(
-            names
-                .iter()
-                .any(|n| n.starts_with("settings.xml.macksie-backup-")),
+            names.iter().any(|n| n.starts_with("settings.xml.macksie-backup-")),
             "a backup of the old settings must stand: {names:?}"
         );
     }
@@ -1877,18 +1669,10 @@ mod tests {
         );
 
         let backups = b.list_backups("lab", GAME).expect("backups b");
-        let loser: Vec<&SaveBackupInfo> = backups
-            .iter()
-            .filter(|info| info.origin_device == "node-b")
-            .collect();
-        assert_eq!(
-            loser.len(),
-            1,
-            "node b's overwritten save is kept exactly once"
-        );
-        let status = b
-            .restore_backup("lab", GAME, &loser[0].id)
-            .expect("restore");
+        let loser: Vec<&SaveBackupInfo> =
+            backups.iter().filter(|info| info.origin_device == "node-b").collect();
+        assert_eq!(loser.len(), 1, "node b's overwritten save is kept exactly once");
+        let status = b.restore_backup("lab", GAME, &loser[0].id).expect("restore");
         assert!(status.has_save);
         assert_eq!(
             read_save(&folder_b)["user/80000001/userdata.dat"],

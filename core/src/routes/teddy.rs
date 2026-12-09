@@ -179,7 +179,10 @@ fn prove_photo(state: &AppState, photo_path: &str) -> Result<(), ApiError> {
 /// The shelf as this member sees it: their own specimens and
 /// their family circle's, newest first — and who the reader
 /// is in the kind-tree's keeping.
-async fn read_shelf(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn read_shelf(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let member = member(&state, &headers)?;
     let circle = state.accounts.family_circle(&member);
     let specimens = state
@@ -256,9 +259,7 @@ async fn catalog(
             now()?,
         )
         .map_err(store_error)?;
-    Ok(Json(
-        json!({ "specimen": state.teddy.specimen_json(&specimen) }),
-    ))
+    Ok(Json(json!({ "specimen": state.teddy.specimen_json(&specimen) })))
 }
 
 #[derive(Deserialize)]
@@ -279,9 +280,7 @@ async fn edit(
         .teddy
         .edit(&member, &request.id, &request.name, &request.story)
         .map_err(store_error)?;
-    Ok(Json(
-        json!({ "specimen": state.teddy.specimen_json(&specimen) }),
-    ))
+    Ok(Json(json!({ "specimen": state.teddy.specimen_json(&specimen) })))
 }
 
 #[derive(Deserialize)]
@@ -301,9 +300,7 @@ async fn portrait(
         .teddy
         .queue_portrait(&member, &request.id, now()?)
         .map_err(store_error)?;
-    Ok(Json(
-        json!({ "specimen": state.teddy.specimen_json(&specimen) }),
-    ))
+    Ok(Json(json!({ "specimen": state.teddy.specimen_json(&specimen) })))
 }
 
 /// The bridge word, or the portrait hand's roads stay shut:
@@ -463,12 +460,9 @@ async fn portrait_fulfill(
         .teddy
         .portrait_work(&request.owner, &request.id)
         .map_err(store_error)?;
-    let bytes = STANDARD.decode(request.data.as_bytes()).map_err(|_| {
-        api_error(
-            StatusCode::BAD_REQUEST,
-            "That portrait could not be read.".to_string(),
-        )
-    })?;
+    let bytes = STANDARD
+        .decode(request.data.as_bytes())
+        .map_err(|_| api_error(StatusCode::BAD_REQUEST, "That portrait could not be read.".to_string()))?;
     if bytes.len() > 16 * 1024 * 1024 {
         return Err(api_error(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -494,10 +488,13 @@ async fn portrait_fulfill(
             format!("The portrait would not rest: {error}"),
         )
     })?;
-    let landed =
-        state
-            .library
-            .finish_upload(Shelf::Pictures, &name, Some("Portraits"), &temp, now()?);
+    let landed = state.library.finish_upload(
+        Shelf::Pictures,
+        &name,
+        Some("Portraits"),
+        &temp,
+        now()?,
+    );
     let (landed_path, _size, _stripped) = match landed {
         Ok(landed) => landed,
         Err(error) => {
@@ -527,9 +524,7 @@ async fn portrait_fulfill(
     // beside its cleared photographs: push, as every public
     // change pushes.
     spawn_museum_push(&state);
-    Ok(Json(
-        json!({ "specimen": state.teddy.specimen_json(&specimen) }),
-    ))
+    Ok(Json(json!({ "specimen": state.teddy.specimen_json(&specimen) })))
 }
 
 /// Take a thing off the shelf. Only the record goes — the
@@ -568,9 +563,7 @@ async fn place(
         .teddy
         .place(&member, &request.id, &request.kind_id, now()?)
         .map_err(store_error)?;
-    Ok(Json(
-        json!({ "specimen": state.teddy.specimen_json(&specimen) }),
-    ))
+    Ok(Json(json!({ "specimen": state.teddy.specimen_json(&specimen) })))
 }
 
 #[derive(Deserialize)]
@@ -593,9 +586,7 @@ async fn add_photo(
         .teddy
         .add_photo(&member, &request.id, &request.photo_path, now()?)
         .map_err(store_error)?;
-    Ok(Json(
-        json!({ "specimen": state.teddy.specimen_json(&specimen) }),
-    ))
+    Ok(Json(json!({ "specimen": state.teddy.specimen_json(&specimen) })))
 }
 
 #[derive(Deserialize)]
@@ -619,9 +610,7 @@ async fn merge(
     // Cleared photographs ride a merge onto the survivor:
     // the porch's museum follows (§6).
     spawn_museum_push(&state);
-    Ok(Json(
-        json!({ "specimen": state.teddy.specimen_json(&specimen) }),
-    ))
+    Ok(Json(json!({ "specimen": state.teddy.specimen_json(&specimen) })))
 }
 
 /// The whole kind-tree as this member sees it: every standing
@@ -689,7 +678,10 @@ async fn kind_page(
 
 /// The kind queue — a keeper's reading only: every proposed
 /// kind, oldest first, with the keeper's working count.
-async fn proposals(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn proposals(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let member = member(&state, &headers)?;
     let (keeper, _founder) = keeper_flags(&state, &member);
     if !keeper {
@@ -832,10 +824,9 @@ fn gate_owner(
 }
 
 fn specimen_or_none(state: &AppState, id: &str) -> Result<crate::teddy::Specimen, ApiError> {
-    state
-        .teddy
-        .specimen_by_id(id)
-        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, crate::teddy::NO_SUCH_SPECIMEN))
+    state.teddy.specimen_by_id(id).ok_or_else(|| {
+        api_error(StatusCode::NOT_FOUND, crate::teddy::NO_SUCH_SPECIMEN)
+    })
 }
 
 /// Read a photo's bytes off the pictures shelf, for the
@@ -911,9 +902,7 @@ async fn ask_public(
         Err(error) => {
             // The case could not open: the ask is undone, so
             // no photo waits on a case that does not stand.
-            let _ = state
-                .teddy
-                .cancel_ask(&owner, &request.id, &request.photo_path);
+            let _ = state.teddy.cancel_ask(&owner, &request.id, &request.photo_path);
             return Err(api_error(StatusCode::BAD_REQUEST, error));
         }
     };
@@ -945,9 +934,7 @@ async fn narrow(
     // A narrowed photo leaves the public shelf in this act:
     // the porch's museum follows (§6).
     spawn_museum_push(&state);
-    Ok(Json(
-        json!({ "specimen": state.teddy.specimen_json(&narrowed) }),
-    ))
+    Ok(Json(json!({ "specimen": state.teddy.specimen_json(&narrowed) })))
 }
 
 #[derive(Deserialize)]
@@ -1031,7 +1018,10 @@ async fn flag_photo(
 /// cleared photograph, shown with only its cleared
 /// photographs standing. A photo with no verdict never
 /// appears here — the shelf is the gate's answer, whole.
-async fn public_shelf(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn public_shelf(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let _member = member(&state, &headers)?;
     let specimens = state.teddy.public_shelf().map_err(server_error)?;
     let specimens: Vec<Value> = specimens
@@ -1072,7 +1062,10 @@ async fn keepers(
 /// member's own answer when they have answered — the
 /// answering thing's id and name, and when — and no one
 /// else's answers are counted or shown anywhere.
-async fn read_quests(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn read_quests(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let member = member(&state, &headers)?;
     let (standing, offered) = state.teddy.quest_views(&member).map_err(server_error)?;
     let quests: Vec<Value> = standing
@@ -1146,9 +1139,7 @@ async fn offer_quest(
         .teddy
         .offer_quest(&member, &request.text, offered_to, now()?)
         .map_err(store_error)?;
-    Ok(Json(
-        json!({ "quest": crate::teddy::quest_json(&quest, None) }),
-    ))
+    Ok(Json(json!({ "quest": crate::teddy::quest_json(&quest, None) })))
 }
 
 #[derive(Deserialize)]
@@ -1188,7 +1179,10 @@ async fn answer_quest(
 /// shelf and the family's, side by side. A shelf is a kind
 /// with children; a hole is lit when the scope's things
 /// include one placed on that kind or anywhere beneath it.
-async fn read_shelves(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn read_shelves(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let member = member(&state, &headers)?;
     let circle = state.accounts.family_circle(&member);
     let mut family = vec![member.clone()];
@@ -1260,7 +1254,9 @@ pub(crate) async fn push_museum(state: &AppState) {
         let bytes = state
             .library
             .resolve_bytes(Shelf::Pictures, &photo_path)
-            .and_then(|resolved| std::fs::read(&resolved).map_err(|error| error.to_string()));
+            .and_then(|resolved| {
+                std::fs::read(&resolved).map_err(|error| error.to_string())
+            });
         // The Meet ladder holds on the porch too (founder
         // rule, 2026-11-30; see `crate::meet_photo`): a
         // photograph that is its owner's Meet photo rides the

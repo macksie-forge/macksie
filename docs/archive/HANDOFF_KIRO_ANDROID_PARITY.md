@@ -30,7 +30,7 @@ No raw color literals anywhere in `android/app/src/main/java/com/macksie/home/`.
 Every `Color(0xFF...)` outside `MacksieTokens.kt` is a bug. Find them:
 
 ```bash
-cd /home/member/macksie
+cd /home/maxwell/macksie
 grep -rn "Color(0x" android/app/src/main/java/com/macksie/home/ \
   | grep -v MacksieTokens.kt
 ```
@@ -58,7 +58,7 @@ panel.
 ### 2. Get the build green
 
 ```bash
-cd /home/member/macksie/android && ./gradlew assembleDebug 2>&1 | tail -30
+cd /home/maxwell/macksie/android && ./gradlew assembleDebug 2>&1 | tail -30
 ```
 
 If it fails, fix it. Note that these four files are **new and untracked** —

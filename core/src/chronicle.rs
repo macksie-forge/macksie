@@ -157,7 +157,7 @@ impl ChronicleStore {
             .filter(|event| event.publisher_identity == identity)
             .cloned()
             .collect();
-        events.sort_by_key(|a| std::cmp::Reverse(a.occurred_at_unix));
+        events.sort_by(|a, b| b.occurred_at_unix.cmp(&a.occurred_at_unix));
         let mut deleted_event_ids = state.deleted_event_ids.clone();
         deleted_event_ids.sort();
         Ok((events, deleted_event_ids))
@@ -170,20 +170,20 @@ impl ChronicleStore {
             .events
             .iter()
             .filter(|e| {
-                if let Some(ref event_type) = filter.event_type
-                    && &e.event_type != event_type
-                {
-                    return false;
+                if let Some(ref event_type) = filter.event_type {
+                    if &e.event_type != event_type {
+                        return false;
+                    }
                 }
-                if let Some(ref identity) = filter.identity
-                    && &e.publisher_identity != identity
-                {
-                    return false;
+                if let Some(ref identity) = filter.identity {
+                    if &e.publisher_identity != identity {
+                        return false;
+                    }
                 }
-                if let Some(since) = filter.since_unix
-                    && e.occurred_at_unix < since
-                {
-                    return false;
+                if let Some(since) = filter.since_unix {
+                    if e.occurred_at_unix < since {
+                        return false;
+                    }
                 }
                 true
             })
@@ -191,7 +191,7 @@ impl ChronicleStore {
             .collect();
 
         // Newest first.
-        results.sort_by_key(|a| std::cmp::Reverse(a.occurred_at_unix));
+        results.sort_by(|a, b| b.occurred_at_unix.cmp(&a.occurred_at_unix));
 
         if filter.limit > 0 {
             results.truncate(filter.limit);

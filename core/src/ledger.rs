@@ -286,10 +286,7 @@ impl LedgerStore {
             was_paid_at: None,
             created_at: now,
         };
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Ledger lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Ledger lock failed".to_string())?;
         data.invoices.push(invoice.clone());
         self.save(&data)?;
         Ok(invoice)
@@ -312,10 +309,7 @@ impl LedgerStore {
     ) -> AppResult<LedgerFace> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Ledger lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Ledger lock failed".to_string())?;
         let mut face = LedgerFace::default();
         let mut push = |invoice: &Invoice, issued: bool, owed: bool| {
             if issued {
@@ -374,21 +368,19 @@ impl LedgerStore {
         caller: &str,
     ) -> AppResult<Option<Invoice>> {
         let caller = normalize(caller);
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Ledger lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Ledger lock failed".to_string())?;
         let Some(invoice) = data.invoices.iter().find(|invoice| invoice.id == id) else {
             return Ok(None);
         };
         if invoice.issuer == caller || invoice.payer == caller {
             return Ok(Some(invoice.clone()));
         }
-        if let Some(house_id) = &invoice.house
-            && let Some(house) = houses.house(house_id)?
-            && is_house_member(&house, &caller)
-        {
-            return Ok(Some(invoice.clone()));
+        if let Some(house_id) = &invoice.house {
+            if let Some(house) = houses.house(house_id)? {
+                if is_house_member(&house, &caller) {
+                    return Ok(Some(invoice.clone()));
+                }
+            }
         }
         Ok(None)
     }
@@ -421,13 +413,14 @@ impl LedgerStore {
                 if raw.chars().count() > RECEIPT_MAX_CHARS {
                     return Err("A receipt note is at most 200 letters.".to_string());
                 }
-                if raw.is_empty() { None } else { Some(raw) }
+                if raw.is_empty() {
+                    None
+                } else {
+                    Some(raw)
+                }
             }
         };
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Ledger lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Ledger lock failed".to_string())?;
         let invoice = Self::invoice_mut(&mut data, id)?;
         if invoice.payer != caller {
             return Err(no_such_invoice());
@@ -457,10 +450,7 @@ impl LedgerStore {
     ) -> AppResult<Invoice> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Ledger lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Ledger lock failed".to_string())?;
         let invoice = Self::invoice_mut(&mut data, id)?;
         if invoice.issuer != caller {
             return Err(no_such_invoice());
@@ -494,7 +484,12 @@ mod tests {
         (dir, store)
     }
 
-    fn stores() -> (tempfile::TempDir, LedgerStore, HousesStore, WorkStore) {
+    fn stores() -> (
+        tempfile::TempDir,
+        LedgerStore,
+        HousesStore,
+        WorkStore,
+    ) {
         let dir = tempdir().expect("tempdir");
         let ledger = LedgerStore::load_from_path(dir.path().join("ledger.json")).expect("ledger");
         let houses = HousesStore::load_from_path(dir.path().join("houses.json")).expect("houses");
@@ -534,59 +529,43 @@ mod tests {
         let (_dir, ledger, houses, work) = stores();
         // To oneself, to a member who does not stand, an empty
         // memo, a long memo, and a long amount all refuse.
-        assert!(
-            ledger
-                .create_invoice(
-                    &accounts, &houses, &work, "knight", None, "knight", "M", "1", None, 100
-                )
-                .is_err()
-        );
-        assert!(
-            ledger
-                .create_invoice(
-                    &accounts, &houses, &work, "knight", None, "ghost", "M", "1", None, 100
-                )
-                .is_err()
-        );
-        assert!(
-            ledger
-                .create_invoice(
-                    &accounts, &houses, &work, "knight", None, "dame", " ", "1", None, 100
-                )
-                .is_err()
-        );
-        assert!(
-            ledger
-                .create_invoice(
-                    &accounts,
-                    &houses,
-                    &work,
-                    "knight",
-                    None,
-                    "dame",
-                    &"x".repeat(201),
-                    "1",
-                    None,
-                    100
-                )
-                .is_err()
-        );
-        assert!(
-            ledger
-                .create_invoice(
-                    &accounts,
-                    &houses,
-                    &work,
-                    "knight",
-                    None,
-                    "dame",
-                    "M",
-                    &"x".repeat(81),
-                    None,
-                    100
-                )
-                .is_err()
-        );
+        assert!(ledger
+            .create_invoice(&accounts, &houses, &work, "knight", None, "knight", "M", "1", None, 100)
+            .is_err());
+        assert!(ledger
+            .create_invoice(&accounts, &houses, &work, "knight", None, "ghost", "M", "1", None, 100)
+            .is_err());
+        assert!(ledger
+            .create_invoice(&accounts, &houses, &work, "knight", None, "dame", " ", "1", None, 100)
+            .is_err());
+        assert!(ledger
+            .create_invoice(
+                &accounts,
+                &houses,
+                &work,
+                "knight",
+                None,
+                "dame",
+                &"x".repeat(201),
+                "1",
+                None,
+                100
+            )
+            .is_err());
+        assert!(ledger
+            .create_invoice(
+                &accounts,
+                &houses,
+                &work,
+                "knight",
+                None,
+                "dame",
+                "M",
+                &"x".repeat(81),
+                None,
+                100
+            )
+            .is_err());
         // A post that does not stand cannot be named as the source.
         let error = ledger
             .create_invoice(
@@ -605,17 +584,7 @@ mod tests {
         assert_eq!(error, "No such work post.");
         // A standing post can: the invoice carries it.
         let post = work
-            .create_post(
-                &accounts,
-                "knight",
-                "need",
-                "Fix the gate",
-                "",
-                "20 dollars",
-                "",
-                "",
-                100,
-            )
+            .create_post(&accounts, "knight", "need", "Fix the gate", "", "20 dollars", "", "", 100)
             .expect("post");
         let invoice = ledger
             .create_invoice(
@@ -643,21 +612,17 @@ mod tests {
 
         // The issuer's face: one issued unpaid. The payer's
         // face: one owed unpaid. A third member's face is empty.
-        let face = ledger
-            .face(&accounts, &houses, "knight", None)
-            .expect("face");
+        let face = ledger.face(&accounts, &houses, "knight", None).expect("face");
         assert_eq!(face.issued_unpaid.len(), 1);
         assert!(face.issued_paid.is_empty() && face.owed_unpaid.is_empty());
         let face = ledger.face(&accounts, &houses, "dame", None).expect("face");
         assert_eq!(face.owed_unpaid.len(), 1);
         let face = ledger.face(&accounts, &houses, "sage", None).expect("face");
         assert!(face.issued_unpaid.is_empty() && face.owed_unpaid.is_empty());
-        assert!(
-            ledger
-                .invoice_for_caller(&houses, &invoice.id, "sage")
-                .expect("look")
-                .is_none()
-        );
+        assert!(ledger
+            .invoice_for_caller(&houses, &invoice.id, "sage")
+            .expect("look")
+            .is_none());
 
         // Only the payer marks paid; the issuer's try learns
         // nothing, and a receipt note rides the mark.
@@ -673,37 +638,23 @@ mod tests {
         assert_eq!(paid.paid_at, Some(130));
         assert_eq!(paid.receipt_ref.as_deref(), Some("bank note 4"));
         // A second paid mark refuses plainly.
-        assert!(
-            ledger
-                .mark_paid(&accounts, &invoice.id, "dame", None, 131)
-                .is_err()
-        );
-        let face = ledger
-            .face(&accounts, &houses, "knight", None)
-            .expect("face");
+        assert!(ledger.mark_paid(&accounts, &invoice.id, "dame", None, 131).is_err());
+        let face = ledger.face(&accounts, &houses, "knight", None).expect("face");
         assert_eq!(face.issued_paid.len(), 1);
         assert!(face.issued_unpaid.is_empty());
 
         // Only the issuer marks unpaid again; the paid fields
         // clear and the last paid time stays in the record.
-        let error = ledger
-            .mark_unpaid(&accounts, &invoice.id, "dame", 140)
-            .unwrap_err();
+        let error = ledger.mark_unpaid(&accounts, &invoice.id, "dame", 140).unwrap_err();
         assert_eq!(error, "No such invoice.");
-        let unpaid = ledger
-            .mark_unpaid(&accounts, &invoice.id, "knight", 140)
-            .expect("unpaid");
+        let unpaid = ledger.mark_unpaid(&accounts, &invoice.id, "knight", 140).expect("unpaid");
         assert_eq!(unpaid.state, InvoiceState::Unpaid);
         assert_eq!(unpaid.paid_by, None);
         assert_eq!(unpaid.paid_at, None);
         assert_eq!(unpaid.receipt_ref, None);
         assert_eq!(unpaid.was_paid_at, Some(130));
         // Marking unpaid an unpaid invoice refuses plainly.
-        assert!(
-            ledger
-                .mark_unpaid(&accounts, &invoice.id, "knight", 141)
-                .is_err()
-        );
+        assert!(ledger.mark_unpaid(&accounts, &invoice.id, "knight", 141).is_err());
         let face = ledger.face(&accounts, &houses, "dame", None).expect("face");
         assert_eq!(face.owed_unpaid.len(), 1);
         assert_eq!(face.owed_unpaid[0].was_paid_at, Some(130));
@@ -769,12 +720,10 @@ mod tests {
         // still reads the one invoice as its payer.
         let face = ledger.face(&accounts, &houses, "sage", None).expect("face");
         assert!(face.owed_unpaid.is_empty());
-        assert!(
-            ledger
-                .invoice_for_caller(&houses, &invoice.id, "sage")
-                .expect("look")
-                .is_some()
-        );
+        assert!(ledger
+            .invoice_for_caller(&houses, &invoice.id, "sage")
+            .expect("look")
+            .is_some());
         let face = ledger.face(&accounts, &houses, "dame", None).expect("face");
         assert!(face.issued_unpaid.is_empty());
         // A stranger asking for the house face learns nothing.
@@ -800,9 +749,7 @@ mod tests {
         )
         .expect("work");
         let error = ledger
-            .create_invoice(
-                &accounts, &houses, &work, "kid", None, "dame", "M", "1", None, 100,
-            )
+            .create_invoice(&accounts, &houses, &work, "kid", None, "dame", "M", "1", None, 100)
             .unwrap_err();
         assert_eq!(error, FAMILY_WORDS);
         let error = ledger.face(&accounts, &houses, "kid", None).unwrap_err();
@@ -818,9 +765,7 @@ mod tests {
             assert_eq!(mode & 0o777, 0o600);
         }
         let reloaded = LedgerStore::load_from_path(dir.path().join("ledger.json")).expect("reload");
-        let face = reloaded
-            .face(&accounts, &houses, "knight", None)
-            .expect("face");
+        let face = reloaded.face(&accounts, &houses, "knight", None).expect("face");
         assert_eq!(face.issued_unpaid.len(), 1);
     }
 }

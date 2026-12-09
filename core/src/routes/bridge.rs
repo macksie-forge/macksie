@@ -8,21 +8,32 @@
 
 use crate::{
     bridge::{
-        BRIDGE_VERSION, BeaconListRequest, BeaconServerEntry, BridgeEnvelope, BridgeError,
-        BridgeGame, BridgeSessionStore, ChronicleEntry, ChroniclePublish, ChronicleReadRequest,
-        GuildReadRequest, GuildRecord, PartyAction, PartyMemberStatus, PortraitRecord,
-        SanctuaryPolicy, SentinelReport, SessionGrant, SessionRequest, TemporaryPartyRequest,
-        TemporaryPartyResponse, TreasuryReceipt, TreasuryRequest, VaultFileRecord,
-        VaultLoadRequest, VaultSaveRequest, VaultSaveResponse, VaultVisibility,
+        BeaconListRequest, BeaconServerEntry, BridgeEnvelope, BridgeError, BridgeGame,
+        BridgeSessionStore, ChronicleEntry, ChroniclePublish, ChronicleReadRequest,
+        GuildRecord, PortraitRecord, SanctuaryPolicy, SessionGrant,
+        SessionRequest, TemporaryPartyRequest, TemporaryPartyResponse,
+        PartyAction, PartyMemberStatus, TreasuryReceipt, TreasuryRequest,
+        VaultFileRecord, VaultLoadRequest, VaultSaveRequest, VaultSaveResponse,
+        VaultVisibility, SentinelReport, GuildReadRequest,
+        BRIDGE_VERSION,
     },
-    chronicle::{ChronicleEvent, ChronicleFilter, ChronicleVisibility as StoreVisibility},
+    chronicle::{
+        ChronicleEvent,
+        ChronicleFilter,
+        ChronicleVisibility as StoreVisibility,
+    },
     files::Visibility as FileVisibility,
     server::{
         AppState,
         util::{ApiError, ApiResult, api_error, now_unix, trusted_device_public_key},
     },
 };
-use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
+use axum::{
+    Json, Router,
+    extract::State,
+    http::StatusCode,
+    routing::post,
+};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde::Deserialize;
 use std::sync::Arc;
@@ -78,10 +89,7 @@ async fn session_request(
 
     // Verify the device is known (self or trusted device).
     let device_public_key = if request.device_id == state.device.device_id.to_string() {
-        state
-            .signing_public_key()
-            .await
-            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
+        state.signing_public_key().await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?
     } else {
         trusted_device_public_key(&state, &request.device_id)?
     };
@@ -125,20 +133,16 @@ async fn session_request(
         "expires_at_unix": grant.expires_at_unix,
         "issued_at_unix": grant.issued_at_unix,
     });
-    let grant_bytes = serde_json::to_vec(&grant_proof)
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    grant.keep_signature = state
-        .sign_bytes(&grant_bytes)
-        .await
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let grant_bytes =
+        serde_json::to_vec(&grant_proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    grant.keep_signature = state.sign_bytes(&grant_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
         message_type: "bridge/session/grant".into(),
         session_id: Some(session_id),
         game: envelope.game,
-        issued_at_unix: now_unix()
-            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
         payload: grant,
     };
 
@@ -154,8 +158,9 @@ fn require_session(
     session_id: Option<&str>,
     capability: &str,
 ) -> Result<crate::bridge::BridgeSession, ApiError> {
-    let session_id =
-        session_id.ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "missing session_id"))?;
+    let session_id = session_id.ok_or_else(|| {
+        api_error(StatusCode::UNAUTHORIZED, "missing session_id")
+    })?;
 
     state
         .bridge_sessions
@@ -164,7 +169,9 @@ fn require_session(
             BridgeError::SessionNotFound | BridgeError::SessionExpired => {
                 api_error(StatusCode::UNAUTHORIZED, e.to_string())
             }
-            BridgeError::CapabilityDenied(_) => api_error(StatusCode::FORBIDDEN, e.to_string()),
+            BridgeError::CapabilityDenied(_) => {
+                api_error(StatusCode::FORBIDDEN, e.to_string())
+            }
             _ => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
         })
 }
@@ -202,8 +209,7 @@ async fn portrait_read(
         hex_encode(&hasher.finalize())
     };
 
-    let now =
-        now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let now = now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let mut record = PortraitRecord {
         identity: identity.clone(),
         display_name,
@@ -222,12 +228,9 @@ async fn portrait_read(
         "crest_id": record.crest_id,
         "updated_at_unix": record.updated_at_unix,
     });
-    let proof_bytes = serde_json::to_vec(&proof)
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    record.keep_signature = state
-        .sign_bytes(&proof_bytes)
-        .await
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let proof_bytes =
+        serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    record.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -261,21 +264,21 @@ async fn chronicle_publish(
     let publish = &envelope.payload;
 
     if publish.title.len() > 128 {
-        return Err(api_error(
-            StatusCode::BAD_REQUEST,
-            "title exceeds 128 bytes",
-        ));
+        return Err(api_error(StatusCode::BAD_REQUEST, "title exceeds 128 bytes"));
     }
-    if let Some(ref desc) = publish.description
-        && desc.len() > 1024
-    {
-        return Err(api_error(
-            StatusCode::BAD_REQUEST,
-            "description exceeds 1024 bytes",
-        ));
+    if let Some(ref desc) = publish.description {
+        if desc.len() > 1024 {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                "description exceeds 1024 bytes",
+            ));
+        }
     }
     if publish.tags.len() > 16 {
-        return Err(api_error(StatusCode::BAD_REQUEST, "too many tags (max 16)"));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "too many tags (max 16)",
+        ));
     }
 
     // The publisher identity and device come from the authenticated
@@ -285,8 +288,7 @@ async fn chronicle_publish(
     let publisher_identity = session.identity.clone();
     let publisher_device = session.device_id.clone();
 
-    let now =
-        now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let now = now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     // Sign the event proof with the Keep's device key.
     let proof = serde_json::json!({
@@ -303,11 +305,9 @@ async fn chronicle_publish(
         "publisher_identity": publisher_identity,
         "publisher_device": publisher_device,
     });
-    let proof_bytes = serde_json::to_vec(&proof)
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let keep_signature = state
-        .sign_bytes(&proof_bytes)
-        .await
+    let proof_bytes =
+        serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let keep_signature = state.sign_bytes(&proof_bytes).await
         .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let visibility = match publish.visibility {
@@ -335,12 +335,8 @@ async fn chronicle_publish(
 
     // Persist to disk. If this fails, the error propagates — we never
     // report success before the event is durable.
-    let stored = state.chronicle.publish(event).map_err(|e| {
-        api_error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("chronicle persist: {e}"),
-        )
-    })?;
+    let stored = state.chronicle.publish(event)
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("chronicle persist: {e}")))?;
 
     // Convert back to Bridge wire format for the response.
     let entry = ChronicleEntry {
@@ -386,10 +382,7 @@ async fn chronicle_read(
 ) -> ApiResult<BridgeEnvelope<Vec<ChronicleEntry>>> {
     let session = require_session(&state, envelope.session_id.as_deref(), "chronicle.read")?;
     if envelope.payload.identity != session.identity {
-        return Err(api_error(
-            StatusCode::FORBIDDEN,
-            "Chronicle access is limited to the identity authenticated by this Bridge session",
-        ));
+        return Err(api_error(StatusCode::FORBIDDEN, "Chronicle access is limited to the identity authenticated by this Bridge session"));
     }
 
     let filter = ChronicleFilter {
@@ -399,12 +392,8 @@ async fn chronicle_read(
         limit: envelope.payload.limit as usize,
     };
 
-    let events = state.chronicle.events(&filter).map_err(|e| {
-        api_error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("chronicle read: {e}"),
-        )
-    })?;
+    let events = state.chronicle.events(&filter)
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("chronicle read: {e}")))?;
 
     let entries: Vec<ChronicleEntry> = events
         .into_iter()
@@ -431,8 +420,7 @@ async fn chronicle_read(
         message_type: "bridge/chronicle/entries".into(),
         session_id: envelope.session_id,
         game: envelope.game,
-        issued_at_unix: now_unix()
-            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
         payload: entries,
     };
 
@@ -458,18 +446,24 @@ async fn vault_save(
     let session = require_session(&state, envelope.session_id.as_deref(), "vault.save")?;
     let save = &envelope.payload;
 
-    let content_bytes = STANDARD
-        .decode(&save.content_base64)
-        .map_err(|_| api_error(StatusCode::BAD_REQUEST, "invalid base64 content"))?;
+    let content_bytes = STANDARD.decode(&save.content_base64).map_err(|_| {
+        api_error(StatusCode::BAD_REQUEST, "invalid base64 content")
+    })?;
 
-    let expected_hash = format!("sha256:{}", {
-        use sha2::{Digest, Sha256};
-        let mut hasher = Sha256::new();
-        hasher.update(&content_bytes);
-        hex_encode(&hasher.finalize())
-    });
+    let expected_hash = format!(
+        "sha256:{}",
+        {
+            use sha2::{Digest, Sha256};
+            let mut hasher = Sha256::new();
+            hasher.update(&content_bytes);
+            hex_encode(&hasher.finalize())
+        }
+    );
     if save.content_hash != expected_hash {
-        return Err(api_error(StatusCode::BAD_REQUEST, "content hash mismatch"));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "content hash mismatch",
+        ));
     }
 
     if content_bytes.len() > 50 * 1024 * 1024 {
@@ -495,16 +489,10 @@ async fn vault_save(
             session.device_id.clone(),
             save.gallery_worthy,
         )
-        .map_err(|e| {
-            api_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("vault save: {e}"),
-            )
-        })?;
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("vault save: {e}")))?;
     let file_id = stored.file_id;
 
-    let now =
-        now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let now = now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let mut response_payload = VaultSaveResponse {
         file_id,
         content_hash: save.content_hash.clone(),
@@ -517,12 +505,9 @@ async fn vault_save(
         "content_hash": response_payload.content_hash,
         "uploaded_at_unix": response_payload.uploaded_at_unix,
     });
-    let proof_bytes = serde_json::to_vec(&proof)
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    response_payload.keep_signature = state
-        .sign_bytes(&proof_bytes)
-        .await
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let proof_bytes =
+        serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    response_payload.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -550,12 +535,10 @@ async fn vault_load(
 ) -> ApiResult<BridgeEnvelope<Vec<VaultFileRecord>>> {
     let _session = require_session(&state, envelope.session_id.as_deref(), "vault.load")?;
 
-    let stored_files = state.files.list().map_err(|e| {
-        api_error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("vault load: {e}"),
-        )
-    })?;
+    let stored_files = state
+        .files
+        .list()
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("vault load: {e}")))?;
 
     let records: Vec<VaultFileRecord> = stored_files
         .into_iter()
@@ -579,8 +562,7 @@ async fn vault_load(
         message_type: "bridge/vault/files".into(),
         session_id: envelope.session_id,
         game: envelope.game,
-        issued_at_unix: now_unix()
-            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
         payload: records,
     };
 
@@ -601,12 +583,10 @@ async fn vault_gallery(
 ) -> ApiResult<BridgeEnvelope<Vec<VaultFileRecord>>> {
     let _session = require_session(&state, envelope.session_id.as_deref(), "vault.load")?;
 
-    let stored_files = state.files.list_gallery_worthy().map_err(|e| {
-        api_error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("vault gallery: {e}"),
-        )
-    })?;
+    let stored_files = state
+        .files
+        .list_gallery_worthy()
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("vault gallery: {e}")))?;
 
     let records: Vec<VaultFileRecord> = stored_files
         .into_iter()
@@ -630,8 +610,7 @@ async fn vault_gallery(
         message_type: "bridge/vault/gallery".into(),
         session_id: envelope.session_id,
         game: envelope.game,
-        issued_at_unix: now_unix()
-            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
         payload: records,
     };
 
@@ -656,12 +635,10 @@ async fn guild_read(
 ) -> ApiResult<BridgeEnvelope<Vec<GuildRecord>>> {
     let _session = require_session(&state, envelope.session_id.as_deref(), "guild.read")?;
 
-    let guilds = state.guild.guilds().map_err(|e| {
-        api_error(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            format!("guild read: {e}"),
-        )
-    })?;
+    let guilds = state
+        .guild
+        .guilds()
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, format!("guild read: {e}")))?;
 
     let records: Vec<GuildRecord> = guilds
         .into_iter()
@@ -678,8 +655,7 @@ async fn guild_read(
         message_type: "bridge/guild/records".into(),
         session_id: envelope.session_id,
         game: envelope.game,
-        issued_at_unix: now_unix()
-            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
         payload: records,
     };
 
@@ -705,8 +681,7 @@ async fn temporary_party(
     )?;
     let request = &envelope.payload;
 
-    let now =
-        now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let now = now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let guild_party_id = format!(
         "guild-party-{}",
         uuid::Uuid::new_v4()
@@ -748,12 +723,9 @@ async fn temporary_party(
         "expires_at_unix": response_payload.expires_at_unix,
         "issued_at_unix": response_payload.issued_at_unix,
     });
-    let proof_bytes = serde_json::to_vec(&proof)
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    response_payload.keep_signature = state
-        .sign_bytes(&proof_bytes)
-        .await
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let proof_bytes =
+        serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    response_payload.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -803,8 +775,7 @@ async fn beacon_list(
         message_type: "bridge/beacon/servers".into(),
         session_id: envelope.session_id,
         game: envelope.game,
-        issued_at_unix: now_unix()
-            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
         payload: servers,
     };
 
@@ -826,10 +797,13 @@ async fn sanctuary_policy(
     State(state): State<Arc<AppState>>,
     Json(envelope): Json<SanctuaryPolicyEnvelope>,
 ) -> ApiResult<BridgeEnvelope<SanctuaryPolicy>> {
-    let session = require_session(&state, envelope.session_id.as_deref(), "sanctuary.policy")?;
+    let session = require_session(
+        &state,
+        envelope.session_id.as_deref(),
+        "sanctuary.policy",
+    )?;
 
-    let now =
-        now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let now = now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let mut policy = SanctuaryPolicy {
         public_voice: true,
         friend_voice: true,
@@ -849,12 +823,9 @@ async fn sanctuary_policy(
         "public_servers": policy.public_servers,
         "user_generated_scripts": policy.user_generated_scripts,
     });
-    let proof_bytes = serde_json::to_vec(&proof)
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    policy.keep_signature = state
-        .sign_bytes(&proof_bytes)
-        .await
-        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let proof_bytes =
+        serde_json::to_vec(&proof).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    policy.keep_signature = state.sign_bytes(&proof_bytes).await.map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
@@ -916,27 +887,23 @@ async fn sentinel_report(
     let report = &envelope.payload;
     let received_at_unix = now_unix()
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
-    let stored = state
-        .sentinel
-        .record_report(
-            &session.identity,
-            report.target_identity.clone(),
-            format!("bridge:{:?}", envelope.game).to_lowercase(),
-            None,
-            report.reason.clone(),
-            report.evidence.clone(),
-            received_at_unix,
-            &state.device_keys,
-        )
-        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    let stored = state.sentinel.record_report(
+        &session.identity,
+        report.target_identity.clone(),
+        format!("bridge:{:?}", envelope.game).to_lowercase(),
+        None,
+        report.reason.clone(),
+        report.evidence.clone(),
+        received_at_unix,
+        &state.device_keys,
+    ).map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
 
     let response = BridgeEnvelope {
         bridge_version: BRIDGE_VERSION,
         message_type: "bridge/sentinel/acknowledged".into(),
         session_id: envelope.session_id,
         game: envelope.game,
-        issued_at_unix: now_unix()
-            .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
+        issued_at_unix: now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?,
         payload: serde_json::json!({
             "status": "received",
             "report_id": stored.report_id,

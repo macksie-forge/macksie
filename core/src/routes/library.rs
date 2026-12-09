@@ -63,10 +63,7 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/api/v1/library/versions",
             get(list_versions).post(snapshot_version),
         )
-        .route(
-            "/api/v1/library/versions/{id}/restore",
-            post(restore_version),
-        )
+        .route("/api/v1/library/versions/{id}/restore", post(restore_version))
         .route("/api/v1/library/versions/{id}/forget", post(forget_version))
         .route("/api/v1/library/publish", post(publish))
         .route("/api/v1/library/unpublish", post(unpublish))
@@ -152,9 +149,12 @@ async fn photos(
         .min(500);
     let q = query.get("q").map(String::as_str).unwrap_or("");
     let album_paths = match query.get("album") {
-        Some(album_id) if !album_id.is_empty() => {
-            Some(state.library.album_paths(album_id).map_err(bad_request)?)
-        }
+        Some(album_id) if !album_id.is_empty() => Some(
+            state
+                .library
+                .album_paths(album_id)
+                .map_err(bad_request)?,
+        ),
         _ => None,
     };
     let (items, total) = state
@@ -238,10 +238,7 @@ async fn bytes(
         .and_then(|raw| Shelf::parse(raw))
         .ok_or_else(|| bad_request("A shelf is pictures, files or music.".to_string()))?;
     let rel = query.get("path").map(String::as_str).unwrap_or("");
-    let path = state
-        .library
-        .resolve_bytes(shelf, rel)
-        .map_err(bad_request)?;
+    let path = state.library.resolve_bytes(shelf, rel).map_err(bad_request)?;
     let size = tokio::fs::metadata(&path)
         .await
         .map(|metadata| metadata.len())
@@ -368,7 +365,10 @@ async fn upload(
         ));
     }
     let folder = query.get("folder").map(String::as_str);
-    match state.library.finish_upload(shelf, name, folder, &temp, now) {
+    match state
+        .library
+        .finish_upload(shelf, name, folder, &temp, now)
+    {
         Ok((path, size, stripped)) => Ok(Json(json!({
             "path": path,
             "size": size,
@@ -385,7 +385,9 @@ async fn upload(
 /// goes; the read stops one byte past the cap so an over-cap
 /// upload is refused without ever resting whole.
 async fn stream_to_temp(body: Body, temp: &std::path::Path, cap: u64) -> Result<u64, ApiError> {
-    let stream = body.into_data_stream().map_err(std::io::Error::other);
+    let stream = body
+        .into_data_stream()
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error));
     let reader = tokio_util::io::StreamReader::new(stream);
     tokio::pin!(reader);
     let mut limited = reader.as_mut().take(cap + 1);
@@ -395,14 +397,12 @@ async fn stream_to_temp(body: Body, temp: &std::path::Path, cap: u64) -> Result<
             format!("The upload's resting place would not open: {error}"),
         )
     })?;
-    let written = tokio::io::copy(&mut limited, &mut file)
-        .await
-        .map_err(|error| {
-            api_error(
-                StatusCode::BAD_REQUEST,
-                format!("The upload broke on its way in: {error}"),
-            )
-        })?;
+    let written = tokio::io::copy(&mut limited, &mut file).await.map_err(|error| {
+        api_error(
+            StatusCode::BAD_REQUEST,
+            format!("The upload broke on its way in: {error}"),
+        )
+    })?;
     file.flush().await.map_err(|error| {
         api_error(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -430,10 +430,7 @@ async fn make_album(
     Json(request): Json<AlbumRequest>,
 ) -> ApiResult<Value> {
     let _member = owner_member(&state, &headers, now()?)?;
-    let album = state
-        .library
-        .make_album(&request.name)
-        .map_err(bad_request)?;
+    let album = state.library.make_album(&request.name).map_err(bad_request)?;
     Ok(Json(album))
 }
 
@@ -528,7 +525,10 @@ fn versions_member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64
     let now = now()?;
     let member = session_member(state, headers, now)?;
     if state.accounts.is_family(&member) {
-        return Err(api_error(StatusCode::FORBIDDEN, VERSIONS_FAMILY_WORDS));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            VERSIONS_FAMILY_WORDS,
+        ));
     }
     if !state.library.is_shelf_owner(&member) {
         return Err(api_error(StatusCode::FORBIDDEN, LIBRARY_OWNER_WORDS));
@@ -690,10 +690,9 @@ async fn plaza_bytes(
 ) -> Result<Response, ApiError> {
     let member = session_member(&state, &headers, now()?)?;
     let id = query.get("id").map(String::as_str).unwrap_or("");
-    let (copy, name) = state
-        .library
-        .plaza_copy_for(id)
-        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, PLAZA_NOT_PUBLISHED_WORDS))?;
+    let (copy, name) = state.library.plaza_copy_for(id).ok_or_else(|| {
+        api_error(StatusCode::NOT_FOUND, PLAZA_NOT_PUBLISHED_WORDS)
+    })?;
     let mut bytes = tokio::fs::read(&copy).await.map_err(|error| {
         api_error(
             StatusCode::INTERNAL_SERVER_ERROR,

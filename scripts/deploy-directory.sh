@@ -3,7 +3,7 @@
 main() {
     ROOT="${MACKSIE_ROOT:-$HOME/macksie}/directory"
     SERVER="${MACKSIE_SERVER:-macksie-server}"
-    REMOTE="/home/member/docker/macksie-directory"
+    REMOTE="/home/maxwell/docker/macksie-directory"
 
     echo "========== DEPLOY MACKSIE DIRECTORY =========="
 

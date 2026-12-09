@@ -93,10 +93,10 @@ async fn spawn_core_with_wake(dir: &Path, wake_base_url: Option<String>) -> Runn
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -132,9 +132,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -202,7 +200,11 @@ fn founder_set() -> Vec<(&'static str, u64, Vec<u8>)> {
     ]
 }
 
-async fn create_habits_list(client: &reqwest::Client, base: &str, token: &str) -> String {
+async fn create_habits_list(
+    client: &reqwest::Client,
+    base: &str,
+    token: &str,
+) -> String {
     let (status, list) = call(
         client,
         base,
@@ -407,21 +409,9 @@ async fn founder_set_creates_over_http_and_is_invisible_to_a_second_member() {
             format!("/api/v1/planner/lists/{habits_id}/rename"),
             Some(json!({ "name": "Taken" })),
         ),
-        (
-            "POST",
-            format!("/api/v1/planner/lists/{habits_id}/remove"),
-            None,
-        ),
-        (
-            "POST",
-            format!("/api/v1/planner/items/{pushups_id}/undone"),
-            None,
-        ),
-        (
-            "POST",
-            format!("/api/v1/planner/items/{pushups_id}/remove"),
-            None,
-        ),
+        ("POST", format!("/api/v1/planner/lists/{habits_id}/remove"), None),
+        ("POST", format!("/api/v1/planner/items/{pushups_id}/undone"), None),
+        ("POST", format!("/api/v1/planner/items/{pushups_id}/remove"), None),
     ] {
         let (status, _) = call(&client, base, method, &path, Some(&dame), body).await;
         assert_eq!(status, 404, "dame at {method} {path}");
@@ -643,15 +633,16 @@ async fn founder_set_sweep_knocks_by_weekday_and_notifies_once_per_day() {
     // Lab stores: two members, only habitknight holds the set.
     let adir = TempDir::new().expect("accounts dir");
     let accounts = accounts::load_accounts_store(Some(adir.path())).expect("accounts");
-    accounts
-        .seed_account("habitknight", 100)
-        .expect("seed knight");
+    accounts.seed_account("habitknight", 100).expect("seed knight");
     accounts.seed_account("habitdame", 100).expect("seed dame");
     let pdir = TempDir::new().expect("planner dir");
-    let planner = PlannerStore::load_from_path(pdir.path().join("planner.json")).expect("planner");
+    let planner =
+        PlannerStore::load_from_path(pdir.path().join("planner.json")).expect("planner");
     let ndir = TempDir::new().expect("notifications dir");
-    let notifications = NotificationStore::load_from_path(ndir.path().join("notifications.json"))
-        .expect("notifications");
+    let notifications = NotificationStore::load_from_path(
+        ndir.path().join("notifications.json"),
+    )
+    .expect("notifications");
 
     let list = planner
         .create_list("habitknight", "Habits", "habits", 100)
@@ -728,12 +719,10 @@ async fn founder_set_sweep_knocks_by_weekday_and_notifies_once_per_day() {
             "no notification for {words}: {said:?}"
         );
     }
-    assert!(
-        notifications
-            .list_for_owner("habitdame")
-            .expect("hers")
-            .is_empty()
-    );
+    assert!(notifications
+        .list_for_owner("habitdame")
+        .expect("hers")
+        .is_empty());
     {
         let got = knocks.lock().expect("capture").clone();
         assert_eq!(got.len(), 6, "one knock per fire");
@@ -749,10 +738,7 @@ async fn founder_set_sweep_knocks_by_weekday_and_notifies_once_per_day() {
     let fired = sweep(MON + SWEEP_AT + 60).await;
     assert_eq!(fired, 0);
     assert_eq!(
-        notifications
-            .list_for_owner("habitknight")
-            .expect("mine")
-            .len(),
+        notifications.list_for_owner("habitknight").expect("mine").len(),
         6
     );
     assert_eq!(knocks.lock().expect("capture").len(), 6);
@@ -772,7 +758,10 @@ async fn founder_set_sweep_knocks_by_weekday_and_notifies_once_per_day() {
     assert_eq!(fired, 5, "tuesday sweep: dailies only");
     let after = summaries(&notifications, "habitknight");
     assert_eq!(after.len(), before + 5);
-    let workout_notes = after.iter().filter(|s| s.contains("Workout")).count();
+    let workout_notes = after
+        .iter()
+        .filter(|s| s.contains("Workout"))
+        .count();
     assert_eq!(workout_notes, 1, "workout must not knock on tuesday");
     let pushups_notes = after.iter().filter(|s| s.contains("Push-ups")).count();
     assert_eq!(pushups_notes, 2, "push-ups knocks again on tuesday");
@@ -783,12 +772,10 @@ async fn founder_set_sweep_knocks_by_weekday_and_notifies_once_per_day() {
     assert_eq!(fired, 6, "wednesday sweep");
     let said = summaries(&notifications, "habitknight");
     assert_eq!(said.iter().filter(|s| s.contains("Workout")).count(), 2);
-    assert!(
-        notifications
-            .list_for_owner("habitdame")
-            .expect("hers")
-            .is_empty()
-    );
+    assert!(notifications
+        .list_for_owner("habitdame")
+        .expect("hers")
+        .is_empty());
 
     // Proof 5 (sweep half): edit the workout to Tue/Thu. The
     // knock days move with the pattern.
@@ -822,12 +809,10 @@ async fn founder_set_sweep_knocks_by_weekday_and_notifies_once_per_day() {
         6 + 5 + 6 + 6 + 5 + 6,
         "knocks track fires one-for-one"
     );
-    assert!(
-        notifications
-            .list_for_owner("habitdame")
-            .expect("hers")
-            .is_empty()
-    );
+    assert!(notifications
+        .list_for_owner("habitdame")
+        .expect("hers")
+        .is_empty());
 }
 
 // ----------------------------------------------------------------
@@ -867,21 +852,16 @@ async fn fired_reminder_lands_once_in_the_http_inbox() {
     let knight = seed_founder(dir.path(), "habitknight", now);
     let dame = seed_invitee(dir.path(), "habitknight", "habitdame", now);
     let spawned_at = std::time::Instant::now();
-    let core = spawn_core_with_wake(dir.path(), Some(format!("http://{address}"))).await;
+    let core = spawn_core_with_wake(
+        dir.path(),
+        Some(format!("http://{address}")),
+    )
+    .await;
     let client = reqwest::Client::new();
     let base = &core.url;
 
     let habits_id = create_habits_list(&client, base, &knight).await;
-    let item = add_item(
-        &client,
-        base,
-        &knight,
-        &habits_id,
-        "Push-ups",
-        now - 120,
-        &[],
-    )
-    .await;
+    let item = add_item(&client, base, &knight, &habits_id, "Push-ups", now - 120, &[]).await;
     let pushups_id = item["id"].as_str().expect("item id").to_string();
 
     // Poll the member inbox until the Core's own sweep fires
@@ -924,10 +904,7 @@ async fn fired_reminder_lands_once_in_the_http_inbox() {
         let store = accounts::load_accounts_store(Some(dir.path())).expect("accounts");
         let secret = store.wake_secret("habitknight").expect("secret");
         let topic = macksie_core::wake::topic_for_secret(&secret);
-        assert!(
-            got.iter().all(|(t, b)| t == &topic && b == "reminder:due"),
-            "{got:?}"
-        );
+        assert!(got.iter().all(|(t, b)| t == &topic && b == "reminder:due"), "{got:?}");
     }
 
     // Dame's inbox stays empty.

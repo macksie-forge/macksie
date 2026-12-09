@@ -513,9 +513,9 @@ test("spaces: the table is the canon — 33 spaces, numbered 1 to 33, in order",
 });
 
 test("spaces: every name is THIRTY-THREE.md's own name", () => {
-  const canon = ["Talk","Mail","Play","Know","The Gifts","Invite","Photos","The Herald","The Library","Rooms","Ivy","The Plaza","The Table","The Commons","Shops","Meetings","The Forge","The Workbench","The Ledger","The Strings","The Fair","Dù","The Field","The Watchpost","The Beacon","The Wake","Sentry","The Road","Meet","All-Apps","The Wall","Files"];
+  const canon = ["Talk","Mail","Melee","Lantern","Gifts","Invite","Photos","Herald","Library","Rooms","Ivy","Plaza","Table","Commons","Shops","Meetings","Forge","Workbench","Bank","Harp","Fair","Dù","Field","Watchpost","Beacon","Wake","Sentry","Road","Meet","All Apps","Wall","Files"];
   for (const name of canon) assert.ok(Faces.SPACES.some((s) => s.name === name), name);
-  assert.equal(Faces.spaceByNumber(33).name, "The Centre — Heaven and Hell");
+  assert.equal(Faces.spaceByNumber(33).name, "Centre");
   assert.match(Faces.spaceByNumber(33).line, /heaven and hell/i);
 });
 
@@ -553,7 +553,7 @@ test("spaces: a member layout re-hangs and quiets — but never renames, and nev
   assert.equal(resolved.length, 33);
   const field = resolved.find((s) => s.n === 23);
   assert.equal(field.route, "#/ward/portrait");
-  assert.equal(field.name, "The Field");
+  assert.equal(field.name, "Field");
   assert.equal(resolved.find((s) => s.n === 4).quiet, true);
   assert.equal(resolved.find((s) => s.n === 22).route, null);
   assert.equal(resolved.find((s) => s.n === 33).route, "#/");
@@ -861,9 +861,9 @@ test("wave 1: resolveSpaces hangs a kit with the home room one flip behind", () 
   const resolved = Faces.resolveSpaces(layout, WAVE1_KITS);
   const field = resolved.find((s) => s.n === 23);
   assert.equal(field.hungKit.name, "Sentry");
-  assert.equal(field.homeRoom.name, "The Field");
+  assert.equal(field.homeRoom.name, "Field");
   assert.equal(field.pinned, true);
-  assert.equal(field.name, "The Field", "the space keeps its name — what lives in it is the member's call");
+  assert.equal(field.name, "Field", "the space keeps its name — what lives in it is the member's call");
   const know = resolved.find((s) => s.n === 4);
   assert.equal(know.quiet, true);
   assert.equal(know.hungKit, undefined);

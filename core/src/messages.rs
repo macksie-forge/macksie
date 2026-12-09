@@ -14,10 +14,13 @@
 //! 0600, rewritten whole on each send — the right size for two
 //! people talking.
 //!
-//! Deliberately NOT here: live voice or video calls,
-//! transcription, group conversations, read receipts, editing,
-//! and a member's own deletion of words already sent. The record
-//! is append-only — with ONE exception, below.
+//! Deliberately NOT here: transcription, group conversations,
+//! read receipts, editing, and a member's own deletion of words
+//! already sent. The record is append-only — with ONE exception,
+//! below. Live voice and video calls are not this store's either:
+//! they ride their own road (`routes::calls` — /call, /call/respond,
+//! /call/signal, /call/ice), which sets a call up between the pair
+//! and carries none of its media through this record.
 //!
 //! VANISHING (EXPANSION.md §1, the founder's 2026-11-27 pillar):
 //! a sender may give a message a fuse — an hour, a day, or a
@@ -82,7 +85,8 @@ pub const VANISH_FUSE_WORDS: &str =
 /// offered in the family version (KIDS-MODE.md §2, space 1:
 /// vanishing messages OFF there; EXPANSION.md §1: vanishing is
 /// disabled in the kids' experience).
-pub const VANISH_FAMILY_WORDS: &str = "Vanishing messages are not part of the family version. In the family version, words stay where they were spoken.";
+pub const VANISH_FAMILY_WORDS: &str =
+    "Vanishing messages are not part of the family version. In the family version, words stay where they were spoken.";
 
 /// How often the vanishing sweep wakes (beside the planner
 /// sweep's sixty seconds).
@@ -337,16 +341,7 @@ impl MessageStore {
         attachment: AttachmentRef,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        self.send_inner(
-            from,
-            to,
-            body,
-            Some(attachment),
-            false,
-            None,
-            None,
-            sent_at_unix,
-        )
+        self.send_inner(from, to, body, Some(attachment), false, None, None, sent_at_unix)
     }
 
     /// Record a voice note carrying a fuse: when the fuse ends
@@ -422,7 +417,6 @@ impl MessageStore {
         self.send_inner(from, to, body, None, true, None, None, sent_at_unix)
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn send_inner(
         &self,
         from: &str,
@@ -434,10 +428,10 @@ impl MessageStore {
         vanish_after_seconds: Option<u64>,
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
-        if let Some(seconds) = vanish_after_seconds
-            && !vanish_lifetime_supported(seconds)
-        {
-            return Err(VANISH_FUSE_WORDS.to_string());
+        if let Some(seconds) = vanish_after_seconds {
+            if !vanish_lifetime_supported(seconds) {
+                return Err(VANISH_FUSE_WORDS.to_string());
+            }
         }
         require_name(from, "Sender")?;
         require_name(to, "Recipient")?;
@@ -563,7 +557,11 @@ impl MessageStore {
             .file
             .lock()
             .map_err(|_| "Messages lock failed".to_string())?;
-        Ok(file.items.iter().find(|message| message.id == id).cloned())
+        Ok(file
+            .items
+            .iter()
+            .find(|message| message.id == id)
+            .cloned())
     }
 
     /// Mark a message removed — the Round Table's remove
@@ -692,7 +690,10 @@ impl MessageStore {
     /// The message carrying the voice note `media_id`, if any —
     /// the download route's way of asking who may hear a
     /// recording: its sender and its recipient, and no one else.
-    pub fn message_with_attachment(&self, media_id: &str) -> AppResult<Option<DirectMessage>> {
+    pub fn message_with_attachment(
+        &self,
+        media_id: &str,
+    ) -> AppResult<Option<DirectMessage>> {
         let file = self
             .file
             .lock()
@@ -819,8 +820,9 @@ impl TalkMediaStore {
         created_at_unix: u64,
     ) -> AppResult<MediaEntry> {
         require_name(owner, "Speaker")?;
-        let extension = voice_note_extension(mime)
-            .ok_or_else(|| format!("A voice note is spoken as m4a or ogg — '{mime}' is neither"))?;
+        let extension = voice_note_extension(mime).ok_or_else(|| {
+            format!("A voice note is spoken as m4a or ogg — '{mime}' is neither")
+        })?;
         if bytes.is_empty() {
             return Err("Voice note is empty".to_string());
         }
@@ -987,7 +989,8 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     }
     let text = fs::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
-    serde_json::from_str(&text).map_err(|error| format!("Invalid file {}: {error}", path.display()))
+    serde_json::from_str(&text)
+        .map_err(|error| format!("Invalid file {}: {error}", path.display()))
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
@@ -997,8 +1000,8 @@ fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
     fs::create_dir_all(parent)
         .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
 
-    let text = serde_json::to_string_pretty(data)
-        .map_err(|error| format!("Could not serialize: {error}"))?;
+    let text =
+        serde_json::to_string_pretty(data).map_err(|error| format!("Could not serialize: {error}"))?;
 
     let mut file = OpenOptions::new()
         .create(true)
@@ -1034,9 +1037,7 @@ mod tests {
         let second = store
             .send("dame", "knight", "And to you, knight.", 200)
             .unwrap();
-        let third = store
-            .send("knight", "dame", "The door holds.", 300)
-            .unwrap();
+        let third = store.send("knight", "dame", "The door holds.", 300).unwrap();
         assert_eq!((first.id, second.id, third.id), (1, 2, 3));
         assert_eq!(store.latest_id().unwrap(), 3);
 
@@ -1052,13 +1053,11 @@ mod tests {
 
         // The cursor returns only what is newer than it.
         let newer = store.list_for("dame", first.id, 1_000).unwrap();
-        assert_eq!(newer.iter().map(|m| m.id).collect::<Vec<_>>(), vec![2, 3]);
-        assert!(
-            store
-                .list_for("knight", third.id, 1_000)
-                .unwrap()
-                .is_empty()
+        assert_eq!(
+            newer.iter().map(|m| m.id).collect::<Vec<_>>(),
+            vec![2, 3]
         );
+        assert!(store.list_for("knight", third.id, 1_000).unwrap().is_empty());
 
         // A name outside the pair has no conversation here.
         assert!(store.list_for("linz", 0, 1_000).unwrap().is_empty());
@@ -1211,36 +1210,22 @@ mod tests {
     fn media_refuses_wrong_mime_bad_magic_and_oversize() {
         let (dir, media) = media_store();
         // A shape Talk does not speak at all.
-        assert!(
-            media
-                .store_upload("knight", "audio/wav", &tiny_m4a(), 1)
-                .is_err()
-        );
+        assert!(media.store_upload("knight", "audio/wav", &tiny_m4a(), 1).is_err());
         // The right name on the wrong bytes, and vice versa.
-        assert!(
-            media
-                .store_upload("knight", "audio/mp4", b"plain words, no ftyp", 1)
-                .is_err()
-        );
-        assert!(
-            media
-                .store_upload("knight", "audio/ogg", &tiny_m4a(), 1)
-                .is_err()
-        );
+        assert!(media
+            .store_upload("knight", "audio/mp4", b"plain words, no ftyp", 1)
+            .is_err());
+        assert!(media.store_upload("knight", "audio/ogg", &tiny_m4a(), 1).is_err());
         // Nothing at all.
         assert!(media.store_upload("knight", "audio/mp4", &[], 1).is_err());
         // Over the cap, however well-formed.
         let mut oversized = tiny_m4a();
         oversized.resize(MAX_VOICE_NOTE_BYTES + 1, 0);
-        assert!(
-            media
-                .store_upload("knight", "audio/mp4", &oversized, 1)
-                .is_err()
-        );
+        assert!(media
+            .store_upload("knight", "audio/mp4", &oversized, 1)
+            .is_err());
         // Ogg is welcome when it wears the shape.
-        let ogg = media
-            .store_upload("knight", "audio/ogg", &tiny_ogg(), 1)
-            .unwrap();
+        let ogg = media.store_upload("knight", "audio/ogg", &tiny_ogg(), 1).unwrap();
 
         // Only the ogg was kept — on disk and in the index.
         let kept: Vec<_> = fs::read_dir(dir.path().join("talk-media"))
@@ -1272,9 +1257,7 @@ mod tests {
         assert!(note.body.is_empty());
 
         // A caption may ride along, within the same cap as words.
-        let entry2 = media
-            .store_upload("dame", "audio/ogg", &tiny_ogg(), 6)
-            .unwrap();
+        let entry2 = media.store_upload("dame", "audio/ogg", &tiny_ogg(), 6).unwrap();
         let reference2 = media.claim("dame", &entry2.id).unwrap();
         let captioned = store
             .send_voice("dame", "knight", "Hear this.", reference2, 200)
@@ -1284,21 +1267,16 @@ mod tests {
         // The note is findable by its recording; an unknown id
         // finds nothing, and a text message carries no attachment —
         // and serializes without the field, exactly as in v1.
-        let found = store.message_with_attachment(&entry.id).unwrap().unwrap();
+        let found = store
+            .message_with_attachment(&entry.id)
+            .unwrap()
+            .unwrap();
         assert_eq!(found.id, note.id);
-        assert!(
-            store
-                .message_with_attachment("no-such-note")
-                .unwrap()
-                .is_none()
-        );
+        assert!(store.message_with_attachment("no-such-note").unwrap().is_none());
         let words = store.send("knight", "dame", "Words only.", 300).unwrap();
         assert!(words.attachment.is_none());
         let json = serde_json::to_string(&words).unwrap();
-        assert!(
-            !json.contains("attachment"),
-            "text JSON changed shape: {json}"
-        );
+        assert!(!json.contains("attachment"), "text JSON changed shape: {json}");
 
         // The caption cap holds, and plain words still demand words.
         let entry3 = media
@@ -1306,11 +1284,9 @@ mod tests {
             .unwrap();
         let reference3 = media.claim("knight", &entry3.id).unwrap();
         let long_caption = "x".repeat(MAX_MESSAGE_BODY_BYTES + 1);
-        assert!(
-            store
-                .send_voice("knight", "dame", &long_caption, reference3, 400)
-                .is_err()
-        );
+        assert!(store
+            .send_voice("knight", "dame", &long_caption, reference3, 400)
+            .is_err());
         assert!(store.send("knight", "dame", "", 500).is_err());
 
         // A pre-v2 record (no attachment field) still loads.
@@ -1332,10 +1308,7 @@ mod tests {
         // An unjudged message serializes without the mark,
         // exactly as before the Table stood up.
         let json = serde_json::to_string(&spared).unwrap();
-        assert!(
-            !json.contains("removed"),
-            "unjudged JSON changed shape: {json}"
-        );
+        assert!(!json.contains("removed"), "unjudged JSON changed shape: {json}");
 
         store.mark_removed(judged.id).unwrap();
         // Marking twice is marking once; a missing message refuses.
@@ -1374,13 +1347,7 @@ mod tests {
         let store = MessageStore::load_from_path(path.clone()).expect("store");
         // Sent at 1_000 with a day's fuse: it stands until 87_400.
         let lit = store
-            .send_vanishing(
-                "knight",
-                "dame",
-                "Burn after a day.",
-                VANISH_AFTER_A_DAY,
-                1_000,
-            )
+            .send_vanishing("knight", "dame", "Burn after a day.", VANISH_AFTER_A_DAY, 1_000)
             .unwrap();
         assert_eq!(lit.vanish_after_seconds, Some(VANISH_AFTER_A_DAY));
         assert_eq!(lit.vanishes_at_unix, Some(1_000 + VANISH_AFTER_A_DAY));
@@ -1388,19 +1355,12 @@ mod tests {
         // A staying message serializes exactly as it did in v1:
         // no fuse fields on the wire at all.
         let json = serde_json::to_string(&staying).unwrap();
-        assert!(
-            !json.contains("vanish"),
-            "unfused JSON changed shape: {json}"
-        );
+        assert!(!json.contains("vanish"), "unfused JSON changed shape: {json}");
 
         // Before the fuse ends, both members read the words.
         for member in ["knight", "dame"] {
             let all = store.list_for(member, 0, 87_399).unwrap();
-            assert_eq!(
-                all.len(),
-                2,
-                "{member} should see both before the fuse ends"
-            );
+            assert_eq!(all.len(), 2, "{member} should see both before the fuse ends");
             assert_eq!(all[0].body, "Burn after a day.");
         }
         // At the fuse's end the listing answers as if the words
@@ -1430,16 +1390,8 @@ mod tests {
             assert!(refused.is_err(), "fuse {bad} must be refused");
             assert_eq!(refused.unwrap_err(), VANISH_FUSE_WORDS);
         }
-        for good in [
-            VANISH_AFTER_AN_HOUR,
-            VANISH_AFTER_A_DAY,
-            VANISH_AFTER_A_WEEK,
-        ] {
-            assert!(
-                store
-                    .send_vanishing("knight", "dame", "Words.", good, 100)
-                    .is_ok()
-            );
+        for good in [VANISH_AFTER_AN_HOUR, VANISH_AFTER_A_DAY, VANISH_AFTER_A_WEEK] {
+            assert!(store.send_vanishing("knight", "dame", "Words.", good, 100).is_ok());
         }
         // The refusals recorded nothing.
         assert_eq!(store.list_for("knight", 0, 100).unwrap().len(), 3);
@@ -1451,9 +1403,7 @@ mod tests {
         let messages = MessageStore::load_from_path(dir.path().join("talk-messages.json"))
             .expect("messages store");
         let bytes = tiny_m4a();
-        let entry = media
-            .store_upload("knight", "audio/mp4", &bytes, 10)
-            .unwrap();
+        let entry = media.store_upload("knight", "audio/mp4", &bytes, 10).unwrap();
         let reference = media.claim("knight", &entry.id).unwrap();
         let note = messages
             .send_voice_vanishing("knight", "dame", "", reference, VANISH_AFTER_AN_HOUR, 1_000)
@@ -1494,4 +1444,6 @@ mod tests {
         assert_eq!(all[0].vanish_after_seconds, None);
         assert!(store.sweep_expired(u64::MAX - 1).unwrap().is_empty());
     }
+
 }
+

@@ -42,25 +42,17 @@ impl DemoDirectory {
             .to_path_buf();
         let directory_bin = repo_root.join("directory/target/release/macksie-directory");
         if !directory_bin.exists() {
-            // The Directory is its own workspace and a fresh clone (or CI
-            // runner) has no prebuilt binary, so build it on first use.
-            let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-            let status = Command::new(cargo)
-                .args(["build", "--release", "--manifest-path"])
-                .arg(repo_root.join("directory/Cargo.toml"))
-                .status()
-                .expect("run cargo to build the Directory");
-            assert!(status.success(), "building the Directory crate failed");
-            assert!(
-                directory_bin.exists(),
-                "macksie-directory binary not found at {} after building the directory/ crate",
+            panic!(
+                "macksie-directory binary not found at {}. \
+                 Run `cargo build --release` in the directory/ crate first.",
                 directory_bin.display()
             );
         }
 
         let home_dir = tempfile::TempDir::new().expect("temp dir for directory");
         let port = {
-            let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
+            let listener = std::net::TcpListener::bind("127.0.0.1:0")
+                .expect("bind ephemeral port");
             listener.local_addr().unwrap().port()
         };
 
@@ -79,10 +71,10 @@ impl DemoDirectory {
         // Wait for the Directory to become healthy
         let client = reqwest::Client::new();
         for _ in 0..50 {
-            if let Ok(r) = client.get(format!("{url}/health")).send().await
-                && r.status().is_success()
-            {
-                break;
+            if let Ok(r) = client.get(format!("{url}/health")).send().await {
+                if r.status().is_success() {
+                    break;
+                }
             }
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         }
@@ -155,21 +147,11 @@ impl DemoCore {
         let key_path = tls_dir.join("key.pem");
         let status = Command::new("openssl")
             .args([
-                "req",
-                "-x509",
-                "-newkey",
-                "ed25519",
-                "-nodes",
-                "-days",
-                "2",
-                "-subj",
-                "/CN=localhost",
-                "-addext",
-                "subjectAltName=DNS:localhost,IP:127.0.0.1",
-                "-keyout",
-                &key_path.to_string_lossy(),
-                "-out",
-                &cert_path.to_string_lossy(),
+                "req", "-x509", "-newkey", "ed25519", "-nodes", "-days", "2",
+                "-subj", "/CN=localhost",
+                "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
+                "-keyout", &key_path.to_string_lossy(),
+                "-out", &cert_path.to_string_lossy(),
             ])
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
@@ -196,7 +178,8 @@ impl DemoCore {
             "directory_url": directory_url,
             "public_address": format!("https://127.0.0.1:{}", lan_port),
         });
-        std::fs::write(state_path.join("core.json"), config.to_string()).expect("write core.json");
+        std::fs::write(state_path.join("core.json"), config.to_string())
+            .expect("write core.json");
 
         let handle = macksie_core::start(Some(state_path.clone()), "linux-desktop")
             .await
@@ -262,9 +245,10 @@ async fn wait_for_health(core: &DemoCore) {
             .get(format!("{}/api/v1/health", core.url))
             .send()
             .await
-            && r.status().is_success()
         {
-            return;
+            if r.status().is_success() {
+                return;
+            }
         }
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     }
@@ -487,10 +471,7 @@ async fn demo_two_node_fixture() {
         }
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
     }
-    assert!(
-        delivered,
-        "Kin proposal must be delivered to Scarlett's Keep"
-    );
+    assert!(delivered, "Kin proposal must be delivered to Scarlett's Keep");
 
     // Scarlett accepts
     let accept_body = json!({
@@ -499,7 +480,10 @@ async fn demo_two_node_fixture() {
         "accepted": true,
     });
     let accept_response = client
-        .post(format!("{}/api/v1/kin/relationships/respond", scarlett.url))
+        .post(format!(
+            "{}/api/v1/kin/relationships/respond",
+            scarlett.url
+        ))
         .bearer_auth(scarlett.token())
         .json(&accept_body)
         .send()
@@ -640,11 +624,17 @@ async fn demo_two_node_fixture() {
     // ── read portraits through Bridge ────────────────────────────
     let maxwell_portrait = read_portrait(&maxwell, &maxwell_session).await;
     assert_eq!(maxwell_portrait["type"], "bridge/portrait/record");
-    assert_eq!(maxwell_portrait["payload"]["identity"], maxwell_identity);
+    assert_eq!(
+        maxwell_portrait["payload"]["identity"],
+        maxwell_identity
+    );
 
     let scarlett_portrait = read_portrait(&scarlett, &scarlett_session).await;
     assert_eq!(scarlett_portrait["type"], "bridge/portrait/record");
-    assert_eq!(scarlett_portrait["payload"]["identity"], scarlett_identity);
+    assert_eq!(
+        scarlett_portrait["payload"]["identity"],
+        scarlett_identity
+    );
 
     // Both portraits must carry a Keep signature
     assert!(

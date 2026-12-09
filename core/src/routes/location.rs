@@ -185,7 +185,8 @@ async fn me(
     let now = now()?;
     let member = session_member(&state, &headers, now)?;
     let mut view = own_state(&state, &member);
-    view["visible_to"] =
-        serde_json::json!(state.accounts.invite_circle(&member).unwrap_or_default());
+    view["visible_to"] = serde_json::json!(
+        state.accounts.invite_circle(&member).unwrap_or_default()
+    );
     Ok(Json(view))
 }

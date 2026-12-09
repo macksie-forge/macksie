@@ -31,9 +31,7 @@ fn seed_member(dir: &Path, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
     store.seed_account(name, now).expect("seed account");
     let code = store.issue_code(name, now).expect("issue code");
-    let ticket = store
-        .begin_activation(name, &code, now)
-        .expect("begin activation");
+    let ticket = store.begin_activation(name, &code, now).expect("begin activation");
     let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
     store
         .complete_activation(
@@ -110,22 +108,12 @@ async fn ivy_member_roads_unknown_ids_and_cross_member_rules() {
 
     // Unknown clip: every member road answers 404, never 500.
     for (path, body) in [
-        (
-            format!("/api/v1/ivy/videos/{ghost}/comments"),
-            json!({ "body": "hello" }),
-        ),
-        (
-            format!("/api/v1/ivy/videos/{ghost}/mark"),
-            json!({ "mark": "rise" }),
-        ),
+        (format!("/api/v1/ivy/videos/{ghost}/comments"), json!({ "body": "hello" })),
+        (format!("/api/v1/ivy/videos/{ghost}/mark"), json!({ "mark": "rise" })),
         (format!("/api/v1/ivy/videos/{ghost}/like"), json!({})),
-        (
-            format!("/api/v1/ivy/videos/{ghost}/publish"),
-            json!({ "rights_attested": true }),
-        ),
+        (format!("/api/v1/ivy/videos/{ghost}/publish"), json!({ "rights_attested": true })),
     ] {
-        let (status, response) =
-            call(&client, base, "POST", &path, Some(&knight), Some(body)).await;
+        let (status, response) = call(&client, base, "POST", &path, Some(&knight), Some(body)).await;
         assert_eq!(status, 404, "POST {path}: {response}");
     }
     let (status, _) = call(
@@ -227,15 +215,7 @@ async fn ivy_member_roads_unknown_ids_and_cross_member_rules() {
     )
     .await;
     assert_eq!(status, 200, "follow: {follows}");
-    let (status, dame_follows) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/ivy/follows",
-        Some(&dame),
-        None,
-    )
-    .await;
+    let (status, dame_follows) = call(&client, base, "GET", "/api/v1/ivy/follows", Some(&dame), None).await;
     assert_eq!(status, 200);
     assert_eq!(
         dame_follows["follows"].as_array().map(Vec::len),
@@ -252,15 +232,7 @@ async fn ivy_member_roads_unknown_ids_and_cross_member_rules() {
     )
     .await;
     assert_eq!(status, 200, "dame's unfollow is a no-op on her own list");
-    let (status, knight_follows) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/ivy/follows",
-        Some(&knight),
-        None,
-    )
-    .await;
+    let (status, knight_follows) = call(&client, base, "GET", "/api/v1/ivy/follows", Some(&knight), None).await;
     assert_eq!(status, 200);
     assert_eq!(
         knight_follows["follows"].as_array().map(Vec::len),

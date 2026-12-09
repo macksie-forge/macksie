@@ -130,11 +130,7 @@ async fn set_bank_address(
         ));
     }
     let trimmed = request.address.trim();
-    let new_address = if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed)
-    };
+    let new_address = if trimmed.is_empty() { None } else { Some(trimmed) };
     state
         .bank
         .set_address_live(new_address)

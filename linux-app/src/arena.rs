@@ -16,7 +16,11 @@
 //! and the board are read, never written, from here — the launcher
 //! and the board's keeper are their only writers.
 
-use std::{fs, path::PathBuf, process::Command};
+use std::{
+    fs,
+    path::PathBuf,
+    process::Command,
+};
 
 #[derive(serde::Serialize)]
 pub struct ArenaSession {
@@ -117,9 +121,11 @@ fn run_clash_act(mode: &str) -> Result<String, String> {
 #[tauri::command]
 pub async fn arena_act(mode: String) -> Result<String, String> {
     match mode.as_str() {
-        "host" | "stop" => tokio::task::spawn_blocking(move || run_clash_act(&mode))
-            .await
-            .map_err(|error| format!("The arena launcher could not run: {error}"))?,
+        "host" | "stop" => {
+            tokio::task::spawn_blocking(move || run_clash_act(&mode))
+                .await
+                .map_err(|error| format!("The arena launcher could not run: {error}"))?
+        }
         "join" => {
             let launcher = clash_launcher()?;
             let child = Command::new(&launcher)

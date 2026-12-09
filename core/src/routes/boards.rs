@@ -39,10 +39,7 @@ use std::sync::Arc;
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/boards", get(list_boards))
-        .route(
-            "/api/v1/boards/{topic_id}",
-            get(read_board).post(post_to_board),
-        )
+        .route("/api/v1/boards/{topic_id}", get(read_board).post(post_to_board))
         .route("/api/v1/boards/place", post(place_post))
         .with_state(state)
 }
@@ -74,7 +71,6 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
 /// push never fails the action that caused it, and a member is
 /// never notified of their own act. Summaries and payloads carry
 /// ids and names only — never content bodies.
-#[allow(clippy::too_many_arguments)]
 fn notify_once(
     state: &AppState,
     owner: &str,
@@ -113,13 +109,7 @@ fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
 
 /// One founded board as both routes speak of it: the gift, the
 /// Plaza topic it lives in, and the pair whose seed founded it.
-fn board_json(
-    set: &SeedSet,
-    gift: &crate::seeds::Gift,
-    topic_id: &str,
-    name: Option<&str>,
-    founded_at_unix: Option<u64>,
-) -> Value {
+fn board_json(set: &SeedSet, gift: &crate::seeds::Gift, topic_id: &str, name: Option<&str>, founded_at_unix: Option<u64>) -> Value {
     json!({
         "gift": gift,
         "topic_id": topic_id,
@@ -130,17 +120,18 @@ fn board_json(
     })
 }
 
-async fn list_boards(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn list_boards(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     let topics = state
         .plaza
         .list_topics()
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    let by_id: HashMap<&str, &crate::plaza::SignedTopic> = topics
-        .iter()
-        .map(|topic| (topic.topic_id.as_str(), topic))
-        .collect();
+    let by_id: HashMap<&str, &crate::plaza::SignedTopic> =
+        topics.iter().map(|topic| (topic.topic_id.as_str(), topic)).collect();
     let sets = state
         .seeds
         .all_completed()
@@ -182,8 +173,9 @@ async fn read_board(
             break;
         }
     }
-    let (set, board) = founding
-        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No board stands under that name."))?;
+    let (set, board) = founding.ok_or_else(|| {
+        api_error(StatusCode::NOT_FOUND, "No board stands under that name.")
+    })?;
     let topics = state
         .plaza
         .list_topics()
@@ -267,14 +259,7 @@ async fn post_to_board(
     let post = match &parent_post_id {
         Some(parent_id) => state
             .plaza
-            .create_post_reply(
-                topic_id,
-                parent_id.clone(),
-                &member,
-                request.body,
-                now,
-                &state.device_keys,
-            )
+            .create_post_reply(topic_id, parent_id.clone(), &member, request.body, now, &state.device_keys)
             .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?,
         None => state
             .plaza
@@ -294,24 +279,25 @@ async fn post_to_board(
     // A held reply stands for no reader yet, so it notifies no
     // one — the held rule every speaking road in the kingdom
     // keeps. The summary names the actor only, never the words.
-    if !post.held
-        && let Some(parent_id) = &parent_post_id
-        && let Ok(Some(parent)) = state.plaza.post_by_id(parent_id)
-    {
-        notify_once(
-            &state,
-            &parent.author_identity,
-            &member,
-            "reply",
-            format!("{member} replied to your post"),
-            json!({
-                "topic_id": post.topic_id,
-                "post_id": post.post_id,
-                "parent_post_id": parent_id,
-            }),
-            &format!("reply:{}", post.post_id),
-            now,
-        );
+    if !post.held {
+        if let Some(parent_id) = &parent_post_id {
+            if let Ok(Some(parent)) = state.plaza.post_by_id(parent_id) {
+                notify_once(
+                    &state,
+                    &parent.author_identity,
+                    &member,
+                    "reply",
+                    format!("{member} replied to your post"),
+                    json!({
+                        "topic_id": post.topic_id,
+                        "post_id": post.post_id,
+                        "parent_post_id": parent_id,
+                    }),
+                    &format!("reply:{}", post.post_id),
+                    now,
+                );
+            }
+        }
     }
     Ok(Json(json!({
         "post_id": post.post_id,

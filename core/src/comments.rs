@@ -81,7 +81,6 @@ struct CommentProof<'a> {
 }
 
 impl ThreadComment {
-    #[allow(clippy::too_many_arguments)]
     fn signed(
         surface: String,
         target_id: String,
@@ -333,8 +332,7 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     if !path.exists() {
         return Ok(T::default());
     }
-    let bytes =
-        fs::read(path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+    let bytes = fs::read(path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     if bytes.is_empty() {
         return Ok(T::default());
     }
@@ -343,11 +341,11 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
-    if let Some(parent) = path.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent)
+                .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+        }
     }
     let bytes = serde_json::to_vec_pretty(data)
         .map_err(|error| format!("Could not serialize comments: {error}"))?;
@@ -387,16 +385,7 @@ mod tests {
         let (_dir, store) = store();
         let keys = keys("ada");
         let top = store
-            .create_comment(
-                "herald",
-                "pub-1",
-                "owner",
-                None,
-                "first words".into(),
-                "ada",
-                10,
-                &keys,
-            )
+            .create_comment("herald", "pub-1", "owner", None, "first words".into(), "ada", 10, &keys)
             .expect("top");
         let reply = store
             .create_comment(
@@ -411,35 +400,31 @@ mod tests {
             )
             .expect("reply");
         // A reply to a reply is refused: one level deep, as on Ivy.
-        assert!(
-            store
-                .create_comment(
-                    "herald",
-                    "pub-1",
-                    "owner",
-                    Some(reply.comment_id.clone()),
-                    "too deep".into(),
-                    "ada",
-                    12,
-                    &keys,
-                )
-                .is_err()
-        );
+        assert!(store
+            .create_comment(
+                "herald",
+                "pub-1",
+                "owner",
+                Some(reply.comment_id.clone()),
+                "too deep".into(),
+                "ada",
+                12,
+                &keys,
+            )
+            .is_err());
         // A parent on another target is refused.
-        assert!(
-            store
-                .create_comment(
-                    "herald",
-                    "pub-2",
-                    "owner",
-                    Some(top.comment_id.clone()),
-                    "wrong home".into(),
-                    "ada",
-                    12,
-                    &keys,
-                )
-                .is_err()
-        );
+        assert!(store
+            .create_comment(
+                "herald",
+                "pub-2",
+                "owner",
+                Some(top.comment_id.clone()),
+                "wrong home".into(),
+                "ada",
+                12,
+                &keys,
+            )
+            .is_err());
         // Held words hide from everyone but their author.
         store.hold_comment(&reply.comment_id).expect("hold");
         let public = store.list_comments("herald", "pub-1", None).expect("list");
@@ -449,8 +434,7 @@ mod tests {
             .expect("list as author");
         assert_eq!(authors.len(), 2);
         // The signature stands over the whole record.
-        top.verify_signature(&keys.public_key_base64())
-            .expect("verify");
+        top.verify_signature(&keys.public_key_base64()).expect("verify");
     }
 
     #[test]
@@ -458,16 +442,7 @@ mod tests {
         let (_dir, store) = store();
         let keys = keys("ada");
         let held = store
-            .create_comment(
-                "work",
-                "post-1",
-                "owner",
-                None,
-                "held words".into(),
-                "masked",
-                10,
-                &keys,
-            )
+            .create_comment("work", "post-1", "owner", None, "held words".into(), "masked", 10, &keys)
             .expect("comment");
         store.hold_comment(&held.comment_id).expect("hold");
         let listed = store
@@ -478,37 +453,16 @@ mod tests {
             .place_comment_by_owner("work", "post-1", &held.comment_id, "owner", true)
             .expect("place");
         assert!(!placed.held);
-        assert_eq!(
-            store
-                .list_comments("work", "post-1", None)
-                .expect("list")
-                .len(),
-            1
-        );
+        assert_eq!(store.list_comments("work", "post-1", None).expect("list").len(), 1);
         // Refusal removes the record whole.
         let held2 = store
-            .create_comment(
-                "work",
-                "post-1",
-                "owner",
-                None,
-                "refuse me".into(),
-                "masked",
-                11,
-                &keys,
-            )
+            .create_comment("work", "post-1", "owner", None, "refuse me".into(), "masked", 11, &keys)
             .expect("comment two");
         store.hold_comment(&held2.comment_id).expect("hold two");
         store
             .place_comment_by_owner("work", "post-1", &held2.comment_id, "owner", false)
             .expect("refuse");
-        assert_eq!(
-            store
-                .list_comments("work", "post-1", Some("masked"))
-                .expect("list")
-                .len(),
-            1
-        );
+        assert_eq!(store.list_comments("work", "post-1", Some("masked")).expect("list").len(), 1);
     }
 
     #[test]

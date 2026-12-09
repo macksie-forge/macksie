@@ -19,17 +19,17 @@ cargo build --release -p macksie-core
 
 # Dry-run install (test without changes)
 sudo ./infra/node-package/install-node.sh \
-    --binary target/release/macksie-core \
+    --binary core/target/release/macksie-core \
     --dry-run
 
 # Alternate-root install (test in temp directory)
 sudo ./infra/node-package/install-node.sh \
-    --binary target/release/macksie-core \
+    --binary core/target/release/macksie-core \
     --root /tmp/test-node
 
 # Production install
 sudo ./infra/node-package/install-node.sh \
-    --binary target/release/macksie-core
+    --binary core/target/release/macksie-core
 ```
 
 ## Verify
@@ -96,7 +96,7 @@ cargo build --release -p macksie-core
 
 # Upgrade (preserves state, identity, and keys)
 sudo ./infra/node-package/install-node.sh \
-    --binary target/release/macksie-core \
+    --binary core/target/release/macksie-core \
     --upgrade
 ```
 

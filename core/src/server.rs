@@ -2,7 +2,6 @@ use crate::{
     auth::AuthState,
     bridge::BridgeSessionStore,
     calendar::CalendarStore,
-    chronicle::ChronicleStore,
     com::KeyExchangeStore,
     config::CoreConfig,
     crypto::DeviceKeys,
@@ -12,8 +11,9 @@ use crate::{
     files::FileStore,
     governance::{AppealStore, BlockStore, CharterStore, GovernanceStore, ModerationStore},
     guild::GuildStore,
-    harp::HarpStore,
+    chronicle::ChronicleStore,
     herald::HeraldStore,
+    harp::HarpStore,
     identity::Identity,
     kin::KinStore,
     melee::MeleeStore,
@@ -25,8 +25,8 @@ use crate::{
     pairing::PairingManager,
     pic::{PortraitProfileStore, PrivateAlbumStore},
     plaza::PlazaStore,
-    rate_limit::{LanRateLimiter, classify_path},
     seeds::SeedStore,
+    rate_limit::{LanRateLimiter, classify_path},
     sentinel::SentinelStore,
     sync::SiblingCache,
     tls::LanTls,
@@ -227,7 +227,7 @@ pub(crate) struct AppState {
     pub(crate) nav: crate::nav::NavStore,
     /// The Library (see `crate::library`): the node's pictures
     /// and files shelves, their in-memory index, and the albums
-    /// and labels keepings. Loaded here, beside the other door
+    /// + labels keepings. Loaded here, beside the other door
     /// stores.
     pub(crate) library: crate::library::LibraryStore,
     /// The Meetings store (see `crate::meetings`): the rooms of
@@ -362,6 +362,11 @@ pub(crate) struct AppState {
     /// Core's five-minute cache of the entrance's per-place
     /// hand counts, read by the places tree and room roads.
     pub(crate) scroll_hands: crate::places::ScrollHands,
+    /// The Scroll's waiting list (see `crate::places`): the
+    /// Core's five-minute, read-only cache of who the entrance
+    /// says is waiting, read by the joining road for the
+    /// founder's Invite queue.
+    pub(crate) scroll_waiting: crate::places::ScrollWaiting,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -375,6 +380,10 @@ pub(crate) struct AppState {
     /// The public entrance's base URL for the public-live
     /// announcement push; absent = no push, silently.
     pub(crate) entrance_base_url: Option<String>,
+    /// The porch bridge credential, used only to read the
+    /// Scroll's waiting list from the entrance; absent = the
+    /// read is sent without one (and a gated entrance refuses).
+    pub(crate) scroll_bridge_key: Option<String>,
     /// The Talk call store: invitations + signaling envelopes
     /// between the two members (see `crate::calls`). Loaded here,
     /// beside the Talk stores — a call is a Talk act.
@@ -669,25 +678,28 @@ pub async fn bind(
     let livekit_relay =
         crate::meetings::LiveKit::from_config_relay(&config, reqwest::Client::new());
     let entrance_base_url = config.entrance_base_url.clone();
+    let scroll_bridge_key = config.scroll_bridge_key.clone();
     // The house relay, if one is set: host + the shared secret,
     // read once from its file. A relay that cannot be read is a
     // house without one — logged plainly, never fatal: signaling
     // and direct candidates still carry calls on the LAN.
     let turn = match (&config.turn_host, &config.turn_secret_file) {
-        (Some(host), Some(secret_path)) => match std::fs::read_to_string(secret_path) {
-            Ok(secret) => Some(crate::calls::TurnServer::new(
-                host.clone(),
-                config.turn_port,
-                config.turn_tls_port,
-                secret.trim().to_string(),
-            )),
-            Err(error) => {
-                eprintln!(
-                    "calls: could not read TURN secret file {secret_path} ({error}); calls will travel direct"
-                );
-                None
+        (Some(host), Some(secret_path)) => {
+            match std::fs::read_to_string(secret_path) {
+                Ok(secret) => Some(crate::calls::TurnServer::new(
+                    host.clone(),
+                    config.turn_port,
+                    config.turn_tls_port,
+                    secret.trim().to_string(),
+                )),
+                Err(error) => {
+                    eprintln!(
+                        "calls: could not read TURN secret file {secret_path} ({error}); calls will travel direct"
+                    );
+                    None
+                }
             }
-        },
+        }
         _ => None,
     };
     let patronage = crate::patronage::load_patronage_store(state_dir.as_deref())?;
@@ -819,6 +831,7 @@ pub async fn bind(
         place_petitions,
         chapters,
         scroll_hands: crate::places::ScrollHands::new(),
+        scroll_waiting: crate::places::ScrollWaiting::new(),
         market,
         wall,
         arrangement,
@@ -832,6 +845,7 @@ pub async fn bind(
         livekit,
         livekit_relay,
         entrance_base_url,
+        scroll_bridge_key,
         wake: crate::wake::WakePublisher::with_auth(
             config.wake_base_url.clone(),
             config.wake_auth_token.clone(),
@@ -1004,8 +1018,24 @@ impl AppState {
     }
 
     /// Return the base64-encoded Ed25519 public verifying key.
-    pub(crate) async fn signing_public_key(&self) -> Result<String, macksie_node_api::SignError> {
+    pub(crate) async fn signing_public_key(
+        &self,
+    ) -> Result<String, macksie_node_api::SignError> {
         self.identity_signer.signing_public_key_base64().await
+    }
+
+    /// Return the node's stable identity string.
+    pub(crate) async fn identity_string(
+        &self,
+    ) -> Result<String, macksie_node_api::SignError> {
+        self.identity_signer.identity().await
+    }
+
+    /// Return the node's stable device id as a string.
+    pub(crate) async fn device_id_string(
+        &self,
+    ) -> Result<String, macksie_node_api::SignError> {
+        self.identity_signer.device_id().await
     }
 }
 
@@ -1545,6 +1575,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/mail/send"
             | "/api/v1/boards"
             | "/api/v1/joining/first-comment"
+            | "/api/v1/joining/waiting"
             | "/api/v1/play/systems"
             | "/api/v1/play/table"
             | "/api/v1/play/launch"
@@ -1759,7 +1790,7 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   `/api/v1/benevolence/patterns`,
 ///   `/api/v1/benevolence/gifts`, and
 ///   `/api/v1/benevolence/hearths`
-///   — the Benevolence roads (BENEVOLENCE.md B1): every handler
+///   - the Benevolence roads (BENEVOLENCE.md B1): every handler
 ///   resolves the member from the accounts access token and acts
 ///   only as that member (see `routes::benevolence`), so these
 ///   routes carry their own credential too. The list/create/read
@@ -1836,7 +1867,6 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   file id (and, on revoke, the share id) is part of them —
 ///   everything under those prefixes still lands in the vault
 ///   handlers and still needs a member session.
-///
 /// token, except the auth-exempt page/health routes. Fail closed: a missing
 /// or wrong token is a 401, never a pass-through. A short sliding window of
 /// failures also trips a 429 to slow down any local brute-forcer.
@@ -1891,9 +1921,9 @@ async fn require_local_auth(
             .get(header::COOKIE)
             .and_then(|value| value.to_str().ok())
             .and_then(|cookies| {
-                cookies
-                    .split(';')
-                    .find_map(|cookie| cookie.trim().strip_prefix("macksie_iptv_session="))
+                cookies.split(';').find_map(|cookie| {
+                    cookie.trim().strip_prefix("macksie_iptv_session=")
+                })
             })
             .is_some_and(|token| state.auth.verify_iptv_session(token));
 
@@ -2155,12 +2185,10 @@ mod tests {
             lantern_proxy_allow_loopback: false,
             patronage: crate::patronage::PatronageStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-patronage-test-{suffix}.json")),
-            )
-            .expect("test Patronage store"),
+            ).expect("test Patronage store"),
             treasury: crate::value::ValueStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-value-blocks-test-{suffix}.json")),
-            )
-            .expect("test Treasury store"),
+            ).expect("test Treasury store"),
             herald: crate::herald::HeraldStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-herald-test-{suffix}.json")),
             )
@@ -2253,7 +2281,9 @@ mod tests {
             )
             .expect("test bank store"),
             phone_provider: std::sync::Arc::new(crate::phone::LabPhoneProvider::new(
-                std::env::temp_dir().join(format!("macksie-phone-lab-outbox-test-{suffix}.jsonl")),
+                std::env::temp_dir().join(format!(
+                    "macksie-phone-lab-outbox-test-{suffix}.jsonl"
+                )),
             )),
             split: crate::split::load_split_store(Some(
                 std::env::temp_dir()
@@ -2346,7 +2376,8 @@ mod tests {
             },
             benevolence: crate::benevolence::BenevolenceStore::load_from_paths(
                 std::env::temp_dir().join(format!("macksie-benevolence-test-{suffix}.json")),
-                std::env::temp_dir().join(format!("macksie-standing-test-{suffix}.jsonl")),
+                std::env::temp_dir()
+                    .join(format!("macksie-standing-test-{suffix}.jsonl")),
             )
             .expect("test benevolence store"),
             places: crate::places::PlacesStore::load_from_path(
@@ -2354,7 +2385,8 @@ mod tests {
             )
             .expect("test places store"),
             place_petitions: crate::places::PlacePetitionsStore::load_from_path(
-                std::env::temp_dir().join(format!("macksie-place-petitions-test-{suffix}.json")),
+                std::env::temp_dir()
+                    .join(format!("macksie-place-petitions-test-{suffix}.json")),
             )
             .expect("test place petitions store"),
             chapters: crate::chapters::ChaptersStore::load_from_path(
@@ -2362,6 +2394,7 @@ mod tests {
             )
             .expect("test chapters store"),
             scroll_hands: crate::places::ScrollHands::new(),
+            scroll_waiting: crate::places::ScrollWaiting::new(),
             wall: crate::wall::WallStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-wall-test-{suffix}.json")),
             )
@@ -2392,6 +2425,7 @@ mod tests {
             livekit: None,
             livekit_relay: None,
             entrance_base_url: None,
+            scroll_bridge_key: None,
             seeds: SeedStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-seeds-test-{suffix}.json")),
             )
@@ -2480,7 +2514,10 @@ mod tests {
                 .accounts
                 .seed_account(name, now)
                 .expect("seed account");
-            let code = state.accounts.issue_code(name, now).expect("issue code");
+            let code = state
+                .accounts
+                .issue_code(name, now)
+                .expect("issue code");
             let ticket = state
                 .accounts
                 .begin_activation(name, &code, now)
@@ -2611,7 +2648,8 @@ mod tests {
                     .await
                     .expect("answer request");
                 let status = response.status();
-                let value: serde_json::Value = response.json().await.expect("answer JSON");
+                let value: serde_json::Value =
+                    response.json().await.expect("answer JSON");
                 (status, value)
             }
         };
@@ -2640,12 +2678,8 @@ mod tests {
         assert_eq!(topics.as_array().expect("topics array").len(), 0);
 
         // The third answer opens the door and founds the boards.
-        let (status, third) = answer(
-            &dame,
-            &seed_ids[2],
-            "My treasure is my grandmother's songs.",
-        )
-        .await;
+        let (status, third) =
+            answer(&dame, &seed_ids[2], "My treasure is my grandmother's songs.").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(third["state"], "entered");
         assert_eq!(third["boards"].as_array().expect("boards array").len(), 3);
@@ -2700,12 +2734,10 @@ mod tests {
             .expect("posts JSON");
         let posts = posts.as_array().expect("posts array");
         assert_eq!(posts.len(), 2);
-        assert!(
-            posts[0]["body"]
-                .as_str()
-                .expect("seed post body")
-                .contains("Where will your hours go?")
-        );
+        assert!(posts[0]["body"]
+            .as_str()
+            .expect("seed post body")
+            .contains("Where will your hours go?"));
         assert_eq!(posts[1]["body"], "My hours go to the garden.");
 
         handle.abort();
@@ -3170,10 +3202,7 @@ mod tests {
             "/health",
             "/",
         ] {
-            assert!(
-                !is_website_face_path(path),
-                "unexpected face road for {path}"
-            );
+            assert!(!is_website_face_path(path), "unexpected face road for {path}");
         }
     }
 
@@ -3262,12 +3291,10 @@ mod tests {
             .await
             .unwrap();
         assert_ne!(response.status(), StatusCode::NO_CONTENT);
-        assert!(
-            response
-                .headers()
-                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-                .is_none()
-        );
+        assert!(response
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none());
 
         // A preflight from another origin is NOT intercepted
         // either, even to a face road.
@@ -3286,12 +3313,10 @@ mod tests {
             .await
             .unwrap();
         assert_ne!(response.status(), StatusCode::NO_CONTENT);
-        assert!(
-            response
-                .headers()
-                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-                .is_none()
-        );
+        assert!(response
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none());
 
         // An actual face-road request from the face origin
         // carries the grant on ANY status — here the handler's
@@ -3333,12 +3358,10 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-        assert!(
-            response
-                .headers()
-                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-                .is_none()
-        );
+        assert!(response
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .is_none());
     }
 
     #[test]
@@ -3372,10 +3395,7 @@ mod tests {
 
     #[tokio::test]
     async fn public_profile_ivy_routes_hide_private_metadata_and_bytes() {
-        use axum::{
-            body::{Body, to_bytes},
-            http::Request,
-        };
+        use axum::{body::{Body, to_bytes}, http::Request};
         use tower::ServiceExt;
         let state = test_state();
         // Lab clips are whole MP4s now that the Ivy door strips
@@ -3396,170 +3416,62 @@ mod tests {
         };
         let private_bytes = mp4("private film");
         let public_bytes = mp4("public film");
-        let private = state
-            .ivy
-            .create_video(
-                "Private".into(),
-                "Secret".into(),
-                "short".into(),
-                1,
-                crate::ivy::VideoAudience::Private,
-                false,
-                false,
-                private_bytes,
-                "private.mp4",
-                &state.identity.identity,
-                1,
-                &state.device_keys,
-            )
-            .unwrap();
-        let public = state
-            .ivy
-            .create_video(
-                "Public".into(),
-                "Published".into(),
-                "short".into(),
-                1,
-                crate::ivy::VideoAudience::Public,
-                true,
-                false,
-                public_bytes.clone(),
-                "public.mp4",
-                &state.identity.identity,
-                2,
-                &state.device_keys,
-            )
-            .unwrap();
+        let private = state.ivy.create_video(
+            "Private".into(), "Secret".into(), "short".into(), 1,
+            crate::ivy::VideoAudience::Private, false, false, private_bytes,
+            "private.mp4", &state.identity.identity, 1, &state.device_keys,
+        ).unwrap();
+        let public = state.ivy.create_video(
+            "Public".into(), "Published".into(), "short".into(), 1,
+            crate::ivy::VideoAudience::Public, true, false, public_bytes.clone(),
+            "public.mp4", &state.identity.identity, 2, &state.device_keys,
+        ).unwrap();
         let router = routes::ivy::router(state);
         for suffix in ["", "/stream"] {
-            let response = router
-                .clone()
-                .oneshot(
-                    Request::builder()
-                        .uri(format!(
-                            "/api/v1/ivy/public/videos/{}{suffix}",
-                            private.video_id
-                        ))
-                        .body(Body::empty())
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
+            let response = router.clone().oneshot(Request::builder()
+                .uri(format!("/api/v1/ivy/public/videos/{}{suffix}", private.video_id))
+                .body(Body::empty()).unwrap()).await.unwrap();
             assert_eq!(response.status(), StatusCode::NOT_FOUND);
         }
-        let list = router
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .uri("/api/v1/ivy/public/videos")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
-        let videos: Vec<crate::ivy::SignedVideo> =
-            serde_json::from_slice(&to_bytes(list.into_body(), 65536).await.unwrap()).unwrap();
+        let list = router.clone().oneshot(Request::builder().uri("/api/v1/ivy/public/videos")
+            .body(Body::empty()).unwrap()).await.unwrap();
+        let videos: Vec<crate::ivy::SignedVideo> = serde_json::from_slice(&to_bytes(list.into_body(), 65536).await.unwrap()).unwrap();
         assert_eq!(videos.len(), 1);
         assert_eq!(videos[0].video_id, public.video_id);
-        let stream = router
-            .oneshot(
-                Request::builder()
-                    .uri(format!(
-                        "/api/v1/ivy/public/videos/{}/stream",
-                        public.video_id
-                    ))
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        let stream = router.oneshot(Request::builder()
+            .uri(format!("/api/v1/ivy/public/videos/{}/stream", public.video_id))
+            .body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(stream.status(), StatusCode::OK);
-        assert_eq!(
-            &to_bytes(stream.into_body(), 65536).await.unwrap()[..],
-            &public_bytes[..]
-        );
+        assert_eq!(&to_bytes(stream.into_body(), 65536).await.unwrap()[..], &public_bytes[..]);
     }
 
     #[tokio::test]
     async fn patronage_campaign_lifecycle_preserves_lan_privacy() {
-        use axum::{
-            body::{Body, to_bytes},
-            http::Request,
-        };
+        use axum::{body::{Body, to_bytes}, http::Request};
         use tower::ServiceExt;
         let state = test_state();
         let owner = routes::patronage::router(state.clone());
         let lan = routes::patronage::lan_router(state.clone());
         let draft = serde_json::json!({"title":"Build a garden", "description":"Community garden", "refund_terms":"No funds collected", "goal_sats":1000});
-        let response = owner
-            .clone()
-            .oneshot(
-                Request::builder()
-                    .method("POST")
-                    .uri("/api/v1/patronage/campaigns")
-                    .header("Content-Type", "application/json")
-                    .body(Body::from(draft.to_string()))
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        let response = owner.clone().oneshot(Request::builder().method("POST").uri("/api/v1/patronage/campaigns")
+            .header("Content-Type", "application/json").body(Body::from(draft.to_string())).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let campaign: crate::patronage::Campaign =
-            serde_json::from_slice(&to_bytes(response.into_body(), 65536).await.unwrap()).unwrap();
+        let campaign: crate::patronage::Campaign = serde_json::from_slice(&to_bytes(response.into_body(), 65536).await.unwrap()).unwrap();
         campaign.verify().unwrap();
         let path = format!("/api/v1/patronage/campaigns/{}", campaign.campaign_id);
-        let response = lan
-            .clone()
-            .oneshot(Request::builder().uri(&path).body(Body::empty()).unwrap())
-            .await
-            .unwrap();
+        let response = lan.clone().oneshot(Request::builder().uri(&path).body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         for status in ["open", "paused", "open", "closed"] {
-            let response = owner
-                .clone()
-                .oneshot(
-                    Request::builder()
-                        .method("POST")
-                        .uri(format!("{path}/status"))
-                        .header("Content-Type", "application/json")
-                        .body(Body::from(serde_json::json!({"status":status}).to_string()))
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
+            let response = owner.clone().oneshot(Request::builder().method("POST").uri(format!("{path}/status"))
+                .header("Content-Type", "application/json").body(Body::from(serde_json::json!({"status":status}).to_string())).unwrap()).await.unwrap();
             assert_eq!(response.status(), StatusCode::OK);
-            let response = lan
-                .clone()
-                .oneshot(Request::builder().uri(&path).body(Body::empty()).unwrap())
-                .await
-                .unwrap();
-            assert_eq!(
-                response.status(),
-                if status == "open" {
-                    StatusCode::OK
-                } else {
-                    StatusCode::NOT_FOUND
-                }
-            );
+            let response = lan.clone().oneshot(Request::builder().uri(&path).body(Body::empty()).unwrap()).await.unwrap();
+            assert_eq!(response.status(), if status == "open" { StatusCode::OK } else { StatusCode::NOT_FOUND });
         }
-        let response = lan
-            .oneshot(
-                Request::builder()
-                    .method("POST")
-                    .uri("/api/v1/patronage/campaigns")
-                    .header("Content-Type", "application/json")
-                    .body(Body::from(draft.to_string()))
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        let response = lan.oneshot(Request::builder().method("POST").uri("/api/v1/patronage/campaigns")
+            .header("Content-Type", "application/json").body(Body::from(draft.to_string())).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
-        state
-            .patronage
-            .get(&campaign.campaign_id)
-            .unwrap()
-            .verify()
-            .unwrap();
+        state.patronage.get(&campaign.campaign_id).unwrap().verify().unwrap();
     }
 
     #[tokio::test]
@@ -3580,10 +3492,7 @@ mod tests {
                 "image/jpeg".into(),
                 // Run #9: the Vault sniffs claimed types, so the
                 // fixtures are real (tiny) JPEGs.
-                &vec![
-                    0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA,
-                    0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
-                ],
+                &vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9],
                 None,
                 Visibility::Private,
                 state.device.device_id.to_string(),
@@ -3594,10 +3503,7 @@ mod tests {
             .save(
                 "published.jpg".into(),
                 "image/jpeg".into(),
-                &vec![
-                    0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA,
-                    0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
-                ],
+                &vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9],
                 None,
                 Visibility::Public,
                 state.device.device_id.to_string(),
@@ -4096,9 +4002,9 @@ mod tests {
         url
     }
 
-    // Serves a Core's full local router on an ephemeral loopback port and
-    // returns the node's base URL plus the server task handle, so tests can
-    // take the node offline by aborting the task.
+    /// Serves a Core's full local router on an ephemeral loopback port and
+    /// returns the node's base URL plus the server task handle, so tests can
+    /// take the node offline by aborting the task.
 
     /// The Forge face + REAL git transport, end to end over
     /// HTTP with the system git client (Run #3 lane 2): a lab
@@ -4116,10 +4022,7 @@ mod tests {
         const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
         let now = crate::accounts::now_seconds();
         let activate = |name: &str| -> String {
-            state
-                .accounts
-                .seed_account(name, now)
-                .expect("seed account");
+            state.accounts.seed_account(name, now).expect("seed account");
             let code = state.accounts.issue_code(name, now).expect("issue code");
             let ticket = state
                 .accounts
@@ -4160,10 +4063,7 @@ mod tests {
         assert_eq!(created.status(), StatusCode::OK);
         let created: serde_json::Value = created.json().await.expect("create JSON");
         assert_eq!(created["owner"], "forgeknight");
-        assert_eq!(
-            created["clone_path"],
-            "/api/v1/forge/git/forgeknight/demo.git"
-        );
+        assert_eq!(created["clone_path"], "/api/v1/forge/git/forgeknight/demo.git");
 
         // Dame cannot see it — the no-oracle 404.
         let hidden = http
@@ -4208,31 +4108,16 @@ mod tests {
         };
         let work1 = scratch.path().join("work1");
         let (ok, out) = git(
-            &[
-                "clone",
-                "--quiet",
-                &clone_url("forgeknight", &knight),
-                work1.to_str().unwrap(),
-            ],
+            &["clone", "--quiet", &clone_url("forgeknight", &knight), work1.to_str().unwrap()],
             scratch.path(),
         );
         assert!(ok, "owner clone failed: {out}");
-        std::fs::write(work1.join("README.md"), "# Forge Demo\n\n- real git\n")
-            .expect("write readme");
+        std::fs::write(work1.join("README.md"), "# Forge Demo\n\n- real git\n").expect("write readme");
         std::fs::write(work1.join("hello.txt"), "hello forge\n").expect("write file");
         let (ok, out) = git(&["add", "."], &work1);
         assert!(ok, "add failed: {out}");
         let (ok, out) = git(
-            &[
-                "-c",
-                "user.email=lab@macksie.test",
-                "-c",
-                "user.name=Lab Knight",
-                "commit",
-                "--quiet",
-                "-m",
-                "first",
-            ],
+            &["-c", "user.email=lab@macksie.test", "-c", "user.name=Lab Knight", "commit", "--quiet", "-m", "first"],
             &work1,
         );
         assert!(ok, "commit failed: {out}");
@@ -4242,12 +4127,7 @@ mod tests {
         // Second clone pulls the very same commit.
         let work2 = scratch.path().join("work2");
         let (ok, out) = git(
-            &[
-                "clone",
-                "--quiet",
-                &clone_url("forgeknight", &knight),
-                work2.to_str().unwrap(),
-            ],
+            &["clone", "--quiet", &clone_url("forgeknight", &knight), work2.to_str().unwrap()],
             scratch.path(),
         );
         assert!(ok, "second clone failed: {out}");
@@ -4258,9 +4138,7 @@ mod tests {
 
         // The face browses what git pushed.
         let tree: serde_json::Value = http
-            .get(format!(
-                "{address}/api/v1/forge/repos/forgeknight/demo/tree"
-            ))
+            .get(format!("{address}/api/v1/forge/repos/forgeknight/demo/tree"))
             .bearer_auth(knight.clone())
             .send()
             .await
@@ -4276,9 +4154,7 @@ mod tests {
             .collect();
         assert!(names.contains(&"README.md") && names.contains(&"hello.txt"));
         let readme: serde_json::Value = http
-            .get(format!(
-                "{address}/api/v1/forge/repos/forgeknight/demo/readme"
-            ))
+            .get(format!("{address}/api/v1/forge/repos/forgeknight/demo/readme"))
             .bearer_auth(knight.clone())
             .send()
             .await
@@ -4286,21 +4162,11 @@ mod tests {
             .json()
             .await
             .expect("readme JSON");
-        assert!(
-            readme["html"]
-                .as_str()
-                .expect("html")
-                .contains("<h1>Forge Demo</h1>")
-        );
+        assert!(readme["html"].as_str().expect("html").contains("<h1>Forge Demo</h1>"));
 
         // Dame still cannot clone the private repo.
         let (ok, out) = git(
-            &[
-                "clone",
-                "--quiet",
-                &clone_url("forgedame", &dame),
-                scratch.path().join("stolen").to_str().unwrap(),
-            ],
+            &["clone", "--quiet", &clone_url("forgedame", &dame), scratch.path().join("stolen").to_str().unwrap()],
             scratch.path(),
         );
         assert!(!ok, "dame cloned a private repo: {out}");
@@ -4321,12 +4187,7 @@ mod tests {
         // Knight seeds the public repo from work1's remote shape.
         let seed = scratch.path().join("seed");
         let (ok, out) = git(
-            &[
-                "clone",
-                "--quiet",
-                &open_url("forgeknight", &knight),
-                seed.to_str().unwrap(),
-            ],
+            &["clone", "--quiet", &open_url("forgeknight", &knight), seed.to_str().unwrap()],
             scratch.path(),
         );
         assert!(ok, "public seed clone failed: {out}");
@@ -4334,16 +4195,7 @@ mod tests {
         let (ok, _) = git(&["add", "."], &seed);
         assert!(ok);
         let (ok, out) = git(
-            &[
-                "-c",
-                "user.email=lab@macksie.test",
-                "-c",
-                "user.name=Lab Knight",
-                "commit",
-                "--quiet",
-                "-m",
-                "seed",
-            ],
+            &["-c", "user.email=lab@macksie.test", "-c", "user.name=Lab Knight", "commit", "--quiet", "-m", "seed"],
             &seed,
         );
         assert!(ok, "public seed commit failed: {out}");
@@ -4352,12 +4204,7 @@ mod tests {
         // Dame clones it fine…
         let dame_clone = scratch.path().join("dameclone");
         let (ok, out) = git(
-            &[
-                "clone",
-                "--quiet",
-                &open_url("forgedame", &dame),
-                dame_clone.to_str().unwrap(),
-            ],
+            &["clone", "--quiet", &open_url("forgedame", &dame), dame_clone.to_str().unwrap()],
             scratch.path(),
         );
         assert!(ok, "dame public clone failed: {out}");
@@ -4366,16 +4213,7 @@ mod tests {
         let (ok, _) = git(&["add", "."], &dame_clone);
         assert!(ok);
         let (ok, _) = git(
-            &[
-                "-c",
-                "user.email=lab@macksie.test",
-                "-c",
-                "user.name=Lab Dame",
-                "commit",
-                "--quiet",
-                "-m",
-                "intrude",
-            ],
+            &["-c", "user.email=lab@macksie.test", "-c", "user.name=Lab Dame", "commit", "--quiet", "-m", "intrude"],
             &dame_clone,
         );
         assert!(ok);
@@ -4961,7 +4799,10 @@ mod tests {
                 .accounts
                 .seed_account(name, now)
                 .expect("seed account");
-            let code = state.accounts.issue_code(name, now).expect("issue code");
+            let code = state
+                .accounts
+                .issue_code(name, now)
+                .expect("issue code");
             let ticket = state
                 .accounts
                 .begin_activation(name, &code, now)
@@ -5186,10 +5027,7 @@ mod tests {
         .expect("payload parses");
         assert_eq!(payload["member"], "lab-knight");
         assert!(payload["bond"].is_null());
-        assert_eq!(
-            payload["exp"].as_u64().expect("exp") - payload["iat"].as_u64().expect("iat"),
-            900
-        );
+        assert_eq!(payload["exp"].as_u64().expect("exp") - payload["iat"].as_u64().expect("iat"), 900);
 
         // A family-class member is refused at the ask and at the
         // pass, in plain words, with 403.
@@ -5235,8 +5073,10 @@ mod tests {
         // it here the same way before anything is saved.
         let key_index = Arc::new(
             crate::vault_key_index::VaultKeyIndex::load_or_create(
-                std::env::temp_dir()
-                    .join(format!("macksie-vault-keys-test-{}.json", Uuid::new_v4())),
+                std::env::temp_dir().join(format!(
+                    "macksie-vault-keys-test-{}.json",
+                    Uuid::new_v4()
+                )),
             )
             .expect("vault key index"),
         );
@@ -5249,7 +5089,10 @@ mod tests {
                 .accounts
                 .seed_account(name, now)
                 .expect("seed account");
-            let code = state.accounts.issue_code(name, now).expect("issue code");
+            let code = state
+                .accounts
+                .issue_code(name, now)
+                .expect("issue code");
             let ticket = state
                 .accounts
                 .begin_activation(name, &code, now)
@@ -5355,7 +5198,10 @@ mod tests {
         let share: serde_json::Value = shared.json().await.expect("share JSON");
         assert_eq!(share["file_id"], file_id);
         assert_eq!(share["recipient"], "dame");
-        let share_id = share["share_id"].as_str().expect("share id").to_string();
+        let share_id = share["share_id"]
+            .as_str()
+            .expect("share id")
+            .to_string();
 
         // The owner sees the share on the item.
         let listed = http
@@ -5414,9 +5260,10 @@ mod tests {
         assert_eq!(opened.status(), StatusCode::OK);
         let opened: serde_json::Value = opened.json().await.expect("open JSON");
         assert_eq!(opened["file_name"], "field-notes.txt");
-        let decoded =
-            crate::files::decode_base64(opened["content_base64"].as_str().expect("content base64"))
-                .expect("decode opened content");
+        let decoded = crate::files::decode_base64(
+            opened["content_base64"].as_str().expect("content base64"),
+        )
+        .expect("decode opened content");
         assert_eq!(decoded, plaintext);
 
         // Scarlett, with no share, gets exactly the
@@ -5511,7 +5358,8 @@ mod tests {
             .send()
             .await
             .expect("shared with me after revoke request");
-        let mine_after: serde_json::Value = mine_after.json().await.expect("mine after JSON");
+        let mine_after: serde_json::Value =
+            mine_after.json().await.expect("mine after JSON");
         assert_eq!(mine_after["items"].as_array().map(Vec::len), Some(0));
 
         let shares_after = http
@@ -5520,7 +5368,8 @@ mod tests {
             .send()
             .await
             .expect("shares after revoke request");
-        let shares_after: serde_json::Value = shares_after.json().await.expect("shares after JSON");
+        let shares_after: serde_json::Value =
+            shares_after.json().await.expect("shares after JSON");
         assert_eq!(shares_after["shares"].as_array().map(Vec::len), Some(0));
 
         handle.abort();
@@ -5542,10 +5391,7 @@ mod tests {
         const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
         let now = crate::accounts::now_seconds();
         let activate = |name: &str| -> String {
-            state
-                .accounts
-                .seed_account(name, now)
-                .expect("seed account");
+            state.accounts.seed_account(name, now).expect("seed account");
             let code = state.accounts.issue_code(name, now).expect("issue code");
             let ticket = state
                 .accounts
@@ -5642,10 +5488,7 @@ mod tests {
             .expect("forge list");
         let forge: serde_json::Value = forge.json().await.expect("forge JSON");
         assert_eq!(forge["tip"]["bitcoin_address"], TEST_ADDRESS);
-        assert_eq!(
-            forge["tip"]["bitcoin_uri"],
-            format!("bitcoin:{TEST_ADDRESS}")
-        );
+        assert_eq!(forge["tip"]["bitcoin_uri"], format!("bitcoin:{TEST_ADDRESS}"));
 
         let ivy = http
             .get(format!("{address}/api/v1/ivy/feed/latest"))
@@ -5666,10 +5509,7 @@ mod tests {
             .await
             .expect("harp queue");
         let harp: serde_json::Value = harp.json().await.expect("harp JSON");
-        assert_eq!(
-            harp["tip"]["bitcoin_address"], TEST_ADDRESS,
-            "harp payload: {harp}"
-        );
+        assert_eq!(harp["tip"]["bitcoin_address"], TEST_ADDRESS, "harp payload: {harp}");
 
         let herald = http
             .get(format!("{address}/api/v1/herald/publications"))
@@ -5727,10 +5567,7 @@ mod tests {
         const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
         let now = crate::accounts::now_seconds();
         let activate = |name: &str| -> String {
-            state
-                .accounts
-                .seed_account(name, now)
-                .expect("seed account");
+            state.accounts.seed_account(name, now).expect("seed account");
             let code = state.accounts.issue_code(name, now).expect("issue code");
             let ticket = state
                 .accounts
@@ -5793,11 +5630,7 @@ mod tests {
         // The lab code is deterministic: the same function the
         // provider used is the one the test answers with.
         let lab_code = crate::phone::LabPhoneProvider::code_for(NUMBER_CLEAN);
-        let wrong_code = if lab_code == "000000" {
-            "111111"
-        } else {
-            "000000"
-        };
+        let wrong_code = if lab_code == "000000" { "111111" } else { "000000" };
 
         // A wrong code is refused in plain words.
         let wrong = http
@@ -5833,14 +5666,8 @@ mod tests {
             .await
             .expect("talk list");
         let talk_text = talk.text().await.expect("talk text");
-        assert!(
-            talk_text.contains("\"state\":\"verified\""),
-            "talk phone: {talk_text}"
-        );
-        assert!(
-            talk_text.contains("\"last4\":\"4567\""),
-            "talk phone: {talk_text}"
-        );
+        assert!(talk_text.contains("\"state\":\"verified\""), "talk phone: {talk_text}");
+        assert!(talk_text.contains("\"last4\":\"4567\""), "talk phone: {talk_text}");
         assert!(
             !talk_text.contains("5551234567"),
             "the full number must never ride Talk's payload: {talk_text}"
@@ -5914,10 +5741,7 @@ mod tests {
 
         const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
         let now = crate::accounts::now_seconds();
-        state
-            .accounts
-            .seed_account("phonecarol", now)
-            .expect("seed");
+        state.accounts.seed_account("phonecarol", now).expect("seed");
         let code = state.accounts.issue_code("phonecarol", now).expect("code");
         let ticket = state
             .accounts
@@ -5960,4 +5784,6 @@ mod tests {
 
         handle.abort();
     }
+
 }
+

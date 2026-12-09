@@ -18,6 +18,7 @@ use crate::error::AppResult;
 use axum::{extract::connect_info::Connected, serve::IncomingStream};
 use std::{
     fs,
+    os::unix::ffi::OsStrExt,
     os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
 };

@@ -63,10 +63,10 @@ async fn spawn_core(dir: &Path, extra: Value) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -102,9 +102,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -165,16 +163,9 @@ async fn stub_handle(
 async fn spawn_stub() -> (String, TwirpCalls) {
     let calls: TwirpCalls = Arc::new(Mutex::new(Vec::new()));
     let app = axum::Router::new()
-        .route(
-            "/twirp/livekit.RoomService/{method}",
-            axum::routing::post(stub_handle),
-        )
-        .with_state(Stub {
-            calls: calls.clone(),
-        });
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind stub");
+        .route("/twirp/livekit.RoomService/{method}", axum::routing::post(stub_handle))
+        .with_state(Stub { calls: calls.clone() });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind stub");
     let address = listener.local_addr().expect("stub address");
     tokio::spawn(async move {
         axum::serve(listener, app).await.expect("serve stub");
@@ -201,23 +192,11 @@ async fn meetings_unlit_honesty_over_http() {
     // never a fake empty room list.
     for (method, path, body) in [
         ("GET", "/api/v1/meetings", None),
-        (
-            "POST",
-            "/api/v1/meetings",
-            Some(json!({ "name": "Tea", "members": [] })),
-        ),
+        ("POST", "/api/v1/meetings", Some(json!({ "name": "Tea", "members": [] }))),
         ("GET", "/api/v1/meetings/some-id", None),
-        (
-            "POST",
-            "/api/v1/meetings/some-id/posts",
-            Some(json!({ "body": "hi" })),
-        ),
+        ("POST", "/api/v1/meetings/some-id/posts", Some(json!({ "body": "hi" }))),
         ("POST", "/api/v1/meetings/some-id/join", None),
-        (
-            "POST",
-            "/api/v1/meetings/some-id/hand",
-            Some(json!({ "up": true })),
-        ),
+        ("POST", "/api/v1/meetings/some-id/hand", Some(json!({ "up": true }))),
         (
             "POST",
             "/api/v1/meetings/some-id/host",
@@ -280,10 +259,7 @@ async fn meetings_walk_over_http_with_a_stub_sfu() {
     assert_eq!(room["sealed"], true);
     assert_eq!(room["present"], 0);
     assert_eq!(room["stage"], json!(["knight"]));
-    assert!(
-        room.get("e2ee_key").is_none(),
-        "the door never carries the key: {room}"
-    );
+    assert!(room.get("e2ee_key").is_none(), "the door never carries the key: {room}");
 
     // An unknown member refuses in plain words.
     let (status, answer) = call(
@@ -296,10 +272,7 @@ async fn meetings_walk_over_http_with_a_stub_sfu() {
     )
     .await;
     assert_eq!(status, 400);
-    assert!(
-        answer["error"].as_str().unwrap().contains("ghost"),
-        "{answer}"
-    );
+    assert!(answer["error"].as_str().unwrap().contains("ghost"), "{answer}");
 
     // A scheduled room too (no wake configured on this Core, so
     // the knock is a quiet no-op and the read is knock-free).
@@ -431,11 +404,9 @@ async fn meetings_walk_over_http_with_a_stub_sfu() {
     {
         let calls = twirp_calls.lock().unwrap();
         assert!(
-            calls
-                .iter()
-                .any(|(method, body)| method == "UpdateParticipant"
-                    && body["identity"] == "dame"
-                    && body["permission"]["canPublish"] == true),
+            calls.iter().any(|(method, body)| method == "UpdateParticipant"
+                && body["identity"] == "dame"
+                && body["permission"]["canPublish"] == true),
             "the stub must see the media truth first: {calls:?}"
         );
     }

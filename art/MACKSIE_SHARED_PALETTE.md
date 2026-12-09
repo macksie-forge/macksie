@@ -198,7 +198,7 @@ addition against this document.
 A background watcher polls `/mnt/STORAGE/Macksie/Concepts/` every
 five minutes. When a new PNG appears, it extracts the six dominant
 colors and appends them to
-`/home/member/macksie/art/concept-palette-log.jsonl`. When the
+`/home/maxwell/macksie/art/concept-palette-log.jsonl`. When the
 palette shifts materially (>5% in any channel across the aggregate),
 the watcher pings Maxwell and offers to re-derive this document.
 

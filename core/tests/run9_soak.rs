@@ -5,7 +5,7 @@
 //! sampled for the report. Duration override: RUN9_SOAK_SECONDS.
 
 use macksie_core::accounts;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -35,9 +35,7 @@ fn seed_member(dir: &Path, name: &str, now: u64) {
     store.seed_account(name, now).expect("seed account");
     store.mark_founding(name, now).expect("mark founding");
     let code = store.issue_code(name, now).expect("issue code");
-    let ticket = store
-        .begin_activation(name, &code, now)
-        .expect("begin activation");
+    let ticket = store.begin_activation(name, &code, now).expect("begin activation");
     let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
     store
         .complete_activation(
@@ -82,10 +80,10 @@ async fn boot(dir: &Path) -> (String, macksie_core::CoreHandle) {
     let client = reqwest::Client::new();
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
-        if let Ok(response) = client.get(format!("{url}/health")).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{url}/health")).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -220,7 +218,10 @@ impl Ctx {
         bytes: Vec<u8>,
     ) -> Option<Value> {
         let path = format!("/api/v1/library/upload?{query}");
-        let mut request = self.client.post(format!("{}{path}", self.base)).body(bytes);
+        let mut request = self
+            .client
+            .post(format!("{}{path}", self.base))
+            .body(bytes);
         if let Some(token) = token {
             request = request.bearer_auth(token);
         }
@@ -339,9 +340,10 @@ async fn worker(
                 })),
             )
             .await
-            && let Some(id) = id_of(&created)
         {
-            my_contacts.push_back(id);
+            if let Some(id) = id_of(&created) {
+                my_contacts.push_back(id);
+            }
         }
         if let Some(id) = my_contacts.front().cloned() {
             let _ = ctx
@@ -354,18 +356,18 @@ async fn worker(
                 )
                 .await;
         }
-        if my_contacts.len() > 3
-            && let Some(id) = my_contacts.pop_front()
-        {
-            let _ = ctx
-                .call(
-                    Expect::Success,
-                    "POST",
-                    &format!("/api/v1/contacts/{id}/remove"),
-                    Some(&my_token),
-                    Some(json!({})),
-                )
-                .await;
+        if my_contacts.len() > 3 {
+            if let Some(id) = my_contacts.pop_front() {
+                let _ = ctx
+                    .call(
+                        Expect::Success,
+                        "POST",
+                        &format!("/api/v1/contacts/{id}/remove"),
+                        Some(&my_token),
+                        Some(json!({})),
+                    )
+                    .await;
+            }
         }
         let _ = ctx
             .call(
@@ -385,8 +387,8 @@ async fn worker(
                 None,
             )
             .await;
-        if !list_id.is_empty()
-            && let Some(item) = ctx
+        if !list_id.is_empty() {
+            if let Some(item) = ctx
                 .call(
                     Expect::Success,
                     "POST",
@@ -395,26 +397,28 @@ async fn worker(
                     Some(json!({ "words": format!("soak item {seq}") })),
                 )
                 .await
-            && let Some(item_id) = id_of(&item)
-        {
-            let _ = ctx
-                .call(
-                    Expect::Success,
-                    "POST",
-                    &format!("/api/v1/planner/items/{item_id}/done"),
-                    Some(&my_token),
-                    Some(json!({})),
-                )
-                .await;
-            let _ = ctx
-                .call(
-                    Expect::Success,
-                    "POST",
-                    &format!("/api/v1/planner/items/{item_id}/remove"),
-                    Some(&my_token),
-                    Some(json!({})),
-                )
-                .await;
+            {
+                if let Some(item_id) = id_of(&item) {
+                    let _ = ctx
+                        .call(
+                            Expect::Success,
+                            "POST",
+                            &format!("/api/v1/planner/items/{item_id}/done"),
+                            Some(&my_token),
+                            Some(json!({})),
+                        )
+                        .await;
+                    let _ = ctx
+                        .call(
+                            Expect::Success,
+                            "POST",
+                            &format!("/api/v1/planner/items/{item_id}/remove"),
+                            Some(&my_token),
+                            Some(json!({})),
+                        )
+                        .await;
+                }
+            }
         }
         // The Library is the owner member's alone: knight's upload
         // lands; dame's is refused 403 by design (audit F1).
@@ -475,7 +479,7 @@ async fn worker(
             3 => {
                 // A lying upload: executable bytes wearing a .jpg name.
                 let mut exe = b"MZ".to_vec();
-                exe.extend(std::iter::repeat_n(0x90u8, 256));
+                exe.extend(std::iter::repeat(0x90u8).take(256));
                 let _ = ctx
                     .upload(
                         Expect::ClientError,
@@ -510,11 +514,9 @@ async fn worker(
                         "/api/v1/contacts (malformed)",
                         Some(response.status().as_u16()),
                     ),
-                    Err(_) => ctx.counters.record(
-                        Expect::ClientError,
-                        "/api/v1/contacts (malformed)",
-                        None,
-                    ),
+                    Err(_) => ctx
+                        .counters
+                        .record(Expect::ClientError, "/api/v1/contacts (malformed)", None),
                 }
             }
         }

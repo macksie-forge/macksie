@@ -50,7 +50,10 @@ pub fn router(state: Arc<AppState>) -> Router {
             delete(remove_my_offer),
         )
         .route("/api/v1/market/storage/contracts", post(propose_contract))
-        .route("/api/v1/market/storage/contracts/mine", get(contracts_mine))
+        .route(
+            "/api/v1/market/storage/contracts/mine",
+            get(contracts_mine),
+        )
         .route(
             "/api/v1/market/storage/contracts/{id}/accept",
             post(accept_contract),
@@ -82,7 +85,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route("/api/v1/market/compute/jobs", post(propose_job))
         .route("/api/v1/market/compute/jobs/mine", get(jobs_mine))
-        .route("/api/v1/market/compute/jobs/{id}/accept", post(accept_job))
+        .route(
+            "/api/v1/market/compute/jobs/{id}/accept",
+            post(accept_job),
+        )
         .route(
             "/api/v1/market/compute/jobs/{id}/decline",
             post(decline_job),
@@ -104,7 +110,10 @@ pub fn router(state: Arc<AppState>) -> Router {
             post(deliver_job),
         )
         .route("/api/v1/market/compute/jobs/{id}/fail", post(fail_job))
-        .route("/api/v1/market/compute/jobs/{id}/result", get(job_result))
+        .route(
+            "/api/v1/market/compute/jobs/{id}/result",
+            get(job_result),
+        )
         .route(
             "/api/v1/market/compute/jobs/{id}/confirm",
             post(confirm_job),
@@ -206,14 +215,11 @@ async fn publish_offer(
         .iter()
         .find(|(standing, _, _)| standing.member == member)
         .map(|(_, free, record)| (*free, record.clone()))
-        .unwrap_or((
-            offer.gib_free,
-            crate::market::HoldingRecord {
-                months_held: 0,
-                proofs_answered: 0,
-                proofs_missed: 0,
-            },
-        ));
+        .unwrap_or((offer.gib_free, crate::market::HoldingRecord {
+            months_held: 0,
+            proofs_answered: 0,
+            proofs_missed: 0,
+        }));
     Ok(Json(offer_json(&offer, free, &record)))
 }
 
@@ -750,8 +756,7 @@ async fn download_job_input(
     let Some(dir) = state.market.state_dir() else {
         return Err(server_error("The job scratch has no house.".to_string()));
     };
-    let bytes =
-        crate::market::assemble_job_input(&dir, &id, &job.input_hash).map_err(bad_request)?;
+    let bytes = crate::market::assemble_job_input(&dir, &id, &job.input_hash).map_err(bad_request)?;
     Ok(Response::new(Body::from(bytes)))
 }
 

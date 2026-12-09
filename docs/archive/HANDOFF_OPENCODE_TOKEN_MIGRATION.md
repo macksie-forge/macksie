@@ -90,7 +90,7 @@ For each of the seven screen files, in this order:
 ### 1. See what is in it
 
 ```bash
-cd /home/member/macksie
+cd /home/maxwell/macksie
 grep -n "MacksieYellow\|MacksieGood\|MacksieWarn\|MacksieMuted\|MacksiePanel\|MacksieBorder\|MacksieDanger" \
   android/app/src/main/java/com/macksie/home/ManorScreen.kt
 ```
@@ -98,7 +98,7 @@ grep -n "MacksieYellow\|MacksieGood\|MacksieWarn\|MacksieMuted\|MacksiePanel\|Ma
 ### 2. Replace, whole-word only
 
 ```bash
-cd /home/member/macksie/android/app/src/main/java/com/macksie/home
+cd /home/maxwell/macksie/android/app/src/main/java/com/macksie/home
 sed -i 's/\bMacksieYellow\b/MGold/g; s/\bMacksieGood\b/MGreen/g; s/\bMacksieWarn\b/MAmber/g; s/\bMacksieMuted\b/MMuted/g; s/\bMacksiePanel\b/MPanel/g; s/\bMacksieBorder\b/MGoldDim/g; s/\bMacksieDanger\b/MRed/g' ManorScreen.kt
 ```
 
@@ -107,14 +107,14 @@ The `\b` word boundaries matter. Do not remove them.
 ### 3. Build
 
 ```bash
-cd /home/member/macksie/android && ./gradlew assembleDebug 2>&1 | tail -20
+cd /home/maxwell/macksie/android && ./gradlew assembleDebug 2>&1 | tail -20
 ```
 
 You need `BUILD SUCCESSFUL`. If you get `BUILD FAILED`, read the error and
 fix it. If you cannot fix it in three attempts:
 
 ```bash
-cd /home/member/macksie && git checkout -- android/app/src/main/java/com/macksie/home/<file>
+cd /home/maxwell/macksie && git checkout -- android/app/src/main/java/com/macksie/home/<file>
 ```
 
 and note it under `## Remaining`.
@@ -122,7 +122,7 @@ and note it under `## Remaining`.
 ### 4. Commit that one file
 
 ```bash
-cd /home/member/macksie
+cd /home/maxwell/macksie
 git add android/app/src/main/java/com/macksie/home/ManorScreen.kt
 git commit -m "android: use canonical M* tokens in ManorScreen"
 ```
@@ -138,7 +138,7 @@ Only after **all seven** files are done and building:
 1. Confirm nothing references the old names anywhere:
 
 ```bash
-cd /home/member/macksie
+cd /home/maxwell/macksie
 grep -rn "MacksieYellow\|MacksieGood\|MacksieWarn\|MacksiePanel\|MacksieBorder\|MacksieDanger" \
   android/app/src/main/java/com/macksie/home/ | grep -v MacksieTokens.kt
 ```

@@ -195,7 +195,6 @@ run_or_dry mkdir -p "$EFFECTIVE_STATE_DIR/.local/share/macksie"
 run_or_dry mkdir -p "$EFFECTIVE_LOG_DIR"
 run_or_dry mkdir -p "$EFFECTIVE_BIN_DIR"
 run_or_dry mkdir -p "$EFFECTIVE_LIB_DIR"
-run_or_dry mkdir -p "$EFFECTIVE_SYSTEMD_DIR"
 run_or_dry mkdir -p "$EFFECTIVE_STATE_DIR"
 
 if [[ "$DRY_RUN" == false ]]; then

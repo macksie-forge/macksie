@@ -65,12 +65,8 @@ fn member_owner(state: &AppState, headers: &HeaderMap) -> Result<String, ApiErro
         .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))
 }
 
-fn bad_request(e: String) -> ApiError {
-    api_error(StatusCode::BAD_REQUEST, e)
-}
-fn server_error(e: String) -> ApiError {
-    api_error(StatusCode::INTERNAL_SERVER_ERROR, e)
-}
+fn bad_request(e: String) -> ApiError { api_error(StatusCode::BAD_REQUEST, e) }
+fn server_error(e: String) -> ApiError { api_error(StatusCode::INTERNAL_SERVER_ERROR, e) }
 
 fn status_json(status: &crate::saves::GameSaveStatus) -> Value {
     json!({
@@ -88,10 +84,7 @@ fn status_json(status: &crate::saves::GameSaveStatus) -> Value {
 fn all_statuses(state: &AppState, owner: &str) -> Result<Vec<Value>, ApiError> {
     let mut out = Vec::new();
     for game in WIRED_GAMES {
-        let status = state
-            .saves
-            .status_for(owner, game.id)
-            .map_err(server_error)?;
+        let status = state.saves.status_for(owner, game.id).map_err(server_error)?;
         out.push(status_json(&status));
     }
     Ok(out)
@@ -129,14 +122,9 @@ async fn list_backups(
     let owner = member_owner(&state, &headers)?;
     let game_id = query.get("game").cloned().unwrap_or_default();
     if wired_game(&game_id).is_none() {
-        return Err(bad_request(
-            "That game is not set up for save sync.".to_string(),
-        ));
+        return Err(bad_request("That game is not set up for save sync.".to_string()));
     }
-    let backups = state
-        .saves
-        .list_backups(&owner, &game_id)
-        .map_err(server_error)?;
+    let backups = state.saves.list_backups(&owner, &game_id).map_err(server_error)?;
     let backups: Vec<Value> = backups
         .iter()
         .map(|b| {
@@ -233,10 +221,7 @@ async fn local_setup(
     Json(req): Json<LocalSetupRequest>,
 ) -> ApiResult<Value> {
     let owner = member_owner(&state, &headers)?;
-    state
-        .saves
-        .set_local_cemu_dir(&req.cemu_data_dir)
-        .map_err(bad_request)?;
+    state.saves.set_local_cemu_dir(&req.cemu_data_dir).map_err(bad_request)?;
     state.saves.reconcile_import(&owner).map_err(server_error)?;
     Ok(Json(json!({
         "multiplayer": probe_json(&state.saves.probe_multiplayer()),

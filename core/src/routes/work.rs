@@ -80,7 +80,10 @@ fn no_such_post() -> ApiError {
 /// account has no Work Board (§5).
 fn family_gate(state: &AppState, member: &str) -> Result<(), ApiError> {
     if state.accounts.is_family(member) {
-        return Err(api_error(StatusCode::FORBIDDEN, crate::work::FAMILY_WORDS));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            crate::work::FAMILY_WORDS,
+        ));
     }
     Ok(())
 }
@@ -344,7 +347,10 @@ async fn list_records(
 /// The caller's own Board card (§4.1): their posts in every
 /// state, standing next to their Work Records — the
 /// witnessed-history link in W1 is this one answer.
-async fn mine(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn mine(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let (member, _now) = member(&state, &headers)?;
     let posts = state.work.posts_by(&member).map_err(server_error)?;
     let records = state.work.records_for(&member).map_err(server_error)?;

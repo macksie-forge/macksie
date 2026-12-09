@@ -50,9 +50,7 @@ fn seed_founder(dir: &std::path::Path, name: &str, now: u64) {
 
 fn seed_invitee(dir: &std::path::Path, inviter: &str, name: &str, now: u64, activate_them: bool) {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     if activate_them {
         activate(&store, name, &invite.code, now);
     }
@@ -108,19 +106,12 @@ async fn kin_people_lists_node_accounts_invite_tree_and_kin_world() {
     // The node's own identity names the domain local people live under.
     let (status, identity_body) = get_json(&core, "/api/v1/identity", Some(&token)).await;
     assert_eq!(status, 200);
-    let own_identity = identity_body["identity"]
-        .as_str()
-        .expect("identity")
-        .to_string();
+    let own_identity = identity_body["identity"].as_str().expect("identity").to_string();
     let domain = own_identity.split_once('.').expect("domain").1.to_string();
 
     let (status, body) = get_json(&core, "/api/v1/kin/people", Some(&token)).await;
     assert_eq!(status, 200, "people road: {body}");
-    assert_eq!(
-        people_names(&body),
-        ["ada", "bob", "carol"],
-        "plain name order"
-    );
+    assert_eq!(people_names(&body), ["ada", "bob", "carol"], "plain name order");
     let people = body["people"].as_array().unwrap();
     let ada = &people[0];
     assert_eq!(ada["identity"], format!("ada.{domain}"));
@@ -160,20 +151,12 @@ async fn kin_people_lists_node_accounts_invite_tree_and_kin_world() {
     )
     .await;
     assert_eq!(status, 503, "propose to a picked person: {proposal}");
-    assert!(
-        proposal["error"]
-            .as_str()
-            .unwrap()
-            .contains("No delivery path")
-    );
+    assert!(proposal["error"].as_str().unwrap().contains("No delivery path"));
     let (status, relationships) = get_json(&core, "/api/v1/kin/relationships", Some(&token)).await;
     assert_eq!(status, 200);
     let relationships = relationships.as_array().expect("relationships array");
     assert_eq!(relationships.len(), 1);
-    assert_eq!(
-        relationships[0]["party_b_identity"],
-        format!("ada.{domain}")
-    );
+    assert_eq!(relationships[0]["party_b_identity"], format!("ada.{domain}"));
     assert_eq!(relationships[0]["state"], "Proposed");
 
     // A Kin-world counterparty with no account here is listed too,
@@ -187,10 +170,7 @@ async fn kin_people_lists_node_accounts_invite_tree_and_kin_world() {
         }),
     )
     .await;
-    assert_eq!(
-        status, 503,
-        "no delivery path in the bare lab Core, as above"
-    );
+    assert_eq!(status, 503, "no delivery path in the bare lab Core, as above");
     let (status, body) = get_json(&core, "/api/v1/kin/people", Some(&token)).await;
     assert_eq!(status, 200);
     assert_eq!(people_names(&body), ["ada", "bob", "carol", "zoe"]);

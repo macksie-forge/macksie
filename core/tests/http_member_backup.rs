@@ -15,7 +15,7 @@
 //! only; temp state only; the live node is never touched.
 
 use macksie_core::{accounts, member_backup};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -66,10 +66,10 @@ async fn boot_restored(dir: &Path) -> (String, macksie_core::CoreHandle) {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
-        if let Ok(response) = client.get(format!("{url}/health")).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{url}/health")).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -515,7 +515,9 @@ fn sha256_hex(bytes: &[u8]) -> String {
 /// pins space 9, so the copy differs from the shared arrangement
 /// in two unlike ways. Returns (state dir, recovery code, the
 /// source arrangements.json bytes A stood with).
-async fn make_backed_up_world_with_device_copy(holder: &LabHolder) -> (TempDir, String, Vec<u8>) {
+async fn make_backed_up_world_with_device_copy(
+    holder: &LabHolder,
+) -> (TempDir, String, Vec<u8>) {
     let dir = TempDir::new().expect("member tempdir");
     let state = dir.path().to_path_buf();
     let now = now_unix();
@@ -608,10 +610,7 @@ async fn device_arrangement_copy_survives_member_backup_restore_round_trip() {
     eprintln!("arrangements.json source sha256: {source_sha256}");
     eprintln!("arrangements.json restored sha256: {restored_sha256}");
     assert_eq!(restored_sha256, source_sha256);
-    assert_eq!(
-        restored, source,
-        "restored arrangements.json is byte-identical"
-    );
+    assert_eq!(restored, source, "restored arrangements.json is byte-identical");
 
     // B wakes under the restored config (no config rewrite) and
     // the member signs in with their own password.
@@ -690,14 +689,8 @@ async fn device_arrangement_copy_survives_member_backup_restore_round_trip() {
         plain["arrangement"]["spaces"].get("9").is_none(),
         "no device key reads the shared truth: {plain}"
     );
-    assert!(
-        plain.get("shared").is_none(),
-        "the old shape carries no shared key"
-    );
-    assert!(
-        plain.get("device").is_none(),
-        "the old shape carries no device key"
-    );
+    assert!(plain.get("shared").is_none(), "the old shape carries no shared key");
+    assert!(plain.get("device").is_none(), "the old shape carries no device key");
 
     // A second device on the restored Core has no copy and
     // reads the shared truth whole.

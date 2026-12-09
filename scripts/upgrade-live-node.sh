@@ -15,9 +15,9 @@
 
 set -euo pipefail
 
-REPO="/home/member/macksie"
+REPO="/home/maxwell/macksie"
 BINARY="$REPO/target/release/macksie-core"
-BACKUP_BASE="/home/member/macksie-backup"
+BACKUP_BASE="/home/maxwell/macksie-backup"
 PASS=0
 FAIL=0
 

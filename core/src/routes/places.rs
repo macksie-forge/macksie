@@ -103,10 +103,7 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/api/v1/places/{id}/board",
             get(read_board).post(post_to_board),
         )
-        .route(
-            "/api/v1/places/{id}/chapter/volunteer",
-            post(chapter_volunteer),
-        )
+        .route("/api/v1/places/{id}/chapter/volunteer", post(chapter_volunteer))
         .route("/api/v1/places/{id}/chapter/steward", post(chapter_steward))
         .route("/api/v1/places/{id}/chapter/welcome", post(chapter_welcome))
         .route("/api/v1/places/{id}/chapter/pin", post(chapter_pin))
@@ -202,16 +199,17 @@ fn chapter_view_of(
     place_id: &str,
 ) -> Result<crate::chapters::ChapterView, ApiError> {
     let declarers = declarers_of(state, place_id)?;
-    state
-        .chapters
-        .view(place_id, &declarers)
-        .map_err(server_error)
+    state.chapters.view(place_id, &declarers).map_err(server_error)
 }
 
 /// The chapter as the room and the chapter roads speak it:
 /// the offices named as the design names them, and the
 /// caller's own standing among them.
-fn chapter_json(view: &crate::chapters::ChapterView, caller: &str, declarers: &[String]) -> Value {
+fn chapter_json(
+    view: &crate::chapters::ChapterView,
+    caller: &str,
+    declarers: &[String],
+) -> Value {
     json!({
         "place_id": view.place_id,
         "tier": view.tier,
@@ -416,10 +414,10 @@ fn ensure_board(
     now: u64,
 ) -> Result<Option<String>, ApiError> {
     let activation = state.places.activation(place_id).map_err(server_error)?;
-    if let Some(record) = &activation
-        && let Some(topic_id) = &record.board_topic_id
-    {
-        return Ok(Some(topic_id.clone()));
+    if let Some(record) = &activation {
+        if let Some(topic_id) = &record.board_topic_id {
+            return Ok(Some(topic_id.clone()));
+        }
     }
     // Only a lit (or once-lit) place has a board standing; a
     // dark place's board exists as the honest-empty reading
@@ -431,16 +429,15 @@ fn ensure_board(
     if !is_awake {
         return Ok(None);
     }
-    let node = tree
-        .get(place_id)
-        .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "That place is not on the tree."))?;
+    let node = tree.get(place_id).ok_or_else(|| {
+        api_error(StatusCode::NOT_FOUND, "That place is not on the tree.")
+    })?;
     let topic = state
         .plaza
         .create_topic(
             node.name.clone(),
             founder,
-            "The place board: public posts by the members of this place, placed here by belonging."
-                .to_string(),
+            "The place board: public posts by the members of this place, placed here by belonging.".to_string(),
             now,
             &state.device_keys,
         )
@@ -506,53 +503,44 @@ async fn tree(
     // with no guard held — the reading never waits on the
     // entrance with the tree locked, and the guard never has
     // to cross an await.
-    let (
-        pack_version,
-        mut place,
-        state_word,
-        light_word,
-        member_count,
-        ancestors,
-        mut children,
-        place_name,
-        child_names,
-    ) = {
-        let tree = shelved(&state)?;
-        let node = tree.get(&from).ok_or_else(|| {
-            api_error(
-                StatusCode::NOT_FOUND,
-                "That place is not on the tree. The tree holds the places the World Pack names.",
+    let (pack_version, mut place, state_word, light_word, member_count, ancestors, mut children, place_name, child_names) =
+        {
+            let tree = shelved(&state)?;
+            let node = tree.get(&from).ok_or_else(|| {
+                api_error(
+                    StatusCode::NOT_FOUND,
+                    "That place is not on the tree. The tree holds the places the World Pack names.",
+                )
+            })?;
+            let ancestors: Vec<Value> = tree
+                .ancestors_of(&from)
+                .iter()
+                .map(|ancestor| door_json(&tree, &ancestor.id))
+                .collect();
+            let mut children = Vec::new();
+            let mut child_names = Vec::new();
+            for child in tree.children_of(&from) {
+                let (light, count) = light_of(&state.places, &tree, &child.id)?;
+                let mut entry = door_json(&tree, &child.id);
+                entry["state"] = json!(light.state());
+                entry["light"] = json!(light.word(count));
+                entry["member_count"] = json!(count);
+                child_names.push(child.name.clone());
+                children.push(entry);
+            }
+            let (light, count) = light_of(&state.places, &tree, &from)?;
+            (
+                tree.pack_version.clone(),
+                door_json(&tree, &node.id),
+                light.state(),
+                light.word(count),
+                count,
+                ancestors,
+                children,
+                node.name.clone(),
+                child_names,
             )
-        })?;
-        let ancestors: Vec<Value> = tree
-            .ancestors_of(&from)
-            .iter()
-            .map(|ancestor| door_json(&tree, &ancestor.id))
-            .collect();
-        let mut children = Vec::new();
-        let mut child_names = Vec::new();
-        for child in tree.children_of(&from) {
-            let (light, count) = light_of(&state.places, &tree, &child.id)?;
-            let mut entry = door_json(&tree, &child.id);
-            entry["state"] = json!(light.state());
-            entry["light"] = json!(light.word(count));
-            entry["member_count"] = json!(count);
-            child_names.push(child.name.clone());
-            children.push(entry);
-        }
-        let (light, count) = light_of(&state.places, &tree, &from)?;
-        (
-            tree.pack_version.clone(),
-            door_json(&tree, &node.id),
-            light.state(),
-            light.word(count),
-            count,
-            ancestors,
-            children,
-            node.name.clone(),
-            child_names,
-        )
-    };
+        };
     place["hands_raised"] = json!(
         state
             .scroll_hands
@@ -604,13 +592,7 @@ async fn room(
         None => 0,
     };
     let tree = shelved(&state)?;
-    Ok(Json(room_json(
-        &state,
-        &tree,
-        &place_id,
-        hands_raised,
-        &member,
-    )?))
+    Ok(Json(room_json(&state, &tree, &place_id, hands_raised, &member)?))
 }
 
 #[derive(Deserialize)]
@@ -810,7 +792,10 @@ async fn post_to_board(
         .create_post(topic_id, &member, request.body, now, &state.device_keys)
         .map_err(bad_request)?;
     let post = if state.accounts.demotion(&member).is_some() {
-        state.plaza.hold_post(&post.post_id).map_err(server_error)?
+        state
+            .plaza
+            .hold_post(&post.post_id)
+            .map_err(server_error)?
     } else {
         post
     };
@@ -1188,8 +1173,10 @@ async fn decide_petition(
                 Some(name) => format!(
                     "The chapter of {name} decides petitions for the places under it. Only its seated members can decide this one."
                 ),
-                None => "Only a seated member of the Round Table can decide a place petition."
-                    .to_string(),
+                None => {
+                    "Only a seated member of the Round Table can decide a place petition."
+                        .to_string()
+                }
             },
         ));
     }

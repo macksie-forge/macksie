@@ -48,9 +48,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
 /// an honest .txt body for the content sniff (run 9 lane E) to accept.
 fn synth_text(len: usize, seed: u64) -> Vec<u8> {
     let pat = b"the quick brown fox jumps over the lazy dog. ";
-    (0..len)
-        .map(|i| pat[(i + seed as usize) % pat.len()])
-        .collect()
+    (0..len).map(|i| pat[(i + seed as usize) % pat.len()]).collect()
 }
 
 fn synth(len: usize, seed: u64) -> Vec<u8> {
@@ -103,10 +101,10 @@ async fn spawn_core(dir: &Path, files_root: &Path) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -142,7 +140,10 @@ async fn upload(
     folder: Option<&str>,
     bytes: Vec<u8>,
 ) -> (u16, Value) {
-    let mut query = format!("shelf=files&name={}", urlencoding(name));
+    let mut query = format!(
+        "shelf=files&name={}",
+        urlencoding(name)
+    );
     if let Some(folder) = folder {
         query.push_str(&format!("&folder={}", urlencoding(folder)));
     }
@@ -171,7 +172,12 @@ fn urlencoding(raw: &str) -> String {
     out
 }
 
-async fn download(client: &reqwest::Client, base: &str, token: &str, path: &str) -> (u16, Vec<u8>) {
+async fn download(
+    client: &reqwest::Client,
+    base: &str,
+    token: &str,
+    path: &str,
+) -> (u16, Vec<u8>) {
     let response = client
         .get(format!(
             "{base}/api/v1/library/bytes?shelf=files&path={}",
@@ -188,7 +194,6 @@ async fn download(client: &reqwest::Client, base: &str, token: &str, path: &str)
 
 /// Upload to A, verify A's bytes by hash, deliver the landed file
 /// to B's root (the sync's byte delivery), rescan B, verify B.
-#[allow(clippy::too_many_arguments)]
 async fn round_trip(
     client: &reqwest::Client,
     a: &RunningCore,
@@ -267,136 +272,43 @@ async fn sync_matrix_small_cases() {
     let client = reqwest::Client::new();
 
     // (f) zero-byte and 1-byte files.
-    round_trip(
-        &client,
-        &pair.a,
-        &pair.b,
-        &pair.token_a,
-        &pair.token_b,
-        &pair.a_root,
-        &pair.b_root,
-        "empty.bin",
-        Some("edge"),
-        Vec::new(),
-    )
-    .await;
-    round_trip(
-        &client,
-        &pair.a,
-        &pair.b,
-        &pair.token_a,
-        &pair.token_b,
-        &pair.a_root,
-        &pair.b_root,
-        "one.bin",
-        Some("edge"),
-        vec![0xAB],
-    )
-    .await;
+    round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
+        &pair.a_root, &pair.b_root, "empty.bin", Some("edge"), Vec::new()).await;
+    round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
+        &pair.a_root, &pair.b_root, "one.bin", Some("edge"), vec![0xAB]).await;
 
     // (b) many small files: 220 files of varied small sizes.
     for i in 0..220u64 {
         let bytes = synth((i % 977 + 1) as usize, 10_000 + i);
-        round_trip(
-            &client,
-            &pair.a,
-            &pair.b,
-            &pair.token_a,
-            &pair.token_b,
-            &pair.a_root,
-            &pair.b_root,
-            &format!("small-{i:03}.dat"),
-            Some("many"),
-            bytes,
-        )
-        .await;
+        round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
+            &pair.a_root, &pair.b_root, &format!("small-{i:03}.dat"),
+            Some("many"), bytes).await;
     }
 
     // (c) deep nesting: 10 levels.
     let deep = "l1/l2/l3/l4/l5/l6/l7/l8/l9/l10";
-    round_trip(
-        &client,
-        &pair.a,
-        &pair.b,
-        &pair.token_a,
-        &pair.token_b,
-        &pair.a_root,
-        &pair.b_root,
-        "deep.bin",
-        Some(deep),
-        synth(4096, 42),
-    )
-    .await;
+    round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
+        &pair.a_root, &pair.b_root, "deep.bin", Some(deep), synth(4096, 42)).await;
 
     // (d) duplicate filenames in different folders.
-    let landed1 = round_trip(
-        &client,
-        &pair.a,
-        &pair.b,
-        &pair.token_a,
-        &pair.token_b,
-        &pair.a_root,
-        &pair.b_root,
-        "same.txt",
-        Some("dup/one"),
-        synth_text(111, 1),
-    )
-    .await;
-    let landed2 = round_trip(
-        &client,
-        &pair.a,
-        &pair.b,
-        &pair.token_a,
-        &pair.token_b,
-        &pair.a_root,
-        &pair.b_root,
-        "same.txt",
-        Some("dup/two"),
-        synth_text(222, 2),
-    )
-    .await;
+    let landed1 = round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
+        &pair.a_root, &pair.b_root, "same.txt", Some("dup/one"), synth_text(111, 1)).await;
+    let landed2 = round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
+        &pair.a_root, &pair.b_root, "same.txt", Some("dup/two"), synth_text(222, 2)).await;
     assert_ne!(landed1, landed2);
 
     // (e) names with spaces and unicode, in name and folder.
-    round_trip(
-        &client,
-        &pair.a,
-        &pair.b,
-        &pair.token_a,
-        &pair.token_b,
-        &pair.a_root,
-        &pair.b_root,
-        "my file — ünïcode ✓.bin",
-        Some("folder with spaces/üñï folder"),
-        synth(2048, 7),
-    )
-    .await;
+    round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
+        &pair.a_root, &pair.b_root, "my file — ünïcode ✓.bin",
+        Some("folder with spaces/üñï folder"), synth(2048, 7)).await;
 
     // (h) same content uploaded twice under one name: never
     // overwrites; two distinct landed paths, both byte-identical.
     let bytes = synth(5000, 99);
-    let first = round_trip(
-        &client,
-        &pair.a,
-        &pair.b,
-        &pair.token_a,
-        &pair.token_b,
-        &pair.a_root,
-        &pair.b_root,
-        "twice.bin",
-        Some("dedupe"),
-        bytes.clone(),
-    )
-    .await;
-    let (status, answer) = upload(
-        &client,
-        &pair.a.url,
-        &pair.token_a,
-        "twice.bin",
-        Some("dedupe"),
-        bytes.clone(),
-    )
-    .await;
+    let first = round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
+        &pair.a_root, &pair.b_root, "twice.bin", Some("dedupe"), bytes.clone()).await;
+    let (status, answer) = upload(&client, &pair.a.url, &pair.token_a,
+        "twice.bin", Some("dedupe"), bytes.clone()).await;
     assert_eq!(status, 200, "second upload: {answer}");
     let second = answer["path"].as_str().expect("second path").to_string();
     assert_ne!(first, second, "second upload overwrote the first");
@@ -423,27 +335,15 @@ async fn sync_matrix_honest_failures() {
         ("..", None),
         (".dotfile", None),
     ] {
-        let (status, answer) = upload(
-            &client,
-            &pair.a.url,
-            &pair.token_a,
-            name,
-            folder,
-            bytes.clone(),
-        )
-        .await;
-        assert!(
-            status >= 400,
-            "bad upload {name} {folder:?} accepted: {answer}"
-        );
+        let (status, answer) = upload(&client, &pair.a.url, &pair.token_a,
+            name, folder, bytes.clone()).await;
+        assert!(status >= 400, "bad upload {name} {folder:?} accepted: {answer}");
     }
     // Nothing escaped onto the disk beside the shelf, and the
     // shelf holds no evil.bin anywhere.
     assert!(!pair._a_dir.path().join("escape").exists());
     fn find_named(dir: &Path, name: &str, hits: &mut Vec<String>) {
-        let Ok(read) = std::fs::read_dir(dir) else {
-            return;
-        };
+        let Ok(read) = std::fs::read_dir(dir) else { return };
         for entry in read.flatten() {
             let path = entry.path();
             if path.is_dir() {
@@ -464,19 +364,8 @@ async fn sync_matrix_large_file() {
     let pair = make_pair().await;
     let client = reqwest::Client::new();
     let bytes = synth(512 * 1024 * 1024, 0xB16);
-    round_trip(
-        &client,
-        &pair.a,
-        &pair.b,
-        &pair.token_a,
-        &pair.token_b,
-        &pair.a_root,
-        &pair.b_root,
-        "big.bin",
-        Some("large"),
-        bytes,
-    )
-    .await;
+    round_trip(&client, &pair.a, &pair.b, &pair.token_a, &pair.token_b,
+        &pair.a_root, &pair.b_root, "big.bin", Some("large"), bytes).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -492,9 +381,7 @@ async fn sync_matrix_interrupted_upload() {
     {
         use tokio::io::AsyncWriteExt as _;
         let host = pair.a.url.trim_start_matches("http://").to_string();
-        let mut socket = tokio::net::TcpStream::connect(&host)
-            .await
-            .expect("connect");
+        let mut socket = tokio::net::TcpStream::connect(&host).await.expect("connect");
         let head = format!(
             "POST /api/v1/library/upload?shelf=files&name={}&folder={} HTTP/1.1\r\nhost: {host}\r\nauthorization: Bearer {}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
             urlencoding("fragile.bin"),
@@ -514,25 +401,15 @@ async fn sync_matrix_interrupted_upload() {
     tokio::time::sleep(Duration::from_millis(500)).await;
     // No complete-looking entry may stand under that name yet:
     // either it is absent, or its bytes are the whole file.
-    let (status, back) =
-        download(&client, &pair.a.url, &pair.token_a, "interrupt/fragile.bin").await;
+    let (status, back) = download(&client, &pair.a.url, &pair.token_a,
+        "interrupt/fragile.bin").await;
     if status == 200 {
-        assert_eq!(
-            sha256_hex(&back),
-            sha256_hex(&full),
-            "a partial upload is presented as the complete file"
-        );
+        assert_eq!(sha256_hex(&back), sha256_hex(&full),
+            "a partial upload is presented as the complete file");
     }
     // A clean re-upload lands whole.
-    let (status, answer) = upload(
-        &client,
-        &pair.a.url,
-        &pair.token_a,
-        "fragile.bin",
-        Some("interrupt"),
-        full.clone(),
-    )
-    .await;
+    let (status, answer) = upload(&client, &pair.a.url, &pair.token_a,
+        "fragile.bin", Some("interrupt"), full.clone()).await;
     assert_eq!(status, 200, "re-upload: {answer}");
     let landed = answer["path"].as_str().expect("path").to_string();
     let (status, back) = download(&client, &pair.a.url, &pair.token_a, &landed).await;
@@ -540,18 +417,12 @@ async fn sync_matrix_interrupted_upload() {
     assert_eq!(sha256_hex(&back), sha256_hex(&full), "re-upload corrupted");
     // No upload temp files may linger anywhere in the state dir.
     fn collect_temps(dir: &Path, out: &mut Vec<String>) {
-        let Ok(read) = std::fs::read_dir(dir) else {
-            return;
-        };
+        let Ok(read) = std::fs::read_dir(dir) else { return };
         for entry in read.flatten() {
             let path = entry.path();
             if path.is_dir() {
                 collect_temps(&path, out);
-            } else if entry
-                .file_name()
-                .to_string_lossy()
-                .contains("library-upload-")
-            {
+            } else if entry.file_name().to_string_lossy().contains("library-upload-") {
                 out.push(path.to_string_lossy().into_owned());
             }
         }
@@ -580,22 +451,10 @@ async fn sync_matrix_concurrent_uploads() {
         handles.push(tokio::spawn(async move {
             let bytes = synth(100_000, 500 + i);
             let want = sha256_hex(&bytes);
-            let (status, answer) = upload(
-                &client,
-                &base,
-                &token,
-                &format!("conc-{i}.bin"),
-                Some("race"),
-                bytes,
-            )
-            .await;
+            let (status, answer) = upload(&client, &base, &token,
+                &format!("conc-{i}.bin"), Some("race"), bytes).await;
             assert_eq!(status, 200, "concurrent upload {i}: {answer}");
-            (
-                base,
-                token,
-                answer["path"].as_str().expect("path").to_string(),
-                want,
-            )
+            (base, token, answer["path"].as_str().expect("path").to_string(), want)
         }));
     }
     for handle in handles {
@@ -614,8 +473,8 @@ async fn sync_matrix_concurrent_uploads() {
         racers.push(tokio::spawn(async move {
             let bytes = synth(50_000, 900 + i);
             let want = sha256_hex(&bytes);
-            let (status, answer) =
-                upload(&client, &base, &token, "raced.bin", Some("race"), bytes).await;
+            let (status, answer) = upload(&client, &base, &token,
+                "raced.bin", Some("race"), bytes).await;
             assert_eq!(status, 200, "racer {i}: {answer}");
             (answer["path"].as_str().expect("path").to_string(), want)
         }));
@@ -625,18 +484,12 @@ async fn sync_matrix_concurrent_uploads() {
         let (landed, want) = racer.await.expect("join");
         let (status, back) = download(&client, &pair.a.url, &pair.token_a, &landed).await;
         assert_eq!(status, 200, "raced readback {landed}");
-        assert_eq!(
-            sha256_hex(&back),
-            want,
-            "a racer's bytes were overwritten or mixed at {landed}"
-        );
+        assert_eq!(sha256_hex(&back), want,
+            "a racer's bytes were overwritten or mixed at {landed}");
         landed_paths.push(landed);
     }
     landed_paths.sort();
     landed_paths.dedup();
-    assert_eq!(
-        landed_paths.len(),
-        6,
-        "same-name racers must land under 6 distinct paths, got {landed_paths:?}"
-    );
+    assert_eq!(landed_paths.len(), 6,
+        "same-name racers must land under 6 distinct paths, got {landed_paths:?}");
 }

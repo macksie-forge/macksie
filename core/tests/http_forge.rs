@@ -30,7 +30,8 @@ fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -
     let ticket = store
         .begin_activation(name, code, now)
         .expect("begin activation");
-    let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
+    let pubkey =
+        base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
     let session = store
         .complete_activation(
             &ticket,
@@ -100,19 +101,10 @@ async fn git_tokens_open_git_transport_and_nothing_else() {
         .expect("mint git token");
     assert_eq!(minted.status(), StatusCode::OK);
     let minted: Value = minted.json().await.expect("minted json");
-    let git_token = minted["token"]
-        .as_str()
-        .expect("plain token once")
-        .to_string();
-    assert!(
-        git_token.starts_with("mgt_"),
-        "git token carries its prefix"
-    );
+    let git_token = minted["token"].as_str().expect("plain token once").to_string();
+    assert!(git_token.starts_with("mgt_"), "git token carries its prefix");
     let token_id = minted["id"].as_str().expect("token id").to_string();
-    assert!(
-        minted.get("token_hash").is_none(),
-        "the hash never leaves the store"
-    );
+    assert!(minted.get("token_hash").is_none(), "the hash never leaves the store");
 
     let listed = client
         .get(api("/api/v1/forge/git-tokens"))
@@ -153,15 +145,10 @@ async fn git_tokens_open_git_transport_and_nothing_else() {
     // name.
     let info_refs = |user: &str, password: &str| {
         client
-            .get(api(
-                "/api/v1/forge/git/knight/demo.git/info/refs?service=git-upload-pack",
-            ))
+            .get(api("/api/v1/forge/git/knight/demo.git/info/refs?service=git-upload-pack"))
             .basic_auth(user, Some(password))
     };
-    let ok = info_refs("knight", &git_token)
-        .send()
-        .await
-        .expect("info/refs with git token");
+    let ok = info_refs("knight", &git_token).send().await.expect("info/refs with git token");
     assert_eq!(ok.status(), StatusCode::OK);
     let wrong_name = info_refs("dame-lab", &git_token)
         .send()

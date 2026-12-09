@@ -20,8 +20,8 @@ use serde_json::{Value, json};
 
 /// Build a signed Bridge session envelope for the test Core.
 fn build_session_envelope(state_dir: &std::path::Path, identity: &str, device_id: &str) -> Value {
-    let device_keys =
-        macksie_core::crypto::load_device_keys(Some(state_dir)).expect("load device keys");
+    let device_keys = macksie_core::crypto::load_device_keys(Some(state_dir))
+        .expect("load device keys");
 
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -58,11 +58,7 @@ async fn open_session(url: &str, envelope: &Value) -> String {
         .send()
         .await
         .expect("POST bridge/session");
-    assert!(
-        resp.status().is_success(),
-        "session must succeed, got {}",
-        resp.status()
-    );
+    assert!(resp.status().is_success(), "session must succeed, got {}", resp.status());
     let body: Value = resp.json().await.expect("JSON");
     body["payload"]["session_id"].as_str().unwrap().to_string()
 }
@@ -71,9 +67,7 @@ async fn get_identity(url: &str, token: &str) -> String {
     let resp = reqwest::Client::new()
         .get(format!("{url}/api/v1/identity"))
         .bearer_auth(token)
-        .send()
-        .await
-        .expect("GET identity");
+        .send().await.expect("GET identity");
     let body: Value = resp.json().await.expect("JSON");
     body["identity"].as_str().unwrap().to_string()
 }
@@ -82,9 +76,7 @@ async fn get_device_id(url: &str, token: &str) -> String {
     let resp = reqwest::Client::new()
         .get(format!("{url}/api/v1/device"))
         .bearer_auth(token)
-        .send()
-        .await
-        .expect("GET device");
+        .send().await.expect("GET device");
     let body: Value = resp.json().await.expect("JSON");
     body["device_id"].as_str().unwrap().to_string()
 }
@@ -96,9 +88,11 @@ async fn vault_save(url: &str, session_id: &str, name: &str, gallery: bool) -> S
     // (bytes a PNG reader never reaches), not words in a
     // PNG's clothing.
     let mut content = vec![
-        0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, b'I', b'H', b'D',
-        b'R', 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x00,
-        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, b'I', b'E', b'N', b'D', 0xae, b'B', 0x60, 0x82,
+        0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, b'I', b'H',
+        b'D', b'R', 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, b'I', b'E', b'N', b'D', 0xae,
+        b'B',
+        0x60, 0x82,
     ];
     content.extend_from_slice(format!("fake-photo-content-{name}").as_bytes());
     let content_b64 = STANDARD.encode(&content);
@@ -106,10 +100,7 @@ async fn vault_save(url: &str, session_id: &str, name: &str, gallery: bool) -> S
         use sha2::{Digest, Sha256};
         let mut h = Sha256::new();
         h.update(&content);
-        h.finalize()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<String>()
+        h.finalize().iter().map(|b| format!("{b:02x}")).collect::<String>()
     });
 
     let envelope = json!({
@@ -134,14 +125,8 @@ async fn vault_save(url: &str, session_id: &str, name: &str, gallery: bool) -> S
     let resp = reqwest::Client::new()
         .post(format!("{url}/api/v1/bridge/vault/save"))
         .json(&envelope)
-        .send()
-        .await
-        .expect("POST vault/save");
-    assert!(
-        resp.status().is_success(),
-        "vault/save must succeed, got {}",
-        resp.status()
-    );
+        .send().await.expect("POST vault/save");
+    assert!(resp.status().is_success(), "vault/save must succeed, got {}", resp.status());
     let body: Value = resp.json().await.expect("JSON");
     body["payload"]["file_id"].as_str().unwrap().to_string()
 }
@@ -157,14 +142,8 @@ async fn vault_gallery(url: &str, session_id: &str) -> Vec<Value> {
     let resp = reqwest::Client::new()
         .post(format!("{url}/api/v1/bridge/vault/gallery"))
         .json(&envelope)
-        .send()
-        .await
-        .expect("POST vault/gallery");
-    assert!(
-        resp.status().is_success(),
-        "vault/gallery must succeed, got {}",
-        resp.status()
-    );
+        .send().await.expect("POST vault/gallery");
+    assert!(resp.status().is_success(), "vault/gallery must succeed, got {}", resp.status());
     let body: Value = resp.json().await.expect("JSON");
     body["payload"].as_array().unwrap().clone()
 }
@@ -194,8 +173,7 @@ async fn photo_wall_returns_gallery_photos_excludes_private() {
     let photos = vault_gallery(&core.url, &session_id).await;
 
     // Contract 1: gallery-worthy photos must appear
-    let file_ids: Vec<&str> = photos
-        .iter()
+    let file_ids: Vec<&str> = photos.iter()
         .filter_map(|p| p["file_id"].as_str())
         .collect();
     assert!(
@@ -209,8 +187,7 @@ async fn photo_wall_returns_gallery_photos_excludes_private() {
 
     // Contract 2: private photo must NOT appear
     assert_eq!(
-        photos.len(),
-        2,
+        photos.len(), 2,
         "only gallery-worthy photos should be returned, got {} photos",
         photos.len()
     );
@@ -243,9 +220,7 @@ async fn photo_wall_rejects_missing_session() {
     let resp = reqwest::Client::new()
         .post(format!("{}/api/v1/bridge/vault/gallery", core.url))
         .json(&envelope)
-        .send()
-        .await
-        .expect("POST vault/gallery no session");
+        .send().await.expect("POST vault/gallery no session");
 
     assert!(
         resp.status() == reqwest::StatusCode::UNAUTHORIZED
@@ -269,9 +244,7 @@ async fn photo_wall_rejects_fake_session() {
     let resp = reqwest::Client::new()
         .post(format!("{}/api/v1/bridge/vault/gallery", core.url))
         .json(&envelope)
-        .send()
-        .await
-        .expect("POST vault/gallery fake session");
+        .send().await.expect("POST vault/gallery fake session");
 
     assert!(
         resp.status() == reqwest::StatusCode::UNAUTHORIZED
@@ -299,9 +272,7 @@ async fn photo_wall_handles_malformed_payload() {
     let resp = reqwest::Client::new()
         .post(format!("{}/api/v1/bridge/vault/gallery", core.url))
         .json(&envelope)
-        .send()
-        .await
-        .expect("POST vault/gallery malformed");
+        .send().await.expect("POST vault/gallery malformed");
 
     // Must not crash — should return a client error
     assert!(
@@ -337,7 +308,10 @@ async fn photo_wall_core_offline_shows_honestly() {
         .await;
 
     // Connection must fail — the honest answer is "cannot connect"
-    assert!(result.is_err(), "connecting to a stopped Core must fail");
+    assert!(
+        result.is_err(),
+        "connecting to a stopped Core must fail"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -382,14 +356,8 @@ async fn photo_interaction_publishes_chronicle_event() {
     let resp = reqwest::Client::new()
         .post(format!("{}/api/v1/bridge/chronicle/publish", core.url))
         .json(&interact_envelope)
-        .send()
-        .await
-        .expect("POST chronicle/publish");
-    assert!(
-        resp.status().is_success(),
-        "interaction event must persist, got {}",
-        resp.status()
-    );
+        .send().await.expect("POST chronicle/publish");
+    assert!(resp.status().is_success(), "interaction event must persist, got {}", resp.status());
 
     // Verify the event is readable
     let read_envelope = json!({
@@ -402,19 +370,14 @@ async fn photo_interaction_publishes_chronicle_event() {
     let resp = reqwest::Client::new()
         .post(format!("{}/api/v1/bridge/chronicle/read", core.url))
         .json(&read_envelope)
-        .send()
-        .await
-        .expect("POST chronicle/read");
+        .send().await.expect("POST chronicle/read");
     let body: Value = resp.json().await.expect("JSON");
     let events = body["payload"].as_array().unwrap();
 
-    let found = events.iter().any(|e| {
+    let found = events.iter().any(|e|
         e["event_type"].as_str() == Some("kingdom.photo.viewed")
-            && e["title"]
-                .as_str()
-                .unwrap_or("")
-                .contains("manor-photo.png")
-    });
+        && e["title"].as_str().unwrap_or("").contains("manor-photo.png")
+    );
     assert!(found, "Chronicle must contain the photo interaction event");
 
     core.stop().await;

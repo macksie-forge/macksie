@@ -324,7 +324,7 @@ pub struct CoreConfig {
 
     /// MEETINGS (MEETINGS-AND-WORK.md §1.2): the LiveKit hearth
     /// URL handed to clients — where a member's phone reaches
-    /// the house's LiveKit (e.g. "ws://192.0.2.10:7880").
+    /// the house's LiveKit (e.g. "ws://192.168.1.138:7880").
     /// Unset means meetings stand unlit on this house and every
     /// meetings road answers in one plain sentence.
     #[serde(default)]
@@ -376,6 +376,14 @@ pub struct CoreConfig {
     /// announcement push. Absent = no push, silently.
     #[serde(default)]
     pub entrance_base_url: Option<String>,
+
+    /// The porch bridge credential, used only to read the
+    /// Scroll's waiting list from the entrance (sent as a Bearer
+    /// header; the porch checks it against its own MTA key).
+    /// Absent = no header is sent. The environment variable
+    /// `MACKSIE_SCROLL_BRIDGE_KEY` overrides this when set.
+    #[serde(default)]
+    pub scroll_bridge_key: Option<String>,
 }
 
 fn default_meetings_hearth_cap() -> u32 {
@@ -525,6 +533,7 @@ impl Default for CoreConfig {
             livekit_relay_api_key: None,
             livekit_relay_api_secret_file: None,
             entrance_base_url: None,
+            scroll_bridge_key: None,
         }
     }
 }
@@ -561,6 +570,11 @@ fn load_or_create_core_config(path: &Path) -> AppResult<CoreConfig> {
 
     let mut config: CoreConfig = serde_json::from_str(&text)
         .map_err(|error| format!("Invalid Core configuration {}: {error}", path.display()))?;
+    if let Ok(key) = std::env::var("MACKSIE_SCROLL_BRIDGE_KEY")
+        && !key.trim().is_empty()
+    {
+        config.scroll_bridge_key = Some(key);
+    }
     config.validate()?;
     let state = path
         .parent()
@@ -654,10 +668,10 @@ impl CoreConfig {
         if let Some(base) = &self.livekit_api_url {
             validate_base_url(base, true, "livekit_api_url")?;
         }
-        if let Some(key) = &self.livekit_api_key
-            && key.trim().is_empty()
-        {
-            return Err("livekit_api_key must not be empty".to_string());
+        if let Some(key) = &self.livekit_api_key {
+            if key.trim().is_empty() {
+                return Err("livekit_api_key must not be empty".to_string());
+            }
         }
         if let Some(url) = &self.livekit_relay_url {
             validate_ws_url(url, "livekit_relay_url")?;
@@ -665,13 +679,18 @@ impl CoreConfig {
         if let Some(base) = &self.livekit_relay_api_url {
             validate_base_url(base, true, "livekit_relay_api_url")?;
         }
-        if let Some(key) = &self.livekit_relay_api_key
-            && key.trim().is_empty()
-        {
-            return Err("livekit_relay_api_key must not be empty".to_string());
+        if let Some(key) = &self.livekit_relay_api_key {
+            if key.trim().is_empty() {
+                return Err("livekit_relay_api_key must not be empty".to_string());
+            }
         }
         if let Some(base) = &self.entrance_base_url {
             validate_base_url(base, true, "entrance_base_url")?;
+        }
+        if let Some(key) = &self.scroll_bridge_key
+            && key.trim().is_empty()
+        {
+            return Err("scroll_bridge_key must not be empty".to_string());
         }
         if self.meetings_hearth_cap == 0 || self.meetings_hearth_cap > 100 {
             return Err("meetings_hearth_cap must be between 1 and 100".to_string());

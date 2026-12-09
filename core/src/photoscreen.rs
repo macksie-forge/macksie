@@ -30,7 +30,7 @@
 //! beyond the coarse ninth; finer region-finding is later
 //! work, named as such wherever this module is described.
 
-use image::{DynamicImage, GenericImageView};
+use image::{DynamicImage, GenericImageView, Pixel};
 
 /// The screen's reading of one photograph: whether it could
 /// be read at all, and the flag sentences it raised (empty
@@ -72,7 +72,7 @@ pub fn screen_photo(bytes: &[u8]) -> ScreenReading {
             return ScreenReading {
                 readable: false,
                 flags: Vec::new(),
-            };
+            }
         }
     };
     ScreenReading {
@@ -222,7 +222,8 @@ fn words_flag(pixels: &[[u8; 3]], w: usize, h: usize) -> Option<String> {
     let luma: Vec<u16> = pixels
         .iter()
         .map(|pixel| {
-            ((pixel[0] as u32 * 299 + pixel[1] as u32 * 587 + pixel[2] as u32 * 114) / 1000) as u16
+            ((pixel[0] as u32 * 299 + pixel[1] as u32 * 587 + pixel[2] as u32 * 114) / 1000)
+                as u16
         })
         .collect();
     let mut density = [0f32; 9];
@@ -272,6 +273,10 @@ fn words_flag(pixels: &[[u8; 3]], w: usize, h: usize) -> Option<String> {
 mod tests {
     use super::*;
     use image::{Rgb, RgbImage};
+
+    fn solid(width: u32, height: u32, colour: [u8; 3]) -> DynamicImage {
+        DynamicImage::ImageRgb8(RgbImage::from_pixel(width, height, Rgb(colour)))
+    }
 
     #[test]
     fn garbage_bytes_do_not_read() {

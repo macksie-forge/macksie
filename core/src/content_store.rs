@@ -173,10 +173,7 @@ mod tests {
                 content_type: "image/jpeg".into(),
                 // Run #9: the Vault sniffs — a claimed JPEG must
                 // be one, so the fixture wears a real JPEG shape.
-                bytes: vec![
-                    0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA,
-                    0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
-                ],
+                bytes: vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9],
                 visibility: "private".into(),
                 uploaded_by_device_id: "d-test-1".into(),
             })

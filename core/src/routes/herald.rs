@@ -25,18 +25,9 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/api/v1/herald/publications",
             get(list_owner_publications).post(create_draft),
         )
-        .route(
-            "/api/v1/herald/publications/{publication_id}",
-            get(get_owner_publication).put(update_draft),
-        )
-        .route(
-            "/api/v1/herald/publications/{publication_id}/publish",
-            post(publish),
-        )
-        .route(
-            "/api/v1/herald/publications/{publication_id}/unpublish",
-            post(unpublish),
-        )
+        .route("/api/v1/herald/publications/{publication_id}", get(get_owner_publication).put(update_draft))
+        .route("/api/v1/herald/publications/{publication_id}/publish", post(publish))
+        .route("/api/v1/herald/publications/{publication_id}/unpublish", post(unpublish))
         .route("/api/v1/herald/export", get(export_owner_publications))
         .route("/api/v1/herald/feed.xml", get(rss_feed))
         .route("/api/v1/herald/feeds/{feed_id}", get(read_starter_feed))
@@ -48,10 +39,7 @@ pub fn router(state: Arc<AppState>) -> Router {
 pub fn lan_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/herald/publications", get(list_publications))
-        .route(
-            "/api/v1/herald/publications/{publication_id}",
-            get(get_publication),
-        )
+        .route("/api/v1/herald/publications/{publication_id}", get(get_publication))
         .route("/api/v1/herald/feed.xml", get(rss_feed))
         .with_state(state)
 }
@@ -68,7 +56,9 @@ struct PublicationRequest {
 /// The owner's own list (drafts and published alike), in the
 /// same object shape as the public list (Run #14): the list
 /// under `publications`, the tip line under `tip`.
-async fn list_owner_publications(State(state): State<Arc<AppState>>) -> ApiResult<Value> {
+async fn list_owner_publications(
+    State(state): State<Arc<AppState>>,
+) -> ApiResult<Value> {
     let publications = state
         .herald
         .all()
@@ -114,10 +104,7 @@ async fn get_publication(
         .get(&publication_id)
         .map_err(|error| api_error(StatusCode::NOT_FOUND, error))?;
     if publication.status != crate::herald::PublicationStatus::Published {
-        return Err(api_error(
-            StatusCode::NOT_FOUND,
-            "Herald publication not found",
-        ));
+        return Err(api_error(StatusCode::NOT_FOUND, "Herald publication not found"));
     }
     Ok(Json(publication))
 }
@@ -239,11 +226,7 @@ async fn rss_feed(State(state): State<Arc<AppState>>) -> Response {
     let body = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>{title}</title><description>Published work by {author}</description>{items}</channel></rss>"
     );
-    (
-        [(header::CONTENT_TYPE, "application/rss+xml; charset=utf-8")],
-        body,
-    )
-        .into_response()
+    ([(header::CONTENT_TYPE, "application/rss+xml; charset=utf-8")], body).into_response()
 }
 
 /// Fetches only the reviewed built-in RSS sources. This deliberately accepts
@@ -258,75 +241,35 @@ async fn read_starter_feed(
         "bbc-top" => "https://feeds.bbci.co.uk/news/rss.xml",
         "guardian-world" => "https://www.theguardian.com/world/rss",
         "guardian-tech" => "https://www.theguardian.com/technology/rss",
-        _ => {
-            return Err(api_error(
-                StatusCode::NOT_FOUND,
-                "Unknown built-in RSS feed",
-            ));
-        }
+        _ => return Err(api_error(StatusCode::NOT_FOUND, "Unknown built-in RSS feed")),
     };
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(12))
         .build()
-        .map_err(|error| {
-            api_error(
-                StatusCode::BAD_GATEWAY,
-                format!("Could not initialize RSS reader: {error}"),
-            )
-        })?;
-    let mut response = client
-        .get(url)
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, format!("Could not initialize RSS reader: {error}")))?;
+    let mut response = client.get(url)
         .header("User-Agent", "Macksie-Herald/0.1 (RSS reader)")
-        .send()
-        .await
-        .map_err(|error| {
-            api_error(
-                StatusCode::BAD_GATEWAY,
-                format!("RSS source is unavailable: {error}"),
-            )
-        })?;
+        .send().await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, format!("RSS source is unavailable: {error}")))?;
     if !response.status().is_success() {
-        return Err(api_error(
-            StatusCode::BAD_GATEWAY,
-            format!("RSS source returned {}", response.status()),
-        ));
+        return Err(api_error(StatusCode::BAD_GATEWAY, format!("RSS source returned {}", response.status())));
     }
     const MAX_RSS_BYTES: usize = 2 * 1024 * 1024;
-    if response
-        .content_length()
-        .is_some_and(|size| size > MAX_RSS_BYTES as u64)
-    {
-        return Err(api_error(
-            StatusCode::BAD_GATEWAY,
-            "RSS source exceeded the 2 MiB limit",
-        ));
+    if response.content_length().is_some_and(|size| size > MAX_RSS_BYTES as u64) {
+        return Err(api_error(StatusCode::BAD_GATEWAY, "RSS source exceeded the 2 MiB limit"));
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|error| {
-        api_error(
-            StatusCode::BAD_GATEWAY,
-            format!("Could not read RSS source: {error}"),
-        )
-    })? {
+    while let Some(chunk) = response.chunk().await
+        .map_err(|error| api_error(StatusCode::BAD_GATEWAY, format!("Could not read RSS source: {error}")))? {
         if body.len().saturating_add(chunk.len()) > MAX_RSS_BYTES {
-            return Err(api_error(
-                StatusCode::BAD_GATEWAY,
-                "RSS source exceeded the 2 MiB limit",
-            ));
+            return Err(api_error(StatusCode::BAD_GATEWAY, "RSS source exceeded the 2 MiB limit"));
         }
         body.extend_from_slice(&chunk);
     }
     let text = String::from_utf8(body)
         .map_err(|_| api_error(StatusCode::BAD_GATEWAY, "RSS source was not UTF-8 XML"))?;
-    Ok((
-        [
-            (header::CONTENT_TYPE, "application/rss+xml; charset=utf-8"),
-            (header::CACHE_CONTROL, "private, max-age=300"),
-        ],
-        text,
-    )
-        .into_response())
+    Ok(([(header::CONTENT_TYPE, "application/rss+xml; charset=utf-8"), (header::CACHE_CONTROL, "private, max-age=300")], text).into_response())
 }
 
 fn xml_text(value: &str) -> String {

@@ -53,10 +53,10 @@ async fn spawn_core(dir: &Path) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -68,7 +68,10 @@ fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -
     let ticket = store
         .begin_activation(name, code, now)
         .expect("begin activation");
-    let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
+    let pubkey = base64::Engine::encode(
+        &base64::engine::general_purpose::STANDARD,
+        [7u8; 32],
+    );
     let session = store
         .complete_activation(
             &ticket,
@@ -92,9 +95,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -183,10 +184,7 @@ async fn work_board_walk_over_http() {
     )
     .await;
     assert_eq!(status, 400);
-    assert_eq!(
-        answer["error"],
-        "A work post is a need, a skill, or a shift."
-    );
+    assert_eq!(answer["error"], "A work post is a need, a skill, or a shift.");
 
     // The open post stands on the Board for every member, and the
     // kind filter narrows the list.
@@ -228,10 +226,7 @@ async fn work_board_walk_over_http() {
     )
     .await;
     assert_eq!(status, 400);
-    assert_eq!(
-        answer["error"],
-        "Work must be taken before it can be closed."
-    );
+    assert_eq!(answer["error"], "Work must be taken before it can be closed.");
 
     // Dame takes it. A taken post leaves the public Board: a
     // third member can neither see it nor close it (the
@@ -334,11 +329,7 @@ async fn work_board_walk_over_http() {
     );
     assert_eq!(record["hash"].as_str().unwrap().len(), 64);
     assert!(
-        record
-            .as_object()
-            .unwrap()
-            .keys()
-            .all(|key| !key.contains("standing")),
+        record.as_object().unwrap().keys().all(|key| !key.contains("standing")),
         "a Work Record carries no standing: {record}"
     );
 
@@ -522,15 +513,7 @@ async fn work_board_walk_over_http() {
 
     // Mine: knight's posts in every state, and his records beside
     // them — the Board card's witnessed-history link.
-    let (status, mine) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/work/mine",
-        Some(&knight),
-        None,
-    )
-    .await;
+    let (status, mine) = call(&client, base, "GET", "/api/v1/work/mine", Some(&knight), None).await;
     assert_eq!(status, 200, "mine: {mine}");
     assert_eq!(mine["posts"].as_array().unwrap().len(), 3);
     assert_eq!(mine["records"].as_array().unwrap().len(), 3);
@@ -544,7 +527,11 @@ async fn work_board_walk_over_http() {
             "/api/v1/work".to_string(),
             Some(json!({ "kind": "need", "title": "Gate" })),
         ),
-        ("POST", format!("/api/v1/work/{need_id}/take"), None),
+        (
+            "POST",
+            format!("/api/v1/work/{need_id}/take"),
+            None,
+        ),
         ("GET", "/api/v1/work/records?member=dame".to_string(), None),
         ("GET", "/api/v1/work/mine".to_string(), None),
     ] {

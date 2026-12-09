@@ -127,10 +127,10 @@ async fn spawn_core(dir: &Path, allow_loopback: bool) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -138,16 +138,9 @@ async fn spawn_core(dir: &Path, allow_loopback: bool) -> RunningCore {
     core
 }
 
-fn activate(
-    store: &macksie_core::accounts::AccountsStore,
-    name: &str,
-    code: &str,
-    now: u64,
-) -> String {
+fn activate(store: &macksie_core::accounts::AccountsStore, name: &str, code: &str, now: u64) -> String {
     use base64::Engine as _;
-    let ticket = store
-        .begin_activation(name, code, now)
-        .expect("begin activation");
+    let ticket = store.begin_activation(name, code, now).expect("begin activation");
     let pubkey = base64::engine::general_purpose::STANDARD.encode([7u8; 32]);
     let session = store
         .complete_activation(
@@ -215,10 +208,7 @@ async fn a_public_page_proxies_through_with_content_intact_and_nothing_of_the_me
     assert_eq!(status, 200, "proxy answer: {body}");
     assert_eq!(body["status"], 200);
     assert!(
-        body["body"]
-            .as_str()
-            .expect("body text")
-            .contains("A public page"),
+        body["body"].as_str().expect("body text").contains("A public page"),
         "content intact: {body}"
     );
     assert_eq!(body["url"], target);
@@ -272,23 +262,11 @@ async fn the_proxy_refuses_each_refusal_case_in_plain_words() {
 
     let cases: Vec<(String, &str)> = vec![
         // Signed-in-looking addresses (path and query forms).
-        (
-            format!(
-                "{}/account",
-                fixture.base.replace("127.0.0.1", "example.org")
-            ),
-            "signed-in",
-        ),
-        (
-            "https://example.org/page?token=<redacted>".to_string(),
-            "signed-in",
-        ),
+        (format!("{}/account", fixture.base.replace("127.0.0.1", "example.org")), "signed-in"),
+        ("https://example.org/page?token=<redacted>".to_string(), "signed-in"),
         ("https://example.org/login".to_string(), "signed-in"),
         // Macksie / own-node addresses.
-        (
-            "https://macksie.com/plaza".to_string(),
-            "never opened through",
-        ),
+        ("https://macksie.com/plaza".to_string(), "never opened through"),
         (format!("{}/public", fixture.base), "own addresses"),
         ("http://192.168.1.239/".to_string(), "own addresses"),
         // .onion: Tor mode only, and this road is not Tor.

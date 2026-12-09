@@ -14,7 +14,7 @@ is not named below.
 **Only** files under:
 
 ```
-/home/member/macksie/android/app/src/main/java/com/macksie/home/
+/home/maxwell/macksie/android/app/src/main/java/com/macksie/home/
 ```
 
 ## Files you must NOT touch — another agent is working in them right now
@@ -39,7 +39,7 @@ token from `MacksieTokens.kt`, and `./gradlew assembleDebug` still succeeds.
 ## Step 1 — See the problem
 
 ```bash
-cd /home/member/macksie
+cd /home/maxwell/macksie
 grep -rn "Color(0x" android/app/src/main/java/com/macksie/home/ | grep -v MacksieTokens.kt
 ```
 
@@ -90,7 +90,7 @@ build, one commit. If a file fights you, skip it and note it under
 ## Step 4 — Verify
 
 ```bash
-cd /home/member/macksie/android && ./gradlew assembleDebug 2>&1 | tail -30
+cd /home/maxwell/macksie/android && ./gradlew assembleDebug 2>&1 | tail -30
 ```
 
 You are looking for `BUILD SUCCESSFUL`. If you get `BUILD FAILED`, read the
@@ -106,7 +106,7 @@ and note it under `## Remaining`.
 ## Step 5 — Commit
 
 ```bash
-cd /home/member/macksie
+cd /home/maxwell/macksie
 git add android/app/src/main/java/com/macksie/home/<file>
 git commit -m "android: use design tokens instead of raw color literals in <file>"
 ```

@@ -20,7 +20,7 @@
 //! touched.
 
 use macksie_core::{accounts, member_backup};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -76,10 +76,7 @@ async fn stand_holder() -> LabHolder {
         if std::net::TcpStream::connect(format!("127.0.0.1:{port}")).is_ok() {
             break;
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the holder never woke"
-        );
+        assert!(std::time::Instant::now() < deadline, "the holder never woke");
         std::thread::sleep(Duration::from_millis(100));
     }
     LabHolder {
@@ -144,10 +141,7 @@ async fn automatic_backup_completes_without_member_action_and_holder_holds_only_
     let report = member_backup::backup_sweep_pass(Some(&state), t0)
         .expect("first sweep pass")
         .expect("the first pass must run the backup on its own");
-    assert!(
-        report.complete,
-        "the small lab world fits the trickle: {report:?}"
-    );
+    assert!(report.complete, "the small lab world fits the trickle: {report:?}");
     assert!(report.bytes_sent > 0, "bytes actually moved: {report:?}");
     let again = member_backup::backup_sweep_pass(Some(&state), t0 + 60).expect("second pass");
     assert!(again.is_none(), "not due yet — no second run: {again:?}");
@@ -227,19 +221,13 @@ async fn automatic_backup_honors_the_daily_cap_and_finishes_on_a_later_day() {
         .expect("day one pass")
         .expect("day one must run");
     assert!(!first.complete, "the cap must cut day one short: {first:?}");
-    assert!(
-        first.bytes_sent > 0,
-        "day one still makes progress: {first:?}"
-    );
+    assert!(first.bytes_sent > 0, "day one still makes progress: {first:?}");
     assert!(
         first.bytes_sent <= cap,
         "day one never sends past the cap: {} > {cap}",
         first.bytes_sent
     );
-    assert!(
-        first.chunks_deferred > 0,
-        "the remainder is deferred: {first:?}"
-    );
+    assert!(first.chunks_deferred > 0, "the remainder is deferred: {first:?}");
     let status = member_backup::backup_status(Some(&state), t0).expect("status day one");
     assert_eq!(status.last_outcome, "progressing");
     assert!(!status.holder_copy_current, "a partial copy is not current");
@@ -276,19 +264,10 @@ fn seed_member(dir: &Path, name: &str, now: u64) -> String {
     store.seed_account(name, now).expect("seed account");
     store.mark_founding(name, now).expect("mark founding");
     let code = store.issue_code(name, now).expect("issue code");
-    let ticket = store
-        .begin_activation(name, &code, now)
-        .expect("begin activation");
+    let ticket = store.begin_activation(name, &code, now).expect("begin activation");
     let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
     let session = store
-        .complete_activation(
-            &ticket,
-            PASSWORD,
-            &format!("{name}@example.com"),
-            &pubkey,
-            None,
-            now,
-        )
+        .complete_activation(&ticket, PASSWORD, &format!("{name}@example.com"), &pubkey, None, now)
         .expect("complete activation");
     session.access_token
 }
@@ -303,10 +282,10 @@ async fn boot(dir: &Path, config: Value) -> (String, macksie_core::CoreHandle) {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
-        if let Ok(response) = client.get(format!("{url}/health")).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{url}/health")).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -346,7 +325,7 @@ async fn backup_status_road_answers_only_the_signed_in_member_about_themselves()
     )
     .await;
     let client = reqwest::Client::new();
-    let login = |name: &str| {
+    let mut login = |name: &str| {
         let url = url.clone();
         let client = client.clone();
         let name = name.to_string();
@@ -359,10 +338,7 @@ async fn backup_status_road_answers_only_the_signed_in_member_about_themselves()
                 .expect("login request");
             assert_eq!(response.status().as_u16(), 200, "login for {name}");
             let body: Value = response.json().await.expect("login json");
-            body["access_token"]
-                .as_str()
-                .expect("access token")
-                .to_string()
+            body["access_token"].as_str().expect("access token").to_string()
         }
     };
     let member_session = login(MEMBER).await;
@@ -411,22 +387,12 @@ async fn backup_status_road_answers_only_the_signed_in_member_about_themselves()
         .expect("other request");
     assert_eq!(response.status().as_u16(), 200);
     let other_body: Value = response.json().await.expect("json");
-    assert!(
-        other_body["held_by"].is_null(),
-        "OTHER has no holder recorded: {other_body}"
-    );
-    assert!(
-        other_body["last_run"].is_null(),
-        "MEMBER's last run is not OTHER's: {other_body}"
-    );
+    assert!(other_body["held_by"].is_null(), "OTHER has no holder recorded: {other_body}");
+    assert!(other_body["last_run"].is_null(), "MEMBER's last run is not OTHER's: {other_body}");
     assert!(other_body["last_run_at"].is_null(), "{other_body}");
     assert!(other_body["next_run_at"].is_null(), "{other_body}");
     assert!(other_body["holder_copy_current"].is_null(), "{other_body}");
-    assert_eq!(
-        other_body["bytes_copied_today"].as_u64(),
-        Some(0),
-        "{other_body}"
-    );
+    assert_eq!(other_body["bytes_copied_today"].as_u64(), Some(0), "{other_body}");
 
     handle.stop().await.expect("stop Core");
 }

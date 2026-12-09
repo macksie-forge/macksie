@@ -130,7 +130,7 @@ The Tailscale tailnet has 8 nodes. Only megadesk and the remote macksie server a
 
 ### What the Project Review Found
 
-There is a file at `/home/member/MACKSIE_PROJECT_REVIEW.md` — read it. It catalogues 19 specific issues. Beyond the security items above:
+There is a file at `/home/maxwell/MACKSIE_PROJECT_REVIEW.md` — read it. It catalogues 19 specific issues. Beyond the security items above:
 
 - No CI/CD despite 140 unit tests. Tests run only when someone runs them by hand.
 - Frontend fragmentation: vanilla profile sites vs. a React prototype that is drifting.

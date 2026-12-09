@@ -596,16 +596,9 @@ pub struct BeaconNetworkConfig {
 pub enum BeaconConnectionState {
     Disconnected,
     Connecting,
-    Direct {
-        peer_identity: String,
-    },
-    Relayed {
-        peer_identity: String,
-        relay_id: String,
-    },
-    Failed {
-        reason: String,
-    },
+    Direct { peer_identity: String },
+    Relayed { peer_identity: String, relay_id: String },
+    Failed { reason: String },
 }
 
 /// Overall Beacon status for this device.
@@ -852,9 +845,7 @@ mod tests {
             ConnectorState::Online,
             ConnectorState::Draining,
             ConnectorState::Offline,
-            ConnectorState::Failed {
-                reason: "tunnel error".into(),
-            },
+            ConnectorState::Failed { reason: "tunnel error".into() },
         ] {
             roundtrip(&ConnectorSession {
                 session_id: "sess-1".into(),
@@ -953,16 +944,12 @@ mod tests {
         for state in [
             BeaconConnectionState::Disconnected,
             BeaconConnectionState::Connecting,
-            BeaconConnectionState::Direct {
-                peer_identity: "scarlett@macksie.com".into(),
-            },
+            BeaconConnectionState::Direct { peer_identity: "scarlett@macksie.com".into() },
             BeaconConnectionState::Relayed {
                 peer_identity: "scarlett@macksie.com".into(),
                 relay_id: "relay-us-east-1".into(),
             },
-            BeaconConnectionState::Failed {
-                reason: "NAT traversal failed".into(),
-            },
+            BeaconConnectionState::Failed { reason: "NAT traversal failed".into() },
         ] {
             roundtrip(&state);
         }

@@ -67,8 +67,7 @@ pub struct Grouping {
 fn grouping_id_ok(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 64
-        && id
-            .bytes()
+        && id.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
@@ -210,43 +209,35 @@ mod tests {
 
     fn store() -> (tempfile::TempDir, GroupingStore) {
         let dir = tempfile::tempdir().expect("temp dir");
-        let store =
-            GroupingStore::load_from_path(dir.path().join(GROUPINGS_FILE)).expect("store loads");
+        let store = GroupingStore::load_from_path(dir.path().join(GROUPINGS_FILE))
+            .expect("store loads");
         (dir, store)
     }
 
     #[test]
     fn save_read_round_trip_and_reload() {
         let (_dir, store) = store();
-        store
-            .save_grouping("lab-knight", grouping("album-trip", 7))
-            .expect("save");
-        store
-            .save_grouping("lab-knight", grouping("grp-games", 30))
-            .expect("save");
+        store.save_grouping("lab-knight", grouping("album-trip", 7)).expect("save");
+        store.save_grouping("lab-knight", grouping("grp-games", 30)).expect("save");
         let mine = store.for_member("lab-knight");
         assert_eq!(mine.len(), 2);
         assert_eq!(mine[0].id, "album-trip");
         assert_eq!(store.for_member("nobody"), Vec::new());
-        let reloaded =
-            GroupingStore::load_from_path(_dir.path().join(GROUPINGS_FILE)).expect("reload");
+        let reloaded = GroupingStore::load_from_path(_dir.path().join(GROUPINGS_FILE))
+            .expect("reload");
         assert_eq!(reloaded.for_member("lab-knight"), mine);
     }
 
     #[test]
     fn a_save_replaces_in_place_and_a_remove_takes_it_away() {
         let (_dir, store) = store();
-        store
-            .save_grouping("lab-knight", grouping("col-faves", 3))
-            .expect("save");
+        store.save_grouping("lab-knight", grouping("col-faves", 3)).expect("save");
         let mut renamed = grouping("col-faves", 3);
         renamed.name = "Favourites".to_string();
         let mine = store.save_grouping("lab-knight", renamed).expect("replace");
         assert_eq!(mine.len(), 1);
         assert_eq!(mine[0].name, "Favourites");
-        let mine = store
-            .remove_grouping("lab-knight", "col-faves")
-            .expect("remove");
+        let mine = store.remove_grouping("lab-knight", "col-faves").expect("remove");
         assert!(mine.is_empty());
         assert!(store.remove_grouping("lab-knight", "col-faves").is_err());
     }
@@ -254,18 +245,12 @@ mod tests {
     #[test]
     fn a_bad_grouping_is_refused_whole() {
         let (_dir, store) = store();
-        assert!(
-            store.save_grouping("lab-knight", grouping("x", 9)).is_err(),
-            "space 9 holds no groupings"
-        );
+        assert!(store.save_grouping("lab-knight", grouping("x", 9)).is_err(), "space 9 holds no groupings");
         let mut bad = grouping("bad id!", 7);
         assert!(store.save_grouping("lab-knight", bad.clone()).is_err());
         bad.id = "ok-id".to_string();
         bad.name = "   ".to_string();
         assert!(store.save_grouping("lab-knight", bad).is_err());
-        assert!(
-            store.for_member("lab-knight").is_empty(),
-            "nothing half-saved"
-        );
+        assert!(store.for_member("lab-knight").is_empty(), "nothing half-saved");
     }
 }

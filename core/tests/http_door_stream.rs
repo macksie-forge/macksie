@@ -71,10 +71,10 @@ async fn spawn_core(dir: &Path, extra: Value) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -108,10 +108,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 async fn write_frame<W: AsyncWriteExt + Unpin>(writer: &mut W, frame: &Value) {
     let bytes = serde_json::to_vec(frame).expect("serialize frame");
-    writer
-        .write_u32(bytes.len() as u32)
-        .await
-        .expect("frame len");
+    writer.write_u32(bytes.len() as u32).await.expect("frame len");
     writer.write_all(&bytes).await.expect("frame bytes");
     writer.flush().await.expect("frame flush");
 }
@@ -217,13 +214,10 @@ async fn a_64mib_body_crosses_the_core_both_ways_through_the_door() {
     )
     .await;
     let _ = core;
-    tokio::time::timeout(
-        Duration::from_secs(15),
-        relay.ready.take().expect("ready once"),
-    )
-    .await
-    .expect("tunnel up in time")
-    .expect("tunnel up");
+    tokio::time::timeout(Duration::from_secs(15), relay.ready.take().expect("ready once"))
+        .await
+        .expect("tunnel up in time")
+        .expect("tunnel up");
 
     let body = pattern(64 * 1024 * 1024 + 777, 7);
     let auth = json!(["authorization", format!("Bearer {token}")]);
@@ -251,23 +245,14 @@ async fn a_64mib_body_crosses_the_core_both_ways_through_the_door() {
         .await
         .expect("chunkend");
     let answer = next_frame(&mut relay).await;
-    assert_eq!(
-        answer["t"], "res",
-        "the small upload answer rides one frame: {answer}"
-    );
+    assert_eq!(answer["t"], "res", "the small upload answer rides one frame: {answer}");
     assert_eq!(answer["id"], 41);
     assert_eq!(answer["status"], 200, "upload answer: {answer}");
     let answer_body: Value =
         serde_json::from_slice(&B64.decode(answer["body_b64"].as_str().unwrap()).unwrap())
             .expect("upload answer json");
-    assert_eq!(
-        answer_body["size"].as_u64().expect("size"),
-        body.len() as u64
-    );
-    let landed = answer_body["path"]
-        .as_str()
-        .expect("landed path")
-        .to_string();
+    assert_eq!(answer_body["size"].as_u64().expect("size"), body.len() as u64);
+    let landed = answer_body["path"].as_str().expect("landed path").to_string();
     assert_eq!(
         std::fs::read(files.join(&landed)).expect("landed file"),
         body,
@@ -286,10 +271,7 @@ async fn a_64mib_body_crosses_the_core_both_ways_through_the_door() {
         .await
         .expect("req");
     let begin = next_frame(&mut relay).await;
-    assert_eq!(
-        begin["t"], "resbegin",
-        "a 64 MiB answer must stream: {begin}"
-    );
+    assert_eq!(begin["t"], "resbegin", "a 64 MiB answer must stream: {begin}");
     assert_eq!(begin["id"], 42);
     assert_eq!(begin["status"], 200);
     let mut got: Vec<u8> = Vec::new();
@@ -299,8 +281,7 @@ async fn a_64mib_body_crosses_the_core_both_ways_through_the_door() {
             Some("chunk") => {
                 assert_eq!(frame["id"], 42);
                 got.extend(
-                    B64.decode(frame["data_b64"].as_str().unwrap())
-                        .expect("chunk decodes"),
+                    B64.decode(frame["data_b64"].as_str().unwrap()).expect("chunk decodes"),
                 );
             }
             Some("chunkend") => break,
@@ -350,13 +331,10 @@ async fn against_a_version1_relay_a_big_answer_is_refused_and_the_tunnel_stands(
     )
     .await;
     let _ = core;
-    tokio::time::timeout(
-        Duration::from_secs(15),
-        relay.ready.take().expect("ready once"),
-    )
-    .await
-    .expect("tunnel up in time")
-    .expect("tunnel up");
+    tokio::time::timeout(Duration::from_secs(15), relay.ready.take().expect("ready once"))
+        .await
+        .expect("tunnel up in time")
+        .expect("tunnel up");
 
     relay
         .send
@@ -372,10 +350,7 @@ async fn against_a_version1_relay_a_big_answer_is_refused_and_the_tunnel_stands(
     // No chunk frames may be sent to a version-1 relay: the answer
     // is one small frame refusing this request (502), never a
     // tunnel-killing oversize frame.
-    assert_eq!(
-        answer["t"], "res",
-        "a version-1 relay gets only old frames: {answer}"
-    );
+    assert_eq!(answer["t"], "res", "a version-1 relay gets only old frames: {answer}");
     assert_eq!(answer["id"], 7);
     assert_eq!(answer["status"], 502, "the mixed-version refusal: {answer}");
 

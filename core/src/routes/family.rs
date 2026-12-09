@@ -43,10 +43,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/family/friends/request", post(request_friend))
         .route("/api/v1/family/friends/approve", post(approve_friend))
         .route("/api/v1/family/friends/end", post(end_friend))
-        .route(
-            "/api/v1/family/reports",
-            get(list_reports).post(create_report),
-        )
+        .route("/api/v1/family/reports", get(list_reports).post(create_report))
         .route("/api/v1/family/reports/{id}/state", post(set_report_state))
         .route("/api/v1/family/dashboard", get(dashboard))
         .route("/api/v1/family/pins", post(set_child_pins))
@@ -77,11 +74,11 @@ fn member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiErr
     Ok((member, now))
 }
 
+
 /// Best-effort social notification (run #8, lane B): a failed
 /// push never fails the friend action that caused it, and no
 /// one is notified of their own act. Summaries and payloads
 /// carry names only — never content bodies.
-#[allow(clippy::too_many_arguments)]
 fn notify_once(
     state: &AppState,
     owner: &str,
@@ -149,12 +146,7 @@ fn linked_children(state: &AppState, member: &str) -> Vec<String> {
     state
         .accounts
         .family_view(member)
-        .map(|view| {
-            view.children
-                .iter()
-                .map(|child| child.child.clone())
-                .collect()
-        })
+        .map(|view| view.children.iter().map(|child| child.child.clone()).collect())
         .unwrap_or_default()
 }
 
@@ -254,13 +246,13 @@ async fn end_friend(
 /// each kid's standing friends with who approved and when —
 /// the dashboard's Contacts (§1.2). A member who is neither
 /// reads empty lists.
-async fn list_friends(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn list_friends(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let (member, _now) = member(&state, &headers)?;
     if state.accounts.is_family(&member) {
-        let connections = state
-            .friends
-            .connections_for(&member)
-            .map_err(server_error)?;
+        let connections = state.friends.connections_for(&member).map_err(server_error)?;
         let friends: Vec<Value> = connections
             .iter()
             .filter(|connection| connection.state == crate::friends::FriendState::Friends)
@@ -289,9 +281,7 @@ async fn list_friends(State(state): State<Arc<AppState>>, headers: HeaderMap) ->
             .collect();
         contacts.push(json!({ "child": child, "friends": friends }));
     }
-    Ok(Json(
-        json!({ "approvals": approvals, "contacts": contacts }),
-    ))
+    Ok(Json(json!({ "approvals": approvals, "contacts": contacts })))
 }
 
 // ---------------------------------------------------------------------
@@ -332,13 +322,13 @@ async fn create_report(
 /// linked kids made and the reports about their kids (the
 /// plain subject match the store keeps). Anyone else reads
 /// empty lists — a kid's reports are not a public surface.
-async fn list_reports(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn list_reports(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let (member, _now) = member(&state, &headers)?;
     if state.accounts.is_family(&member) {
-        let mine = state
-            .kid_reports
-            .reports_by(&member)
-            .map_err(server_error)?;
+        let mine = state.kid_reports.reports_by(&member).map_err(server_error)?;
         let mine: Vec<Value> = mine.iter().map(report_json).collect();
         return Ok(Json(json!({ "reports": mine })));
     }
@@ -404,10 +394,7 @@ async fn dashboard(
     if !is_linked_parent(&state.accounts, &member, &child) {
         return Err(no_such_child());
     }
-    let connections = state
-        .friends
-        .connections_for(&child)
-        .map_err(server_error)?;
+    let connections = state.friends.connections_for(&child).map_err(server_error)?;
     let contacts: Vec<Value> = connections
         .iter()
         .filter(|connection| connection.state == crate::friends::FriendState::Friends)
@@ -417,10 +404,10 @@ async fn dashboard(
             if let Some(by) = &connection.approvals.a_side_by {
                 approved_by.push(by.clone());
             }
-            if let Some(by) = &connection.approvals.b_side_by
-                && !approved_by.contains(by)
-            {
-                approved_by.push(by.clone());
+            if let Some(by) = &connection.approvals.b_side_by {
+                if !approved_by.contains(by) {
+                    approved_by.push(by.clone());
+                }
             }
             json!({
                 "friend": friend,
@@ -442,7 +429,7 @@ async fn dashboard(
     let made: Vec<Value> = made.iter().map(report_json).collect();
     let about = state
         .kid_reports
-        .reports_about(std::slice::from_ref(&child))
+        .reports_about(&[child.clone()])
         .map_err(server_error)?;
     let about: Vec<Value> = about.iter().map(report_json).collect();
     let pins = state.accounts.pins(&child);
@@ -477,17 +464,15 @@ async fn set_child_pins(
     if !is_linked_parent(&state.accounts, &member, &child) {
         return Err(no_such_child());
     }
-    let saved =
-        state
-            .accounts
-            .set_pins(&child, request.pins, now)
-            .map_err(|error| match error {
-                crate::accounts::AccountsError::Policy(message) => bad_request(message),
-                crate::accounts::AccountsError::Forbidden(message) => {
-                    api_error(StatusCode::FORBIDDEN, message)
-                }
-                _ => server_error("The pins could not be set.".to_string()),
-            })?;
+    let saved = state.accounts.set_pins(&child, request.pins, now).map_err(|error| {
+        match error {
+            crate::accounts::AccountsError::Policy(message) => bad_request(message),
+            crate::accounts::AccountsError::Forbidden(message) => {
+                api_error(StatusCode::FORBIDDEN, message)
+            }
+            _ => server_error("The pins could not be set.".to_string()),
+        }
+    })?;
     Ok(Json(json!({ "child": child, "pins": saved })))
 }
 

@@ -121,7 +121,10 @@ async fn create_house(
 }
 
 /// The houses the caller owns or is a hand in.
-async fn list_houses(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn list_houses(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let (member, _now) = member(&state, &headers)?;
     let houses = state.houses.houses_for(&member).map_err(server_error)?;
     let houses: Vec<Value> = houses.iter().map(house_json).collect();

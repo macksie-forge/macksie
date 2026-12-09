@@ -177,7 +177,7 @@ class TestSecrets(unittest.TestCase):
 
     def test_rejects_token_value(self):
         doc = _minimal_valid()
-        doc["module"]["api_key"] = "sk_live_" + "abcdef123456"
+        doc["module"]["api_key"] = "sk_live_abcdef123456"
         with self.assertRaises(SecretError):
             validate_manifest(doc)
 
@@ -353,11 +353,11 @@ class TestLooksLikeSecretValue(unittest.TestCase):
 
     def test_prefix_sk_detected(self):
         from manifest import _looks_like_secret_value
-        self.assertTrue(_looks_like_secret_value("sk_live_" + "abcdefghijklmnopqrstuvwxyz"))
+        self.assertTrue(_looks_like_secret_value("sk_live_0000-0000-0000-0000-FIXTURE"))
 
     def test_prefix_ghp_detected(self):
         from manifest import _looks_like_secret_value
-        self.assertTrue(_looks_like_secret_value("ghp_" + "abcdefghijklmnopqrstuvwxyz"))
+        self.assertTrue(_looks_like_secret_value("ghp_abcdefghijklmnopqrstuvwxyz"))
 
     def test_base64_long_detected(self):
         from manifest import _looks_like_secret_value

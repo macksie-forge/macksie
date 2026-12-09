@@ -56,7 +56,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/talk", get(list_messages))
         .route(
             "/api/v1/talk/media",
-            post(upload_media).layer(DefaultBodyLimit::max(crate::messages::MAX_VOICE_NOTE_BYTES)),
+            post(upload_media).layer(DefaultBodyLimit::max(
+                crate::messages::MAX_VOICE_NOTE_BYTES,
+            )),
         )
         .route("/api/v1/talk/media", get(download_media))
         .with_state(state)
@@ -143,9 +145,7 @@ async fn send_message(
     if !known {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
-            format!(
-                "There is no member with the name '{to}'. Check the name and try again — you can only send messages to Macksie members."
-            ),
+            format!("There is no member with the name '{to}'. Check the name and try again — you can only send messages to Macksie members."),
         ));
     }
     // Vanishing (EXPANSION.md §1): a fuse must be one of the
@@ -203,16 +203,12 @@ async fn send_message(
             seconds,
             now,
         ),
-        (Some(attachment), None) => {
-            state
-                .talk_messages
-                .send_voice(&from, &to, &request.body, attachment.clone(), now)
-        }
-        (None, Some(seconds)) => {
-            state
-                .talk_messages
-                .send_vanishing(&from, &to, &request.body, seconds, now)
-        }
+        (Some(attachment), None) => state
+            .talk_messages
+            .send_voice(&from, &to, &request.body, attachment.clone(), now),
+        (None, Some(seconds)) => state
+            .talk_messages
+            .send_vanishing(&from, &to, &request.body, seconds, now),
         (None, None) => state.talk_messages.send(&from, &to, &request.body, now),
     }
     .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
@@ -251,16 +247,16 @@ async fn send_message(
     // knock carries only the newest message id (see
     // `crate::wake`); voice notes ride this same path, since a
     // note is a message like any other once it is stored.
-    if state.wake.enabled()
-        && let Some(secret) = state.accounts.wake_secret(&to)
-    {
-        let wake = state.wake.clone();
-        let http = state.http.clone();
-        let topic = crate::wake::topic_for_secret(&secret);
-        let latest = message.id;
-        tokio::spawn(async move {
-            wake.publish(&http, &topic, latest).await;
-        });
+    if state.wake.enabled() {
+        if let Some(secret) = state.accounts.wake_secret(&to) {
+            let wake = state.wake.clone();
+            let http = state.http.clone();
+            let topic = crate::wake::topic_for_secret(&secret);
+            let latest = message.id;
+            tokio::spawn(async move {
+                wake.publish(&http, &topic, latest).await;
+            });
+        }
     }
     Ok(Json(message))
 }

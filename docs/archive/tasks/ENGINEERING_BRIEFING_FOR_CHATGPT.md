@@ -2,7 +2,7 @@
 
 **Prepared by:** Qwen (coordinating AI) on 2026-08-01
 **For:** ChatGPT, to review the codebase and produce a finish-line engineering plan
-**Repo root:** `/home/member/macksie`
+**Repo root:** `/home/maxwell/macksie`
 **Creator:** Maxwell McPherson (maxwell@macksie.com, maxwell.macksie.com)
 
 ---
@@ -542,7 +542,7 @@ publish them someday. Key docs:
 ### Full filesystem map
 
 ```
-/home/member/
+/home/maxwell/
 ├── AGENTS.md                          AI persistent memory
 ├── MACKSIE_BRIEFING_FOR_CLAUDE.md     Older Claude briefing
 ├── MACKSIE_PROJECT_REVIEW.md          Project review notes

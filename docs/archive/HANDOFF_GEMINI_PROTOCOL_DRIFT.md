@@ -72,7 +72,7 @@ undocumented behaviour is how the next person gets surprised.>
 The real route list:
 
 ```bash
-cd /home/member/macksie
+cd /home/maxwell/macksie
 grep -rhoE '"/api/v1/[a-z0-9/{}_-]+"' core/src/routes/*.rs | sort -u
 ```
 

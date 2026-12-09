@@ -80,10 +80,7 @@ pub enum CallState {
 impl CallState {
     /// A finished call takes no more signaling and no transitions.
     pub fn is_finished(self) -> bool {
-        matches!(
-            self,
-            CallState::Declined | CallState::Ended | CallState::Missed
-        )
+        matches!(self, CallState::Declined | CallState::Ended | CallState::Missed)
     }
 }
 
@@ -145,7 +142,10 @@ pub struct CallStore {
 
 pub fn load_call_store(base_dir: Option<&Path>) -> AppResult<CallStore> {
     let dir = crate::paths::state_dir(base_dir)?;
-    CallStore::load_from_paths(dir.join("talk-calls.json"), dir.join("talk-signal.json"))
+    CallStore::load_from_paths(
+        dir.join("talk-calls.json"),
+        dir.join("talk-signal.json"),
+    )
 }
 
 impl CallStore {
@@ -190,7 +190,13 @@ impl CallStore {
     /// Open a call. One open call at a time between the pair —
     /// a second invitation while one is ringing or active is
     /// refused, because there is nobody else it could be for.
-    pub fn invite(&self, from: &str, to: &str, kind: CallKind, now: u64) -> AppResult<CallRecord> {
+    pub fn invite(
+        &self,
+        from: &str,
+        to: &str,
+        kind: CallKind,
+        now: u64,
+    ) -> AppResult<CallRecord> {
         require_name(from, "Caller")?;
         require_name(to, "Recipient")?;
         if from == to {
@@ -460,7 +466,8 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     }
     let text = fs::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
-    serde_json::from_str(&text).map_err(|error| format!("Invalid file {}: {error}", path.display()))
+    serde_json::from_str(&text)
+        .map_err(|error| format!("Invalid file {}: {error}", path.display()))
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
@@ -470,8 +477,8 @@ fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
     fs::create_dir_all(parent)
         .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
 
-    let text = serde_json::to_string_pretty(data)
-        .map_err(|error| format!("Could not serialize: {error}"))?;
+    let text =
+        serde_json::to_string_pretty(data).map_err(|error| format!("Could not serialize: {error}"))?;
 
     let mut file = OpenOptions::new()
         .create(true)
@@ -510,17 +517,9 @@ mod tests {
             .expect("invite");
         assert_eq!(call.state, CallState::Ringing);
         // The caller cannot answer his own call.
-        assert!(
-            store
-                .transition("knight", call.id, "accept", 1_001)
-                .is_err()
-        );
+        assert!(store.transition("knight", call.id, "accept", 1_001).is_err());
         // A stranger cannot decline it.
-        assert!(
-            store
-                .transition("mallory", call.id, "decline", 1_001)
-                .is_err()
-        );
+        assert!(store.transition("mallory", call.id, "decline", 1_001).is_err());
         let answered = store
             .transition("dame", call.id, "accept", 1_002)
             .expect("accept");
@@ -540,11 +539,7 @@ mod tests {
         let call = store
             .invite("knight", "dame", CallKind::Voice, 1_000)
             .expect("invite");
-        assert!(
-            store
-                .invite("dame", "knight", CallKind::Voice, 1_001)
-                .is_err()
-        );
+        assert!(store.invite("dame", "knight", CallKind::Voice, 1_001).is_err());
         store
             .transition("dame", call.id, "decline", 1_002)
             .expect("decline");
@@ -585,30 +580,17 @@ mod tests {
         assert_eq!(offer.to, "dame");
         assert_eq!(store.signal_for("dame", 0).expect("list").len(), 1);
         assert!(store.signal_for("knight", 0).expect("list").is_empty());
-        assert!(
-            store
-                .signal("mallory", call.id, "ice", "candidate:...", 1_002)
-                .is_err()
-        );
+        assert!(store.signal("mallory", call.id, "ice", "candidate:...", 1_002).is_err());
         assert!(store.signal("dame", call.id, "bogus", "x", 1_002).is_err());
         store
             .transition("dame", call.id, "decline", 1_003)
             .expect("decline");
-        assert!(
-            store
-                .signal("knight", call.id, "ice", "candidate:...", 1_004)
-                .is_err()
-        );
+        assert!(store.signal("knight", call.id, "ice", "candidate:...", 1_004).is_err());
     }
 
     #[test]
     fn turn_credentials_carry_the_expiry_and_the_members_name() {
-        let turn = TurnServer::new(
-            "turn.example".to_string(),
-            3478,
-            5349,
-            "test-secret".to_string(),
-        );
+        let turn = TurnServer::new("turn.example".to_string(), 3478, 5349, "test-secret".to_string());
         let ice = turn.issue("dame", 1_700_000_000);
         assert_eq!(
             ice.username,

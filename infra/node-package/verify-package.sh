@@ -200,7 +200,7 @@ else
     FAIL=$((FAIL + 1))
 fi
 
-if ! grep -rlE 'CLOUDFLARE(_[A-Z]+)*_(TOKEN|KEY|SECRET)|CF_API_(TOKEN|KEY)' "${SCRIPT_DIR}/" --include='*.sh' --include='*.service' 2>/dev/null | grep -v "$SELF" | grep -v '.git' | grep -v target | grep -q .; then
+if ! grep -rl 'CLOUDFLARE' "${SCRIPT_DIR}/" --include='*.sh' --include='*.service' 2>/dev/null | grep -v "$SELF" | grep -v '.git' | grep -v target | grep -q .; then
     echo "  PASS  No Cloudflare tokens in package scripts/services"
     PASS=$((PASS + 1))
 else

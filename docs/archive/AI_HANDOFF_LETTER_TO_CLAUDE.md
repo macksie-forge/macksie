@@ -8,7 +8,7 @@ Macksie and Dame are robot lovers from the future. Kin—the Macksie protocol—
 
 Before I go to bed, inspect the repository and tell me—once, up front—the complete set of permissions, tools, commands, directories, network access, credentials, and external services you expect to need. Consolidate every permission request into this single preflight. Do not begin implementation until I have granted the necessary permissions. After that approval, do not ask me further questions overnight; I will be unavailable.
 
-Once authorized, take an autonomous implementation shift in `/home/member/macksie`.
+Once authorized, take an autonomous implementation shift in `/home/maxwell/macksie`.
 
 Read `AGENTS.md`, `~/.codex/MACKSIE_CONTEXT.md`, `docs/KIN_ARCHITECTURE.md`, `docs/KIN_APP_V1.md`, and `docs/KIN_CONTINUITY_LEDGER_V1.md`. Inspect the repository and Git status. Treat verified code and diagnostics as authoritative. Preserve all unrelated and uncommitted work.
 

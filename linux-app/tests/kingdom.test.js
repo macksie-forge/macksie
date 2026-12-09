@@ -89,8 +89,8 @@ test("race times print the keeper's way", () => {
 const ARENA_NOTE = [
   "game=Kingdom Clash",
   "mode=session",
-  "host=192.0.2.10",
-  "tailnet=100.64.0.10",
+  "host=192.168.1.138",
+  "tailnet=100.83.0.94",
   "port=26000",
   "map=butterfly_court (The Butterfly Court)",
   "started=2026-11-29T13:56:41-06:00",
@@ -101,8 +101,8 @@ const ARENA_NOTE = [
 test("arena session facts: address and map, and no word is invented", () => {
   const facts = play.arenaSessionFacts(ARENA_NOTE);
   assert.equal(facts.hosting, true);
-  assert.equal(facts.address, "192.0.2.10:26000");
-  assert.equal(facts.tailnetAddress, "100.64.0.10:26000");
+  assert.equal(facts.address, "192.168.1.138:26000");
+  assert.equal(facts.tailnetAddress, "100.83.0.94:26000");
   assert.equal(facts.map, "butterfly_court (The Butterfly Court)");
   assert.equal("password" in facts, false);
   assert.equal(play.arenaSessionFacts("").hosting, false);

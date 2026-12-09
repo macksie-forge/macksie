@@ -84,8 +84,6 @@ mesh_peers.json
 .env.*
 !.env.example
 *.pem
-# Throwaway self-signed TLS fixtures used only by core/src/tls.rs tests (no real identity).
-!core/tests/fixtures/tls-test-*.pem
 *.key
 *.p12
 *.pfx

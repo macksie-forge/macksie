@@ -24,10 +24,7 @@ use std::{
 use tempfile::TempDir;
 
 fn now_unix() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("clock")
-        .as_secs()
+    SystemTime::now().duration_since(UNIX_EPOCH).expect("clock").as_secs()
 }
 
 struct RunningCore {
@@ -36,9 +33,7 @@ struct RunningCore {
 }
 
 async fn free_port() -> u16 {
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind for a free port");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind for a free port");
     let port = listener.local_addr().expect("address").port();
     drop(listener);
     port
@@ -58,20 +53,15 @@ async fn spawn_core(dir: &Path, extra: Value) -> RunningCore {
         }
     }
     std::fs::write(dir.join("core.json"), config.to_string()).expect("write core.json");
-    let handle = macksie_core::start(Some(dir.to_path_buf()), "linux-desktop")
-        .await
-        .expect("start Core");
-    let core = RunningCore {
-        url: format!("http://127.0.0.1:{port}"),
-        _handle: handle,
-    };
+    let handle = macksie_core::start(Some(dir.to_path_buf()), "linux-desktop").await.expect("start Core");
+    let core = RunningCore { url: format!("http://127.0.0.1:{port}"), _handle: handle };
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -80,19 +70,10 @@ async fn spawn_core(dir: &Path, extra: Value) -> RunningCore {
 }
 
 fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -> String {
-    let ticket = store
-        .begin_activation(name, code, now)
-        .expect("begin activation");
+    let ticket = store.begin_activation(name, code, now).expect("begin activation");
     let pubkey = base64::engine::general_purpose::STANDARD.encode([7u8; 32]);
     let session = store
-        .complete_activation(
-            &ticket,
-            "correct horse battery",
-            &format!("{name}@example.com"),
-            &pubkey,
-            None,
-            now,
-        )
+        .complete_activation(&ticket, "correct horse battery", &format!("{name}@example.com"), &pubkey, None, now)
         .expect("complete activation");
     session.access_token
 }
@@ -107,9 +88,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -173,10 +152,7 @@ async fn stub_handle(
 ) -> (axum::http::StatusCode, axum::Json<Value>) {
     stub.calls.lock().unwrap().push((method.clone(), body));
     if method == "ListParticipants" {
-        return (
-            axum::http::StatusCode::OK,
-            axum::Json(json!({ "participants": [] })),
-        );
+        return (axum::http::StatusCode::OK, axum::Json(json!({ "participants": [] })));
     }
     if method == "DeleteRoom" {
         // The real relay's contract: DeleteRoom demands the
@@ -213,16 +189,9 @@ async fn stub_handle(
 async fn spawn_stub() -> (String, TwirpCalls) {
     let calls: TwirpCalls = Arc::new(Mutex::new(Vec::new()));
     let app = axum::Router::new()
-        .route(
-            "/twirp/livekit.RoomService/{method}",
-            axum::routing::post(stub_handle),
-        )
-        .with_state(Stub {
-            calls: calls.clone(),
-        });
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind stub");
+        .route("/twirp/livekit.RoomService/{method}", axum::routing::post(stub_handle))
+        .with_state(Stub { calls: calls.clone() });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind stub");
     let address = listener.local_addr().expect("stub address");
     tokio::spawn(async move {
         axum::serve(listener, app).await.expect("serve stub");
@@ -256,16 +225,9 @@ async fn entrance_handle(
 async fn spawn_entrance() -> (String, AnnounceCalls) {
     let calls: AnnounceCalls = Arc::new(Mutex::new(Vec::new()));
     let app = axum::Router::new()
-        .route(
-            "/internal/lives/announce",
-            axum::routing::post(entrance_handle),
-        )
-        .with_state(Entrance {
-            calls: calls.clone(),
-        });
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-        .await
-        .expect("bind entrance");
+        .route("/internal/lives/announce", axum::routing::post(entrance_handle))
+        .with_state(Entrance { calls: calls.clone() });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind entrance");
     let address = listener.local_addr().expect("entrance address");
     tokio::spawn(async move {
         axum::serve(listener, app).await.expect("serve entrance");
@@ -316,11 +278,7 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
 
     // --- A relay room at last: cap clamps at 100, unsealed by default ---
     let (status, room) = call(
-        &client,
-        base,
-        "POST",
-        "/api/v1/meetings",
-        Some(&knight),
+        &client, base, "POST", "/api/v1/meetings", Some(&knight),
         Some(json!({ "name": "Big", "members": ["dame"], "placement": "relay", "cap": 500 })),
     )
     .await;
@@ -332,12 +290,7 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
 
     // Its join answers with the relay house and the relay key.
     let (status, join) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/meetings/{relay_room_id}/join"),
-        Some(&dame),
-        None,
+        &client, base, "POST", &format!("/api/v1/meetings/{relay_room_id}/join"), Some(&dame), None,
     )
     .await;
     assert_eq!(status, 200, "relay join: {join}");
@@ -348,11 +301,7 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
 
     // --- The move: hearth → relay, and the join changes houses ---
     let (status, room) = call(
-        &client,
-        base,
-        "POST",
-        "/api/v1/meetings",
-        Some(&knight),
+        &client, base, "POST", "/api/v1/meetings", Some(&knight),
         Some(json!({ "name": "Tea", "members": ["dame"] })),
     )
     .await;
@@ -362,53 +311,30 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     assert_eq!(room["sealed"], true);
 
     let (status, join) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/meetings/{room_id}/join"),
-        Some(&knight),
-        None,
+        &client, base, "POST", &format!("/api/v1/meetings/{room_id}/join"), Some(&knight), None,
     )
     .await;
     assert_eq!(status, 200);
     assert_eq!(join["url"], "ws://127.0.0.1:7880");
-    assert_eq!(
-        decode_claims(join["token"].as_str().unwrap())["iss"],
-        "APIhearth"
-    );
+    assert_eq!(decode_claims(join["token"].as_str().unwrap())["iss"], "APIhearth");
 
     // A non-host cannot move it; moving to where it stands refuses.
     let (status, _) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/meetings/{room_id}/move"),
-        Some(&dame),
+        &client, base, "POST", &format!("/api/v1/meetings/{room_id}/move"), Some(&dame),
         Some(json!({ "to": "relay" })),
     )
     .await;
     assert_eq!(status, 400, "non-host move refuses");
     let (status, answer) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/meetings/{room_id}/move"),
-        Some(&knight),
+        &client, base, "POST", &format!("/api/v1/meetings/{room_id}/move"), Some(&knight),
         Some(json!({ "to": "hearth" })),
     )
     .await;
     assert_eq!(status, 400);
-    assert!(
-        answer["error"].as_str().unwrap().contains("already stands"),
-        "{answer}"
-    );
+    assert!(answer["error"].as_str().unwrap().contains("already stands"), "{answer}");
 
     let (status, detail) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/meetings/{room_id}/move"),
-        Some(&knight),
+        &client, base, "POST", &format!("/api/v1/meetings/{room_id}/move"), Some(&knight),
         Some(json!({ "to": "relay" })),
     )
     .await;
@@ -422,31 +348,16 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     assert_eq!(posts.last().unwrap()["system"], true);
 
     let (status, join) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/meetings/{room_id}/join"),
-        Some(&knight),
-        None,
+        &client, base, "POST", &format!("/api/v1/meetings/{room_id}/join"), Some(&knight), None,
     )
     .await;
     assert_eq!(status, 200, "join after move: {join}");
-    assert_eq!(
-        join["url"], "wss://live.example.test",
-        "the join answer changed houses"
-    );
-    assert_eq!(
-        decode_claims(join["token"].as_str().unwrap())["iss"],
-        "APIrelay"
-    );
+    assert_eq!(join["url"], "wss://live.example.test", "the join answer changed houses");
+    assert_eq!(decode_claims(join["token"].as_str().unwrap())["iss"], "APIrelay");
 
     // --- Go Live: a public live on the relay ---
     let (status, live) = call(
-        &client,
-        base,
-        "POST",
-        "/api/v1/lives",
-        Some(&knight),
+        &client, base, "POST", "/api/v1/lives", Some(&knight),
         Some(json!({ "title": "Knight speaks", "door": "public" })),
     )
     .await;
@@ -474,11 +385,7 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
 
     // Watch join: subscribe-only on the relay.
     let (status, join) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/lives/{live_id}/join"),
-        Some(&dame),
+        &client, base, "POST", &format!("/api/v1/lives/{live_id}/join"), Some(&dame),
         Some(json!({ "role": "watch" })),
     )
     .await;
@@ -492,37 +399,22 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
 
     // Stage join refuses a watcher; the host's stage join publishes.
     let (status, _) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/lives/{live_id}/join"),
-        Some(&dame),
+        &client, base, "POST", &format!("/api/v1/lives/{live_id}/join"), Some(&dame),
         Some(json!({ "role": "stage" })),
     )
     .await;
     assert_eq!(status, 400, "a watcher may not take the stage road");
     let (status, join) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/lives/{live_id}/join"),
-        Some(&knight),
+        &client, base, "POST", &format!("/api/v1/lives/{live_id}/join"), Some(&knight),
         Some(json!({ "role": "stage" })),
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(
-        decode_claims(join["token"].as_str().unwrap())["video"]["canPublish"],
-        true
-    );
+    assert_eq!(decode_claims(join["token"].as_str().unwrap())["video"]["canPublish"], true);
 
     // A post, then marks toggle.
     let (status, detail) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/lives/{live_id}/posts"),
-        Some(&dame),
+        &client, base, "POST", &format!("/api/v1/lives/{live_id}/posts"), Some(&dame),
         Some(json!({ "body": "Hearing you." })),
     )
     .await;
@@ -530,11 +422,7 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     assert_eq!(detail["posts"].as_array().unwrap().len(), 1);
 
     let (status, marks) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/lives/{live_id}/marks"),
-        Some(&dame),
+        &client, base, "POST", &format!("/api/v1/lives/{live_id}/marks"), Some(&dame),
         Some(json!({ "mark": "rise" })),
     )
     .await;
@@ -542,11 +430,7 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     assert_eq!(marks["placed"], true);
     assert_eq!(marks["counts"]["rise"], 1);
     let (status, marks) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/lives/{live_id}/marks"),
-        Some(&dame),
+        &client, base, "POST", &format!("/api/v1/lives/{live_id}/marks"), Some(&dame),
         Some(json!({ "mark": "rise" })),
     )
     .await;
@@ -556,25 +440,13 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
 
     // An invited live stands invisible to the unlisted (no oracle).
     let (status, invited) = call(
-        &client,
-        base,
-        "POST",
-        "/api/v1/lives",
-        Some(&knight),
+        &client, base, "POST", "/api/v1/lives", Some(&knight),
         Some(json!({ "title": "Small", "door": "invited", "members": ["dame"] })),
     )
     .await;
     assert_eq!(status, 200, "invited create: {invited}");
     let invited_id = invited["id"].as_str().expect("invited id").to_string();
-    let (status, _) = call(
-        &client,
-        base,
-        "GET",
-        &format!("/api/v1/lives/{invited_id}"),
-        Some(&sage),
-        None,
-    )
-    .await;
+    let (status, _) = call(&client, base, "GET", &format!("/api/v1/lives/{invited_id}"), Some(&sage), None).await;
     assert_eq!(status, 404, "the unlisted hear the no-oracle refusal");
     // And it was never announced.
     assert_eq!(announce_calls.lock().unwrap().len(), 1);
@@ -582,32 +454,18 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     // pull_up refuses plainly for a member not in the session.
     relay_calls.lock().unwrap().clear();
     let (status, answer) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/lives/{live_id}/host"),
-        Some(&knight),
+        &client, base, "POST", &format!("/api/v1/lives/{live_id}/host"), Some(&knight),
         Some(json!({ "action": "pull_up", "member": "sage" })),
     )
     .await;
     assert_eq!(status, 400, "pull_up of an absent member: {answer}");
-    assert!(
-        answer["error"]
-            .as_str()
-            .unwrap()
-            .contains("not in the live"),
-        "{answer}"
-    );
+    assert!(answer["error"].as_str().unwrap().contains("not in the live"), "{answer}");
 
     // pull_up and drop without a member refuse plainly (a 400
     // in words, never the 422 a mandatory field would give).
     for action in ["pull_up", "drop"] {
         let (status, answer) = call(
-            &client,
-            base,
-            "POST",
-            &format!("/api/v1/lives/{live_id}/host"),
-            Some(&knight),
+            &client, base, "POST", &format!("/api/v1/lives/{live_id}/host"), Some(&knight),
             Some(json!({ "action": action })),
         )
         .await;
@@ -624,11 +482,7 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     // closing announcement is pushed. The contract's
     // {action:"end"} carries NO member field at all.
     let (status, detail) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/lives/{live_id}/host"),
-        Some(&knight),
+        &client, base, "POST", &format!("/api/v1/lives/{live_id}/host"), Some(&knight),
         Some(json!({ "action": "end" })),
     )
     .await;
@@ -640,9 +494,7 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     {
         let calls = relay_calls.lock().unwrap();
         assert!(
-            calls
-                .iter()
-                .any(|(method, body)| method == "DeleteRoom" && body["room"] == live_id),
+            calls.iter().any(|(method, body)| method == "DeleteRoom" && body["room"] == live_id),
             "the relay stub must see DeleteRoom: {calls:?}"
         );
     }
@@ -655,11 +507,7 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
 
     // An ended live refuses joins in plain words.
     let (status, answer) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/lives/{live_id}/join"),
-        Some(&knight),
+        &client, base, "POST", &format!("/api/v1/lives/{live_id}/join"), Some(&knight),
         Some(json!({ "role": "watch" })),
     )
     .await;
@@ -675,36 +523,21 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     // fix). The 404 is the room already being gone, so the
     // record still closes.
     let (status, quiet) = call(
-        &client,
-        base,
-        "POST",
-        "/api/v1/lives",
-        Some(&knight),
+        &client, base, "POST", "/api/v1/lives", Some(&knight),
         Some(json!({ "title": "Quiet room", "door": "public" })),
     )
     .await;
     assert_eq!(status, 200, "never-joined live create: {quiet}");
     let quiet_id = quiet["id"].as_str().expect("quiet live id").to_string();
     assert_eq!(quiet["on_air"], true);
-    assert_eq!(
-        announce_calls.lock().unwrap().len(),
-        3,
-        "the quiet live's start announcement"
-    );
+    assert_eq!(announce_calls.lock().unwrap().len(), 3, "the quiet live's start announcement");
 
     let (status, detail) = call(
-        &client,
-        base,
-        "POST",
-        &format!("/api/v1/lives/{quiet_id}/host"),
-        Some(&knight),
+        &client, base, "POST", &format!("/api/v1/lives/{quiet_id}/host"), Some(&knight),
         Some(json!({ "action": "end" })),
     )
     .await;
-    assert_eq!(
-        status, 200,
-        "never-joined end (DeleteRoom answered 404): {detail}"
-    );
+    assert_eq!(status, 200, "never-joined end (DeleteRoom answered 404): {detail}");
     assert_eq!(detail["on_air"], false);
     assert!(detail["ended_at"].is_number());
     let posts = detail["posts"].as_array().unwrap();
@@ -712,19 +545,13 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     {
         let calls = relay_calls.lock().unwrap();
         assert!(
-            calls
-                .iter()
-                .any(|(method, body)| method == "DeleteRoom" && body["room"] == quiet_id),
+            calls.iter().any(|(method, body)| method == "DeleteRoom" && body["room"] == quiet_id),
             "the relay stub must see DeleteRoom for the quiet live: {calls:?}"
         );
     }
     {
         let calls = announce_calls.lock().unwrap();
-        assert_eq!(
-            calls.len(),
-            4,
-            "start + end for both public lives: {calls:?}"
-        );
+        assert_eq!(calls.len(), 4, "start + end for both public lives: {calls:?}");
         assert_eq!(calls[3].1["id"], quiet_id);
         assert_eq!(calls[3].1["on_air"], false);
         assert!(calls[3].1["ended_at"].is_number());
@@ -746,10 +573,7 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     };
     for (video, expected) in [
         (json!({ "roomAdmin": true, "room": "no-such-room" }), 401),
-        (
-            json!({ "roomAdmin": true, "roomCreate": true, "room": "no-such-room" }),
-            404,
-        ),
+        (json!({ "roomAdmin": true, "roomCreate": true, "room": "no-such-room" }), 404),
     ] {
         let response = client
             .post(format!("{relay_url}/twirp/livekit.RoomService/DeleteRoom"))
@@ -758,10 +582,6 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
             .send()
             .await
             .expect("direct DeleteRoom at the stub");
-        assert_eq!(
-            response.status().as_u16(),
-            expected,
-            "the stub's DeleteRoom contract"
-        );
+        assert_eq!(response.status().as_u16(), expected, "the stub's DeleteRoom contract");
     }
 }

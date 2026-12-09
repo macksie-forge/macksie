@@ -51,10 +51,7 @@ use std::{collections::HashMap, sync::Arc};
 
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
-        .route(
-            "/api/v1/arrangement",
-            get(read_arrangement).post(write_arrangement),
-        )
+        .route("/api/v1/arrangement", get(read_arrangement).post(write_arrangement))
         .route("/api/v1/arrangement/reset", post(reset_arrangement))
         .route("/api/v1/arrangement/device", post(write_device_copy))
         .route("/api/v1/arrangement/device/drop", post(drop_device_copy))

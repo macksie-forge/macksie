@@ -38,7 +38,9 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
     let store = macksie_core::accounts::load_accounts_store(None)?;
     let now = macksie_core::accounts::now_seconds();
     let name = arguments.get(1).map(String::as_str);
-    let need_name = |usage: &str| -> AppResult<&str> { name.ok_or_else(|| usage.to_string()) };
+    let need_name = |usage: &str| -> AppResult<&str> {
+        name.ok_or_else(|| usage.to_string())
+    };
     match arguments.first().map(String::as_str) {
         Some("seed") => {
             let name = need_name("Usage: macksie-core accounts seed <name>")?;
@@ -273,8 +275,11 @@ fn run_forge_command(arguments: &[String]) -> AppResult<()> {
                 .ok_or_else(|| "Usage: macksie-core forge publish <recipe-dir>".to_string())?;
             let store = macksie_core::wall::load_wall_store(None)?;
             let now = macksie_core::accounts::now_seconds();
-            let line =
-                macksie_core::wall::publish_recipe(&store, std::path::Path::new(recipe_dir), now)?;
+            let line = macksie_core::wall::publish_recipe(
+                &store,
+                std::path::Path::new(recipe_dir),
+                now,
+            )?;
             println!("{line}");
             Ok(())
         }
@@ -295,7 +300,9 @@ fn run_mail_command(arguments: &[String]) -> AppResult<()> {
     // and never appears in argv, a log, or this tool's output.
     let store = macksie_core::mail::load_mail_store(None)?;
     let name = arguments.get(1).map(String::as_str);
-    let need_name = |usage: &str| -> AppResult<&str> { name.ok_or_else(|| usage.to_string()) };
+    let need_name = |usage: &str| -> AppResult<&str> {
+        name.ok_or_else(|| usage.to_string())
+    };
     match arguments.first().map(String::as_str) {
         Some("set") => {
             let name = need_name("Usage: macksie-core mail set <name>  (password on stdin)")?;
@@ -356,7 +363,8 @@ fn run_seeds_command(arguments: &[String]) -> AppResult<()> {
                 arguments.get(3).map(String::as_str),
             ) else {
                 return Err(
-                    "Usage: macksie-core seeds plant <inviter> <invitee> <drafts.json>".to_string(),
+                    "Usage: macksie-core seeds plant <inviter> <invitee> <drafts.json>"
+                        .to_string(),
                 );
             };
             let accounts = macksie_core::accounts::load_accounts_store(None)?;
@@ -374,8 +382,10 @@ fn run_seeds_command(arguments: &[String]) -> AppResult<()> {
             }
             let text = std::fs::read_to_string(drafts_path)
                 .map_err(|error| format!("Could not read {drafts_path}: {error}"))?;
-            let drafts: Vec<macksie_core::seeds::SeedDraft> = serde_json::from_str(&text)
-                .map_err(|error| format!("{drafts_path} is not a seed drafts file: {error}"))?;
+            let drafts: Vec<macksie_core::seeds::SeedDraft> =
+                serde_json::from_str(&text).map_err(|error| {
+                    format!("{drafts_path} is not a seed drafts file: {error}")
+                })?;
             let set = store.plant(inviter, invitee, drafts, now)?;
             println!(
                 "Planted {} seeds: {inviter} -> {invitee} (set {}).",
@@ -417,7 +427,8 @@ fn run_seeds_command(arguments: &[String]) -> AppResult<()> {
                 Some(set) => {
                     println!(
                         "{}",
-                        serde_json::to_string_pretty(&set).map_err(|error| error.to_string())?
+                        serde_json::to_string_pretty(&set)
+                            .map_err(|error| error.to_string())?
                     );
                     Ok(())
                 }
@@ -808,6 +819,37 @@ fn read_hidden_line(prompt: &str) -> io::Result<String> {
     Ok(line)
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backup_export_path_follows_the_subcommand() {
+        let arguments = ["export".to_string(), "/tmp/identity.json".to_string()];
+        assert_eq!(
+            backup_export_path(&arguments, "fallback.json"),
+            PathBuf::from("/tmp/identity.json")
+        );
+        assert_eq!(
+            backup_export_path(&["export".to_string()], "fallback.json"),
+            PathBuf::from("fallback.json")
+        );
+    }
+
+    #[test]
+    fn backup_import_path_and_force_follow_the_subcommand() {
+        let arguments = [
+            "import".to_string(),
+            "/tmp/identity.json".to_string(),
+            "--force".to_string(),
+        ];
+        let (path, force) = backup_import_options(&arguments).expect("valid import options");
+        assert_eq!(path, PathBuf::from("/tmp/identity.json"));
+        assert!(force);
+        assert!(backup_import_options(&["import".to_string()]).is_err());
+    }
+}
+
 /// THE BANK's founder verbs (TREASURY-WALLET.md Addendum B.2):
 /// `bank set-address <bc1q…>` plants the treasury's public
 /// address in core.json — the founder's planting moment, done
@@ -1015,36 +1057,5 @@ fn run_split_command(arguments: &[String]) -> AppResult<()> {
             "usage: macksie-core split <status|table|config|commons-cost <usd_cents> <sats> <note…>>"
                 .to_string(),
         ),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn backup_export_path_follows_the_subcommand() {
-        let arguments = ["export".to_string(), "/tmp/identity.json".to_string()];
-        assert_eq!(
-            backup_export_path(&arguments, "fallback.json"),
-            PathBuf::from("/tmp/identity.json")
-        );
-        assert_eq!(
-            backup_export_path(&["export".to_string()], "fallback.json"),
-            PathBuf::from("fallback.json")
-        );
-    }
-
-    #[test]
-    fn backup_import_path_and_force_follow_the_subcommand() {
-        let arguments = [
-            "import".to_string(),
-            "/tmp/identity.json".to_string(),
-            "--force".to_string(),
-        ];
-        let (path, force) = backup_import_options(&arguments).expect("valid import options");
-        assert_eq!(path, PathBuf::from("/tmp/identity.json"));
-        assert!(force);
-        assert!(backup_import_options(&["import".to_string()]).is_err());
     }
 }

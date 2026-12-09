@@ -211,7 +211,6 @@ fn now_unix() -> u64 {
 }
 
 /// Days since the Unix epoch, as a string key for the daily ledger.
-#[cfg(test)]
 fn today_key() -> String {
     day_key_for(now_unix())
 }
@@ -241,9 +240,7 @@ fn sanitize_member(member: &str) -> AppResult<String> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
     {
-        return Err(format!(
-            "Invalid member name for backup storage: {member:?}"
-        ));
+        return Err(format!("Invalid member name for backup storage: {member:?}"));
     }
     Ok(member.to_string())
 }
@@ -350,10 +347,7 @@ fn wrap_mbk(mbk: &[u8; 32], recovery_secret: &str, salt: &[u8; 16]) -> AppResult
     })
 }
 
-fn unwrap_mbk(
-    envelope: &RecoveryEnvelope,
-    recovery_secret: &str,
-) -> AppResult<Zeroizing<[u8; 32]>> {
+fn unwrap_mbk(envelope: &RecoveryEnvelope, recovery_secret: &str) -> AppResult<Zeroizing<[u8; 32]>> {
     let salt = STANDARD
         .decode(&envelope.salt)
         .map_err(|e| format!("Invalid recovery envelope salt: {e}"))?;
@@ -413,8 +407,8 @@ pub fn setup_backup(base_dir: Option<&Path>, reset: bool) -> AppResult<Option<St
 
 fn load_recovery_envelope(base_dir: Option<&Path>) -> AppResult<RecoveryEnvelope> {
     let path = state_dir(base_dir)?.join(RECOVERY_FILE);
-    let text =
-        fs::read_to_string(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+    let text = fs::read_to_string(&path)
+        .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
     serde_json::from_str(&text).map_err(|e| format!("Invalid recovery envelope: {e}"))
 }
 
@@ -442,8 +436,8 @@ fn encrypt_chunk(
     index: u64,
     plaintext: &[u8],
 ) -> AppResult<(String, Vec<u8>)> {
-    let cipher =
-        Aes256Gcm::new_from_slice(mbk).map_err(|e| format!("Could not build chunk cipher: {e}"))?;
+    let cipher = Aes256Gcm::new_from_slice(mbk)
+        .map_err(|e| format!("Could not build chunk cipher: {e}"))?;
     let nonce = chunk_nonce(mbk, plaintext_sha256_hex, index);
     let ciphertext = cipher
         .encrypt(Nonce::from_slice(&nonce), plaintext)
@@ -457,8 +451,8 @@ fn decrypt_chunk(mbk: &[u8; 32], blob: &[u8]) -> AppResult<Vec<u8>> {
     if blob.len() < 12 + 16 {
         return Err("A stored backup chunk is too short to be genuine".to_string());
     }
-    let cipher =
-        Aes256Gcm::new_from_slice(mbk).map_err(|e| format!("Could not build chunk cipher: {e}"))?;
+    let cipher = Aes256Gcm::new_from_slice(mbk)
+        .map_err(|e| format!("Could not build chunk cipher: {e}"))?;
     cipher
         .decrypt(Nonce::from_slice(&blob[..12]), &blob[12..])
         .map_err(|_| "A backup chunk failed its integrity check (GCM tag)".to_string())
@@ -490,8 +484,8 @@ fn member_world_files(state: &Path) -> AppResult<Vec<String>> {
 }
 
 fn collect_world_files(root: &Path, dir: &Path, names: &mut Vec<String>) -> AppResult<()> {
-    for entry in
-        fs::read_dir(dir).map_err(|e| format!("Could not inspect {}: {e}", dir.display()))?
+    for entry in fs::read_dir(dir)
+        .map_err(|e| format!("Could not inspect {}: {e}", dir.display()))?
     {
         let entry = entry.map_err(|e| format!("Could not inspect a state entry: {e}"))?;
         // DirEntry::file_type does not follow symlinks, so a symlink
@@ -671,8 +665,8 @@ fn verify_envelope_signature(envelope: &SnapshotEnvelope) -> AppResult<()> {
     let pubkey: [u8; 32] = pubkey_bytes
         .try_into()
         .map_err(|_| "Member public key has the wrong length".to_string())?;
-    let verifying =
-        VerifyingKey::from_bytes(&pubkey).map_err(|e| format!("Invalid member public key: {e}"))?;
+    let verifying = VerifyingKey::from_bytes(&pubkey)
+        .map_err(|e| format!("Invalid member public key: {e}"))?;
     let signature_bytes = STANDARD
         .decode(&envelope.signature)
         .map_err(|e| format!("Invalid envelope signature: {e}"))?;
@@ -691,7 +685,6 @@ fn verify_envelope_signature(envelope: &SnapshotEnvelope) -> AppResult<()> {
 // The trickle ledger
 // ---------------------------------------------------------------------------
 
-#[cfg(test)]
 fn load_ledger(state: &Path) -> Ledger {
     load_ledger_at(state, now_unix())
 }
@@ -727,9 +720,9 @@ struct HttpResponse {
 }
 
 fn parse_holder_address(address: &str) -> AppResult<(String, u16)> {
-    let stripped = address.strip_prefix("http://").ok_or_else(|| {
-        "backup_holder_address must be an http://host:port address in v1".to_string()
-    })?;
+    let stripped = address
+        .strip_prefix("http://")
+        .ok_or_else(|| "backup_holder_address must be an http://host:port address in v1".to_string())?;
     let (host, port) = stripped
         .rsplit_once(':')
         .ok_or_else(|| "backup_holder_address must include a port".to_string())?;
@@ -751,7 +744,7 @@ fn hex_encode(bytes: &[u8]) -> String {
 }
 
 fn hex_decode(text: &str) -> Option<Vec<u8>> {
-    if !text.len().is_multiple_of(2) {
+    if text.len() % 2 != 0 {
         return None;
     }
     (0..text.len())
@@ -916,13 +909,7 @@ pub fn run_backup_at(base_dir: Option<&Path>, now: u64) -> AppResult<RunReport> 
     for chunk in &built.chunks {
         // Chunks the holder already has are skipped and never counted:
         // the trickle meters bytes that actually move.
-        let head = http_request(
-            &holder,
-            "HEAD",
-            &format!("/chunks/{}", chunk.id),
-            &token,
-            &[],
-        )?;
+        let head = http_request(&holder, "HEAD", &format!("/chunks/{}", chunk.id), &token, &[])?;
         if head.status == 200 {
             continue;
         }
@@ -955,12 +942,12 @@ pub fn run_backup_at(base_dir: Option<&Path>, now: u64) -> AppResult<RunReport> 
                 return Err(
                     "The backup holder reports its quota for you is full; stopping the run"
                         .to_string(),
-                );
+                )
             }
             status => {
                 return Err(format!(
                     "The backup holder refused a chunk with status {status}; stopping the run"
-                ));
+                ))
             }
         }
     }
@@ -1297,10 +1284,7 @@ pub fn restore_backup(
             .map_err(|e| format!("Invalid manifest encoding in the envelope: {e}"))?,
     ) != envelope.manifest_sha256
     {
-        return Err(
-            "The snapshot manifest does not match its signed hash — refusing to restore"
-                .to_string(),
-        );
+        return Err("The snapshot manifest does not match its signed hash — refusing to restore".to_string());
     }
 
     let mbk = unwrap_mbk(&envelope.recovery, recovery_code)?;
@@ -1309,9 +1293,7 @@ pub fn restore_backup(
         .map_err(|e| format!("Invalid manifest encoding in the envelope: {e}"))?;
     let manifest = decrypt_manifest(&mbk, &manifest_blob)?;
     if manifest.snapshot_id != envelope.snapshot_id || manifest.member != envelope.member {
-        return Err(
-            "The decrypted manifest does not match its envelope — refusing to restore".to_string(),
-        );
+        return Err("The decrypted manifest does not match its envelope — refusing to restore".to_string());
     }
     // Manifest v1 named top-level files only; v2 names the whole
     // world by relative path. Both read. Anything else is a tongue
@@ -1365,7 +1347,7 @@ pub fn restore_backup(
     for (name, data) in &restored {
         write_private_file_atomic(&state.join(name), data)?;
     }
-    write_private_file(&state.join(BACKUP_KEY_FILE), *mbk)?;
+    write_private_file(&state.join(BACKUP_KEY_FILE), &*mbk)?;
     let recovery_text = serde_json::to_string_pretty(&envelope.recovery)
         .map_err(|e| format!("Could not serialize the recovery envelope: {e}"))?;
     write_private_file(&state.join(RECOVERY_FILE), format!("{recovery_text}\n"))?;
@@ -1589,9 +1571,15 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
     }
     body.truncate(content_length);
 
-    let Some(member) =
-        authenticate_signed(holder, &method, &path, timestamp, &nonce, &signature, &body)
-    else {
+    let Some(member) = authenticate_signed(
+        holder,
+        &method,
+        &path,
+        timestamp,
+        &nonce,
+        &signature,
+        &body,
+    ) else {
         respond(stream, 401, b"unauthorized");
         return;
     };
@@ -1605,11 +1593,7 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
         }
         ("PUT", ["chunks", id]) => {
             if sha256_hex(&body) != *id {
-                respond(
-                    stream,
-                    400,
-                    b"chunk body does not match its content address",
-                );
+                respond(stream, 400, b"chunk body does not match its content address");
                 return;
             }
             let path = member_dir.join("chunks").join(id);
@@ -1629,10 +1613,12 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
                 Err(_) => respond(stream, 500, b"store failed"),
             }
         }
-        ("GET", ["chunks", id]) => match fs::read(member_dir.join("chunks").join(id)) {
-            Ok(bytes) => respond(stream, 200, &bytes),
-            Err(_) => respond(stream, 404, b"not held"),
-        },
+        ("GET", ["chunks", id]) => {
+            match fs::read(member_dir.join("chunks").join(id)) {
+                Ok(bytes) => respond(stream, 200, &bytes),
+                Err(_) => respond(stream, 404, b"not held"),
+            }
+        }
         ("PUT", ["snapshots", id]) => {
             let envelope: SnapshotEnvelope = match serde_json::from_slice(&body) {
                 Ok(parsed) => parsed,
@@ -1693,11 +1679,7 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
             match put_market_chunk(Some(&holder.state), contract, id, &body) {
                 Ok(201) => respond(stream, 201, b"stored"),
                 Ok(200) => respond(stream, 200, b"already held"),
-                Ok(400) => respond(
-                    stream,
-                    400,
-                    b"chunk body does not match its content address",
-                ),
+                Ok(400) => respond(stream, 400, b"chunk body does not match its content address"),
                 Ok(404) => respond(stream, 404, b"no such market contract on this holder"),
                 Ok(413) => respond(stream, 413, b"contract quota"),
                 Ok(status) => respond(stream, status, b"market store refused"),
@@ -1725,8 +1707,10 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
                 (Some(index), Some(nonce)) => {
                     match answer_market_challenge(Some(&holder.state), contract, index, nonce) {
                         Some(hash) => {
-                            let body = serde_json::to_vec(&serde_json::json!({ "hash": hash }))
-                                .unwrap_or_default();
+                            let body = serde_json::to_vec(
+                                &serde_json::json!({ "hash": hash }),
+                            )
+                            .unwrap_or_default();
                             respond(stream, 200, &body);
                         }
                         None => respond(stream, 404, b"not held"),
@@ -1750,9 +1734,7 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
 pub fn serve_holder(base_dir: Option<&Path>) -> AppResult<()> {
     let config = load_core_config(base_dir)?;
     if !config.backup_holder_enabled {
-        return Err(
-            "Holding backups is off. Set backup_holder_enabled in core.json to serve.".to_string(),
-        );
+        return Err("Holding backups is off. Set backup_holder_enabled in core.json to serve.".to_string());
     }
     let state = secure_state_dir(base_dir)?;
     let holder = HolderState {
@@ -1777,6 +1759,7 @@ pub fn serve_holder(base_dir: Option<&Path>) -> AppResult<()> {
     }
     Ok(())
 }
+
 
 // ---------------------------------------------------------------------------
 // Market holding (the Fair, Slice S1): contract-scoped shelves
@@ -2251,10 +2234,7 @@ mod tests {
             if TcpStream::connect(("127.0.0.1", port)).is_ok() {
                 break;
             }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "the holder never woke"
-            );
+            assert!(std::time::Instant::now() < deadline, "the holder never woke");
             std::thread::sleep(Duration::from_millis(50));
         }
         (dir, format!("http://127.0.0.1:{port}"), token, port)
@@ -2342,22 +2322,23 @@ mod tests {
         )
         .expect("signed put");
         assert_eq!(put.status, 201);
-        let got = http_request(&address, "GET", &format!("/chunks/{chunk_id}"), &token, &[])
-            .expect("signed get");
+        let got = http_request(
+            &address,
+            "GET",
+            &format!("/chunks/{chunk_id}"),
+            &token,
+            &[],
+        )
+        .expect("signed get");
         assert_eq!(got.status, 200);
         assert_eq!(got.body, blob);
 
         // A captured request, replayed byte for byte inside
         // its own freshness window, is refused: its signature
         // was already spent.
-        let captured =
-            signed_holder_request(&token, "GET", "/snapshots", now_unix(), "nonce-replay", &[]);
+        let captured = signed_holder_request(&token, "GET", "/snapshots", now_unix(), "nonce-replay", &[]);
         assert_eq!(raw_holder_status(port, &captured), 200);
-        assert_eq!(
-            raw_holder_status(port, &captured),
-            401,
-            "a replay must refuse"
-        );
+        assert_eq!(raw_holder_status(port, &captured), 401, "a replay must refuse");
 
         // A correctly signed request whose timestamp stands
         // outside the window is refused as stale.
@@ -2369,11 +2350,7 @@ mod tests {
             "nonce-stale",
             &[],
         );
-        assert_eq!(
-            raw_holder_status(port, &stale),
-            401,
-            "a stale request must refuse"
-        );
+        assert_eq!(raw_holder_status(port, &stale), 401, "a stale request must refuse");
 
         // A signature under the wrong token is refused.
         let wrong = signed_holder_request(
@@ -2384,10 +2361,6 @@ mod tests {
             "nonce-wrong",
             &[],
         );
-        assert_eq!(
-            raw_holder_status(port, &wrong),
-            401,
-            "a wrong key must refuse"
-        );
+        assert_eq!(raw_holder_status(port, &wrong), 401, "a wrong key must refuse");
     }
 }
