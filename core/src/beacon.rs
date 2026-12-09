@@ -431,7 +431,7 @@ impl BeaconDirectory {
             .collect();
 
         let direct_links = other_peers.iter().filter(|p| p.online).count();
-        let relayed_links = 0; // TODO: track relay connections
+        let relayed_links = 0; // Relay connections are not tracked yet, so this stays 0.
 
         Ok(BeaconStatus {
             network_id: Some(self.network.network_id.clone()),
