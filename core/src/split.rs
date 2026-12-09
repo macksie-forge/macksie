@@ -2039,7 +2039,7 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let dir = dir.path();
         write_accrual(dir, &[("2026-11-27", 10_000), ("2026-11-28", 20_000)]);
-        let (split, bank, accounts, benevolence) = stores(dir);
+        let (split, _bank, accounts, benevolence) = stores(dir);
         activate(&accounts, "knight", T_SEED);
 
         // Divide only the first day: a one-row ledger.

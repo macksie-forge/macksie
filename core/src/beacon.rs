@@ -19,12 +19,10 @@
 //! WireGuard public key to a Kin-authorized identity.
 
 use macksie_node_api::{
-    BeaconAddress, BeaconConnectionState, BeaconDeviceAuthorization, BeaconError,
-    BeaconNetworkConfig, BeaconPeerInfo, BeaconPermission, BeaconRoute, BeaconStatus,
+    BeaconAddress, BeaconDeviceAuthorization, BeaconError, BeaconNetworkConfig, BeaconPeerInfo,
+    BeaconPermission, BeaconRoute, BeaconStatus,
 };
-use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -460,7 +458,10 @@ impl BeaconDirectory {
 /// `wg` and `ip` commands. The interface carries encrypted Beacon traffic
 /// between peers.
 pub struct WireGuardManager {
+    // Held for the interface/keypair methods below, which are still stubs.
+    #[allow(dead_code)]
     interface_name: String,
+    #[allow(dead_code)]
     private_key_path: std::path::PathBuf,
 }
 
@@ -528,7 +529,7 @@ impl WireGuardManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use macksie_node_api::{BeaconDeviceAuthorization, BeaconPermission, RelayEndpoint};
+    use macksie_node_api::{BeaconDeviceAuthorization, BeaconPermission};
 
     fn test_network() -> BeaconNetworkConfig {
         BeaconNetworkConfig {

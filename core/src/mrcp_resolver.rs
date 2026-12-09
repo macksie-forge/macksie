@@ -484,7 +484,6 @@ mod tests {
     fn resolver_handle_chain() {
         let path = tmp_path("chain");
         let resolver = MrcpResolver::load_from_path(path.clone()).unwrap();
-        let pk = test_public_key();
         let now = now_unix();
 
         // Two bindings with different epochs — store directly to bypass replace logic

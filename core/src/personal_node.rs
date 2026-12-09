@@ -37,13 +37,7 @@
 //! - Protected-child status
 //! - Private keys
 
-use axum::{
-    Json, Router,
-    extract::State,
-    http::{StatusCode, header},
-    response::IntoResponse,
-    routing::get,
-};
+use axum::{Json, Router, extract::State, http::header, response::IntoResponse, routing::get};
 use macksie_node_api::{HostnameAuthorization, NodeIdentity};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -226,7 +220,7 @@ pub async fn serve_personal_node(config: PersonalNodeConfig) -> Result<(), Strin
 mod tests {
     use super::*;
     use axum::body::Body;
-    use axum::http::Request;
+    use axum::http::{Request, StatusCode};
     use macksie_node_api::PERMISSION_SERVE_PUBLIC_PROFILE;
     use tower::ServiceExt;
 

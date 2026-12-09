@@ -1019,16 +1019,6 @@ impl AppState {
     pub(crate) async fn signing_public_key(&self) -> Result<String, macksie_node_api::SignError> {
         self.identity_signer.signing_public_key_base64().await
     }
-
-    /// Return the node's stable identity string.
-    pub(crate) async fn identity_string(&self) -> Result<String, macksie_node_api::SignError> {
-        self.identity_signer.identity().await
-    }
-
-    /// Return the node's stable device id as a string.
-    pub(crate) async fn device_id_string(&self) -> Result<String, macksie_node_api::SignError> {
-        self.identity_signer.device_id().await
-    }
 }
 
 /// Serves the local API over the Unix socket, behind a peer-uid gate. The

@@ -2233,7 +2233,7 @@ impl AccountsStore {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
         let mut circle: Vec<String> = Vec::new();
-        let mut push = |who: &str, circle: &mut Vec<String>| {
+        let push = |who: &str, circle: &mut Vec<String>| {
             if who != name && !circle.iter().any(|held| held == who) {
                 circle.push(who.to_string());
             }

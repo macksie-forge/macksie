@@ -1734,7 +1734,7 @@ fn kind_for_extension(extension: &str) -> Option<ClaimedKind> {
 /// The kind a claimed content type names, if it names one the
 /// bytes can prove. Parameters (`; charset=…`) are not part of
 /// the claim.
-pub fn kind_for_content_type(content_type: &str) -> Option<ClaimedKind> {
+fn kind_for_content_type(content_type: &str) -> Option<ClaimedKind> {
     let main = content_type
         .split(';')
         .next()

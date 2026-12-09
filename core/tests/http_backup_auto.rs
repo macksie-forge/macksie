@@ -346,7 +346,7 @@ async fn backup_status_road_answers_only_the_signed_in_member_about_themselves()
     )
     .await;
     let client = reqwest::Client::new();
-    let mut login = |name: &str| {
+    let login = |name: &str| {
         let url = url.clone();
         let client = client.clone();
         let name = name.to_string();

@@ -49,6 +49,8 @@ const ADDR: &str = "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh";
 #[derive(Clone)]
 enum Reply {
     Json(Value),
+    // Stub-server scripting hook for HTTP-error replies; no test needs it yet.
+    #[allow(dead_code)]
     Status(u16),
 }
 

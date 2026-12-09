@@ -817,7 +817,7 @@ async fn houses_ledger_and_versions_walk_over_http() {
         answer["error"],
         "A family member cannot use the Ledger. The family version has no Ledger."
     );
-    let (status, answer) = call(
+    let (status, _answer) = call(
         &client,
         base,
         "POST",
@@ -841,7 +841,7 @@ async fn houses_ledger_and_versions_walk_over_http() {
         answer["error"],
         "A family member cannot use Versions. The family version has no Versions."
     );
-    let (status, answer) = call(
+    let (status, _answer) = call(
         &client,
         base,
         "GET",

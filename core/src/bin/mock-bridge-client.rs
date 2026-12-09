@@ -22,9 +22,7 @@
 //! state directory) and signs the Bridge session request with the
 //! device's Ed25519 key.
 
-use base64::{Engine as _, engine::general_purpose::STANDARD};
-use ed25519_dalek::SigningKey;
-use macksie_core::bridge::{BRIDGE_VERSION, BridgeGame};
+use macksie_core::bridge::BRIDGE_VERSION;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 

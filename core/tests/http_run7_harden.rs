@@ -700,7 +700,7 @@ async fn lanee_edit_fuzz_no_500_no_partial_writes() {
     )
     .await;
     assert_eq!(s, 200);
-    let (s, b) = call(
+    let (s, _) = call(
         &client,
         base,
         "POST",

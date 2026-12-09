@@ -211,6 +211,7 @@ fn now_unix() -> u64 {
 }
 
 /// Days since the Unix epoch, as a string key for the daily ledger.
+#[cfg(test)]
 fn today_key() -> String {
     day_key_for(now_unix())
 }
@@ -690,6 +691,7 @@ fn verify_envelope_signature(envelope: &SnapshotEnvelope) -> AppResult<()> {
 // The trickle ledger
 // ---------------------------------------------------------------------------
 
+#[cfg(test)]
 fn load_ledger(state: &Path) -> Ledger {
     load_ledger_at(state, now_unix())
 }
