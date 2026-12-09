@@ -144,21 +144,14 @@ pub fn linked_parents_of(accounts: &AccountsStore, child: &str) -> Vec<String> {
     accounts
         .family_view(child)
         .and_then(|view| view.own_link)
-        .map(|link| {
-            link.linked_parents
-                .iter()
-                .map(|p| p.parent.clone())
-                .collect()
-        })
+        .map(|link| link.linked_parents.iter().map(|p| p.parent.clone()).collect())
         .unwrap_or_default()
 }
 
 /// Whether `parent` is a linked parent of `child`.
 pub fn is_linked_parent(accounts: &AccountsStore, parent: &str, child: &str) -> bool {
     let parent = parent.trim().to_lowercase();
-    linked_parents_of(accounts, child)
-        .iter()
-        .any(|held| held == &parent)
+    linked_parents_of(accounts, child).iter().any(|held| held == &parent)
 }
 
 /// Whether the two accounts stand as kin: each in the other's
@@ -185,7 +178,12 @@ pub fn are_kin(accounts: &AccountsStore, a: &str, b: &str) -> bool {
 /// - A grown-up who is not a linked parent is in no kid's
 ///   circle and holds no kid friendship, so no road stands:
 ///   the kingdom's hardest contact rule, with no override.
-pub fn contact_allowed(accounts: &AccountsStore, friends: &FriendsStore, a: &str, b: &str) -> bool {
+pub fn contact_allowed(
+    accounts: &AccountsStore,
+    friends: &FriendsStore,
+    a: &str,
+    b: &str,
+) -> bool {
     let a = a.trim().to_lowercase();
     let b = b.trim().to_lowercase();
     if a == b {
@@ -267,7 +265,9 @@ impl FriendsStore {
         let caller = normalize(caller);
         let other = normalize(other);
         if !accounts.is_family(&caller) {
-            return Err("Only a child in the family version can ask for a friend.".to_string());
+            return Err(
+                "Only a child in the family version can ask for a friend.".to_string(),
+            );
         }
         if other == caller {
             return Err("A child cannot ask to be their own friend.".to_string());
@@ -281,10 +281,7 @@ impl FriendsStore {
         if are_kin(accounts, &caller, &other) {
             return Err("You are already family. Family needs no friend request.".to_string());
         }
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Friends lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Friends lock failed".to_string())?;
         if let Some(standing) = data.connections.iter().find(|connection| {
             connection.state != FriendState::Ended
                 && connection.involves(&caller)
@@ -323,10 +320,7 @@ impl FriendsStore {
         now: u64,
     ) -> AppResult<FriendConnection> {
         let caller = normalize(caller);
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Friends lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Friends lock failed".to_string())?;
         let connection = data
             .connections
             .iter_mut()
@@ -376,10 +370,7 @@ impl FriendsStore {
         now: u64,
     ) -> AppResult<FriendConnection> {
         let caller = normalize(caller);
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Friends lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Friends lock failed".to_string())?;
         let connection = data
             .connections
             .iter_mut()
@@ -402,10 +393,7 @@ impl FriendsStore {
 
     /// One connection by its id, with no seat asked.
     pub fn connection(&self, id: &str) -> AppResult<Option<FriendConnection>> {
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Friends lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Friends lock failed".to_string())?;
         Ok(data
             .connections
             .iter()
@@ -417,10 +405,7 @@ impl FriendsStore {
     /// in every state.
     pub fn connections_for(&self, kid: &str) -> AppResult<Vec<FriendConnection>> {
         let kid = normalize(kid);
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Friends lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Friends lock failed".to_string())?;
         Ok(data
             .connections
             .iter()
@@ -433,10 +418,7 @@ impl FriendsStore {
     /// every connection in the friends state.
     pub fn friends_of(&self, kid: &str) -> AppResult<Vec<String>> {
         let kid = normalize(kid);
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Friends lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Friends lock failed".to_string())?;
         Ok(data
             .connections
             .iter()
@@ -449,11 +431,11 @@ impl FriendsStore {
 
     /// Every pending connection that names one of these
     /// children: a linked parent's approvals queue (§1.2).
-    pub fn pending_for_children(&self, children: &[String]) -> AppResult<Vec<FriendConnection>> {
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Friends lock failed".to_string())?;
+    pub fn pending_for_children(
+        &self,
+        children: &[String],
+    ) -> AppResult<Vec<FriendConnection>> {
+        let data = self.inner.lock().map_err(|_| "Friends lock failed".to_string())?;
         Ok(data
             .connections
             .iter()
@@ -483,8 +465,10 @@ mod tests {
             accounts.seed_account(name, now).expect("seed");
             let code = accounts.issue_code(name, now).expect("issue code");
             let ticket = accounts.begin_activation(name, &code, now).expect("ticket");
-            let pubkey =
-                base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
+            let pubkey = base64::Engine::encode(
+                &base64::engine::general_purpose::STANDARD,
+                [7u8; 32],
+            );
             accounts
                 .complete_activation(
                     &ticket,
@@ -534,14 +518,8 @@ mod tests {
             .expect("approve b");
         assert_eq!(connection.state, FriendState::Friends);
         assert_eq!(connection.decided_at, Some(220));
-        assert_eq!(
-            friends.friends_of("kida").expect("friends"),
-            vec!["kidb".to_string()]
-        );
-        assert_eq!(
-            friends.friends_of("kidb").expect("friends"),
-            vec!["kida".to_string()]
-        );
+        assert_eq!(friends.friends_of("kida").expect("friends"), vec!["kidb".to_string()]);
+        assert_eq!(friends.friends_of("kidb").expect("friends"), vec!["kida".to_string()]);
         // A second request between friends refuses plainly.
         assert!(friends.request(&accounts, "kidb", "kida", 230).is_err());
     }
@@ -552,9 +530,7 @@ mod tests {
         let (_dir, friends) = store();
         // An adult cannot ask, and a kid cannot ask an adult.
         assert!(friends.request(&accounts, "adult", "kida", 200).is_err());
-        let error = friends
-            .request(&accounts, "kida", "adult", 200)
-            .unwrap_err();
+        let error = friends.request(&accounts, "kida", "adult", 200).unwrap_err();
         assert!(error.contains("other children"), "{error}");
         // Not oneself, and not a name in the wind.
         assert!(friends.request(&accounts, "kida", "kida", 200).is_err());
@@ -574,16 +550,10 @@ mod tests {
             .approve(&accounts, "adult", &connection.id, 210)
             .unwrap_err();
         assert_eq!(error, NO_SUCH_FRIENDSHIP);
-        let error = friends
-            .end(&accounts, "adult", &connection.id, 210)
-            .unwrap_err();
+        let error = friends.end(&accounts, "adult", &connection.id, 210).unwrap_err();
         assert_eq!(error, NO_SUCH_FRIENDSHIP);
         // A kid cannot approve or end: the parents hold both.
-        assert!(
-            friends
-                .approve(&accounts, "kida", &connection.id, 210)
-                .is_err()
-        );
+        assert!(friends.approve(&accounts, "kida", &connection.id, 210).is_err());
         assert!(friends.end(&accounts, "kida", &connection.id, 210).is_err());
     }
 
@@ -603,23 +573,15 @@ mod tests {
         let connection = friends
             .request(&accounts, "kida", "kidb", 210)
             .expect("request again");
-        friends
-            .approve(&accounts, "parenta", &connection.id, 211)
-            .expect("a");
-        friends
-            .approve(&accounts, "parentb", &connection.id, 212)
-            .expect("b");
+        friends.approve(&accounts, "parenta", &connection.id, 211).expect("a");
+        friends.approve(&accounts, "parentb", &connection.id, 212).expect("b");
         let ended = friends
             .end(&accounts, "parenta", &connection.id, 220)
             .expect("end standing");
         assert_eq!(ended.state, FriendState::Ended);
         assert!(friends.friends_of("kida").expect("friends").is_empty());
         // Ending twice refuses plainly; a new request may stand.
-        assert!(
-            friends
-                .end(&accounts, "parenta", &connection.id, 221)
-                .is_err()
-        );
+        assert!(friends.end(&accounts, "parenta", &connection.id, 221).is_err());
         assert!(friends.request(&accounts, "kidb", "kida", 230).is_ok());
     }
 
@@ -640,21 +602,13 @@ mod tests {
         // Two kids who are not friends yet: no road.
         assert!(!contact_allowed(&accounts, &friends, "kida", "kidb"));
         // Friends: the road stands, both ways.
-        let connection = friends
-            .request(&accounts, "kida", "kidb", 200)
-            .expect("request");
-        friends
-            .approve(&accounts, "parenta", &connection.id, 201)
-            .expect("a");
-        friends
-            .approve(&accounts, "parentb", &connection.id, 202)
-            .expect("b");
+        let connection = friends.request(&accounts, "kida", "kidb", 200).expect("request");
+        friends.approve(&accounts, "parenta", &connection.id, 201).expect("a");
+        friends.approve(&accounts, "parentb", &connection.id, 202).expect("b");
         assert!(contact_allowed(&accounts, &friends, "kida", "kidb"));
         assert!(contact_allowed(&accounts, &friends, "kidb", "kida"));
         // Ended: the road closes again.
-        friends
-            .end(&accounts, "parenta", &connection.id, 210)
-            .expect("end");
+        friends.end(&accounts, "parenta", &connection.id, 210).expect("end");
         assert!(!contact_allowed(&accounts, &friends, "kida", "kidb"));
     }
 
@@ -674,18 +628,11 @@ mod tests {
                 .mode();
             assert_eq!(mode & 0o777, 0o600);
         }
-        let reloaded =
-            FriendsStore::load_from_path(dir.path().join("friends.json")).expect("reload");
-        let held = reloaded
-            .connection(&connection.id)
-            .expect("look")
-            .expect("connection");
+        let reloaded = FriendsStore::load_from_path(dir.path().join("friends.json")).expect("reload");
+        let held = reloaded.connection(&connection.id).expect("look").expect("connection");
         assert_eq!(held, connection);
         assert_eq!(
-            reloaded
-                .pending_for_children(&["kida".to_string()])
-                .expect("queue")
-                .len(),
+            reloaded.pending_for_children(&["kida".to_string()]).expect("queue").len(),
             1
         );
     }

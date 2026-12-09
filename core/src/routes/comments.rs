@@ -58,10 +58,7 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/api/v1/harp/shows/{show_id}/comments",
             get(list_comments_harp).post(create_comment_harp),
         )
-        .route(
-            "/api/v1/harp/shows/{show_id}/comments/held",
-            get(list_held_harp),
-        )
+        .route("/api/v1/harp/shows/{show_id}/comments/held", get(list_held_harp))
         .route(
             "/api/v1/harp/shows/{show_id}/comments/{comment_id}/place",
             post(place_held_harp),
@@ -132,7 +129,6 @@ fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
 /// Best-effort social notification (Run #8): a failed push never
 /// fails the action, a member is never notified of their own act,
 /// and summaries/payloads carry ids and names only.
-#[allow(clippy::too_many_arguments)]
 fn notify_once(
     state: &AppState,
     owner: &str,
@@ -230,12 +226,7 @@ fn resolve_work(state: &AppState, id: &str, caller: &str) -> Result<Target, ApiE
     })
 }
 
-fn resolve_forge(
-    state: &AppState,
-    owner: &str,
-    name: &str,
-    caller: &str,
-) -> Result<Target, ApiError> {
+fn resolve_forge(state: &AppState, owner: &str, name: &str, caller: &str) -> Result<Target, ApiError> {
     let repo = state
         .forge
         .get_repo(caller, owner, name)

@@ -544,12 +544,6 @@ impl BridgeSessionStore {
     }
 }
 
-impl Default for BridgeSessionStore {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Crypto helpers
 // ---------------------------------------------------------------------------
@@ -567,13 +561,14 @@ pub fn verify_signature(
     let pk_array: [u8; 32] = pk_bytes
         .try_into()
         .map_err(|_| BridgeError::InvalidSignature)?;
-    let verifying_key =
-        VerifyingKey::from_bytes(&pk_array).map_err(|_| BridgeError::InvalidSignature)?;
+    let verifying_key = VerifyingKey::from_bytes(&pk_array)
+        .map_err(|_| BridgeError::InvalidSignature)?;
 
     let sig_bytes = STANDARD
         .decode(signature_base64)
         .map_err(|_| BridgeError::InvalidSignature)?;
-    let signature = Signature::from_slice(&sig_bytes).map_err(|_| BridgeError::InvalidSignature)?;
+    let signature = Signature::from_slice(&sig_bytes)
+        .map_err(|_| BridgeError::InvalidSignature)?;
 
     use ed25519_dalek::Verifier;
     verifying_key

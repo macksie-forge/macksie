@@ -48,7 +48,8 @@ pub const KID_REPORTS_FILE: &str = "kid-reports.json";
 pub const NO_SUCH_REPORT: &str = "No such report.";
 
 /// The plain sentence for a hand that holds no Table seat.
-pub const TABLE_WORDS: &str = "Only a member who sits at the Table can move a report's stone.";
+pub const TABLE_WORDS: &str =
+    "Only a member who sits at the Table can move a report's stone.";
 
 pub const SUBJECT_KINDS: [&str; 4] = ["talk", "creation", "member", "other"];
 pub const WHY_WORDS: [&str; 4] = ["stranger", "scares", "mean", "none"];
@@ -155,7 +156,9 @@ impl KidReportsStore {
     ) -> AppResult<KidReport> {
         let caller = normalize(caller);
         if !accounts.is_family(&caller) {
-            return Err("Only a child in the family version can tap This Feels Bad.".to_string());
+            return Err(
+                "Only a child in the family version can tap This Feels Bad.".to_string(),
+            );
         }
         let subject_kind = subject_kind.trim().to_ascii_lowercase();
         if !SUBJECT_KINDS.contains(&subject_kind.as_str()) {
@@ -169,14 +172,11 @@ impl KidReportsStore {
             return Err("A report names the thing in a few words.".to_string());
         }
         let why = why.trim().to_ascii_lowercase();
-        let why = if why.is_empty() {
-            "none".to_string()
-        } else {
-            why
-        };
+        let why = if why.is_empty() { "none".to_string() } else { why };
         if !WHY_WORDS.contains(&why.as_str()) {
             return Err(
-                "The why is one of: a stranger, it scares me, it is mean, or nothing.".to_string(),
+                "The why is one of: a stranger, it scares me, it is mean, or nothing."
+                    .to_string(),
             );
         }
         let report = KidReport {
@@ -189,10 +189,7 @@ impl KidReportsStore {
             created_at: now,
             updated_at: now,
         };
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Kid reports lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Kid reports lock failed".to_string())?;
         data.reports.push(report.clone());
         self.save(&data)?;
         Ok(report)
@@ -218,12 +215,11 @@ impl KidReportsStore {
         }
         let state = state.trim().to_ascii_lowercase();
         if !REPORT_STATES.contains(&state.as_str()) {
-            return Err("A report's stone is one of: received, looking, handled.".to_string());
+            return Err(
+                "A report's stone is one of: received, looking, handled.".to_string(),
+            );
         }
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Kid reports lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Kid reports lock failed".to_string())?;
         let report = data
             .reports
             .iter_mut()
@@ -238,10 +234,7 @@ impl KidReportsStore {
 
     /// One report by its id, with no seat asked.
     pub fn report(&self, id: &str) -> AppResult<Option<KidReport>> {
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Kid reports lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Kid reports lock failed".to_string())?;
         Ok(data.reports.iter().find(|report| report.id == id).cloned())
     }
 
@@ -249,10 +242,7 @@ impl KidReportsStore {
     /// stones, and a parent's reading of their kid's stones.
     pub fn reports_by(&self, reporter: &str) -> AppResult<Vec<KidReport>> {
         let reporter = normalize(reporter);
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Kid reports lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Kid reports lock failed".to_string())?;
         Ok(data
             .reports
             .iter()
@@ -264,10 +254,7 @@ impl KidReportsStore {
     /// Every report whose subject names one of these kids: a
     /// parent's reading of what is said about their children.
     pub fn reports_about(&self, kids: &[String]) -> AppResult<Vec<KidReport>> {
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Kid reports lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Kid reports lock failed".to_string())?;
         Ok(data
             .reports
             .iter()
@@ -289,10 +276,11 @@ mod tests {
         let accounts = crate::accounts::load_accounts_store(Some(dir.path())).expect("accounts");
         accounts.seed_account("parenta", NOW).expect("seed");
         let code = accounts.issue_code("parenta", NOW).expect("issue code");
-        let ticket = accounts
-            .begin_activation("parenta", &code, NOW)
-            .expect("ticket");
-        let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
+        let ticket = accounts.begin_activation("parenta", &code, NOW).expect("ticket");
+        let pubkey = base64::Engine::encode(
+            &base64::engine::general_purpose::STANDARD,
+            [7u8; 32],
+        );
         accounts
             .complete_activation(
                 &ticket,
@@ -332,26 +320,12 @@ mod tests {
             .expect("report with why");
         assert_eq!(report.why, "mean");
         // A grown-up cannot tap it, and the words are bounded.
-        assert!(
-            reports
-                .create(&accounts, "parenta", "talk", "x", "none", NOW)
-                .is_err()
-        );
-        assert!(
-            reports
-                .create(&accounts, "kida", "sky", "x", "none", NOW)
-                .is_err()
-        );
-        assert!(
-            reports
-                .create(&accounts, "kida", "talk", &"x".repeat(201), "none", NOW)
-                .is_err()
-        );
-        assert!(
-            reports
-                .create(&accounts, "kida", "talk", "x", "rude", NOW)
-                .is_err()
-        );
+        assert!(reports.create(&accounts, "parenta", "talk", "x", "none", NOW).is_err());
+        assert!(reports.create(&accounts, "kida", "sky", "x", "none", NOW).is_err());
+        assert!(reports
+            .create(&accounts, "kida", "talk", &"x".repeat(201), "none", NOW)
+            .is_err());
+        assert!(reports.create(&accounts, "kida", "talk", "x", "rude", NOW).is_err());
         assert_eq!(reports.reports_by("kida").expect("mine").len(), 2);
     }
 
@@ -360,14 +334,7 @@ mod tests {
         let (_adir, accounts) = accounts_with_kid();
         let (_dir, reports, table) = stores();
         let report = reports
-            .create(
-                &accounts,
-                "kida",
-                "creation",
-                "kidb: a drawing",
-                "scares",
-                NOW,
-            )
+            .create(&accounts, "kida", "creation", "kidb: a drawing", "scares", NOW)
             .expect("report");
         // No seat, no move.
         let error = reports
@@ -387,11 +354,7 @@ mod tests {
         assert_eq!(moved.updated_at, NOW + 3);
         // A word that is not a stone refuses, and a report that
         // does not stand is the no-oracle answer.
-        assert!(
-            reports
-                .set_state(&table, "parenta", &report.id, "gone", NOW)
-                .is_err()
-        );
+        assert!(reports.set_state(&table, "parenta", &report.id, "gone", NOW).is_err());
         let error = reports
             .set_state(&table, "parenta", "no-such-id", "looking", NOW)
             .unwrap_err();
@@ -403,14 +366,7 @@ mod tests {
         let (_adir, accounts) = accounts_with_kid();
         let (_dir, reports, _table) = stores();
         reports
-            .create(
-                &accounts,
-                "kida",
-                "creation",
-                "kidb: a drawing",
-                "mean",
-                NOW,
-            )
+            .create(&accounts, "kida", "creation", "kidb: a drawing", "mean", NOW)
             .expect("about kidb");
         reports
             .create(&accounts, "kida", "talk", "kidb", "none", NOW)
@@ -419,11 +375,7 @@ mod tests {
             .create(&accounts, "kida", "member", "kidbar", "none", NOW)
             .expect("about a longer name");
         let about = reports.reports_about(&["kidb".to_string()]).expect("about");
-        assert_eq!(
-            about.len(),
-            2,
-            "the name and the name-under match; kidbar does not"
-        );
+        assert_eq!(about.len(), 2, "the name and the name-under match; kidbar does not");
     }
 
     #[test]
@@ -444,9 +396,6 @@ mod tests {
         }
         let reloaded =
             KidReportsStore::load_from_path(dir.path().join("kid-reports.json")).expect("reload");
-        assert_eq!(
-            reloaded.report(&report.id).expect("look").expect("report"),
-            report
-        );
+        assert_eq!(reloaded.report(&report.id).expect("look").expect("report"), report);
     }
 }

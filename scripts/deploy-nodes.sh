@@ -3,7 +3,7 @@
 main() {
     ROOT="${MACKSIE_ROOT:-$HOME/macksie}"
     SERVER="${MACKSIE_SERVER:-macksie-server}"
-    REMOTE="/home/member/docker/macksie-nodes"
+    REMOTE="/home/maxwell/docker/macksie-nodes"
     NODE_HOST="${MACKSIE_NODE_HOST:-192.168.1.10}"
 
     echo "========== DEPLOY PERSISTENT MACKSIE NODES =========="
@@ -18,7 +18,7 @@ main() {
 
     tar \
         -C "$ROOT" \
-        --exclude='./core/target' --exclude='./target' \
+        --exclude='./core/target' \
         --exclude='./nodes/data' \
         -cf - core nodes |
         ssh "$SERVER" "tar -xf - -C '$REMOTE'" ||

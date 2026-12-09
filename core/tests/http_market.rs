@@ -66,10 +66,10 @@ async fn spawn_core(dir: &Path) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -105,9 +105,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -152,15 +150,7 @@ async fn market_storage_over_http() {
     let base = &core.url;
 
     // Anonymous is refused at the board.
-    let (status, _) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/market/storage/offers",
-        None,
-        None,
-    )
-    .await;
+    let (status, _) = call(&client, base, "GET", "/api/v1/market/storage/offers", None, None).await;
     assert_eq!(status, 401);
 
     // A family account is refused at every Fair road, in the
@@ -176,10 +166,7 @@ async fn market_storage_over_http() {
     .await;
     assert_eq!(status, 403);
     assert!(
-        body["error"]
-            .as_str()
-            .unwrap_or("")
-            .contains("family version has no storage market"),
+        body["error"].as_str().unwrap_or("").contains("family version has no storage market"),
         "family sentence missing: {body}"
     );
 
@@ -200,15 +187,7 @@ async fn market_storage_over_http() {
     assert_eq!(offer["holding"]["proofs_answered"], 0);
 
     // The board shows it to bob, chronological, counts attached.
-    let (status, board) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/market/storage/offers",
-        Some(&bob),
-        None,
-    )
-    .await;
+    let (status, board) = call(&client, base, "GET", "/api/v1/market/storage/offers", Some(&bob), None).await;
     assert_eq!(status, 200);
     assert_eq!(board["offers"].as_array().map(|a| a.len()), Some(1));
     assert_eq!(board["offers"][0]["member"], "ada");
@@ -242,15 +221,7 @@ async fn market_storage_over_http() {
     assert_eq!(accepted["state"], "active");
 
     // The board's free space drops by the standing contract.
-    let (_, board) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/market/storage/offers",
-        Some(&bob),
-        None,
-    )
-    .await;
+    let (_, board) = call(&client, base, "GET", "/api/v1/market/storage/offers", Some(&bob), None).await;
     assert_eq!(board["offers"][0]["gib_free"], 95.0);
 
     // Bob registers his envelope index — hashes only.
@@ -282,40 +253,21 @@ async fn market_storage_over_http() {
     )
     .await;
     assert_eq!(status, 200, "settle: {settled}");
-    assert_eq!(
-        settled["settled_months"].as_array().map(|a| a.len()),
-        Some(1)
-    );
-    assert_eq!(
-        settled["settled_months"][0]["amount"],
-        "$21.75 for the season"
-    );
-    assert_eq!(
-        settled["settled_months"][0]["payment_hash"],
-        "receipt-hash-1"
-    );
+    assert_eq!(settled["settled_months"].as_array().map(|a| a.len()), Some(1));
+    assert_eq!(settled["settled_months"][0]["amount"], "$21.75 for the season");
+    assert_eq!(settled["settled_months"][0]["payment_hash"], "receipt-hash-1");
 
     // The settlement stands in the Ledger face's reading for
     // both parties (additively, beside the invoice piles).
     let (status, face) = call(&client, base, "GET", "/api/v1/ledger", Some(&ada), None).await;
     assert_eq!(status, 200, "ledger face: {face}");
-    let settlements = face["market_settlements"]
-        .as_array()
-        .expect("market settlements ride the Ledger face");
+    let settlements = face["market_settlements"].as_array().expect("market settlements ride the Ledger face");
     assert_eq!(settlements.len(), 1);
     assert_eq!(settlements[0]["contract_id"], contract_id);
     assert_eq!(settlements[0]["payment_hash"], "receipt-hash-1");
 
     // Mine shows both sides, with proof rates.
-    let (status, mine) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/market/storage/contracts/mine",
-        Some(&ada),
-        None,
-    )
-    .await;
+    let (status, mine) = call(&client, base, "GET", "/api/v1/market/storage/contracts/mine", Some(&ada), None).await;
     assert_eq!(status, 200);
     assert_eq!(mine["contracts"].as_array().map(|a| a.len()), Some(1));
     assert_eq!(mine["contracts"][0]["proof_rate"], 1.0);
@@ -346,25 +298,9 @@ async fn market_storage_over_http() {
     assert_eq!(declined["declined"], true);
 
     // Ada takes her offer down.
-    let (status, removed) = call(
-        &client,
-        base,
-        "DELETE",
-        "/api/v1/market/storage/offers/mine",
-        Some(&ada),
-        None,
-    )
-    .await;
+    let (status, removed) = call(&client, base, "DELETE", "/api/v1/market/storage/offers/mine", Some(&ada), None).await;
     assert_eq!(status, 200, "remove: {removed}");
-    let (_, board) = call(
-        &client,
-        base,
-        "GET",
-        "/api/v1/market/storage/offers",
-        Some(&bob),
-        None,
-    )
-    .await;
+    let (_, board) = call(&client, base, "GET", "/api/v1/market/storage/offers", Some(&bob), None).await;
     assert_eq!(board["offers"].as_array().map(|a| a.len()), Some(0));
 }
 
@@ -414,35 +350,25 @@ async fn market_challenge_end_to_end_between_holders() {
     // (contract id attached), over the gift client's own road.
     let chunk_a = vec![7u8; 24];
     let chunk_b = vec![9u8; 24];
-    let status =
-        member_backup::send_market_chunk(&address, &token, contract, &chunk_a).expect("send a");
+    let status = member_backup::send_market_chunk(&address, &token, contract, &chunk_a).expect("send a");
     assert_eq!(status, 201);
     // 24 + 24 > the contract's 40-byte quota: refused at the
     // CONTRACT quota…
-    let status =
-        member_backup::send_market_chunk(&address, &token, contract, &chunk_b).expect("send b");
+    let status = member_backup::send_market_chunk(&address, &token, contract, &chunk_b).expect("send b");
     assert_eq!(status, 413);
     // …while the gift shelf stands unaffected: nothing landed
     // in held-backups, and the gift usage is zero.
-    assert!(
-        !holder
-            .join("held-backups")
-            .join("bob")
-            .join("chunks")
-            .exists()
-    );
+    assert!(!holder.join("held-backups").join("bob").join("chunks").exists());
     let held = member_backup::list_held(Some(holder)).expect("list held");
     assert!(held.iter().all(|(_, _, bytes)| *bytes == 0));
     assert_eq!(member_backup::market_held_usage(Some(holder), contract), 24);
     // A market write can never land in the gift namespace.
-    assert!(
-        holder
-            .join("held-market")
-            .join(contract)
-            .join("chunks")
-            .join(sha256_hex(&chunk_a))
-            .exists()
-    );
+    assert!(holder
+        .join("held-market")
+        .join(contract)
+        .join("chunks")
+        .join(sha256_hex(&chunk_a))
+        .exists());
 
     // The challenge: the holder answers ONLY the hash, and it
     // verifies against the buyer's own copy of the chunk.
@@ -454,12 +380,10 @@ async fn market_challenge_end_to_end_between_holders() {
 
     // A wrong pairing token is refused by the same machinery
     // the gift roads use.
-    assert!(
-        member_backup::market_challenge(&address, "WRONGTOKEN", contract, 0, "n").is_err()
-            || member_backup::market_challenge(&address, "WRONGTOKEN", contract, 0, "n")
-                .expect("call")
-                .is_none()
-    );
+    assert!(member_backup::market_challenge(&address, "WRONGTOKEN", contract, 0, "n").is_err()
+        || member_backup::market_challenge(&address, "WRONGTOKEN", contract, 0, "n")
+            .expect("call")
+            .is_none());
 
     // Tamper with the held chunk on disk: the answer no
     // longer matches the buyer's copy — the proof fails.

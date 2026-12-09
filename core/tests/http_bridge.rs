@@ -4,7 +4,7 @@
 
 mod common;
 
-use macksie_core::bridge::BRIDGE_VERSION;
+use macksie_core::bridge::{BridgeGame, BRIDGE_VERSION};
 use serde_json::{Value, json};
 
 /// Helper: send a bridge session request using the test core's own device.
@@ -643,11 +643,15 @@ async fn bridge_session_denies_missing_capability() {
 // Helper: establish a real Bridge session with Ed25519 signature.
 // ---------------------------------------------------------------------------
 
-async fn establish_real_session(core: &common::TestCore, client: &reqwest::Client) -> String {
+async fn establish_real_session(
+    core: &common::TestCore,
+    client: &reqwest::Client,
+) -> String {
     let identity = get_identity(core).await;
     let device_id = get_device_id(core).await;
     let state_dir = core.state_dir_path().to_path_buf();
-    let device_keys = macksie_core::crypto::load_device_keys(Some(&state_dir)).expect("load keys");
+    let device_keys =
+        macksie_core::crypto::load_device_keys(Some(&state_dir)).expect("load keys");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -907,8 +911,8 @@ async fn vault_gallery_returns_only_gallery_worthy_files() {
     // fixture is a real (tiny) JPEG, the receipt a real PDF
     // header, not words wearing those names.
     let gallery_content: &[u8] = &[
-        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00, 0x08,
-        1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00,
+        0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
     ];
     let gallery_hash = {
         use sha2::{Digest, Sha256};
@@ -919,8 +923,10 @@ async fn vault_gallery_returns_only_gallery_worthy_files() {
             bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
         })
     };
-    let gallery_base64 =
-        base64::Engine::encode(&base64::engine::general_purpose::STANDARD, gallery_content);
+    let gallery_base64 = base64::Engine::encode(
+        &base64::engine::general_purpose::STANDARD,
+        gallery_content,
+    );
 
     let save_envelope = json!({
         "bridge_version": BRIDGE_VERSION,
@@ -961,8 +967,10 @@ async fn vault_gallery_returns_only_gallery_worthy_files() {
             bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
         })
     };
-    let boring_base64 =
-        base64::Engine::encode(&base64::engine::general_purpose::STANDARD, boring_content);
+    let boring_base64 = base64::Engine::encode(
+        &base64::engine::general_purpose::STANDARD,
+        boring_content,
+    );
 
     let save_envelope = json!({
         "bridge_version": BRIDGE_VERSION,

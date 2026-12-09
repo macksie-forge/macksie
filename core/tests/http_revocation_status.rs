@@ -40,7 +40,10 @@ async fn issue_self_grant(core: &common::TestCore, resource_id: &str) -> String 
         resp.text().await.unwrap_or_default()
     );
     let body: Value = resp.json().await.expect("grant JSON");
-    body["grant"]["grant_id"].as_str().unwrap().to_string()
+    body["grant"]["grant_id"]
+        .as_str()
+        .unwrap()
+        .to_string()
 }
 
 #[tokio::test]
@@ -65,12 +68,10 @@ async fn non_revoked_grant_returns_revoked_false() {
     assert!(body["revoked_at_unix"].is_null());
     assert!(body["remote_delivery"].is_null());
     assert!(body["honest_warning"].is_string());
-    assert!(
-        body["honest_warning"]
-            .as_str()
-            .unwrap()
-            .contains("cannot erase")
-    );
+    assert!(body["honest_warning"]
+        .as_str()
+        .unwrap()
+        .contains("cannot erase"));
 }
 
 #[tokio::test]
@@ -203,7 +204,10 @@ async fn multiple_grants_independent_revocation_status() {
     let grant2 = issue_self_grant(&core, "resource-zeta").await;
 
     let resp = reqwest::Client::new()
-        .post(format!("{}/api/v1/kin/grants/{}/revoke", core.url, grant1))
+        .post(format!(
+            "{}/api/v1/kin/grants/{}/revoke",
+            core.url, grant1
+        ))
         .bearer_auth(core.token())
         .send()
         .await

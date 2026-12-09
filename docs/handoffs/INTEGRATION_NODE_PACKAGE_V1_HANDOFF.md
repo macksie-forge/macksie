@@ -138,5 +138,5 @@ Maxwell ran `sudo macksie-node claim` successfully. Node claimed with identity `
 
 ## Source Worktrees (Do Not Modify)
 
-- `/home/member/macksie-mimo` — Mimo's worktree
-- `/home/member/macksie-gemini` — Gemini/Ling's worktree
+- `/home/maxwell/macksie-mimo` — Mimo's worktree
+- `/home/maxwell/macksie-gemini` — Gemini/Ling's worktree

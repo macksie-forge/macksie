@@ -30,8 +30,8 @@
 //! exists here (§2.4's law is absence).
 
 use crate::meetings::{
-    LiveDoor, MeetingStore, Placement, detail_json, door_json, family_gate, grant_for,
-    live_detail_json, live_json, live_visible,
+    LiveDoor, MeetingStore, Placement, door_json, detail_json, family_gate, grant_for, live_detail_json,
+    live_json, live_visible,
 };
 use crate::server::AppState;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
@@ -94,7 +94,7 @@ fn relay_unlit() -> ApiError {
 }
 
 /// The pipe for one placement, when its keys are set.
-fn pipe(state: &AppState, placement: Placement) -> Option<&crate::meetings::LiveKit> {
+fn pipe<'a>(state: &'a AppState, placement: Placement) -> Option<&'a crate::meetings::LiveKit> {
     match placement {
         Placement::Hearth => state.livekit.as_ref(),
         Placement::Relay => state.livekit_relay.as_ref(),
@@ -168,21 +168,13 @@ fn visible_live(
 /// cannot be reached or that placement is unlit.
 async fn present(state: &AppState, room: &crate::meetings::Room, now: u64) -> Option<usize> {
     let livekit = pipe(state, room.placement)?;
-    livekit
-        .list_participants(&room.id, now)
-        .await
-        .ok()
-        .map(|list| list.len())
+    livekit.list_participants(&room.id, now).await.ok().map(|list| list.len())
 }
 
 /// Watchers present at a live, by the relay's own word.
 async fn watchers(state: &AppState, live_id: &str, now: u64) -> Option<usize> {
     let livekit = state.livekit_relay.as_ref()?;
-    livekit
-        .list_participants(live_id, now)
-        .await
-        .ok()
-        .map(|list| list.len())
+    livekit.list_participants(live_id, now).await.ok().map(|list| list.len())
 }
 
 fn knock(state: &AppState, member: &str, room_id: &str) {
@@ -217,10 +209,7 @@ async fn announce(state: &AppState, live: &crate::meetings::Live) {
         return;
     };
     let Some(secret) = state.accounts.bridge_secret_value() else {
-        eprintln!(
-            "lives: no bridge word set; the public announcement for live {} was not pushed",
-            live.id
-        );
+        eprintln!("lives: no bridge word set; the public announcement for live {} was not pushed", live.id);
         return;
     };
     let url = format!("{}/internal/lives/announce", base.trim_end_matches('/'));
@@ -243,17 +232,10 @@ async fn announce(state: &AppState, live: &crate::meetings::Live) {
     match sent {
         Ok(response) if response.status().is_success() => {}
         Ok(response) => {
-            eprintln!(
-                "lives: the entrance answered {} to the announcement for live {}",
-                response.status(),
-                live.id
-            );
+            eprintln!("lives: the entrance answered {} to the announcement for live {}", response.status(), live.id);
         }
         Err(error) => {
-            eprintln!(
-                "lives: the announcement for live {} could not be pushed ({error})",
-                live.id
-            );
+            eprintln!("lives: the announcement for live {} could not be pushed ({error})", live.id);
         }
     }
 }
@@ -284,9 +266,8 @@ async fn create_room(
     let member = session_member(&state, &headers, now)?;
     let placement = match request.placement.as_deref() {
         None => Placement::Hearth,
-        Some(raw) => Placement::parse(raw).ok_or_else(|| {
-            bad_request("a room stands on the 'hearth' or the 'relay'".to_string())
-        })?,
+        Some(raw) => Placement::parse(raw)
+            .ok_or_else(|| bad_request("a room stands on the 'hearth' or the 'relay'".to_string()))?,
     };
     lit_for(&state, placement)?;
     let room = state
@@ -405,10 +386,10 @@ async fn join_room(
         "stage": on_stage,
         "voice": has_voice,
     });
-    if room.sealed
-        && let Some(key) = &room.e2ee_key
-    {
-        answer["e2ee_key"] = Value::String(key.clone());
+    if room.sealed {
+        if let Some(key) = &room.e2ee_key {
+            answer["e2ee_key"] = Value::String(key.clone());
+        }
     }
     Ok(Json(answer))
 }
@@ -475,9 +456,7 @@ async fn host_action(
     }
     let target = request.member.trim().to_lowercase();
     if !room.members.iter().any(|held| held == &target) {
-        return Err(bad_request(format!(
-            "'{target}' is not a member of this room."
-        )));
+        return Err(bad_request(format!("'{target}' is not a member of this room.")));
     }
     match request.action.as_str() {
         "stage" | "floor" | "voice" | "unvoice" => {
@@ -493,16 +472,10 @@ async fn host_action(
                 .map_err(bad_request)?;
         }
         "mute" => {
-            livekit
-                .mute_participant(&room.id, &target, now)
-                .await
-                .map_err(bad_request)?;
+            livekit.mute_participant(&room.id, &target, now).await.map_err(bad_request)?;
         }
         "remove" => {
-            livekit
-                .remove_participant(&room.id, &target, now)
-                .await
-                .map_err(bad_request)?;
+            livekit.remove_participant(&room.id, &target, now).await.map_err(bad_request)?;
         }
         "pass_host" => {}
         _ => return Err(bad_request("That is not a host action.".to_string())),
@@ -559,10 +532,7 @@ async fn move_room(
     let to = Placement::parse(&request.to)
         .ok_or_else(|| bad_request("a room moves to the 'hearth' or the 'relay'".to_string()))?;
     lit_for(&state, to)?;
-    let room = state
-        .meetings
-        .move_room(&id, &member, to, now)
-        .map_err(bad_request)?;
+    let room = state.meetings.move_room(&id, &member, to, now).map_err(bad_request)?;
     let present = present(&state, &room, now).await;
     Ok(Json(detail_json(&room, present)))
 }
@@ -585,19 +555,11 @@ async fn create_live(
     let now = now()?;
     let member = session_member(&state, &headers, now)?;
     relay_lit(&state)?;
-    let door = LiveDoor::parse(&request.door).ok_or_else(|| {
-        bad_request("a live's door is 'public', 'members', or 'invited'".to_string())
-    })?;
+    let door = LiveDoor::parse(&request.door)
+        .ok_or_else(|| bad_request("a live's door is 'public', 'members', or 'invited'".to_string()))?;
     let live = state
         .meetings
-        .create_live(
-            &state.accounts,
-            &member,
-            &request.title,
-            door,
-            &request.members,
-            now,
-        )
+        .create_live(&state.accounts, &member, &request.title, door, &request.members, now)
         .map_err(bad_request)?;
     announce(&state, &live).await;
     Ok(Json(live_json(&live, Some(0))))
@@ -704,18 +666,12 @@ async fn join_live(
     let stage = match request.role.as_str() {
         "stage" => {
             if !live.stage.iter().any(|held| held == &member) {
-                return Err(bad_request(
-                    "Only those on the stage may join it.".to_string(),
-                ));
+                return Err(bad_request("Only those on the stage may join it.".to_string()));
             }
             true
         }
         "watch" => false,
-        _ => {
-            return Err(bad_request(
-                "a live is joined as 'stage' or 'watch'".to_string(),
-            ));
-        }
+        _ => return Err(bad_request("a live is joined as 'stage' or 'watch'".to_string())),
     };
     let participants = relay.list_participants(&live.id, now).await.map_err(|_| {
         bad_request("The live could not be reached just now, so no one can be let in.".to_string())
@@ -758,7 +714,11 @@ async fn live_host_action(
             .filter(|held| !held.is_empty())
         {
             Some(target) => target,
-            None => return Err(bad_request("That host action needs a member.".to_string())),
+            None => {
+                return Err(bad_request(
+                    "That host action needs a member.".to_string(),
+                ))
+            }
         },
         "end" => String::new(),
         _ => return Err(bad_request("That is not a host action.".to_string())),
@@ -768,10 +728,9 @@ async fn live_host_action(
             if live.ended_at.is_some() {
                 return Err(bad_request("This live has ended.".to_string()));
             }
-            let participants = relay
-                .list_participants(&live.id, now)
-                .await
-                .map_err(|_| bad_request("The live could not be reached just now.".to_string()))?;
+            let participants = relay.list_participants(&live.id, now).await.map_err(|_| {
+                bad_request("The live could not be reached just now.".to_string())
+            })?;
             if !participants.iter().any(|p| p.identity == target) {
                 return Err(bad_request(format!(
                     "'{target}' is not in the live right now, so they cannot be pulled up."
@@ -783,10 +742,7 @@ async fn live_host_action(
                 .map_err(bad_request)?;
         }
         "drop" => {
-            let participants = relay
-                .list_participants(&live.id, now)
-                .await
-                .unwrap_or_default();
+            let participants = relay.list_participants(&live.id, now).await.unwrap_or_default();
             if participants.iter().any(|p| p.identity == target) {
                 relay
                     .update_permission(&live.id, &target, &grant_for(false, false), now)
@@ -796,10 +752,7 @@ async fn live_host_action(
         }
         "end" => {
             if live.ended_at.is_none() {
-                relay
-                    .delete_room(&live.id, now)
-                    .await
-                    .map_err(bad_request)?;
+                relay.delete_room(&live.id, now).await.map_err(bad_request)?;
             }
         }
         _ => return Err(bad_request("That is not a host action.".to_string())),

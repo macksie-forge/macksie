@@ -3,12 +3,12 @@
 # changes or unpushed commits, commit with an auto-generated message and
 # push to origin. Skips if the working tree is clean and up to date.
 #
-# Run: nohup bash /home/member/macksie/scripts/periodic-commit.sh \
+# Run: nohup bash /home/maxwell/macksie/scripts/periodic-commit.sh \
 #            >> /tmp/periodic-commit.log 2>&1 &
 
 set -euo pipefail
 
-REPO="/home/member/macksie"
+REPO="/home/maxwell/macksie"
 INTERVAL_SECONDS=1800
 
 cd "$REPO"

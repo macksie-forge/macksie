@@ -16,7 +16,11 @@
 //! The note and the board are read, never written, from here — the
 //! launcher and the board's keeper are their only writers.
 
-use std::{fs, path::PathBuf, process::Command};
+use std::{
+    fs,
+    path::PathBuf,
+    process::Command,
+};
 
 #[derive(serde::Serialize)]
 pub struct KartSession {
@@ -92,10 +96,12 @@ pub async fn kart_host(mode: String) -> Result<String, String> {
                 .to_string(),
         );
     }
-    let output = tokio::task::spawn_blocking(move || Command::new(&launcher).arg(&mode).output())
-        .await
-        .map_err(|error| format!("The host launcher could not run: {error}"))?
-        .map_err(|error| format!("The host launcher could not run: {error}"))?;
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(&launcher).arg(&mode).output()
+    })
+    .await
+    .map_err(|error| format!("The host launcher could not run: {error}"))?
+    .map_err(|error| format!("The host launcher could not run: {error}"))?;
     let words = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),
@@ -128,10 +134,12 @@ pub async fn kart_close(mode: String) -> Result<String, String> {
                 .to_string(),
         );
     }
-    let output = tokio::task::spawn_blocking(move || Command::new(&launcher).arg(&mode).output())
-        .await
-        .map_err(|error| format!("The host launcher could not run: {error}"))?
-        .map_err(|error| format!("The host launcher could not run: {error}"))?;
+    let output = tokio::task::spawn_blocking(move || {
+        Command::new(&launcher).arg(&mode).output()
+    })
+    .await
+    .map_err(|error| format!("The host launcher could not run: {error}"))?
+    .map_err(|error| format!("The host launcher could not run: {error}"))?;
     let words = format!(
         "{}{}",
         String::from_utf8_lossy(&output.stdout),
@@ -185,7 +193,7 @@ fn validate_connect_address(address: &str) -> Result<String, String> {
             .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_')
     {
         return Err(
-            "That address does not read as a host address. It should look like 192.0.2.10 or 192.0.2.10:2760."
+            "That address does not read as a host address. It should look like 192.168.1.138 or 192.168.1.138:2760."
                 .to_string(),
         );
     }
@@ -205,12 +213,12 @@ mod tests {
     #[test]
     fn connect_address_defaults_to_the_kingdom_port() {
         assert_eq!(
-            validate_connect_address("192.0.2.10").unwrap(),
-            "192.0.2.10:2760"
+            validate_connect_address("192.168.1.138").unwrap(),
+            "192.168.1.138:2760"
         );
         assert_eq!(
-            validate_connect_address("100.64.0.10:2760").unwrap(),
-            "100.64.0.10:2760"
+            validate_connect_address("100.83.0.94:2760").unwrap(),
+            "100.83.0.94:2760"
         );
         assert!(validate_connect_address("not an address!").is_err());
         assert!(validate_connect_address("host:99999").is_err());

@@ -29,7 +29,7 @@ on a normal network-enabled host before claiming newer totals.
 **The next normal-host run should execute `scripts/prime-directive.sh` and
 retain the Beacon v3 evidence, then continue the cross-surface matrix in
 Steps 3–10.** Docs that must be read before touching code: the Key Docs
-table in `/home/member/AGENTS.md`, `docs/MACKSIE_CONTEXT.md`,
+table in `/home/maxwell/AGENTS.md`, `docs/MACKSIE_CONTEXT.md`,
 `docs/KIN_CONTINUITY_LEDGER_V1.md`.
 
 ---

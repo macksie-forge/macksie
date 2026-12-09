@@ -278,8 +278,7 @@ fn internal(error: String) -> (StatusCode, Json<serde_json::Value>) {
 fn tournament_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
     match error.as_str() {
         "Unknown tournament" => api_error(StatusCode::NOT_FOUND, error),
-        "Tournament is not open for joining"
-        | "Tournament is full"
+        "Tournament is not open for joining" | "Tournament is full"
         | "Player already in tournament" => api_error(StatusCode::CONFLICT, error),
         _ => internal(error),
     }
@@ -293,7 +292,9 @@ fn tournament_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
 /// 500 on both the local and the signed match roads (Lane A 500-sweep, 2026-12-03).
 fn match_error(error: String) -> (StatusCode, Json<serde_json::Value>) {
     match error.as_str() {
-        "Match result must have at least one player" => api_error(StatusCode::BAD_REQUEST, error),
+        "Match result must have at least one player" => {
+            api_error(StatusCode::BAD_REQUEST, error)
+        }
         _ => internal(error),
     }
 }

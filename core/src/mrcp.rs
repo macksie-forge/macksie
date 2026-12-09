@@ -161,15 +161,14 @@ impl HandleBindingV1 {
     /// Normalize a raw handle: lowercase, trim whitespace, replace underscores
     /// with hyphens.
     pub fn normalize_handle(raw: &str) -> String {
-        raw.trim().to_ascii_lowercase().replace('_', "-")
+        raw.trim()
+            .to_ascii_lowercase()
+            .replace('_', "-")
     }
 
     pub fn validate(&self) -> Result<(), String> {
         if self.version != 1 {
-            return Err(format!(
-                "unsupported handle binding version: {}",
-                self.version
-            ));
+            return Err(format!("unsupported handle binding version: {}", self.version));
         }
         if self.namespace.is_empty() || self.namespace.len() > 64 {
             return Err("namespace must be 1-64 bytes".to_string());
@@ -213,10 +212,10 @@ impl HandleBindingV1 {
                 return Err("handle binding has expired".to_string());
             }
         }
-        if let Some(ref h) = self.previous_binding_hash
-            && !is_valid_blake3_hex(h)
-        {
-            return Err("previous_binding_hash must be 64 hex chars".to_string());
+        if let Some(ref h) = self.previous_binding_hash {
+            if !is_valid_blake3_hex(h) {
+                return Err("previous_binding_hash must be 64 hex chars".to_string());
+            }
         }
         if self.issuer_identity.is_empty() || self.issuer_identity.len() > 253 {
             return Err("issuer_identity must be 1-253 bytes".to_string());
@@ -259,12 +258,7 @@ impl HandleBindingV1 {
     pub fn verify(&self, public_key_base64: &str) -> Result<(), String> {
         self.validate()?;
         let proof = self.proof_bytes()?;
-        verify_ed25519(
-            &proof,
-            &self.signature,
-            public_key_base64,
-            "HandleBindingV1",
-        )
+        verify_ed25519(&proof, &self.signature, public_key_base64, "HandleBindingV1")
     }
 }
 
@@ -306,10 +300,7 @@ pub struct ReachabilityRecordV1 {
 impl ReachabilityRecordV1 {
     pub fn validate(&self) -> Result<(), String> {
         if self.version != 1 {
-            return Err(format!(
-                "unsupported reachability version: {}",
-                self.version
-            ));
+            return Err(format!("unsupported reachability version: {}", self.version));
         }
         MacksieIdentityId::parse(&self.identity_id.0)?;
         if self.node_id.is_empty() || self.node_id.len() > 256 {
@@ -380,17 +371,18 @@ impl ReachabilityRecordV1 {
                 return Err("duplicate relay candidate".to_string());
             }
         }
-        if let Some(ref h) = self.previous_record_hash
-            && !is_valid_blake3_hex(h)
-        {
-            return Err("previous_record_hash must be 64 hex chars".to_string());
+        if let Some(ref h) = self.previous_record_hash {
+            if !is_valid_blake3_hex(h) {
+                return Err("previous_record_hash must be 64 hex chars".to_string());
+            }
         }
         if self.supported_protocol_versions.is_empty() {
             return Err("supported_protocol_versions must be non-empty".to_string());
         }
         // Secret material check on all string fields
-        {
-            let field = &self.node_id;
+        for field in [
+            &self.node_id,
+        ] {
             if contains_secret_material(field) {
                 return Err("field contains secret material".to_string());
             }
@@ -435,14 +427,7 @@ impl ReachabilityRecordV1 {
             Some(v) => frame(&mut buf, v.as_bytes()),
             None => frame(&mut buf, &[]),
         }
-        frame(
-            &mut buf,
-            if self.allow_private_addresses {
-                &[1]
-            } else {
-                &[0]
-            },
-        );
+        frame(&mut buf, if self.allow_private_addresses { &[1] } else { &[0] });
         Ok(buf)
     }
 
@@ -460,12 +445,7 @@ impl ReachabilityRecordV1 {
     pub fn verify(&self, public_key_base64: &str) -> Result<(), String> {
         self.validate()?;
         let proof = self.proof_bytes()?;
-        verify_ed25519(
-            &proof,
-            &self.signature,
-            public_key_base64,
-            "ReachabilityRecordV1",
-        )
+        verify_ed25519(&proof, &self.signature, public_key_base64, "ReachabilityRecordV1")
     }
 }
 
@@ -513,10 +493,7 @@ pub struct RelayReservationV1 {
 impl RelayReservationV1 {
     pub fn validate(&self) -> Result<(), String> {
         if self.version != 1 {
-            return Err(format!(
-                "unsupported relay reservation version: {}",
-                self.version
-            ));
+            return Err(format!("unsupported relay reservation version: {}", self.version));
         }
         if self.relay_id.is_empty() || self.relay_id.len() > 256 {
             return Err("relay_id must be 1-256 bytes".to_string());
@@ -683,7 +660,11 @@ mod tests {
     fn identity_id_malformed_rejected() {
         assert!(MacksieIdentityId::parse("garbage").is_err());
         assert!(MacksieIdentityId::parse("macksie-id-v1:tooshort").is_err());
-        assert!(MacksieIdentityId::parse(&format!("macksie-id-v2:{}", "a".repeat(64))).is_err());
+        assert!(MacksieIdentityId::parse(&format!(
+            "macksie-id-v2:{}",
+            "a".repeat(64)
+        ))
+        .is_err());
     }
 
     #[test]
@@ -820,7 +801,7 @@ mod tests {
         old.sequence = 5;
         let mut new = valid_reachability(1);
         new.sequence = 3;
-        assert!(!reachability_supersedes(&new, &old).unwrap());
+        assert_eq!(reachability_supersedes(&new, &old).unwrap(), false);
     }
 
     #[test]
@@ -839,7 +820,7 @@ mod tests {
         old.sequence = 1;
         let mut new = valid_reachability(1);
         new.sequence = 2;
-        assert!(reachability_supersedes(&new, &old).unwrap());
+        assert_eq!(reachability_supersedes(&new, &old).unwrap(), true);
     }
 
     #[test]
@@ -980,11 +961,9 @@ mod tests {
         let proof = hb.proof_bytes().unwrap();
         let sig_bytes = STANDARD.decode(&hb.signature).unwrap();
         // The signature bytes should not appear in the proof
-        assert!(
-            !proof
-                .windows(sig_bytes.len())
-                .any(|w| w == sig_bytes.as_slice())
-        );
+        assert!(!proof
+            .windows(sig_bytes.len())
+            .any(|w| w == sig_bytes.as_slice()));
     }
 
     // ---- Conformance fixtures ----
@@ -1092,7 +1071,7 @@ mod tests {
             sequence: 3,
             ..old.clone()
         };
-        assert!(!reachability_supersedes(&replayed, &old).unwrap());
+        assert_eq!(reachability_supersedes(&replayed, &old).unwrap(), false);
     }
 
     #[test]

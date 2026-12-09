@@ -159,10 +159,10 @@ pub async fn device_name() -> Result<String, String> {
             return Ok(name.to_string());
         }
     }
-    if let Ok(name) = std::env::var("HOSTNAME")
-        && !name.trim().is_empty()
-    {
-        return Ok(name.trim().to_string());
+    if let Ok(name) = std::env::var("HOSTNAME") {
+        if !name.trim().is_empty() {
+            return Ok(name.trim().to_string());
+        }
     }
     Ok("This computer".to_string())
 }
@@ -187,10 +187,7 @@ mod tests {
     fn a_fresh_keypair_answers_the_cores_spki_shape() {
         let (pkcs8_b64, spki_b64) = generate_device_keypair().expect("generate");
         let pkcs8 = decode_b64_lenient(&pkcs8_b64).expect("pkcs8 bytes");
-        assert_eq!(
-            device_public_key_spki_b64(&pkcs8).expect("public"),
-            spki_b64
-        );
+        assert_eq!(device_public_key_spki_b64(&pkcs8).expect("public"), spki_b64);
         // The Core's own test key answers the identical shape.
         let core_test_pkcs8 = STANDARD
             .decode("MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg/H2+k0t1d9tmG8LocDQuHZWYmoDLElv2EwwPbiVH8lyhRANCAASkKYKVlAKKw0OR1wpBslgASon+JivFouppLqjf0IVAJjqFajuefGw0urLkPzJQXpxCiObmMuEz7nKI/F6FpdaL")

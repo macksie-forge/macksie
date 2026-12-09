@@ -49,21 +49,12 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/benevolence/cards", post(create_card))
         .route("/api/v1/benevolence/cards/{id}/answer", post(answer_card))
         .route("/api/v1/benevolence/cards/{id}/accept", post(accept_card))
-        .route(
-            "/api/v1/benevolence/cards/{id}/withdraw",
-            post(withdraw_card),
-        )
+        .route("/api/v1/benevolence/cards/{id}/withdraw", post(withdraw_card))
         .route("/api/v1/benevolence/acts/{id}/close", post(close_act))
         .route("/api/v1/benevolence/acts/{id}/pattern", post(mark_pattern))
         .route("/api/v1/benevolence/patterns", get(list_patterns))
-        .route(
-            "/api/v1/benevolence/hearths",
-            get(list_hearths).post(raise_hearth),
-        )
-        .route(
-            "/api/v1/benevolence/hearths/{id}/witness",
-            post(witness_hearth),
-        )
+        .route("/api/v1/benevolence/hearths", get(list_hearths).post(raise_hearth))
+        .route("/api/v1/benevolence/hearths/{id}/witness", post(witness_hearth))
         .route("/api/v1/benevolence/hearths/{id}/fall", post(fall_hearth))
         .route("/api/v1/benevolence/gifts", get(list_gifts))
         .route("/api/v1/benevolence/gifts/{gift}/light", post(light_gift))
@@ -141,22 +132,25 @@ fn store_error(error: String) -> ApiError {
 /// standing as they stand now).
 fn hearth_lookup(state: &AppState) -> Result<std::collections::HashMap<String, Hearth>, ApiError> {
     let hearths = state.benevolence.hearths(None).map_err(server_error)?;
-    Ok(hearths
-        .into_iter()
-        .map(|hearth| (hearth.id.clone(), hearth))
-        .collect())
+    Ok(hearths.into_iter().map(|hearth| (hearth.id.clone(), hearth)).collect())
 }
 
 fn card_view(
     lookup: &std::collections::HashMap<String, Hearth>,
     card: &crate::benevolence::Card,
 ) -> Value {
-    let hearth = card.hearth.as_ref().and_then(|id| lookup.get(id));
+    let hearth = card
+        .hearth
+        .as_ref()
+        .and_then(|id| lookup.get(id));
     card_json(card, hearth)
 }
 
 /// The member's place boards, with their counts (§7).
-async fn list_boards(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn list_boards(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let (_member, now) = member(&state, &headers)?;
     let boards = state.benevolence.boards(now).map_err(server_error)?;
     let places: Vec<Value> = boards
@@ -186,10 +180,7 @@ async fn board_cards(
         .map_err(store_error)?;
     let lookup = hearth_lookup(&state)?;
     let cards: Vec<Value> = cards.iter().map(|card| card_view(&lookup, card)).collect();
-    let composted: Vec<Value> = composted
-        .iter()
-        .map(|card| card_view(&lookup, card))
-        .collect();
+    let composted: Vec<Value> = composted.iter().map(|card| card_view(&lookup, card)).collect();
     Ok(Json(json!({
         "place": canonical,
         "words": crate::benevolence::BOARD_WORDS,
@@ -300,9 +291,7 @@ async fn accept_card(
             "A Benevolence act is accepted: {}. You two can arrange the details here — exact addresses and phone numbers belong in this thread, never on the card. First meetings: in daylight, in a public place, and tell someone where you will be.",
             outcome.act.title
         );
-        let _ = state
-            .talk_messages
-            .send_system_line(&member, &other, &line, now);
+        let _ = state.talk_messages.send_system_line(&member, &other, &line, now);
     }
     Ok(Json(json!({
         "act": act_json(&outcome.act),
@@ -362,7 +351,9 @@ async fn close_act(
 /// the name must stand in this house.
 fn target_member(state: &AppState, query: &HashMap<String, String>) -> Result<String, ApiError> {
     let Some(target) = query.get("member") else {
-        return Err(bad_request("Say which member you want.".to_string()));
+        return Err(bad_request(
+            "Say which member you want.".to_string(),
+        ));
     };
     let target = target.trim().to_lowercase();
     if !state.accounts.member_exists(&target) {
@@ -385,7 +376,10 @@ fn target_member(state: &AppState, query: &HashMap<String, String>) -> Result<St
 /// parameter: a `?member=` query names nobody and is ignored —
 /// the answer is always the caller's own acts, never another
 /// member's.
-async fn mine(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn mine(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let (member, _now) = member(&state, &headers)?;
     let acts = state.benevolence.mine_for(&member).map_err(server_error)?;
     let acts: Vec<Value> = acts
@@ -579,7 +573,10 @@ async fn mark_pattern(
 /// The patterns shelf (§6.3): every pattern on the record,
 /// newest first — the kingdom's knowledge commons, readable
 /// by every member.
-async fn list_patterns(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn list_patterns(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let (_member, _now) = member(&state, &headers)?;
     let patterns = state.benevolence.patterns().map_err(server_error)?;
     let patterns: Vec<Value> = patterns
@@ -600,71 +597,31 @@ fn parse_seed_gift(raw: &str) -> Option<crate::seeds::Gift> {
 
 fn gift_answer(state: &AppState, member: &str, gift: crate::seeds::Gift) -> Option<String> {
     let set = state.seeds.completed_for(member).ok()??;
-    set.seeds
-        .iter()
-        .find(|seed| seed.gift == gift)
-        .and_then(|seed| seed.answer.as_ref())
-        .and_then(|answer| {
-            if answer.kind == crate::seeds::AnswerKind::Text {
-                Some(answer.body.clone())
-            } else {
-                None
-            }
-        })
+    set.seeds.iter().find(|seed| seed.gift == gift).and_then(|seed| seed.answer.as_ref()).and_then(|answer| {
+        if answer.kind == crate::seeds::AnswerKind::Text { Some(answer.body.clone()) } else { None }
+    })
 }
 
 fn single_gift_entry(state: &AppState, member: &str, gift_raw: &str) -> Result<Value, ApiError> {
     let gift_enum = parse_seed_gift(gift_raw);
     let (gift_str, label, answer) = match gift_enum {
-        Some(g) => (
-            g.label().to_lowercase(),
-            g.label().to_string(),
-            gift_answer(state, member, g),
-        ),
-        None => (
-            gift_raw.trim().to_lowercase(),
-            gift_raw.trim().to_uppercase(),
-            None,
-        ),
+        Some(g) => (g.label().to_lowercase(), g.label().to_string(), gift_answer(state, member, g)),
+        None => (gift_raw.trim().to_lowercase(), gift_raw.trim().to_uppercase(), None),
     };
-    let reading = state
-        .benevolence
-        .gift_reading(member)
-        .map_err(server_error)?;
-    let entry_reading = reading
-        .into_iter()
-        .find(|(g, _, _)| *g == gift_str)
-        .map(|(_, o, c)| (o, c))
-        .unwrap_or((None, None));
-    Ok(gift_entry_json(
-        &gift_str,
-        &label,
-        answer.as_deref(),
-        &entry_reading,
-    ))
+    let reading = state.benevolence.gift_reading(member).map_err(server_error)?;
+    let entry_reading = reading.into_iter().find(|(g, _, _)| *g == gift_str).map(|(_, o, c)| (o, c)).unwrap_or((None, None));
+    Ok(gift_entry_json(&gift_str, &label, answer.as_deref(), &entry_reading))
 }
 
 async fn list_gifts(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let (member, _now) = member(&state, &headers)?;
-    let reading = state
-        .benevolence
-        .gift_reading(&member)
-        .map_err(server_error)?;
+    let reading = state.benevolence.gift_reading(&member).map_err(server_error)?;
     let mut gifts = Vec::new();
     for gift in crate::seeds::Gift::all() {
         let gift_str = gift.label().to_lowercase();
         let answer = gift_answer(&state, &member, gift);
-        let entry_reading = reading
-            .iter()
-            .find(|(g, _, _)| *g == gift_str)
-            .map(|(_, o, c)| (o.clone(), c.clone()))
-            .unwrap_or((None, None));
-        gifts.push(gift_entry_json(
-            &gift_str,
-            gift.label(),
-            answer.as_deref(),
-            &entry_reading,
-        ));
+        let entry_reading = reading.iter().find(|(g, _, _)| *g == gift_str).map(|(_, o, c)| (o.clone(), c.clone())).unwrap_or((None, None));
+        gifts.push(gift_entry_json(&gift_str, gift.label(), answer.as_deref(), &entry_reading));
     }
     Ok(Json(json!({ "member": member, "gifts": gifts })))
 }
@@ -677,49 +634,21 @@ struct LightRequest {
     band: String,
 }
 
-async fn light_gift(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Path(gift): Path<String>,
-    body: Option<Json<LightRequest>>,
-) -> ApiResult<Value> {
+async fn light_gift(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(gift): Path<String>, body: Option<Json<LightRequest>>) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
-    let (board, band) = match body {
-        Some(Json(req)) => (req.board, req.band),
-        None => (None, String::new()),
-    };
+    let (board, band) = match body { Some(Json(req)) => (req.board, req.band), None => (None, String::new()) };
     let answer = parse_seed_gift(&gift).and_then(|g| gift_answer(&state, &member, g));
     let Some(answer_text) = answer else {
-        return Err(bad_request(
-            crate::benevolence::GIFT_NO_WORDS_WORDS.to_string(),
-        ));
+        return Err(bad_request(crate::benevolence::GIFT_NO_WORDS_WORDS.to_string()));
     };
-    state
-        .benevolence
-        .light_gift(
-            &state.accounts,
-            &member,
-            &gift,
-            &answer_text,
-            board.as_deref(),
-            &band,
-            now,
-        )
-        .map_err(store_error)?;
+    state.benevolence.light_gift(&state.accounts, &member, &gift, &answer_text, board.as_deref(), &band, now).map_err(store_error)?;
     let entry = single_gift_entry(&state, &member, &gift)?;
     Ok(Json(entry))
 }
 
-async fn rest_gift(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-    Path(gift): Path<String>,
-) -> ApiResult<Value> {
+async fn rest_gift(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(gift): Path<String>) -> ApiResult<Value> {
     let (member, now) = member(&state, &headers)?;
-    state
-        .benevolence
-        .rest_gift(&state.accounts, &member, &gift, now)
-        .map_err(store_error)?;
+    state.benevolence.rest_gift(&state.accounts, &member, &gift, now).map_err(store_error)?;
     let entry = single_gift_entry(&state, &member, &gift)?;
     Ok(Json(entry))
 }

@@ -56,7 +56,7 @@ const FIXTURE = {
       { id: "pcgames/Kingdom Kart.sh", system: "pcgames", title: "Kingdom Kart", state: "ready", has_media: false },
     ]},
   },
-  kartNote: "game=Kingdom Kart\nmode=session\nhost=192.0.2.10\ntailnet=100.64.0.10\nport=2760\npassword=fixtureword\nstarted=2026-11-30T03:00:00-06:00\n",
+  kartNote: "game=Kingdom Kart\nmode=session\nhost=192.168.1.138\ntailnet=100.83.0.94\nport=2760\npassword=fixtureword\nstarted=2026-11-30T03:00:00-06:00\n",
   board: { version: 1, tracks: { butterfly_circuit: { display: "Butterfly Circuit", races: [{ id: "a" }] } }, nights: [{ id: "night-1" }], processed: [] },
   launch: () => ({ member: "fixture", status: "launched", command: "fixture-launch" }),
 };
@@ -149,7 +149,7 @@ async function main() {
   await sleep(400);
   const facts = doc.getElementById("kart-facts").textContent.replace(/\s+/g, " ");
   log(`Kart page facts: ${facts.slice(0, 130)}`);
-  if (!facts.includes("192.0.2.10:2760")) return fail("Kart session facts missing the host address");
+  if (!facts.includes("192.168.1.138:2760")) return fail("Kart session facts missing the host address");
   if (!doc.getElementById("kart-join-address") || !doc.getElementById("kart-join-word")) return fail("Kart join fields missing");
   done();
 }

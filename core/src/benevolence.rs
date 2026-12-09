@@ -93,9 +93,6 @@ use std::{
 };
 use uuid::Uuid;
 
-/// One row of a member's gifts view: the giver, the offer, and its card.
-type GiftRow = (String, Option<GiftOffer>, Option<Card>);
-
 pub const BENEVOLENCE_FILE: &str = "benevolence.json";
 pub const STANDING_FILE: &str = "standing.jsonl";
 
@@ -124,8 +121,7 @@ pub const DEFAULT_EXPIRY_DAYS: u64 = 33;
 
 /// The plain words an answer, accept, or withdraw on a
 /// composted card is refused with (§4.3).
-pub const COMPOSTED_WORDS: &str =
-    "This card has composted — its time ran out unfilled. It can be posted again, narrower.";
+pub const COMPOSTED_WORDS: &str = "This card has composted — its time ran out unfilled. It can be posted again, narrower.";
 
 pub const TITLE_MAX_CHARS: usize = 80;
 pub const WORDS_MAX_CHARS: usize = 2000;
@@ -182,8 +178,7 @@ pub const UNWITNESSED_REST_WORDS: &str = "This close stands unwitnessed: a stewa
 
 pub const GIFT_ALREADY_LIT_WORDS: &str = "This gift already stands turned outward on the board.";
 pub const GIFT_NOT_LIT_WORDS: &str = "This gift is not turned outward. It is resting.";
-pub const GIFT_NO_WORDS_WORDS: &str =
-    "This gift has no words to turn outward. The words are the answer you gave at the door.";
+pub const GIFT_NO_WORDS_WORDS: &str = "This gift has no words to turn outward. The words are the answer you gave at the door.";
 
 /// The families of §2, as §2 heads them — the wire names. (The
 /// doc's §7 calls them "the ten families"; §2 heads eleven, and
@@ -691,10 +686,7 @@ pub struct GiftOffer {
 }
 
 fn gift_is_live(card: Option<&Card>) -> bool {
-    matches!(
-        card.map(|c| c.state),
-        Some(CardState::Open) | Some(CardState::Answered) | Some(CardState::Accepted)
-    )
+    matches!(card.map(|c| c.state), Some(CardState::Open) | Some(CardState::Answered) | Some(CardState::Accepted))
 }
 
 pub fn gift_offer_json(offer: &GiftOffer, card: Option<&Card>) -> Value {
@@ -707,21 +699,12 @@ pub fn gift_offer_json(offer: &GiftOffer, card: Option<&Card>) -> Value {
     })
 }
 
-pub fn gift_entry_json(
-    gift: &str,
-    label: &str,
-    answer: Option<&str>,
-    reading: &(Option<GiftOffer>, Option<Card>),
-) -> Value {
+pub fn gift_entry_json(gift: &str, label: &str, answer: Option<&str>, reading: &(Option<GiftOffer>, Option<Card>)) -> Value {
     let (offer, card) = reading;
     let (state, card_v, lit_at) = match offer {
         Some(o) => {
             let v = gift_offer_json(o, card.as_ref());
-            (
-                v["state"].as_str().unwrap_or("rested").to_string(),
-                v["card"].clone(),
-                v["lit_at"].clone(),
-            )
+            (v["state"].as_str().unwrap_or("rested").to_string(), v["card"].clone(), v["lit_at"].clone())
         }
         None => ("rested".to_string(), Value::Null, Value::Null),
     };
@@ -877,14 +860,11 @@ fn standing_payload(line: &StandingLine) -> String {
 // union of its lines' members and their witness lists.
 
 /// Prior lines grouped by act, in ledger order.
-fn act_groups(lines: &[StandingLine]) -> Vec<Vec<&StandingLine>> {
+fn act_groups<'a>(lines: &'a [StandingLine]) -> Vec<Vec<&'a StandingLine>> {
     let mut groups: Vec<Vec<&StandingLine>> = Vec::new();
     for line in lines {
         match groups.last_mut() {
-            Some(group)
-                if group.first().map(|first| first.act_id.as_str())
-                    == Some(line.act_id.as_str()) =>
-            {
+            Some(group) if group.first().map(|first| first.act_id.as_str()) == Some(line.act_id.as_str()) => {
                 group.push(line)
             }
             _ => groups.push(vec![line]),
@@ -1000,32 +980,9 @@ pub fn verify_standing_lines(lines: &[StandingLine]) -> bool {
 // ── The composer (§5): refusals in plain words, writing nothing ──
 
 const STREET_TYPES: &[&str] = &[
-    "street",
-    "st",
-    "avenue",
-    "ave",
-    "road",
-    "rd",
-    "lane",
-    "ln",
-    "drive",
-    "dr",
-    "court",
-    "ct",
-    "boulevard",
-    "blvd",
-    "highway",
-    "hwy",
-    "trail",
-    "trl",
-    "circle",
-    "cir",
-    "place",
-    "pl",
-    "parkway",
-    "pkwy",
-    "alley",
-    "way",
+    "street", "st", "avenue", "ave", "road", "rd", "lane", "ln", "drive", "dr", "court", "ct",
+    "boulevard", "blvd", "highway", "hwy", "trail", "trl", "circle", "cir", "place", "pl",
+    "parkway", "pkwy", "alley", "way",
 ];
 
 const CHILD_PHRASES: &[&str] = &[
@@ -1114,22 +1071,10 @@ fn carries_phone(text: &str) -> bool {
 /// and transport of vulnerable people. Labelled, never refused.
 fn is_risky(family: &str, text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
-    let hits = [
-        "roof",
-        "electrical",
-        "electric",
-        "wiring",
-        "tree",
-        "chainsaw",
-        "vulnerable",
-    ]
-    .iter()
-    .any(|word| lower.contains(word));
-    hits && (family == "ROOF & WALLS"
-        || family == "ROAD"
-        || lower.contains("chainsaw")
-        || lower.contains("vulnerable")
-        || lower.contains("roof"))
+    let hits = ["roof", "electrical", "electric", "wiring", "tree", "chainsaw", "vulnerable"]
+        .iter()
+        .any(|word| lower.contains(word));
+    hits && (family == "ROOF & WALLS" || family == "ROAD" || lower.contains("chainsaw") || lower.contains("vulnerable") || lower.contains("roof"))
 }
 
 /// The composer's whole law, checked before anything is
@@ -1272,10 +1217,7 @@ fn standing_boards(data: &BenevolenceData) -> Vec<BoardRecord> {
 /// none named is Crestview; a standing board (folded match)
 /// lends its canonical spelling; a name no board carries yet
 /// is remembered as a birth to stand only if the card stands.
-fn resolve_board(
-    records: &[BoardRecord],
-    board: Option<&str>,
-) -> AppResult<(String, Option<String>)> {
+fn resolve_board(records: &[BoardRecord], board: Option<&str>) -> AppResult<(String, Option<String>)> {
     match board {
         None => Ok((PLACE.to_string(), None)),
         Some(raw) => {
@@ -1283,10 +1225,7 @@ fn resolve_board(
             if name.is_empty() || name.chars().count() > 80 {
                 return Err("A place's name is 1 to 80 letters.".to_string());
             }
-            match records
-                .iter()
-                .find(|record| fold_board(&record.name) == fold_board(&name))
-            {
+            match records.iter().find(|record| fold_board(&record.name) == fold_board(&name)) {
                 Some(record) => Ok((record.name.clone(), None)),
                 None => Ok((name.clone(), Some(name))),
             }
@@ -1333,8 +1272,9 @@ impl BenevolenceStore {
         };
         let mut standing: Vec<StandingLine> = Vec::new();
         if standing_path.exists() {
-            let text = std::fs::read_to_string(&standing_path)
-                .map_err(|error| format!("Could not read {}: {error}", standing_path.display()))?;
+            let text = std::fs::read_to_string(&standing_path).map_err(|error| {
+                format!("Could not read {}: {error}", standing_path.display())
+            })?;
             for (index, line) in text.lines().enumerate() {
                 let line = line.trim();
                 if line.is_empty() {
@@ -1382,15 +1322,16 @@ impl BenevolenceStore {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600);
         }
-        let mut file = options
-            .open(&self.standing_path)
-            .map_err(|error| format!("Could not open {}: {error}", self.standing_path.display()))?;
+        let mut file = options.open(&self.standing_path).map_err(|error| {
+            format!("Could not open {}: {error}", self.standing_path.display())
+        })?;
         file.write_all(format!("{text}\n").as_bytes())
             .map_err(|error| {
                 format!("Could not write {}: {error}", self.standing_path.display())
             })?;
-        file.sync_all()
-            .map_err(|error| format!("Could not sync {}: {error}", self.standing_path.display()))?;
+        file.sync_all().map_err(|error| {
+            format!("Could not sync {}: {error}", self.standing_path.display())
+        })?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -1466,14 +1407,14 @@ impl BenevolenceStore {
                 return Err("A hearth's cards stand on its own place board.".to_string());
             }
         }
-        let kind =
-            CardKind::parse(kind_raw).ok_or_else(|| "A card is an offer or an ask.".to_string())?;
-        if let Some(name) = &birth
-            && kind != CardKind::Offer
-        {
-            return Err(format!(
-                "A board is born giving, not begging: {name} has no board yet, and a board opens with its first offer. Post an offer and the board stands."
-            ));
+        let kind = CardKind::parse(kind_raw)
+            .ok_or_else(|| "A card is an offer or an ask.".to_string())?;
+        if let Some(name) = &birth {
+            if kind != CardKind::Offer {
+                return Err(format!(
+                    "A board is born giving, not begging: {name} has no board yet, and a board opens with its first offer. Post an offer and the board stands."
+                ));
+            }
         }
         let family = parse_family(family_raw).ok_or_else(|| {
             "A card's family is one of the ways to be benevolent: WHEELS, ROAD, ROOF & WALLS, YARD & LAND, HEAVY THINGS, TABLE, SHIFTS, STREET, WIRE, KIN, TEACHING, or OTHER."
@@ -1549,7 +1490,6 @@ impl BenevolenceStore {
     /// One standing hearth per org per place; a fallen hearth
     /// does not block the org being raised again (§6.4). The
     /// hearth starts UNPROVEN.
-    #[allow(clippy::too_many_arguments)]
     pub fn raise_hearth(
         &self,
         accounts: &AccountsStore,
@@ -1783,84 +1723,43 @@ impl BenevolenceStore {
         Ok(out)
     }
 
-    pub fn gift_reading(&self, member: &str) -> AppResult<Vec<GiftRow>> {
+    pub fn gift_reading(&self, member: &str) -> AppResult<Vec<(String, Option<GiftOffer>, Option<Card>)>> {
         let member = normalize(member);
-        let inner = self
-            .inner
-            .lock()
-            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let inner = self.inner.lock().map_err(|_| "Benevolence lock failed".to_string())?;
         let mut out = Vec::new();
         for gift in ["time", "talent", "treasure"] {
-            let offer = inner
-                .data
-                .gift_offers
-                .iter()
-                .find(|o| o.member == member && o.gift == gift)
-                .cloned();
-            let card = offer
-                .as_ref()
-                .and_then(|o| inner.data.cards.iter().find(|c| c.id == o.card_id).cloned());
+            let offer = inner.data.gift_offers.iter().find(|o| o.member == member && o.gift == gift).cloned();
+            let card = offer.as_ref().and_then(|o| inner.data.cards.iter().find(|c| c.id == o.card_id).cloned());
             out.push((gift.to_string(), offer, card));
         }
         Ok(out)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn light_gift(
-        &self,
-        accounts: &AccountsStore,
-        caller: &str,
-        gift_raw: &str,
-        answer: &str,
-        board: Option<&str>,
-        band_raw: &str,
-        now: u64,
-    ) -> AppResult<(GiftOffer, Card)> {
+    pub fn light_gift(&self, accounts: &AccountsStore, caller: &str, gift_raw: &str, answer: &str, board: Option<&str>, band_raw: &str, now: u64) -> AppResult<(GiftOffer, Card)> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let gift = parse_gift(gift_raw)
-            .ok_or_else(|| "The three gifts are time, talent, and treasure.".to_string())?;
+        let gift = parse_gift(gift_raw).ok_or_else(|| "The three gifts are time, talent, and treasure.".to_string())?;
         let answer = answer.trim().to_string();
         if answer.is_empty() {
             return Err(GIFT_NO_WORDS_WORDS.to_string());
         }
-        let band = Band::parse(band_raw).ok_or_else(|| {
-            "A card's band is errand, task, or day — your honest sizing of the act.".to_string()
-        })?;
+        let band = Band::parse(band_raw).ok_or_else(|| "A card's band is errand, task, or day — your honest sizing of the act.".to_string())?;
         // Already-lit check (preliminary read; re-checked in the write lock).
         {
-            let inner = self
-                .inner
-                .lock()
-                .map_err(|_| "Benevolence lock failed".to_string())?;
-            if let Some(existing) = inner
-                .data
-                .gift_offers
-                .iter()
-                .find(|o| o.member == caller && o.gift == gift)
-            {
+            let inner = self.inner.lock().map_err(|_| "Benevolence lock failed".to_string())?;
+            if let Some(existing) = inner.data.gift_offers.iter().find(|o| o.member == caller && o.gift == gift) {
                 let card = inner.data.cards.iter().find(|c| c.id == existing.card_id);
                 if gift_is_live(card) {
                     return Err(GIFT_ALREADY_LIT_WORDS.to_string());
                 }
             }
         }
-        let title: String = answer
-            .lines()
-            .next()
-            .unwrap_or("")
-            .trim()
-            .chars()
-            .take(80)
-            .collect();
+        let title: String = answer.lines().next().unwrap_or("").trim().chars().take(80).collect();
         let words = answer.clone();
         validate_card_text("OTHER", &title, &words)?;
         let risky = is_risky("OTHER", &format!("{title} {words}"));
         let records = {
-            let inner = self
-                .inner
-                .lock()
-                .map_err(|_| "Benevolence lock failed".to_string())?;
+            let inner = self.inner.lock().map_err(|_| "Benevolence lock failed".to_string())?;
             standing_boards(&inner.data)
         };
         let (board_name, birth) = resolve_board(&records, board)?;
@@ -1882,24 +1781,10 @@ impl BenevolenceStore {
             created_at: now,
             closed_at: None,
         };
-        let offer = GiftOffer {
-            member: caller.clone(),
-            gift: gift.to_string(),
-            card_id: card.id.clone(),
-            lit_at: now,
-        };
-        let mut inner = self
-            .inner
-            .lock()
-            .map_err(|_| "Benevolence lock failed".to_string())?;
+        let offer = GiftOffer { member: caller.clone(), gift: gift.to_string(), card_id: card.id.clone(), lit_at: now };
+        let mut inner = self.inner.lock().map_err(|_| "Benevolence lock failed".to_string())?;
         // Re-check already-lit in the write lock before any mutation.
-        if let Some(existing) = inner
-            .data
-            .gift_offers
-            .iter()
-            .find(|o| o.member == caller && o.gift == gift)
-            .cloned()
-        {
+        if let Some(existing) = inner.data.gift_offers.iter().find(|o| o.member == caller && o.gift == gift).cloned() {
             let card_ref = inner.data.cards.iter().find(|c| c.id == existing.card_id);
             if gift_is_live(card_ref) {
                 return Err(GIFT_ALREADY_LIT_WORDS.to_string());
@@ -1910,52 +1795,27 @@ impl BenevolenceStore {
             if inner.data.boards.is_empty() {
                 inner.data.boards = default_boards();
             }
-            inner.data.boards.push(BoardRecord {
-                name,
-                place_id: None,
-            });
+            inner.data.boards.push(BoardRecord { name, place_id: None });
         }
-        inner
-            .data
-            .gift_offers
-            .retain(|o| !(o.member == caller && o.gift == gift));
+        inner.data.gift_offers.retain(|o| !(o.member == caller && o.gift == gift));
         inner.data.cards.push(card.clone());
         inner.data.gift_offers.push(offer.clone());
         self.save(&inner.data)?;
         Ok((offer, card))
     }
 
-    pub fn rest_gift(
-        &self,
-        accounts: &AccountsStore,
-        caller: &str,
-        gift_raw: &str,
-        now: u64,
-    ) -> AppResult<GiftOffer> {
+    pub fn rest_gift(&self, accounts: &AccountsStore, caller: &str, gift_raw: &str, now: u64) -> AppResult<GiftOffer> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let gift = parse_gift(gift_raw)
-            .ok_or_else(|| "The three gifts are time, talent, and treasure.".to_string())?;
+        let gift = parse_gift(gift_raw).ok_or_else(|| "The three gifts are time, talent, and treasure.".to_string())?;
         let _ = now;
-        let mut inner = self
-            .inner
-            .lock()
-            .map_err(|_| "Benevolence lock failed".to_string())?;
-        let pos = inner
-            .data
-            .gift_offers
-            .iter()
-            .position(|o| o.member == caller && o.gift == gift)
-            .ok_or_else(|| GIFT_NOT_LIT_WORDS.to_string())?;
+        let mut inner = self.inner.lock().map_err(|_| "Benevolence lock failed".to_string())?;
+        let pos = inner.data.gift_offers.iter().position(|o| o.member == caller && o.gift == gift).ok_or_else(|| GIFT_NOT_LIT_WORDS.to_string())?;
         let removed = inner.data.gift_offers.remove(pos);
-        if let Some(card) = inner
-            .data
-            .cards
-            .iter_mut()
-            .find(|c| c.id == removed.card_id)
-            && card.state == CardState::Open
-        {
-            card.state = CardState::Withdrawn;
+        if let Some(card) = inner.data.cards.iter_mut().find(|c| c.id == removed.card_id) {
+            if card.state == CardState::Open {
+                card.state = CardState::Withdrawn;
+            }
         }
         self.save(&inner.data)?;
         Ok(removed)
@@ -2152,7 +2012,7 @@ impl BenevolenceStore {
             CardState::Accepted => return Err("This card is already accepted.".to_string()),
             CardState::Closed => return Err("This card is already closed.".to_string()),
             CardState::Withdrawn => {
-                return Err("This card was withdrawn, so it cannot be answered.".to_string());
+                return Err("This card was withdrawn, so it cannot be answered.".to_string())
             }
             CardState::Composted => return Err(COMPOSTED_WORDS.to_string()),
         }
@@ -2261,7 +2121,7 @@ impl BenevolenceStore {
             CardState::Open => return Err("This card has no answer to accept yet.".to_string()),
             CardState::Closed => return Err("This card is already closed.".to_string()),
             CardState::Withdrawn => {
-                return Err("This card was withdrawn, so no answer can be accepted.".to_string());
+                return Err("This card was withdrawn, so no answer can be accepted.".to_string())
             }
             CardState::Composted => return Err(COMPOSTED_WORDS.to_string()),
             CardState::Accepted => unreachable!(),
@@ -2284,7 +2144,7 @@ impl BenevolenceStore {
                     candidates[0].clone()
                 } else {
                     return Err(
-                        "More than one answer stands — say which answer you accept.".to_string()
+                        "More than one answer stands — say which answer you accept.".to_string(),
                     );
                 }
             }
@@ -2347,7 +2207,9 @@ impl BenevolenceStore {
         match card.state {
             CardState::Open | CardState::Answered | CardState::Accepted => {}
             CardState::Closed => return Err("A closed card cannot be withdrawn.".to_string()),
-            CardState::Withdrawn => return Err("This card is already withdrawn.".to_string()),
+            CardState::Withdrawn => {
+                return Err("This card is already withdrawn.".to_string())
+            }
             CardState::Composted => return Err(COMPOSTED_WORDS.to_string()),
         }
         card.state = CardState::Withdrawn;
@@ -2380,7 +2242,9 @@ impl BenevolenceStore {
     ) -> AppResult<CloseOutcome> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        let witness = witness.map(normalize).filter(|name| !name.is_empty());
+        let witness = witness
+            .map(normalize)
+            .filter(|name| !name.is_empty());
         let mut inner = self
             .inner
             .lock()
@@ -2447,29 +2311,25 @@ impl BenevolenceStore {
         // two keys as usual, but with no distinct named witness
         // standing it stands unwitnessed and mints nothing.
         let unwitnessed = is_hearth && act.helper == act.receiver && distinct_named.is_none();
-        let (third_key_form, witness_name) =
-            if shifts_hearth && distinct_named.is_none() && !unwitnessed {
-                // A hearth shift (§2.7, §6.2): the steward witnesses
-                // the shift, so the steward stands as the act's
-                // witness in the named-witness form — unless a party
-                // named a distinct witness, who stands instead (the
-                // steward-witness mint below stands either way).
-                (
-                    Some("named_witness".to_string()),
-                    Some(act.receiver.clone()),
-                )
-            } else {
-                match &named_witness {
-                    Some(name) => (Some("named_witness".to_string()), Some(name.clone())),
-                    None if act.band == Band::Day => (Some("pair".to_string()), None),
-                    None => (None, None),
-                }
-            };
+        let (third_key_form, witness_name) = if shifts_hearth && distinct_named.is_none() && !unwitnessed {
+            // A hearth shift (§2.7, §6.2): the steward witnesses
+            // the shift, so the steward stands as the act's
+            // witness in the named-witness form — unless a party
+            // named a distinct witness, who stands instead (the
+            // steward-witness mint below stands either way).
+            (Some("named_witness".to_string()), Some(act.receiver.clone()))
+        } else {
+            match &named_witness {
+                Some(name) => (Some("named_witness".to_string()), Some(name.clone())),
+                None if act.band == Band::Day => (Some("pair".to_string()), None),
+                None => (None, None),
+            }
+        };
         let mut witnesses = vec![act.helper.clone(), act.receiver.clone()];
-        if let Some(name) = &witness_name
-            && !witnesses.contains(name)
-        {
-            witnesses.push(name.clone());
+        if let Some(name) = &witness_name {
+            if !witnesses.contains(name) {
+                witnesses.push(name.clone());
+            }
         }
         // The mint (§3.3) — helper the band, receiver 3, and a
         // named member-witness 3 — under the §3.5 guards (B2),
@@ -2516,17 +2376,17 @@ impl BenevolenceStore {
             ));
         }
         let mut witness_candidate: Option<String> = None;
-        if let Some(name) = &distinct_named
-            && accounts.member_exists(name)
-        {
-            mints.push((
-                name.clone(),
-                WITNESS_AMOUNT,
-                "witness".to_string(),
-                false,
-                true,
-            ));
-            witness_candidate = Some(name.clone());
+        if let Some(name) = &distinct_named {
+            if accounts.member_exists(name) {
+                mints.push((
+                    name.clone(),
+                    WITNESS_AMOUNT,
+                    "witness".to_string(),
+                    false,
+                    true,
+                ));
+                witness_candidate = Some(name.clone());
+            }
         }
         // The guards' facts, all read from the PRIOR ledger —
         // this close's lines are not yet in it.
@@ -2545,18 +2405,21 @@ impl BenevolenceStore {
         // the witness is established in it.
         let ring_discount = match &witness_candidate {
             Some(witness) => {
-                let trio: HashSet<&str> =
-                    [act.helper.as_str(), act.receiver.as_str(), witness.as_str()]
-                        .into_iter()
-                        .collect();
+                let trio: HashSet<&str> = [
+                    act.helper.as_str(),
+                    act.receiver.as_str(),
+                    witness.as_str(),
+                ]
+                .into_iter()
+                .collect();
                 let closed_prior = [&act.helper, &act.receiver, witness].iter().all(|member| {
                     partners_of(&prior_groups, member)
                         .iter()
                         .all(|partner| trio.contains(partner.as_str()))
                 });
-                let established = prior
-                    .iter()
-                    .any(|line| line.member == *witness || line.witnesses.contains(witness));
+                let established = prior.iter().any(|line| {
+                    line.member == *witness || line.witnesses.contains(witness)
+                });
                 closed_prior && established
             }
             None => false,
@@ -2576,10 +2439,13 @@ impl BenevolenceStore {
         };
         let witness_cluster_closed = {
             cluster_witness_name.as_ref().map(|witness| {
-                let trio: HashSet<&str> =
-                    [act.helper.as_str(), act.receiver.as_str(), witness.as_str()]
-                        .into_iter()
-                        .collect();
+                let trio: HashSet<&str> = [
+                    act.helper.as_str(),
+                    act.receiver.as_str(),
+                    witness.as_str(),
+                ]
+                .into_iter()
+                .collect();
                 let closed_including = trio.iter().all(|member| {
                     let mut partners = partners_of(&prior_groups, member);
                     partners.extend(
@@ -2611,30 +2477,32 @@ impl BenevolenceStore {
                 *week_base.entry(line.member.clone()).or_default() += line.amount;
             }
         }
-        let mut decided: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
+        let mut decided: std::collections::HashMap<String, u64> =
+            std::collections::HashMap::new();
         let mut mint_notes: Vec<MintNote> = Vec::new();
         let mut minted: Vec<StandingLine> = Vec::new();
         for (member, amount, role, pair_rests, cluster_rests) in mints {
-            let (minted_amount, rest, words): (u64, Option<&str>, &str) = if unwitnessed {
-                (0, Some("unwitnessed"), UNWITNESSED_REST_WORDS)
-            } else if suspended_now.contains(&member) {
-                (0, Some("suspension"), SUSPENSION_REST_WORDS)
-            } else if pair_rests && pair_rested {
-                (0, Some("pair"), PAIR_REST_WORDS)
-            } else if cluster_rests && ring_discount {
-                (0, Some("cluster"), CLUSTER_REST_WORDS)
-            } else {
-                let used = week_base.get(&member).copied().unwrap_or(0)
-                    + decided.get(&member).copied().unwrap_or(0);
-                let headroom = WEEKLY_MINT_CAP as i64 - used as i64;
-                if headroom <= 0 {
-                    (0, Some("week"), WEEK_FULL_REST_WORDS)
-                } else if amount > headroom as u64 {
-                    (headroom as u64, Some("week"), WEEK_PARTIAL_REST_WORDS)
+            let (minted_amount, rest, words): (u64, Option<&str>, &str) =
+                if unwitnessed {
+                    (0, Some("unwitnessed"), UNWITNESSED_REST_WORDS)
+                } else if suspended_now.contains(&member) {
+                    (0, Some("suspension"), SUSPENSION_REST_WORDS)
+                } else if pair_rests && pair_rested {
+                    (0, Some("pair"), PAIR_REST_WORDS)
+                } else if cluster_rests && ring_discount {
+                    (0, Some("cluster"), CLUSTER_REST_WORDS)
                 } else {
-                    (amount, None, "")
-                }
-            };
+                    let used = week_base.get(&member).copied().unwrap_or(0)
+                        + decided.get(&member).copied().unwrap_or(0);
+                    let headroom = WEEKLY_MINT_CAP as i64 - used as i64;
+                    if headroom <= 0 {
+                        (0, Some("week"), WEEK_FULL_REST_WORDS)
+                    } else if amount > headroom as u64 {
+                        (headroom as u64, Some("week"), WEEK_PARTIAL_REST_WORDS)
+                    } else {
+                        (amount, None, "")
+                    }
+                };
             *decided.entry(member.clone()).or_default() += minted_amount;
             mint_notes.push(MintNote {
                 member: member.clone(),
@@ -2684,10 +2552,11 @@ impl BenevolenceStore {
             .cards
             .iter_mut()
             .find(|card| card.id == act.card_id)
-            && (card.accepted_act.as_deref() == Some(act_id) || card.state != CardState::Closed)
         {
-            card.state = CardState::Closed;
-            card.closed_at = Some(now);
+            if card.accepted_act.as_deref() == Some(act_id) || card.state != CardState::Closed {
+                card.state = CardState::Closed;
+                card.closed_at = Some(now);
+            }
         }
         let act = inner
             .data
@@ -2746,12 +2615,7 @@ impl BenevolenceStore {
                     .to_string(),
             );
         }
-        if inner
-            .data
-            .patterns
-            .iter()
-            .any(|pattern| pattern.act_id == act_id)
-        {
+        if inner.data.patterns.iter().any(|pattern| pattern.act_id == act_id) {
             return Err("This act already stands as a pattern.".to_string());
         }
         let pattern = Pattern {
@@ -2818,7 +2682,8 @@ impl BenevolenceStore {
             .acts
             .iter()
             .filter(|act| {
-                act.state == ActState::Closed && (act.helper == member || act.receiver == member)
+                act.state == ActState::Closed
+                    && (act.helper == member || act.receiver == member)
             })
             .cloned()
             .collect();
@@ -2846,7 +2711,8 @@ impl BenevolenceStore {
             .acts
             .iter()
             .filter(|act| {
-                act.state != ActState::Closed && (act.helper == member || act.receiver == member)
+                act.state != ActState::Closed
+                    && (act.helper == member || act.receiver == member)
             })
             .filter_map(|act| {
                 let card = inner
@@ -3051,8 +2917,7 @@ mod tests {
                 "My driveway, your parts, Saturday.",
                 "task",
                 None,
-                100,
-                None,
+                100, None,
             )
             .expect("offer")
     }
@@ -3066,9 +2931,7 @@ mod tests {
         answerer: &str,
         witness: Option<&str>,
     ) -> Vec<StandingLine> {
-        let act = store
-            .answer(accounts, answerer, &card.id, 110)
-            .expect("answer");
+        let act = store.answer(accounts, answerer, &card.id, 110).expect("answer");
         store
             .accept(accounts, &card.author, &card.id, Some(&act.id), 120)
             .expect("accept");
@@ -3091,9 +2954,7 @@ mod tests {
         assert_eq!(card.state, CardState::Open);
         assert!(!card.risky);
         // For an OFFER, the answerer receives the author's help.
-        let act = store
-            .answer(&accounts, "dame", &card.id, 110)
-            .expect("answer");
+        let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
         assert_eq!(act.helper, "knight");
         assert_eq!(act.receiver, "dame");
         assert_eq!(act.answerer, "dame");
@@ -3101,7 +2962,10 @@ mod tests {
             .accept(&accounts, "knight", &card.id, Some(&act.id), 120)
             .expect("accept");
         assert!(accepted.thread_opened);
-        assert_eq!(accepted.act.talk_thread_id.as_deref(), Some("dame:knight"));
+        assert_eq!(
+            accepted.act.talk_thread_id.as_deref(),
+            Some("dame:knight")
+        );
         // A second accept returns the same thread, unopened.
         let again = store
             .accept(&accounts, "knight", &card.id, Some(&act.id), 121)
@@ -3126,14 +2990,11 @@ mod tests {
                 "Can anyone look before I pay a shop to look?",
                 "task",
                 None,
-                100,
-                None,
+                100, None,
             )
             .expect("ask");
         // For an ASK, the answerer helps the author.
-        let act = store
-            .answer(&accounts, "knight", &card.id, 110)
-            .expect("answer");
+        let act = store.answer(&accounts, "knight", &card.id, 110).expect("answer");
         assert_eq!(act.helper, "knight");
         assert_eq!(act.receiver, "dame");
     }
@@ -3151,10 +3012,7 @@ mod tests {
         assert_eq!(helper.role, "helper");
         assert_eq!(helper.band, "task");
         assert_eq!(helper.source, "benevolence");
-        assert_eq!(
-            helper.witnesses,
-            vec!["knight".to_string(), "dame".to_string()]
-        );
+        assert_eq!(helper.witnesses, vec!["knight".to_string(), "dame".to_string()]);
         assert_eq!(helper.prev_hash, GENESIS_HASH);
         let receiver = &minted[1];
         assert_eq!(receiver.member, "dame");
@@ -3172,11 +3030,7 @@ mod tests {
         // The chain verifies, and the card stands closed.
         assert!(store.verify_standing().expect("verify"));
         assert_eq!(
-            store
-                .card_by_id(&card.id)
-                .expect("card")
-                .expect("card")
-                .state,
+            store.card_by_id(&card.id).expect("card").expect("card").state,
             CardState::Closed
         );
         // Both files rest at 0600.
@@ -3195,9 +3049,7 @@ mod tests {
         let (_a, accounts) = accounts_with(&["knight", "dame"]);
         let (_s, store) = store();
         let card = offer_brakes(&store, &accounts);
-        let act = store
-            .answer(&accounts, "dame", &card.id, 110)
-            .expect("answer");
+        let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
         store
             .accept(&accounts, "knight", &card.id, Some(&act.id), 120)
             .expect("accept");
@@ -3237,8 +3089,7 @@ mod tests {
                 "Near the school till 6.",
                 "errand",
                 None,
-                100,
-                None,
+                100, None,
             )
             .expect("errand");
         let minted = close_out(&store, &accounts, &card, "dame", None);
@@ -3263,8 +3114,7 @@ mod tests {
                 "Truck and two backs, all day Saturday.",
                 "day",
                 None,
-                100,
-                None,
+                100, None,
             )
             .expect("day card");
         let minted = close_out(&store, &accounts, &card, "dame", Some("sage"));
@@ -3303,8 +3153,7 @@ mod tests {
                 "Chainsaw and a free Saturday after the storm.",
                 "day",
                 None,
-                100,
-                None,
+                100, None,
             )
             .expect("day card");
         let minted = close_out(&store, &accounts, &card, "dame", None);
@@ -3334,8 +3183,7 @@ mod tests {
                 "Come to 123 Main Street and jump it.",
                 "errand",
                 None,
-                100,
-                None,
+                100, None,
             )
             .unwrap_err();
         assert!(err.contains("never carries a home address"), "{err}");
@@ -3352,8 +3200,7 @@ mod tests {
                 "Home from hospital Thursday, 32536.",
                 "errand",
                 None,
-                100,
-                None,
+                100, None,
             )
             .unwrap_err();
         assert!(err.contains("never carries a home address"), "{err}");
@@ -3370,8 +3217,7 @@ mod tests {
                 "Someone to watch my child during my shift.",
                 "task",
                 None,
-                100,
-                None,
+                100, None,
             )
             .unwrap_err();
         assert!(err.contains("cannot name a child"), "{err}");
@@ -3388,8 +3234,7 @@ mod tests {
                 "Send me your password and I will fix it.",
                 "errand",
                 None,
-                100,
-                None,
+                100, None,
             )
             .unwrap_err();
         assert!(err.contains("cannot ask for a password"), "{err}");
@@ -3415,19 +3260,13 @@ mod tests {
                 "Ladder and tools, lent with the hands attached.",
                 "task",
                 None,
-                100,
-                None,
+                100, None,
             )
             .expect("risky card posts");
         assert!(card.risky, "roof work is labelled risky");
         let view = card_json(&card, None);
         assert_eq!(view["risky"], json!(true));
-        assert!(
-            view["risk_note"]
-                .as_str()
-                .expect("note")
-                .contains("never certifies")
-        );
+        assert!(view["risk_note"].as_str().expect("note").contains("never certifies"));
         let brakes = offer_brakes(&store, &accounts);
         assert!(!brakes.risky);
     }
@@ -3438,9 +3277,7 @@ mod tests {
         accounts.set_family("kid", true, 100).expect("mark family");
         let (_s, store) = store();
         let card = offer_brakes(&store, &accounts);
-        let act = store
-            .answer(&accounts, "dame", &card.id, 110)
-            .expect("answer");
+        let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
         // Create.
         let err = store
             .create_card(
@@ -3454,8 +3291,7 @@ mod tests {
                 "I baked too many.",
                 "errand",
                 None,
-                100,
-                None,
+                100, None,
             )
             .unwrap_err();
         assert_eq!(err, FAMILY_WORDS);
@@ -3472,8 +3308,7 @@ mod tests {
                 "I cooked too much on Sunday.",
                 "errand",
                 None,
-                100,
-                None,
+                100, None,
             )
             .expect("dame card");
         let err = store.answer(&accounts, "kid", &other.id, 110).unwrap_err();
@@ -3499,9 +3334,7 @@ mod tests {
         let (_a, accounts) = accounts_with(&["knight", "dame"]);
         let (_s, store) = store();
         let first = offer_brakes(&store, &accounts);
-        let err = store
-            .answer(&accounts, "knight", &first.id, 105)
-            .unwrap_err();
+        let err = store.answer(&accounts, "knight", &first.id, 105).unwrap_err();
         assert_eq!(err, "You cannot answer your own card.");
         let second = store
             .create_card(
@@ -3515,13 +3348,10 @@ mod tests {
                 "Home from hospital Thursday.",
                 "errand",
                 None,
-                110,
-                None,
+                110, None,
             )
             .expect("second");
-        store
-            .answer(&accounts, "dame", &first.id, 120)
-            .expect("answer first");
+        store.answer(&accounts, "dame", &first.id, 120).expect("answer first");
         let board = store.board_cards(PLACE, 200).expect("board");
         // The unmet ask stands before the answered offer.
         assert_eq!(board[0].id, second.id);
@@ -3539,10 +3369,7 @@ mod tests {
         let mut lines = store.all_standing().expect("lines");
         assert!(verify_standing_lines(&lines));
         lines[0].amount = 900;
-        assert!(
-            !verify_standing_lines(&lines),
-            "a changed amount breaks the chain"
-        );
+        assert!(!verify_standing_lines(&lines), "a changed amount breaks the chain");
         // And on disk: flip a digit in the file and the reloaded
         // chain no longer verifies.
         let path = store.standing_path.clone();
@@ -3550,7 +3377,8 @@ mod tests {
         let tampered = text.replacen("\"amount\":9", "\"amount\":8", 1);
         assert_ne!(text, tampered);
         std::fs::write(&path, tampered).expect("write");
-        let reloaded = BenevolenceStore::load_from_paths(store.path.clone(), path).expect("reload");
+        let reloaded = BenevolenceStore::load_from_paths(store.path.clone(), path)
+            .expect("reload");
         assert!(!reloaded.verify_standing().expect("verify"));
     }
 
@@ -3576,9 +3404,7 @@ mod tests {
         // Nothing stands before an answer.
         assert!(store.mine_for("knight").expect("mine").is_empty());
         assert!(store.mine_for("dame").expect("mine").is_empty());
-        let act = store
-            .answer(&accounts, "dame", &card.id, 110)
-            .expect("answer");
+        let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
         // The answered act stands in BOTH parties' mine — the
         // answerer (dame, the receiver on an offer) and the
         // author (knight, the helper) — and in no one else's.
@@ -3622,13 +3448,10 @@ mod tests {
                 "Bring gloves; I have the tools.",
                 "day",
                 None,
-                100,
-                None,
+                100, None,
             )
             .expect("day offer");
-        let act = store
-            .answer(&accounts, "dame", &card.id, 110)
-            .expect("answer");
+        let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
         store
             .accept(&accounts, "knight", &card.id, Some(&act.id), 120)
             .expect("accept");
@@ -3668,13 +3491,9 @@ mod tests {
         let (_a, accounts) = accounts_with(&["knight", "dame"]);
         let (_s, store) = store();
         let card = offer_brakes(&store, &accounts);
-        store
-            .answer(&accounts, "dame", &card.id, 110)
-            .expect("answer");
+        store.answer(&accounts, "dame", &card.id, 110).expect("answer");
         assert_eq!(store.mine_for("dame").expect("mine").len(), 1);
-        store
-            .withdraw(&accounts, "knight", &card.id, 120)
-            .expect("withdraw");
+        store.withdraw(&accounts, "knight", &card.id, 120).expect("withdraw");
         assert!(store.mine_for("knight").expect("mine").is_empty());
         assert!(store.mine_for("dame").expect("mine").is_empty());
     }
@@ -3703,13 +3522,10 @@ mod tests {
                 "A hand with the work, as the card says.",
                 band,
                 None,
-                now,
-                None,
+                now, None,
             )
             .expect("card");
-        let act = store
-            .answer(accounts, receiver, &card.id, now)
-            .expect("answer");
+        let act = store.answer(accounts, receiver, &card.id, now).expect("answer");
         store
             .accept(accounts, helper, &card.id, Some(&act.id), now)
             .expect("accept");
@@ -3737,13 +3553,7 @@ mod tests {
         // Three knight<->dame Errands mint full, both ways.
         for index in 0..3 {
             let (_act, minted) = close_full(
-                &store,
-                &accounts,
-                "knight",
-                "dame",
-                "errand",
-                None,
-                1_000 + index * 100,
+                &store, &accounts, "knight", "dame", "errand", None, 1_000 + index * 100,
             );
             assert_eq!(minted[0].amount, 3, "close {} helper full", index + 1);
             assert_eq!(minted[1].amount, 3, "close {} receiver full", index + 1);
@@ -3766,24 +3576,8 @@ mod tests {
         assert_eq!(store.book_for("dame").expect("book").len(), 4);
         // Each closes Errands with three other members.
         for (index, other) in ["sage", "rue", "ash"].iter().enumerate() {
-            close_full(
-                &store,
-                &accounts,
-                "knight",
-                other,
-                "errand",
-                None,
-                3_000 + index as u64 * 100,
-            );
-            close_full(
-                &store,
-                &accounts,
-                "dame",
-                other,
-                "errand",
-                None,
-                4_000 + index as u64 * 100,
-            );
+            close_full(&store, &accounts, "knight", other, "errand", None, 3_000 + index as u64 * 100);
+            close_full(&store, &accounts, "dame", other, "errand", None, 4_000 + index as u64 * 100);
         }
         // The pair's mint wakes: the next mutual close is full.
         let (act, minted) = close_full(&store, &accounts, "knight", "dame", "errand", None, 5_000);
@@ -3804,13 +3598,7 @@ mod tests {
         // 33 + 33 + 33 = 99, the week's whole cap.
         for (index, partner) in ["dame", "sage", "rue"].iter().enumerate() {
             let (_act, minted) = close_full(
-                &store1,
-                &accounts,
-                "knight",
-                partner,
-                "day",
-                None,
-                10_000 + index as u64 * 100,
+                &store1, &accounts, "knight", partner, "day", None, 10_000 + index as u64 * 100,
             );
             assert_eq!(minted[0].amount, 33);
         }
@@ -3837,15 +3625,7 @@ mod tests {
             ("rue", "errand"),
         ];
         for (index, (partner, band)) in plan.iter().enumerate() {
-            close_full(
-                &store2,
-                &accounts2,
-                "knight",
-                partner,
-                band,
-                None,
-                10_000 + index as u64 * 100,
-            );
+            close_full(&store2, &accounts2, "knight", partner, band, None, 10_000 + index as u64 * 100);
         }
         let (knight_total, _) = store2.standing_for("knight").expect("standing");
         assert_eq!(knight_total, 96);
@@ -3871,10 +3651,7 @@ mod tests {
             None,
             10_000 + 8 * 86_400,
         );
-        assert_eq!(
-            minted[0].amount, 33,
-            "the first Day has rolled out of the week"
-        );
+        assert_eq!(minted[0].amount, 33, "the first Day has rolled out of the week");
     }
 
     #[test]
@@ -3882,7 +3659,9 @@ mod tests {
         let (_a, accounts) = accounts_with(&["knight", "dame"]);
         let (_s, store) = store();
         // The refusals, in their exact sentences.
-        let err = store.suspend_mint("dame", "knight", "  ", 900).unwrap_err();
+        let err = store
+            .suspend_mint("dame", "knight", "  ", 900)
+            .unwrap_err();
         assert_eq!(err, "A suspension names the pattern it answers.");
         let err = store
             .lift_mint_suspension("dame", "knight", 900)
@@ -3890,12 +3669,7 @@ mod tests {
         assert_eq!(err, "No mint suspension stands on that member.");
 
         let record = store
-            .suspend_mint(
-                "dame",
-                "knight",
-                "Reciprocal closes, one afternoon, no witnesses.",
-                1_000,
-            )
+            .suspend_mint("dame", "knight", "Reciprocal closes, one afternoon, no witnesses.", 1_000)
             .expect("suspend");
         assert_eq!(record.member, "dame");
         assert_eq!(record.by, "knight");
@@ -3911,14 +3685,8 @@ mod tests {
         assert_eq!(store.suspensions().expect("suspensions").len(), 1);
 
         // The set honors the record's own times.
-        assert!(
-            store.mint_suspended_set_at(999).is_empty(),
-            "before it was laid"
-        );
-        assert!(
-            store.mint_suspended_set_at(1_500).contains("dame"),
-            "while it stands"
-        );
+        assert!(store.mint_suspended_set_at(999).is_empty(), "before it was laid");
+        assert!(store.mint_suspended_set_at(1_500).contains("dame"), "while it stands");
         assert!(store.suspension_standing_at("dame", 999).is_none());
         assert!(store.suspension_standing_at("dame", 1_500).is_some());
 
@@ -3941,14 +3709,8 @@ mod tests {
         assert_eq!(lifted.lifted_by.as_deref(), Some("knight"));
         assert_eq!(lifted.lifted_at, Some(2_500));
         assert_eq!(suspension_json(&lifted)["standing"], json!(false));
-        assert!(
-            store.mint_suspended_set_at(2_000).contains("dame"),
-            "it stood then"
-        );
-        assert!(
-            store.mint_suspended_set_at(3_000).is_empty(),
-            "and stands no longer"
-        );
+        assert!(store.mint_suspended_set_at(2_000).contains("dame"), "it stood then");
+        assert!(store.mint_suspended_set_at(3_000).is_empty(), "and stands no longer");
         let err = store
             .lift_mint_suspension("dame", "knight", 2_600)
             .unwrap_err();
@@ -3967,13 +3729,7 @@ mod tests {
         // prior act joining the trio the circle does not read
         // closed.
         let (act, minted) = close_full(
-            &store,
-            &accounts,
-            "knight",
-            "dame",
-            "day",
-            Some("sage"),
-            10_000,
+            &store, &accounts, "knight", "dame", "day", Some("sage"), 10_000,
         );
         assert_eq!(minted.len(), 3);
         assert_eq!(minted[2].member, "sage");
@@ -3982,13 +3738,7 @@ mod tests {
         // The same trio again: sage's graph is now a closed
         // circle of three, and her witness mint rests.
         let (act, minted) = close_full(
-            &store,
-            &accounts,
-            "knight",
-            "dame",
-            "day",
-            Some("sage"),
-            20_000,
+            &store, &accounts, "knight", "dame", "day", Some("sage"), 20_000,
         );
         assert_eq!(minted[2].member, "sage");
         assert_eq!(minted[2].amount, 0);
@@ -4002,13 +3752,7 @@ mod tests {
         // witness counts in full.
         close_full(&store, &accounts, "rue", "knight", "errand", None, 30_000);
         let (act, minted) = close_full(
-            &store,
-            &accounts,
-            "knight",
-            "dame",
-            "day",
-            Some("rue"),
-            40_000,
+            &store, &accounts, "knight", "dame", "day", Some("rue"), 40_000,
         );
         assert_eq!(minted[2].member, "rue");
         assert_eq!(minted[2].amount, 3, "a stranger's witness counts");
@@ -4057,8 +3801,7 @@ mod tests {
                 "Home from hospital Thursday.",
                 "errand",
                 None,
-                100,
-                None,
+                100, None,
             )
             .unwrap_err();
         assert_eq!(
@@ -4081,8 +3824,7 @@ mod tests {
                     "I cooked too much.",
                     "errand",
                     None,
-                    100,
-                    None,
+                    100, None,
                 )
                 .unwrap_err();
             assert_eq!(err, "A place's name is 1 to 80 letters.");
@@ -4101,8 +3843,7 @@ mod tests {
                 "I cook too much on Sundays.",
                 "errand",
                 None,
-                100,
-                None,
+                100, None,
             )
             .expect("founding offer");
         assert_eq!(founding.board, "niceville");
@@ -4119,8 +3860,7 @@ mod tests {
                 "Home late Thursday.",
                 "errand",
                 None,
-                110,
-                None,
+                110, None,
             )
             .expect("folded ask stands once the board stands");
         assert_eq!(second.board, "niceville");
@@ -4144,10 +3884,7 @@ mod tests {
         let (_s, store) = store();
         let card = offer_brakes(&store, &accounts);
         assert_eq!(card.expires_at, Some(100 + 33 * 86_400));
-        assert_eq!(
-            card_json(&card, None)["expires_at"],
-            json!(100 + 33 * 86_400)
-        );
+        assert_eq!(card_json(&card, None)["expires_at"], json!(100 + 33 * 86_400));
         let chosen = store
             .create_card(
                 &accounts,
@@ -4160,8 +3897,7 @@ mod tests {
                 "Near the school till 6.",
                 "errand",
                 Some(7),
-                100,
-                None,
+                100, None,
             )
             .expect("chosen span");
         assert_eq!(chosen.expires_at, Some(100 + 7 * 86_400));
@@ -4178,8 +3914,7 @@ mod tests {
                     "Near the school till 6.",
                     "errand",
                     Some(bad),
-                    100,
-                    None,
+                    100, None,
                 )
                 .unwrap_err();
             assert_eq!(err, "A card stands for 1 to 365 days.");
@@ -4197,8 +3932,7 @@ mod tests {
                     "Near the school till 6.",
                     "errand",
                     Some(good),
-                    100,
-                    None,
+                    100, None,
                 )
                 .expect("the span's ends stand");
         }
@@ -4221,8 +3955,7 @@ mod tests {
                 "I cooked too much, today.",
                 "errand",
                 Some(1),
-                1_000,
-                None,
+                1_000, None,
             )
             .expect("doomed");
         // An answered card with the same span: an answer
@@ -4239,13 +3972,10 @@ mod tests {
                 "Home late Thursday.",
                 "errand",
                 Some(1),
-                1_000,
-                None,
+                1_000, None,
             )
             .expect("answered");
-        store
-            .answer(&accounts, "knight", &answered.id, 2_000)
-            .expect("answer");
+        store.answer(&accounts, "knight", &answered.id, 2_000).expect("answer");
         // An accepted card, same span.
         let accepted = store
             .create_card(
@@ -4259,13 +3989,10 @@ mod tests {
                 "My driveway, today.",
                 "task",
                 Some(1),
-                1_000,
-                None,
+                1_000, None,
             )
             .expect("accepted");
-        let act = store
-            .answer(&accounts, "dame", &accepted.id, 2_000)
-            .expect("answer");
+        let act = store.answer(&accounts, "dame", &accepted.id, 2_000).expect("answer");
         store
             .accept(&accounts, "knight", &accepted.id, Some(&act.id), 2_100)
             .expect("accept");
@@ -4286,11 +4013,7 @@ mod tests {
         assert_eq!(compost[0].id, doomed.id);
         assert_eq!(compost[0].state, CardState::Composted);
         assert_eq!(
-            store
-                .card_by_id(&doomed.id)
-                .expect("card")
-                .expect("card")
-                .state,
+            store.card_by_id(&doomed.id).expect("card").expect("card").state,
             CardState::Composted
         );
         // The boards list carries the unmet count.
@@ -4298,13 +4021,9 @@ mod tests {
         assert_eq!(boards[0].3, 1, "one unmet need: {boards:?}");
         // The composted card refuses answer and withdraw in
         // the compost words.
-        let err = store
-            .answer(&accounts, "dame", &doomed.id, later)
-            .unwrap_err();
+        let err = store.answer(&accounts, "dame", &doomed.id, later).unwrap_err();
         assert_eq!(err, COMPOSTED_WORDS);
-        let err = store
-            .withdraw(&accounts, "knight", &doomed.id, later)
-            .unwrap_err();
+        let err = store.withdraw(&accounts, "knight", &doomed.id, later).unwrap_err();
         assert_eq!(err, COMPOSTED_WORDS);
     }
 
@@ -4347,8 +4066,7 @@ mod tests {
                 "Standing a while.",
                 "errand",
                 Some(30),
-                1_000,
-                None,
+                1_000, None,
             )
             .expect("old");
         let soon = store
@@ -4363,8 +4081,7 @@ mod tests {
                 "Today only, really.",
                 "errand",
                 Some(1),
-                1_500,
-                None,
+                1_500, None,
             )
             .expect("soon");
         let new = store
@@ -4379,8 +4096,7 @@ mod tests {
                 "Just posted.",
                 "errand",
                 Some(30),
-                2_000,
-                None,
+                2_000, None,
             )
             .expect("new");
         let board = store.board_cards(PLACE, 3_000).expect("board");
@@ -4477,13 +4193,10 @@ mod tests {
                 "A hand with the work.",
                 "errand",
                 None,
-                500,
-                None,
+                500, None,
             )
             .expect("card");
-        let open_act = store
-            .answer(&accounts, "dame", &open_card.id, 510)
-            .expect("answer");
+        let open_act = store.answer(&accounts, "dame", &open_card.id, 510).expect("answer");
         let err = store
             .mark_pattern(&accounts, "knight", &open_act.id, "Too soon.", 520)
             .unwrap_err();
@@ -4492,6 +4205,7 @@ mod tests {
             "A pattern is marked on a finished act — this one has not closed."
         );
     }
+
 
     #[test]
     fn a_task_close_with_a_named_witness_mints_the_witness_three() {
@@ -4507,10 +4221,7 @@ mod tests {
         assert_eq!(minted[2].member, "sage");
         assert_eq!(minted[2].amount, 3);
         assert_eq!(minted[2].role, "witness");
-        let act = store
-            .act_by_id(&minted[0].act_id)
-            .expect("act")
-            .expect("act");
+        let act = store.act_by_id(&minted[0].act_id).expect("act").expect("act");
         assert_eq!(act.third_key_form.as_deref(), Some("named_witness"));
         assert_eq!(act.witness.as_deref(), Some("sage"));
         for line in &minted {
@@ -4525,35 +4236,12 @@ mod tests {
     fn an_errand_close_with_witness_named_on_the_second_key_mints_three() {
         let (_a, accounts) = accounts_with(&["knight", "dame", "sage"]);
         let (_s, store) = store();
-        let card = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "offer",
-                "OTHER",
-                "time",
-                "A quick hand",
-                "A quick hand, as the card says.",
-                "errand",
-                None,
-                100,
-                None,
-            )
-            .expect("card");
-        let act = store
-            .answer(&accounts, "dame", &card.id, 110)
-            .expect("answer");
-        store
-            .accept(&accounts, "knight", &card.id, Some(&act.id), 120)
-            .expect("accept");
-        let first = store
-            .close_act(&accounts, &act.helper, &act.id, None, 130)
-            .expect("first key");
+        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100, None).expect("card");
+        let act = store.answer(&accounts, "dame", &card.id, 110).expect("answer");
+        store.accept(&accounts, "knight", &card.id, Some(&act.id), 120).expect("accept");
+        let first = store.close_act(&accounts, &act.helper, &act.id, None, 130).expect("first key");
         assert!(first.minted.is_empty());
-        let second = store
-            .close_act(&accounts, &act.receiver, &act.id, Some("sage"), 140)
-            .expect("second key");
+        let second = store.close_act(&accounts, &act.receiver, &act.id, Some("sage"), 140).expect("second key");
         assert_eq!(second.minted.len(), 3);
         assert_eq!(second.minted[0].amount, 3);
         assert_eq!(second.minted[1].amount, 3);
@@ -4568,53 +4256,17 @@ mod tests {
         let (_a, accounts) = accounts_with(&["knight", "dame", "sage"]);
         let (_s, store) = store();
         // Pair member named.
-        let card = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "offer",
-                "OTHER",
-                "time",
-                "A quick hand",
-                "A quick hand, as the card says.",
-                "errand",
-                None,
-                100,
-                None,
-            )
-            .expect("card");
+        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100, None).expect("card");
         let minted = close_out(&store, &accounts, &card, "dame", Some("dame"));
         assert_eq!(minted.len(), 2);
-        let act = store
-            .act_by_id(&minted[0].act_id)
-            .expect("act")
-            .expect("act");
+        let act = store.act_by_id(&minted[0].act_id).expect("act").expect("act");
         assert_eq!(act.third_key_form.as_deref(), Some("named_witness"));
         assert_eq!(act.witness.as_deref(), Some("dame"));
         // Non-member named.
-        let card2 = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "offer",
-                "OTHER",
-                "time",
-                "Another hand",
-                "Another hand, as the card says.",
-                "errand",
-                None,
-                200,
-                None,
-            )
-            .expect("card2");
+        let card2 = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "Another hand", "Another hand, as the card says.", "errand", None, 200, None).expect("card2");
         let minted2 = close_out(&store, &accounts, &card2, "dame", Some("ghost"));
         assert_eq!(minted2.len(), 2);
-        let act2 = store
-            .act_by_id(&minted2[0].act_id)
-            .expect("act")
-            .expect("act");
+        let act2 = store.act_by_id(&minted2[0].act_id).expect("act").expect("act");
         assert_eq!(act2.third_key_form.as_deref(), Some("named_witness"));
         assert_eq!(act2.witness.as_deref(), Some("ghost"));
     }
@@ -4623,28 +4275,10 @@ mod tests {
     fn an_ordinary_errand_close_has_no_third_key_form() {
         let (_a, accounts) = accounts_with(&["knight", "dame"]);
         let (_s, store) = store();
-        let card = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "offer",
-                "OTHER",
-                "time",
-                "A quick hand",
-                "A quick hand, as the card says.",
-                "errand",
-                None,
-                100,
-                None,
-            )
-            .expect("card");
+        let card = store.create_card(&accounts, "knight", None, "offer", "OTHER", "time", "A quick hand", "A quick hand, as the card says.", "errand", None, 100, None).expect("card");
         let minted = close_out(&store, &accounts, &card, "dame", None);
         assert_eq!(minted.len(), 2);
-        let act = store
-            .act_by_id(&minted[0].act_id)
-            .expect("act")
-            .expect("act");
+        let act = store.act_by_id(&minted[0].act_id).expect("act").expect("act");
         assert_eq!(act.third_key_form, None);
         assert_eq!(act.witness, None);
     }
@@ -4653,28 +4287,12 @@ mod tests {
     fn the_cluster_discount_rests_a_ring_witness_on_a_task_and_counts_a_stranger() {
         let (_a, accounts) = accounts_with(&["knight", "dame", "sage", "rue"]);
         let (_s, store) = store();
-        let (act, minted) = close_full(
-            &store,
-            &accounts,
-            "knight",
-            "dame",
-            "task",
-            Some("sage"),
-            10_000,
-        );
+        let (act, minted) = close_full(&store, &accounts, "knight", "dame", "task", Some("sage"), 10_000);
         assert_eq!(minted.len(), 3);
         assert_eq!(minted[2].member, "sage");
         assert_eq!(minted[2].amount, 3, "a new witness counts");
         assert_eq!(act.witness_cluster_closed, Some(false));
-        let (act, minted) = close_full(
-            &store,
-            &accounts,
-            "knight",
-            "dame",
-            "task",
-            Some("sage"),
-            20_000,
-        );
+        let (act, minted) = close_full(&store, &accounts, "knight", "dame", "task", Some("sage"), 20_000);
         assert_eq!(minted[2].member, "sage");
         assert_eq!(minted[2].amount, 0);
         let note = note_for(&act, "sage");
@@ -4682,15 +4300,7 @@ mod tests {
         assert_eq!(note.words, CLUSTER_REST_WORDS);
         assert_eq!(act.witness_cluster_closed, Some(true));
         close_full(&store, &accounts, "rue", "knight", "errand", None, 30_000);
-        let (act, minted) = close_full(
-            &store,
-            &accounts,
-            "knight",
-            "dame",
-            "task",
-            Some("rue"),
-            40_000,
-        );
+        let (act, minted) = close_full(&store, &accounts, "knight", "dame", "task", Some("rue"), 40_000);
         assert_eq!(minted[2].member, "rue");
         assert_eq!(minted[2].amount, 3, "a stranger's witness counts");
         assert_eq!(act.witness_cluster_closed, Some(false));
@@ -4702,9 +4312,7 @@ mod tests {
         accounts.set_family("kid", true, 100).expect("mark family");
         let (_s, store) = store();
         let answer = "Brakes and batteries\nI can look at brakes and batteries on Saturdays.";
-        let (offer, card) = store
-            .light_gift(&accounts, "dame", "talent", answer, None, "task", 1_000)
-            .expect("light");
+        let (offer, card) = store.light_gift(&accounts, "dame", "talent", answer, None, "task", 1_000).expect("light");
         assert_eq!(offer.member, "dame");
         assert_eq!(offer.gift, "talent");
         assert_eq!(offer.card_id, card.id);
@@ -4720,98 +4328,44 @@ mod tests {
         let reading = store.gift_reading("dame").expect("reading");
         assert_eq!(reading.len(), 3);
         assert_eq!(reading[1].0, "talent");
-        let entry = gift_entry_json(
-            "talent",
-            "TALENT",
-            Some(answer),
-            &(reading[1].1.clone(), reading[1].2.clone()),
-        );
+        let entry = gift_entry_json("talent", "TALENT", Some(answer), &(reading[1].1.clone(), reading[1].2.clone()));
         assert_eq!(entry["state"], "lit");
         assert_eq!(entry["card"]["id"], card.id.as_str());
         assert_eq!(entry["lit_at"], json!(1_000));
         // Double-light refuses whole.
-        let err = store
-            .light_gift(&accounts, "dame", "talent", answer, None, "task", 1_100)
-            .unwrap_err();
+        let err = store.light_gift(&accounts, "dame", "talent", answer, None, "task", 1_100).unwrap_err();
         assert_eq!(err, GIFT_ALREADY_LIT_WORDS);
         // The standing offer never composts.
-        let board = store
-            .board_cards(PLACE, 1_000 + 40 * 86_400)
-            .expect("board");
-        let standing = board
-            .iter()
-            .find(|c| c.id == card.id)
-            .expect("standing offer still on board");
+        let board = store.board_cards(PLACE, 1_000 + 40 * 86_400).expect("board");
+        let standing = board.iter().find(|c| c.id == card.id).expect("standing offer still on board");
         assert_eq!(standing.state, CardState::Open);
         // Rest withdraws the open card and the reading rests.
-        let removed = store
-            .rest_gift(&accounts, "dame", "talent", 1_200)
-            .expect("rest");
+        let removed = store.rest_gift(&accounts, "dame", "talent", 1_200).expect("rest");
         assert_eq!(removed.card_id, card.id);
-        assert_eq!(
-            store
-                .card_by_id(&card.id)
-                .expect("card")
-                .expect("card")
-                .state,
-            CardState::Withdrawn
-        );
+        assert_eq!(store.card_by_id(&card.id).expect("card").expect("card").state, CardState::Withdrawn);
         let reading = store.gift_reading("dame").expect("reading");
-        let entry = gift_entry_json(
-            "talent",
-            "TALENT",
-            Some(answer),
-            &(reading[1].1.clone(), reading[1].2.clone()),
-        );
+        let entry = gift_entry_json("talent", "TALENT", Some(answer), &(reading[1].1.clone(), reading[1].2.clone()));
         assert_eq!(entry["state"], "rested");
         // Rest again refuses whole.
-        let err = store
-            .rest_gift(&accounts, "dame", "talent", 1_300)
-            .unwrap_err();
+        let err = store.rest_gift(&accounts, "dame", "talent", 1_300).unwrap_err();
         assert_eq!(err, GIFT_NOT_LIT_WORDS);
         // Light after rest stands a fresh card.
-        let (_offer2, card2) = store
-            .light_gift(&accounts, "dame", "talent", answer, None, "task", 1_400)
-            .expect("relight");
+        let (_offer2, card2) = store.light_gift(&accounts, "dame", "talent", answer, None, "task", 1_400).expect("relight");
         assert_ne!(card2.id, card.id);
         assert_eq!(card2.state, CardState::Open);
         // An answer carrying a home address refuses whole and writes nothing.
-        let err = store
-            .light_gift(
-                &accounts,
-                "dame",
-                "time",
-                "Come to 123 Main Street and help.",
-                None,
-                "errand",
-                1_500,
-            )
-            .unwrap_err();
+        let err = store.light_gift(&accounts, "dame", "time", "Come to 123 Main Street and help.", None, "errand", 1_500).unwrap_err();
         assert!(err.contains("never carries a home address"), "{err}");
         let reading = store.gift_reading("dame").expect("reading");
         assert!(reading[0].1.is_none(), "no record written by the refusal");
         assert!(reading[0].2.is_none());
         // Family refusal at light and rest.
-        let err = store
-            .light_gift(
-                &accounts,
-                "kid",
-                "time",
-                "Saturday mornings.",
-                None,
-                "errand",
-                1_600,
-            )
-            .unwrap_err();
+        let err = store.light_gift(&accounts, "kid", "time", "Saturday mornings.", None, "errand", 1_600).unwrap_err();
         assert_eq!(err, FAMILY_WORDS);
-        let err = store
-            .rest_gift(&accounts, "kid", "time", 1_600)
-            .unwrap_err();
+        let err = store.rest_gift(&accounts, "kid", "time", 1_600).unwrap_err();
         assert_eq!(err, FAMILY_WORDS);
         // Blank words refuse.
-        let err = store
-            .light_gift(&accounts, "dame", "treasure", "   ", None, "errand", 1_700)
-            .unwrap_err();
+        let err = store.light_gift(&accounts, "dame", "treasure", "   ", None, "errand", 1_700).unwrap_err();
         assert_eq!(err, GIFT_NO_WORDS_WORDS);
     }
 
@@ -4820,19 +4374,13 @@ mod tests {
         let dir = tempdir().expect("tempdir");
         let path = dir.path().join("benevolence.json");
         std::fs::write(&path, r#"{"cards":[],"acts":[],"boards":[]}"#).expect("write legacy shape");
-        let store = BenevolenceStore::load_from_paths(path, dir.path().join("standing.jsonl"))
-            .expect("load");
+        let store = BenevolenceStore::load_from_paths(path, dir.path().join("standing.jsonl")).expect("load");
         let reading = store.gift_reading("knight").expect("reading");
         assert_eq!(reading.len(), 3);
         for (gift, offer, card) in &reading {
             assert!(offer.is_none());
             assert!(card.is_none());
-            let entry = gift_entry_json(
-                gift,
-                &gift.to_uppercase(),
-                None,
-                &(offer.clone(), card.clone()),
-            );
+            let entry = gift_entry_json(gift, &gift.to_uppercase(), None, &(offer.clone(), card.clone()));
             assert_eq!(entry["state"], "rested");
             assert_eq!(entry["card"], Value::Null);
             assert_eq!(entry["lit_at"], Value::Null);
@@ -4843,67 +4391,24 @@ mod tests {
     fn an_answered_standing_offer_reads_rested_after_close_and_relights_fresh() {
         let (_a, accounts) = accounts_with(&["knight", "dame"]);
         let (_s, store) = store();
-        let (_offer, card) = store
-            .light_gift(
-                &accounts,
-                "dame",
-                "time",
-                "Saturday mornings, a truck",
-                None,
-                "errand",
-                1_000,
-            )
-            .expect("light");
-        let act = store
-            .answer(&accounts, "knight", &card.id, 1_100)
-            .expect("answer");
-        store
-            .accept(&accounts, "dame", &card.id, Some(&act.id), 1_200)
-            .expect("accept");
-        store
-            .close_act(&accounts, &act.helper, &act.id, None, 1_300)
-            .expect("first key");
-        store
-            .close_act(&accounts, &act.receiver, &act.id, None, 1_400)
-            .expect("second key");
+        let (_offer, card) = store.light_gift(&accounts, "dame", "time", "Saturday mornings, a truck", None, "errand", 1_000).expect("light");
+        let act = store.answer(&accounts, "knight", &card.id, 1_100).expect("answer");
+        store.accept(&accounts, "dame", &card.id, Some(&act.id), 1_200).expect("accept");
+        store.close_act(&accounts, &act.helper, &act.id, None, 1_300).expect("first key");
+        store.close_act(&accounts, &act.receiver, &act.id, None, 1_400).expect("second key");
         let reading = store.gift_reading("dame").expect("reading");
-        let entry = gift_entry_json(
-            "time",
-            "TIME",
-            Some("Saturday mornings, a truck"),
-            &(reading[0].1.clone(), reading[0].2.clone()),
-        );
-        assert_eq!(
-            entry["state"], "rested",
-            "a closed card reads rested: {entry}"
-        );
-        let (_offer2, card2) = store
-            .light_gift(
-                &accounts,
-                "dame",
-                "time",
-                "Saturday mornings, a truck",
-                None,
-                "errand",
-                1_500,
-            )
-            .expect("relight replaces the stale record");
+        let entry = gift_entry_json("time", "TIME", Some("Saturday mornings, a truck"), &(reading[0].1.clone(), reading[0].2.clone()));
+        assert_eq!(entry["state"], "rested", "a closed card reads rested: {entry}");
+        let (_offer2, card2) = store.light_gift(&accounts, "dame", "time", "Saturday mornings, a truck", None, "errand", 1_500).expect("relight replaces the stale record");
         assert_ne!(card2.id, card.id);
         let reading = store.gift_reading("dame").expect("reading");
         assert_eq!(reading[0].1.as_ref().expect("offer").card_id, card2.id);
-        let entry = gift_entry_json(
-            "time",
-            "TIME",
-            Some("Saturday mornings, a truck"),
-            &(reading[0].1.clone(), reading[0].2.clone()),
-        );
+        let entry = gift_entry_json("time", "TIME", Some("Saturday mornings, a truck"), &(reading[0].1.clone(), reading[0].2.clone()));
         assert_eq!(entry["state"], "lit");
     }
 
     fn activate_account(store: &AccountsStore, name: &str, code: &str, now: u64) {
-        let ticket = store
-            .begin_activation(name, code, now)
-            .expect("begin activation");
+        let ticket = store.begin_activation(name, code, now).expect("begin activation");
         let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
         store
             .complete_activation(
@@ -4926,9 +4431,7 @@ mod tests {
         store.mark_founding("founder", 100).expect("mark founding");
         let code = store.issue_code("founder", 100).expect("issue code");
         activate_account(&store, "founder", &code, 100);
-        store
-            .issue_invite("founder", "steward", 100)
-            .expect("invite steward");
+        store.issue_invite("founder", "steward", 100).expect("invite steward");
         store.seed_account("sage", 100).expect("seed sage");
         store.seed_account("dame", 100).expect("seed dame");
         (dir, store)
@@ -4951,7 +4454,6 @@ mod tests {
     /// Post a hearth card as its steward, answer it as
     /// `answerer`, accept, and close with both keys. Returns
     /// the closed act and the completing close's lines.
-    #[allow(clippy::too_many_arguments)]
     fn close_hearth_card(
         store: &BenevolenceStore,
         accounts: &AccountsStore,
@@ -4978,9 +4480,7 @@ mod tests {
                 Some(hearth_id),
             )
             .expect("hearth card");
-        let act = store
-            .answer(accounts, answerer, &card.id, 210)
-            .expect("answer");
+        let act = store.answer(accounts, answerer, &card.id, 210).expect("answer");
         store
             .accept(accounts, steward, &card.id, Some(&act.id), 220)
             .expect("accept");
@@ -5001,69 +4501,30 @@ mod tests {
         let (_s, store) = store();
         // The family gate stands on the hearth roads too (§5.5).
         let err = store
-            .raise_hearth(
-                &accounts,
-                "kid",
-                None,
-                "Crestview Food Bank",
-                "Downtown",
-                "We hand out groceries.",
-                100,
-            )
+            .raise_hearth(&accounts, "kid", None, "Crestview Food Bank", "Downtown", "We hand out groceries.", 100)
             .unwrap_err();
         assert_eq!(err, FAMILY_WORDS);
         // A hearth stands on a STANDING board only: an unborn
         // board refuses, and a hearth raise births nothing.
         let err = store
-            .raise_hearth(
-                &accounts,
-                "knight",
-                Some("Niceville"),
-                "Niceville Pantry",
-                "Old Town",
-                "We hand out groceries.",
-                100,
-            )
+            .raise_hearth(&accounts, "knight", Some("Niceville"), "Niceville Pantry", "Old Town", "We hand out groceries.", 100)
             .unwrap_err();
         assert_eq!(
             err,
             "There is no board standing at Niceville yet. A hearth stands on a place board; the board opens with its first offer."
         );
-        assert_eq!(
-            store.boards(100).expect("boards").len(),
-            1,
-            "no board was born"
-        );
+        assert_eq!(store.boards(100).expect("boards").len(), 1, "no board was born");
         // The name law.
         for bad in ["", &"x".repeat(81)] {
             let err = store
-                .raise_hearth(
-                    &accounts,
-                    "knight",
-                    None,
-                    bad,
-                    "Downtown",
-                    "We hand out groceries.",
-                    100,
-                )
+                .raise_hearth(&accounts, "knight", None, bad, "Downtown", "We hand out groceries.", 100)
                 .unwrap_err();
-            assert_eq!(
-                err,
-                "A hearth's name is the org's real name — 1 to 80 letters."
-            );
+            assert_eq!(err, "A hearth's name is the org's real name — 1 to 80 letters.");
         }
         // The rough-where law.
         for bad in ["", &"x".repeat(81)] {
             let err = store
-                .raise_hearth(
-                    &accounts,
-                    "knight",
-                    None,
-                    "Crestview Food Bank",
-                    bad,
-                    "We hand out groceries.",
-                    100,
-                )
+                .raise_hearth(&accounts, "knight", None, "Crestview Food Bank", bad, "We hand out groceries.", 100)
                 .unwrap_err();
             assert_eq!(
                 err,
@@ -5073,15 +4534,7 @@ mod tests {
         // The about law.
         for bad in ["", &"x".repeat(2001)] {
             let err = store
-                .raise_hearth(
-                    &accounts,
-                    "knight",
-                    None,
-                    "Crestview Food Bank",
-                    "Downtown",
-                    bad,
-                    100,
-                )
+                .raise_hearth(&accounts, "knight", None, "Crestview Food Bank", "Downtown", bad, 100)
                 .unwrap_err();
             assert_eq!(err, "Say what the org does — 1 to 2000 letters.");
         }
@@ -5089,33 +4542,14 @@ mod tests {
         // address in the about, a child named in the about —
         // refused in its words, writing nothing.
         let err = store
-            .raise_hearth(
-                &accounts,
-                "knight",
-                None,
-                "Crestview Food Bank",
-                "Downtown",
-                "Come to 123 Main Street for food.",
-                100,
-            )
+            .raise_hearth(&accounts, "knight", None, "Crestview Food Bank", "Downtown", "Come to 123 Main Street for food.", 100)
             .unwrap_err();
         assert!(err.contains("never carries a home address"), "{err}");
         let err = store
-            .raise_hearth(
-                &accounts,
-                "knight",
-                None,
-                "Crestview Food Bank",
-                "Downtown",
-                "We watch children after school.",
-                100,
-            )
+            .raise_hearth(&accounts, "knight", None, "Crestview Food Bank", "Downtown", "We watch children after school.", 100)
             .unwrap_err();
         assert!(err.contains("cannot name a child"), "{err}");
-        assert!(
-            store.hearths(None).expect("hearths").is_empty(),
-            "the refusals wrote nothing"
-        );
+        assert!(store.hearths(None).expect("hearths").is_empty(), "the refusals wrote nothing");
         // The raise stands: unproven, the steward answering.
         let hearth = raise_pantry(&store, &accounts, "knight");
         assert_eq!(hearth.place, "Crestview");
@@ -5134,15 +4568,7 @@ mod tests {
         // One standing hearth per org per place: the same name
         // folded, raised by another member, refuses whole.
         let err = store
-            .raise_hearth(
-                &accounts,
-                "dame",
-                None,
-                "crestview food bank",
-                "Downtown",
-                "We hand out groceries.",
-                110,
-            )
+            .raise_hearth(&accounts, "dame", None, "crestview food bank", "Downtown", "We hand out groceries.", 110)
             .unwrap_err();
         assert_eq!(
             err,
@@ -5159,31 +4585,23 @@ mod tests {
         let (_s, store) = store();
         let hearth = raise_pantry(&store, &accounts, "steward");
         // No such hearth.
-        let err = store
-            .witness_hearth(&accounts, "sage", "no-such-hearth", 110)
-            .unwrap_err();
+        let err = store.witness_hearth(&accounts, "sage", "no-such-hearth", 110).unwrap_err();
         assert_eq!(err, "No such hearth.");
         // The steward cannot prove their own hearth.
-        let err = store
-            .witness_hearth(&accounts, "steward", &hearth.id, 110)
-            .unwrap_err();
+        let err = store.witness_hearth(&accounts, "steward", &hearth.id, 110).unwrap_err();
         assert_eq!(
             err,
             "A hearth is proven by another member's visit — its own steward cannot prove it."
         );
         // Nor can the steward's inviter.
-        let err = store
-            .witness_hearth(&accounts, "founder", &hearth.id, 110)
-            .unwrap_err();
+        let err = store.witness_hearth(&accounts, "founder", &hearth.id, 110).unwrap_err();
         assert_eq!(
             err,
             "The visit that proves a hearth comes from a member who is neither its steward nor the steward's inviter."
         );
         // Sage's visit proves it: the fact stands in the Book,
         // and NO Standing line is written by a visit.
-        let proven = store
-            .witness_hearth(&accounts, "sage", &hearth.id, 120)
-            .expect("prove");
+        let proven = store.witness_hearth(&accounts, "sage", &hearth.id, 120).expect("prove");
         assert_eq!(proven.state, HearthState::Proven);
         assert_eq!(proven.proven_by.as_deref(), Some("sage"));
         assert_eq!(proven.proven_at, Some(120));
@@ -5191,14 +4609,9 @@ mod tests {
         assert_eq!(view["state"], "proven");
         assert_eq!(view["proven_by"], "sage");
         assert_eq!(view["proven_at"], json!(120));
-        assert!(
-            store.all_standing().expect("standing").is_empty(),
-            "a visit mints nothing"
-        );
+        assert!(store.all_standing().expect("standing").is_empty(), "a visit mints nothing");
         // Proven is proven: a second visit refuses.
-        let err = store
-            .witness_hearth(&accounts, "dame", &hearth.id, 130)
-            .unwrap_err();
+        let err = store.witness_hearth(&accounts, "dame", &hearth.id, 130).unwrap_err();
         assert_eq!(err, "This hearth already stands proven.");
     }
 
@@ -5209,119 +4622,38 @@ mod tests {
         let hearth = raise_pantry(&store, &accounts, "knight");
         // No such hearth.
         let err = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "ask",
-                "SHIFTS",
-                "time",
-                "Saturday hands",
-                "Two hands for Saturday.",
-                "errand",
-                None,
-                200,
-                Some("no-such-hearth"),
-            )
+            .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "errand", None, 200, Some("no-such-hearth"))
             .unwrap_err();
         assert_eq!(err, "No such hearth.");
         // Only the steward posts for the hearth.
         let err = store
-            .create_card(
-                &accounts,
-                "dame",
-                None,
-                "ask",
-                "SHIFTS",
-                "time",
-                "Saturday hands",
-                "Two hands for Saturday.",
-                "errand",
-                None,
-                200,
-                Some(&hearth.id),
-            )
+            .create_card(&accounts, "dame", None, "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "errand", None, 200, Some(&hearth.id))
             .unwrap_err();
         assert_eq!(err, "Only the hearth's steward posts for the hearth.");
         // Its cards stand on its own place board: Niceville is
         // born by an ordinary offer, and the hearth's card
         // still refuses to stand there.
         store
-            .create_card(
-                &accounts,
-                "knight",
-                Some("Niceville"),
-                "offer",
-                "TABLE",
-                "time",
-                "Soup Sundays",
-                "I cook too much on Sundays.",
-                "errand",
-                None,
-                200,
-                None,
-            )
+            .create_card(&accounts, "knight", Some("Niceville"), "offer", "TABLE", "time", "Soup Sundays", "I cook too much on Sundays.", "errand", None, 200, None)
             .expect("founding offer");
         let err = store
-            .create_card(
-                &accounts,
-                "knight",
-                Some("Niceville"),
-                "ask",
-                "SHIFTS",
-                "time",
-                "Saturday hands",
-                "Two hands for Saturday.",
-                "errand",
-                None,
-                210,
-                Some(&hearth.id),
-            )
+            .create_card(&accounts, "knight", Some("Niceville"), "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "errand", None, 210, Some(&hearth.id))
             .unwrap_err();
         assert_eq!(err, "A hearth's cards stand on its own place board.");
         // The steward's card on the hearth's own board stands,
         // wearing the hearth, UNPROVEN in plain sight.
         let card = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "ask",
-                "SHIFTS",
-                "time",
-                "Saturday hands",
-                "Two hands for Saturday.",
-                "errand",
-                None,
-                220,
-                Some(&hearth.id),
-            )
+            .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "errand", None, 220, Some(&hearth.id))
             .expect("hearth card");
         assert_eq!(card.hearth.as_deref(), Some(hearth.id.as_str()));
-        let standing = store
-            .hearth_by_id(&hearth.id)
-            .expect("hearth")
-            .expect("hearth");
+        let standing = store.hearth_by_id(&hearth.id).expect("hearth").expect("hearth");
         let view = card_json(&card, Some(&standing));
         assert_eq!(view["hearth"]["id"], hearth.id.as_str());
         assert_eq!(view["hearth"]["name"], "Crestview Food Bank");
         assert_eq!(view["hearth"]["state"], "unproven");
         // An ordinary card carries no hearth.
         let plain = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "offer",
-                "TABLE",
-                "time",
-                "Soup",
-                "I cooked too much.",
-                "errand",
-                None,
-                230,
-                None,
-            )
+            .create_card(&accounts, "knight", None, "offer", "TABLE", "time", "Soup", "I cooked too much.", "errand", None, 230, None)
             .expect("plain card");
         assert_eq!(plain.hearth, None);
         assert_eq!(card_json(&plain, None)["hearth"], Value::Null);
@@ -5334,24 +4666,9 @@ mod tests {
         let hearth = raise_pantry(&store, &accounts, "knight");
         // The steward cannot work their own hearth's card.
         let card = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "ask",
-                "SHIFTS",
-                "time",
-                "Saturday hands",
-                "Two hands for Saturday.",
-                "task",
-                None,
-                150,
-                Some(&hearth.id),
-            )
+            .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "task", None, 150, Some(&hearth.id))
             .expect("shift card");
-        let err = store
-            .answer(&accounts, "knight", &card.id, 160)
-            .unwrap_err();
+        let err = store.answer(&accounts, "knight", &card.id, 160).unwrap_err();
         assert_eq!(err, "You cannot answer your own card.");
         // The full shift: dame works it, knight answers for
         // the org — helper is the worker, receiver the steward.
@@ -5417,24 +4734,9 @@ mod tests {
         // kind: even an OFFER card's answerer works it, and the
         // steward receives — the reverse of an ordinary offer.
         let card = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "offer",
-                "TABLE",
-                "time",
-                "A spare van",
-                "The pantry van, Saturdays.",
-                "errand",
-                None,
-                300,
-                Some(&hearth.id),
-            )
+            .create_card(&accounts, "knight", None, "offer", "TABLE", "time", "A spare van", "The pantry van, Saturdays.", "errand", None, 300, Some(&hearth.id))
             .expect("hearth offer");
-        let act = store
-            .answer(&accounts, "dame", &card.id, 310)
-            .expect("answer");
+        let act = store.answer(&accounts, "dame", &card.id, 310).expect("answer");
         assert_eq!(act.helper, "dame");
         assert_eq!(act.receiver, "knight");
     }
@@ -5446,90 +4748,37 @@ mod tests {
         let hearth = raise_pantry(&store, &accounts, "knight");
         let post = |store: &BenevolenceStore, title: &str, now: u64| {
             store
-                .create_card(
-                    &accounts,
-                    "knight",
-                    None,
-                    "ask",
-                    "SHIFTS",
-                    "time",
-                    title,
-                    "Hands for the Saturday work.",
-                    "errand",
-                    None,
-                    now,
-                    Some(&hearth.id),
-                )
+                .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", title, "Hands for the Saturday work.", "errand", None, now, Some(&hearth.id))
                 .expect("hearth card")
         };
         let open_card = post(&store, "Open hands", 200);
         let answered_card = post(&store, "Answered hands", 201);
-        store
-            .answer(&accounts, "dame", &answered_card.id, 210)
-            .expect("answer");
+        store.answer(&accounts, "dame", &answered_card.id, 210).expect("answer");
         let accepted_card = post(&store, "Accepted hands", 202);
-        let accepted_act = store
-            .answer(&accounts, "dame", &accepted_card.id, 210)
-            .expect("answer");
+        let accepted_act = store.answer(&accounts, "dame", &accepted_card.id, 210).expect("answer");
         store
-            .accept(
-                &accounts,
-                "knight",
-                &accepted_card.id,
-                Some(&accepted_act.id),
-                220,
-            )
+            .accept(&accounts, "knight", &accepted_card.id, Some(&accepted_act.id), 220)
             .expect("accept");
         let plain_card = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "offer",
-                "TABLE",
-                "time",
-                "Soup",
-                "I cooked too much.",
-                "errand",
-                None,
-                203,
-                None,
-            )
+            .create_card(&accounts, "knight", None, "offer", "TABLE", "time", "Soup", "I cooked too much.", "errand", None, 203, None)
             .expect("plain card");
         // The fall's own refusals.
-        let err = store
-            .fall_hearth("knight", &hearth.id, "  ", 300)
-            .unwrap_err();
+        let err = store.fall_hearth("knight", &hearth.id, "  ", 300).unwrap_err();
         assert_eq!(err, "A hearth falls for a stated reason.");
-        let err = store
-            .fall_hearth("knight", "no-such-hearth", "Gone.", 300)
-            .unwrap_err();
+        let err = store.fall_hearth("knight", "no-such-hearth", "Gone.", 300).unwrap_err();
         assert_eq!(err, "No such hearth.");
         // The fall stands, with its record whole.
         let fallen = store
-            .fall_hearth(
-                "knight",
-                &hearth.id,
-                "The pantry closed its doors in October.",
-                300,
-            )
+            .fall_hearth("knight", &hearth.id, "The pantry closed its doors in October.", 300)
             .expect("fall");
         assert_eq!(fallen.state, HearthState::Fallen);
         assert_eq!(fallen.fallen_by.as_deref(), Some("knight"));
         assert_eq!(fallen.fallen_at, Some(300));
-        assert_eq!(
-            fallen.fallen_reason.as_deref(),
-            Some("The pantry closed its doors in October.")
-        );
+        assert_eq!(fallen.fallen_reason.as_deref(), Some("The pantry closed its doors in October."));
         let view = hearth_json(&fallen);
         assert_eq!(view["state"], "fallen");
-        assert_eq!(
-            view["fallen_reason"],
-            "The pantry closed its doors in October."
-        );
-        let err = store
-            .fall_hearth("knight", &hearth.id, "Again.", 310)
-            .unwrap_err();
+        assert_eq!(view["fallen_reason"], "The pantry closed its doors in October.");
+        let err = store.fall_hearth("knight", &hearth.id, "Again.", 310).unwrap_err();
         assert_eq!(err, "This hearth has already fallen.");
         // Its cards stop: Open and Answered withdraw in the
         // same save; the Accepted card lives out its lifecycle;
@@ -5541,25 +4790,10 @@ mod tests {
         assert_eq!(state_of(&plain_card.id), CardState::Open);
         // No new cards for a fallen hearth, and no proving it.
         let err = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "ask",
-                "SHIFTS",
-                "time",
-                "More hands",
-                "Hands for Saturday.",
-                "errand",
-                None,
-                320,
-                Some(&hearth.id),
-            )
+            .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", "More hands", "Hands for Saturday.", "errand", None, 320, Some(&hearth.id))
             .unwrap_err();
         assert_eq!(err, "This hearth has fallen. Its cards have stopped.");
-        let err = store
-            .witness_hearth(&accounts, "dame", &hearth.id, 320)
-            .unwrap_err();
+        let err = store.witness_hearth(&accounts, "dame", &hearth.id, 320).unwrap_err();
         assert_eq!(err, "This hearth has fallen; it cannot be proven now.");
         // Its history stays readable: the fallen hearth reads
         // on the list, after the standing ones.
@@ -5569,15 +4803,7 @@ mod tests {
         // Any member may raise the org again under a new
         // steward (§6.4): the fallen hearth does not block it.
         let raised = store
-            .raise_hearth(
-                &accounts,
-                "dame",
-                None,
-                "Crestview Food Bank",
-                "Downtown",
-                "We hand out groceries every Saturday morning.",
-                400,
-            )
+            .raise_hearth(&accounts, "dame", None, "Crestview Food Bank", "Downtown", "We hand out groceries every Saturday morning.", 400)
             .expect("re-raise");
         assert_ne!(raised.id, hearth.id);
         assert_eq!(raised.steward, "dame");
@@ -5588,12 +4814,7 @@ mod tests {
         assert_eq!(all[1].id, hearth.id, "the fallen read after");
         // The place filter folds.
         assert_eq!(store.hearths(Some("crestview")).expect("hearths").len(), 2);
-        assert!(
-            store
-                .hearths(Some("Niceville"))
-                .expect("hearths")
-                .is_empty()
-        );
+        assert!(store.hearths(Some("Niceville")).expect("hearths").is_empty());
     }
 
     #[test]
@@ -5602,20 +4823,7 @@ mod tests {
         let (_s, store) = store();
         let hearth = raise_pantry(&store, &accounts, "knight");
         let card = store
-            .create_card(
-                &accounts,
-                "knight",
-                None,
-                "ask",
-                "SHIFTS",
-                "time",
-                "Saturday hands",
-                "Two hands for Saturday.",
-                "errand",
-                None,
-                150,
-                Some(&hearth.id),
-            )
+            .create_card(&accounts, "knight", None, "ask", "SHIFTS", "time", "Saturday hands", "Two hands for Saturday.", "errand", None, 150, Some(&hearth.id))
             .expect("shift card");
         // Hand-built: an act whose helper and receiver are the
         // one steward — unreachable through the roads, but the
@@ -5646,14 +4854,8 @@ mod tests {
             let mut inner = store.inner.lock().expect("lock");
             inner.data.acts.push(hand_act("act-self"));
         }
-        let outcome = store
-            .close_act(&accounts, "knight", "act-self", None, 300)
-            .expect("close");
-        assert_eq!(
-            outcome.act.state,
-            ActState::Closed,
-            "the close completes on its keys"
-        );
+        let outcome = store.close_act(&accounts, "knight", "act-self", None, 300).expect("close");
+        assert_eq!(outcome.act.state, ActState::Closed, "the close completes on its keys");
         assert!(!outcome.minted.is_empty());
         assert!(
             outcome.minted.iter().all(|line| line.amount == 0),
@@ -5684,12 +4886,10 @@ mod tests {
             "every candidate mints with a true witness standing: {:?}",
             outcome.minted
         );
-        assert!(
-            outcome
-                .minted
-                .iter()
-                .any(|line| line.member == "sage" && line.role == "witness")
-        );
+        assert!(outcome
+            .minted
+            .iter()
+            .any(|line| line.member == "sage" && line.role == "witness"));
         let (sage_total, _) = store.standing_for("sage").expect("standing");
         assert_eq!(sage_total, 3);
         assert!(store.verify_standing().expect("verify"));
@@ -5719,10 +4919,7 @@ mod tests {
         let patterns = store.patterns().expect("patterns");
         assert_eq!(patterns.len(), 1);
         assert_eq!(patterns[0].0.hearth, None);
-        assert_eq!(
-            pattern_json(&patterns[0].0, &patterns[0].1)["hearth"],
-            Value::Null
-        );
+        assert_eq!(pattern_json(&patterns[0].0, &patterns[0].1)["hearth"], Value::Null);
     }
 
     #[test]
@@ -5736,13 +4933,7 @@ mod tests {
         // The worker marks it: hearths accumulate patterns too
         // (§6.3), and the pattern carries the hearth with it.
         let pattern = store
-            .mark_pattern(
-                &accounts,
-                "dame",
-                &act.id,
-                "Two people to a van, boxes taped before the doors open.",
-                300,
-            )
+            .mark_pattern(&accounts, "dame", &act.id, "Two people to a van, boxes taped before the doors open.", 300)
             .expect("mark");
         assert_eq!(pattern.hearth.as_deref(), Some(hearth.id.as_str()));
         assert_eq!(pattern.hearth_name.as_deref(), Some("Crestview Food Bank"));
@@ -5789,10 +4980,7 @@ mod tests {
         let record = done.record.expect("record");
         let view = crate::work::record_json(&record);
         let object = view.as_object().expect("object");
-        assert!(
-            !object.contains_key("standing"),
-            "no standing on a work record"
-        );
+        assert!(!object.contains_key("standing"), "no standing on a work record");
         assert!(!object.contains_key("amount"), "no amount on a work record");
     }
 }

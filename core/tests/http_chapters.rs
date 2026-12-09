@@ -103,10 +103,10 @@ async fn spawn_core(dir: &Path, pack_path: &str) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -142,9 +142,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -236,7 +234,7 @@ async fn table_state(client: &reqwest::Client, base: &str, token: &str) -> Value
     state
 }
 
-fn case_in(state: &Value, case_id: u64) -> &Value {
+fn case_in<'a>(state: &'a Value, case_id: u64) -> &'a Value {
     state["cases"]
         .as_array()
         .expect("cases")
@@ -257,15 +255,7 @@ async fn vote(
     if let Some(ground) = ground {
         body["ground"] = json!(ground);
     }
-    call(
-        client,
-        base,
-        "POST",
-        "/api/v1/table/vote",
-        Some(token),
-        Some(body),
-    )
-    .await
+    call(client, base, "POST", "/api/v1/table/vote", Some(token), Some(body)).await
 }
 
 #[tokio::test]
@@ -280,21 +270,11 @@ async fn chapters_and_stewards_over_http() {
     // and the trustee place's one — all lab members.
     let mut crest = Vec::new();
     for index in 1..=33 {
-        crest.push(seed_invitee(
-            dir.path(),
-            "ada",
-            &format!("c{index:02}"),
-            now,
-        ));
+        crest.push(seed_invitee(dir.path(), "ada", &format!("c{index:02}"), now));
     }
     let mut robe = Vec::new();
     for index in 1..=9 {
-        robe.push(seed_invitee(
-            dir.path(),
-            "ada",
-            &format!("r{index:02}"),
-            now,
-        ));
+        robe.push(seed_invitee(dir.path(), "ada", &format!("r{index:02}"), now));
     }
     let t1 = seed_invitee(dir.path(), "ada", "t1", now);
 
@@ -322,10 +302,7 @@ async fn chapters_and_stewards_over_http() {
     .await;
     assert_eq!(status, 400, "eight members seat no steward: {refused}");
     assert!(
-        refused["error"]
-            .as_str()
-            .expect("words")
-            .contains("nine members"),
+        refused["error"].as_str().expect("words").contains("nine members"),
         "{refused}"
     );
     declare(&client, base, &robe[8], ROBESONIA).await;
@@ -404,10 +381,7 @@ async fn chapters_and_stewards_over_http() {
         Some(json!({ "stand": true })),
     )
     .await;
-    assert_eq!(
-        status, 400,
-        "a stranger to the place stands down: {refused}"
-    );
+    assert_eq!(status, 400, "a stranger to the place stands down: {refused}");
     assert!(
         refused["error"]
             .as_str()
@@ -460,22 +434,12 @@ async fn chapters_and_stewards_over_http() {
     .await;
     assert_eq!(status, 400, "duty waits for the city: {refused}");
     assert!(
-        refused["error"]
-            .as_str()
-            .expect("words")
-            .contains("333 members"),
+        refused["error"].as_str().expect("words").contains("333 members"),
         "{refused}"
     );
 
     // ----- a case of the place, judged by its chapter -----
-    let message_id = speak(
-        &client,
-        base,
-        &crest[3],
-        "c05",
-        "Cheap watches, best prices.",
-    )
-    .await;
+    let message_id = speak(&client, base, &crest[3], "c05", "Cheap watches, best prices.").await;
     let (status, case) = call(
         &client,
         base,
@@ -503,25 +467,9 @@ async fn chapters_and_stewards_over_http() {
         "{refused}"
     );
     // The chapter's bench decides: two of its three.
-    let (status, _) = vote(
-        &client,
-        base,
-        &crest[0],
-        case_id,
-        "remove",
-        Some("spam_fraud"),
-    )
-    .await;
+    let (status, _) = vote(&client, base, &crest[0], case_id, "remove", Some("spam_fraud")).await;
     assert_eq!(status, 200);
-    let (status, decided) = vote(
-        &client,
-        base,
-        &crest[1],
-        case_id,
-        "remove",
-        Some("spam_fraud"),
-    )
-    .await;
+    let (status, decided) = vote(&client, base, &crest[1], case_id, "remove", Some("spam_fraud")).await;
     assert_eq!(status, 200, "the chapter decides: {decided}");
     assert_eq!(decided["status"], "removed");
 
@@ -566,23 +514,13 @@ async fn chapters_and_stewards_over_http() {
         Some(json!({ "case_id": case_id, "verdict": "restore", "reason": "A spoken reason" })),
     )
     .await;
-    assert_eq!(
-        status, 200,
-        "the founding Table hears the appeal: {restored}"
-    );
+    assert_eq!(status, 200, "the founding Table hears the appeal: {restored}");
     assert_eq!(restored["appeal"]["status"], "restored");
     assert_eq!(restored["status"], "restored");
 
     // ----- a trustee case: born in trust, judged in trust -----
     declare(&client, base, &t1, NICEVILLE).await;
-    let message_id = speak(
-        &client,
-        base,
-        &crest[5],
-        "t1",
-        "A trumpet for sale, hardly used.",
-    )
-    .await;
+    let message_id = speak(&client, base, &crest[5], "t1", "A trumpet for sale, hardly used.").await;
     let (status, case) = call(
         &client,
         base,
@@ -610,10 +548,7 @@ async fn chapters_and_stewards_over_http() {
     let (status, _) = vote(&client, base, &ada, trustee_case, "keep", None).await;
     assert_eq!(status, 200);
     let (status, decided) = vote(&client, base, &f1, trustee_case, "keep", None).await;
-    assert_eq!(
-        status, 200,
-        "the founding Table decides in trust: {decided}"
-    );
+    assert_eq!(status, 200, "the founding Table decides in trust: {decided}");
     assert_eq!(decided["status"], "kept");
     // The place's own window shows the case, marked in trust.
     let room = read_room(&client, base, &ada, NICEVILLE).await;
@@ -628,14 +563,7 @@ async fn chapters_and_stewards_over_http() {
     );
 
     // ----- the steward carries a case up -----
-    let message_id = speak(
-        &client,
-        base,
-        &crest[5],
-        "c05",
-        "Miracle tonic, one night only.",
-    )
-    .await;
+    let message_id = speak(&client, base, &crest[5], "c05", "Miracle tonic, one night only.").await;
     let (status, case) = call(
         &client,
         base,
@@ -677,10 +605,7 @@ async fn chapters_and_stewards_over_http() {
     let (status, _) = vote(&client, base, &ada, carried_case, "keep", None).await;
     assert_eq!(status, 200);
     let (status, decided) = vote(&client, base, &f1, carried_case, "keep", None).await;
-    assert_eq!(
-        status, 200,
-        "the founding Table decides the carried case: {decided}"
-    );
+    assert_eq!(status, 200, "the founding Table decides the carried case: {decided}");
     assert_eq!(decided["status"], "kept");
     // Crestview's window tells the whole story of its cases:
     // the chapter's verdict, the appeal above it, and the
@@ -819,10 +744,7 @@ async fn chapters_and_stewards_over_http() {
         Some(json!({ "id": petition_id, "decision": "place", "words": "" })),
     )
     .await;
-    assert_eq!(
-        status, 200,
-        "the founding Table decides as before: {decided}"
-    );
+    assert_eq!(status, 200, "the founding Table decides as before: {decided}");
     assert_eq!(decided["status"], "placed");
 }
 
@@ -844,13 +766,7 @@ async fn a_city_seats_its_own_duty_over_http() {
     // store's own arithmetic; the offices are held by the
     // real accounts alone.
     let mut members: Vec<String> = (1..=329).map(|index| format!("city{index:03}")).collect();
-    for name in [
-        "council1",
-        "council2",
-        "council3",
-        "citysteward",
-        "dutyholder",
-    ] {
+    for name in ["council1", "council2", "council3", "citysteward", "dutyholder"] {
         members.push(name.to_string());
     }
     let activations = json!({

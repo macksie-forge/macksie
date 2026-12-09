@@ -88,7 +88,9 @@ fn good_script() -> Script {
 
 async fn start_stub(script: Script) -> String {
     use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
-    async fn address(State(script): State<Script>) -> (StatusCode, Json<Value>) {
+    async fn address(
+        State(script): State<Script>,
+    ) -> (StatusCode, Json<Value>) {
         script.hits.fetch_add(1, Ordering::SeqCst);
         match &*script.address.lock().unwrap() {
             Reply::Json(value) => (StatusCode::OK, Json(value.clone())),
@@ -234,7 +236,8 @@ async fn the_bank_over_http() {
         "fetched_at": now - 86_400,
         "source": "127.0.0.1"
     });
-    std::fs::write(dir.path().join("bank-cache.json"), cache.to_string()).expect("seed cache");
+    std::fs::write(dir.path().join("bank-cache.json"), cache.to_string())
+        .expect("seed cache");
 
     let knight = seed_member(dir.path(), "knight", true, now);
     let mabel = seed_member(dir.path(), "mabel", false, now);
@@ -269,10 +272,7 @@ async fn the_bank_over_http() {
     assert_eq!(view["incoming_sats"], 2500);
     assert_eq!(view["gifts"], 3);
     assert!((view["usd_value"].as_f64().expect("value") - 3.0).abs() < 1e-9);
-    assert_eq!(
-        view["accrual_days"], 1,
-        "the seeded day closed on the first poll"
-    );
+    assert_eq!(view["accrual_days"], 1, "the seeded day closed on the first poll");
     assert_eq!(view["multisig_due"], false);
 
     // The ledger: a plain member is refused; the founder reads
@@ -306,7 +306,8 @@ async fn the_bank_over_http() {
     .await;
     assert_eq!(view["balance_sats"], 25_000_000);
     let latches: Value = serde_json::from_str(
-        &std::fs::read_to_string(dir.path().join("bank-latches.json")).expect("latches file"),
+        &std::fs::read_to_string(dir.path().join("bank-latches.json"))
+            .expect("latches file"),
     )
     .expect("latches parse");
     assert!(latches["multisig_due"].is_object());
@@ -314,7 +315,10 @@ async fn the_bank_over_http() {
     // The price feed dies: the last good price stands, marked
     // stale, and the pot's figure does not move.
     *script.price.lock().unwrap() = Reply::Status(500);
-    let view = wait_for_view(&client, &core.url, &mabel, |view| view["usd_stale"] == true).await;
+    let view = wait_for_view(&client, &core.url, &mabel, |view| {
+        view["usd_stale"] == true
+    })
+    .await;
     assert_eq!(view["balance_sats"], 25_000_000);
     assert_eq!(view["usd_price"], 60_000.0);
 }

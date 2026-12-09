@@ -32,12 +32,7 @@ fn config_candidates() -> Vec<PathBuf> {
                 .join("syncthing")
                 .join("config.xml"),
         );
-        out.push(
-            home.join("snap")
-                .join("syncthing")
-                .join("common")
-                .join("config.xml"),
-        );
+        out.push(home.join("snap").join("syncthing").join("common").join("config.xml"));
     }
     out
 }
@@ -107,9 +102,7 @@ fn config_folders(xml: &str) -> Vec<(String, String)> {
             Some(tag[start..end].to_string())
         };
         if let Some(id) = attr("id") {
-            let label = attr("label")
-                .filter(|label| !label.is_empty())
-                .unwrap_or_else(|| id.clone());
+            let label = attr("label").filter(|label| !label.is_empty()).unwrap_or_else(|| id.clone());
             out.push((id, label));
         }
         rest = &rest[tag_end..];
@@ -120,12 +113,7 @@ fn config_folders(xml: &str) -> Vec<(String, String)> {
 /// Shape one folder's `/rest/db/status` answer for the face:
 /// Syncthing's own state word and counts, nothing reinterpreted.
 fn folder_view(id: &str, label: &str, status: Option<&Value>) -> Value {
-    let get = |key: &str| {
-        status
-            .and_then(|s| s.get(key))
-            .cloned()
-            .unwrap_or(Value::Null)
-    };
+    let get = |key: &str| status.and_then(|s| s.get(key)).cloned().unwrap_or(Value::Null);
     let num = |key: &str| get(key).as_u64().unwrap_or(0);
     json!({
         "id": id,
@@ -232,11 +220,7 @@ pub async fn syncthing_status() -> Result<Value, String> {
         .and_then(|rows| rows.as_array())
         .map(|rows| {
             rows.iter()
-                .filter_map(|row| {
-                    row.get("message")
-                        .and_then(|m| m.as_str())
-                        .map(str::to_string)
-                })
+                .filter_map(|row| row.get("message").and_then(|m| m.as_str()).map(str::to_string))
                 .collect()
         })
         .unwrap_or_default();

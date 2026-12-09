@@ -20,7 +20,11 @@ use tempfile::TempDir;
 
 /// Load device keys from the given state directory and sign a Bridge
 /// session request. Returns the signed envelope ready to POST.
-fn build_session_envelope(state_dir: &std::path::Path, identity: &str, device_id: &str) -> Value {
+fn build_session_envelope(
+    state_dir: &std::path::Path,
+    identity: &str,
+    device_id: &str,
+) -> Value {
     let device_keys = macksie_core::crypto::load_device_keys(Some(state_dir))
         .expect("load device keys from test state dir");
 
@@ -202,9 +206,7 @@ async fn bridge_chronicle_persistence_drill() {
     // Verify the event is readable immediately.
     let events = read_chronicle_events(&url, &session_id, &identity).await;
     assert!(
-        events
-            .iter()
-            .any(|e| e["event_id"].as_str() == Some(event_id)),
+        events.iter().any(|e| e["event_id"].as_str() == Some(event_id)),
         "Step 2 FAILED: published event must be immediately readable"
     );
 

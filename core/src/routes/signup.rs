@@ -48,6 +48,8 @@ pub(crate) struct SignupRequest {
     pub email: String,
     #[serde(default)]
     pub source: String,
+    #[serde(default)]
+    pub submitted_at_unix: u64,
 }
 
 /// What the landing page receives. Always 200 on successful queueing
@@ -232,6 +234,7 @@ mod tests {
         let request = SignupRequest {
             email: "alice@example.com".into(),
             source: "test".into(),
+            submitted_at_unix: 0,
         };
         store.append(&request, "127.0.0.1", 1_700_000_000).unwrap();
         store.append(&request, "127.0.0.1", 1_700_000_001).unwrap();
@@ -263,6 +266,7 @@ mod tests {
         let request = SignupRequest {
             email: "z@example.com".into(),
             source: "perm".into(),
+            submitted_at_unix: 0,
         };
         store.append(&request, "127.0.0.1", 1).unwrap();
         let mode = fs::metadata(directory.path().join(SIGNUP_QUEUE_FILE))

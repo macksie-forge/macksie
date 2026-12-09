@@ -49,7 +49,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/bond/propose", post(propose))
         .route("/api/v1/bond/propose/answer", post(propose_answer))
         .route("/api/v1/meet/pass", post(meet_pass))
-        .route("/api/v1/meet/photo", get(meet_photo).post(set_meet_photo))
+        .route(
+            "/api/v1/meet/photo",
+            get(meet_photo).post(set_meet_photo),
+        )
         .with_state(state)
 }
 
@@ -125,9 +128,11 @@ async fn standing(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Api
         .accounts
         .bond_standing(&member, now)
         .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
-    Ok(Json(serde_json::to_value(standing).map_err(|error| {
-        api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-    })?))
+    Ok(Json(
+        serde_json::to_value(standing).map_err(|error| {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?,
+    ))
 }
 
 /// The first key: the session member asks the named member for
@@ -143,9 +148,11 @@ async fn ask(
         .accounts
         .bond_ask(&member, &request.to, now)
         .map_err(fail)?;
-    Ok(Json(serde_json::to_value(standing).map_err(|error| {
-        api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-    })?))
+    Ok(Json(
+        serde_json::to_value(standing).map_err(|error| {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?,
+    ))
 }
 
 /// The second key: the asked member answers. Only the asked may
@@ -162,9 +169,11 @@ async fn answer(
         .accounts
         .bond_answer(&member, request.yes, now)
         .map_err(fail)?;
-    Ok(Json(serde_json::to_value(standing).map_err(|error| {
-        api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-    })?))
+    Ok(Json(
+        serde_json::to_value(standing).map_err(|error| {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?,
+    ))
 }
 
 /// Either side ends the bond, quietly: no reason, no
@@ -386,8 +395,9 @@ async fn meet_photo(
         header::CONTENT_TYPE,
         content_type.parse().expect("content type"),
     );
-    response
-        .headers_mut()
-        .insert("x-meet-photo", mode.parse().expect("meet photo mode"));
+    response.headers_mut().insert(
+        "x-meet-photo",
+        mode.parse().expect("meet photo mode"),
+    );
     Ok(response)
 }

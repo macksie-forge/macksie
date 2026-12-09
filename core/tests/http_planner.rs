@@ -59,10 +59,10 @@ async fn spawn_core(dir: &Path) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -98,9 +98,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -127,6 +125,7 @@ async fn call(
     let parsed: Value = response.json().await.unwrap_or(Value::Null);
     (status, parsed)
 }
+
 
 /// The YYYY-MM-DD stamp of the UTC day AFTER the day holding
 /// `now` — a tiny civil-from-days helper, so the offered-day
@@ -284,31 +283,11 @@ async fn planner_walk_over_http() {
             format!("/api/v1/planner/lists/{bills_id}/rename"),
             Some(json!({ "name": "Taken" })),
         ),
-        (
-            "POST",
-            format!("/api/v1/planner/lists/{bills_id}/remove"),
-            None,
-        ),
-        (
-            "POST",
-            format!("/api/v1/planner/items/{item_id}/done"),
-            None,
-        ),
-        (
-            "POST",
-            format!("/api/v1/planner/items/{item_id}/undone"),
-            None,
-        ),
-        (
-            "POST",
-            format!("/api/v1/planner/items/{item_id}/remove"),
-            None,
-        ),
-        (
-            "GET",
-            "/api/v1/planner/lists/no-such-list".to_string(),
-            None,
-        ),
+        ("POST", format!("/api/v1/planner/lists/{bills_id}/remove"), None),
+        ("POST", format!("/api/v1/planner/items/{item_id}/done"), None),
+        ("POST", format!("/api/v1/planner/items/{item_id}/undone"), None),
+        ("POST", format!("/api/v1/planner/items/{item_id}/remove"), None),
+        ("GET", "/api/v1/planner/lists/no-such-list".to_string(), None),
     ] {
         let (status, _) = call(&client, base, method, &path, Some(&dame), body).await;
         assert_eq!(status, 404, "dame at {method} {path}");

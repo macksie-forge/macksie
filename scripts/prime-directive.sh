@@ -34,12 +34,9 @@ if [ -L "$LAB_DIR" ]; then
   exit 2
 fi
 LAB_DIR="$(realpath -m "$LAB_DIR")"
-# mktemp -t puts the default lab under $TMPDIR, so the guard accepts the
-# same temp root (falling back to /tmp), never an arbitrary directory.
-LAB_ROOT="$(realpath -m "${TMPDIR:-/tmp}")"
 case "$LAB_DIR" in
-  /tmp/macksie-lab-?*|"$LAB_ROOT"/macksie-lab-?*) ;;
-  *) echo "lab directory must match $LAB_ROOT/macksie-lab-* or /tmp/macksie-lab-*: $LAB_DIR" >&2; exit 2 ;;
+  /tmp/macksie-lab-?*) ;;
+  *) echo "lab directory must match /tmp/macksie-lab-*: $LAB_DIR" >&2; exit 2 ;;
 esac
 if [ -d "$LAB_DIR" ] && [ -n "$(find "$LAB_DIR" -mindepth 1 -maxdepth 1 -print -quit)" ]; then
   echo "refusing a non-empty lab directory: $LAB_DIR" >&2
@@ -47,7 +44,7 @@ if [ -d "$LAB_DIR" ] && [ -n "$(find "$LAB_DIR" -mindepth 1 -maxdepth 1 -print -
 fi
 mkdir -p "$LAB_DIR"
 
-CORE_BIN="$REPO_ROOT/target/release/macksie-core"
+CORE_BIN="$REPO_ROOT/core/target/release/macksie-core"
 DIRECTORY_BIN="$REPO_ROOT/directory/target/release/macksie-directory"
 
 declare -a NODE_PIDS=()
@@ -200,24 +197,6 @@ JSON
   "identity": "$identity",
   "node_name": "lab-node-$index",
   "display_name": "node$index"
-}
-JSON
-
-  # Sanctuary defaults every identity to Invisible (no mesh announcement, no
-  # Directory registration). The sweep measures discovery, so each lab node
-  # explicitly opts in to being discoverable.
-  cat >"$home/.config/macksie/sanctuary.json" <<JSON
-{
-  "policies": [
-    {
-      "identity": "$identity",
-      "public_discovery": "open",
-      "contact_policy": "open",
-      "voice_policy": "disabled",
-      "stream_policy": "disabled",
-      "updated_at_unix": 0
-    }
-  ]
 }
 JSON
 
@@ -699,7 +678,7 @@ criterion_5_continuity() {
   # The drill is a deterministic three-peer simulator that runs the same
   # ledger + replicator code the Cores will use, driven here as a real
   # process (not just unit tests) so the sweep proves it end to end.
-  local drill_bin="$REPO_ROOT/target/release/macksie-continuity-demo"
+  local drill_bin="$REPO_ROOT/core/target/release/macksie-continuity-demo"
   if [ ! -x "$drill_bin" ]; then
     gap "continuity drill binary not built (owner: P7)"
     note "run: cargo build --release --bin macksie-continuity-demo in core/"

@@ -62,12 +62,7 @@ fn application_dirs() -> Vec<PathBuf> {
     if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
         push(PathBuf::from(xdg).join("applications"));
     } else if let Some(home) = std::env::var_os("HOME") {
-        push(
-            PathBuf::from(home)
-                .join(".local")
-                .join("share")
-                .join("applications"),
-        );
+        push(PathBuf::from(home).join(".local").join("share").join("applications"));
     }
     if let Some(home) = std::env::var_os("HOME") {
         push(
@@ -159,11 +154,11 @@ fn desktop_files_in(dir: &Path, depth: usize, out: &mut Vec<(PathBuf, String)>) 
     for path in paths {
         if path.is_dir() {
             desktop_files_in(&path, depth + 1, out);
-        } else if path.extension().is_some_and(|e| e == "desktop")
-            && let Ok(rel) = path.strip_prefix(dir)
-        {
-            let id = rel.to_string_lossy().replace('/', "-");
-            out.push((path.clone(), id));
+        } else if path.extension().is_some_and(|e| e == "desktop") {
+            if let Ok(rel) = path.strip_prefix(dir) {
+                let id = rel.to_string_lossy().replace('/', "-");
+                out.push((path.clone(), id));
+            }
         }
     }
 }
@@ -224,9 +219,7 @@ fn icon_roots() -> Vec<PathBuf> {
 }
 
 const ICON_EXTS: [&str; 3] = ["png", "svg", "xpm"];
-const ICON_SIZES: [&str; 10] = [
-    "512", "256", "192", "128", "96", "72", "64", "48", "32", "24",
-];
+const ICON_SIZES: [&str; 10] = ["512", "256", "192", "128", "96", "72", "64", "48", "32", "24"];
 
 /// Find one icon by theme name under the given roots. A name that
 /// is itself a path stands or falls as that path. Theme folders
@@ -258,14 +251,8 @@ fn resolve_icon_in(name: &str, roots: &[PathBuf]) -> Option<PathBuf> {
         }
         for theme in &themes {
             for candidate in [
-                theme
-                    .join("scalable")
-                    .join("apps")
-                    .join(format!("{bare}.svg")),
-                theme
-                    .join("scalable")
-                    .join("apps")
-                    .join(format!("{bare}.png")),
+                theme.join("scalable").join("apps").join(format!("{bare}.svg")),
+                theme.join("scalable").join("apps").join(format!("{bare}.png")),
             ] {
                 if candidate.exists() {
                     return Some(candidate);
@@ -574,10 +561,7 @@ mod tests {
             None,
             Path::new("/x/my.desktop"),
         );
-        assert_eq!(
-            argv,
-            vec!["env", "FOO=1", "/opt/My App/run", "--name", "a b", "%"]
-        );
+        assert_eq!(argv, vec!["env", "FOO=1", "/opt/My App/run", "--name", "a b", "%"]);
     }
 
     #[test]
@@ -590,22 +574,13 @@ mod tests {
         );
         assert_eq!(
             argv,
-            vec![
-                "run",
-                "--icon",
-                "calc-icon",
-                "--title",
-                "Calc",
-                "--from",
-                "/x/calc.desktop"
-            ]
+            vec!["run", "--icon", "calc-icon", "--title", "Calc", "--from", "/x/calc.desktop"]
         );
     }
 
     #[test]
     fn enumeration_reads_a_folder_skips_the_hidden_and_sorts() {
-        let base =
-            std::env::temp_dir().join(format!("macksie-launcher-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("macksie-launcher-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         std::fs::write(
@@ -623,7 +598,7 @@ mod tests {
             "[Desktop Entry]\nType=Application\nName=Ghost\nNoDisplay=true\n",
         )
         .unwrap();
-        let apps = enumerate_in(std::slice::from_ref(&base));
+        let apps = enumerate_in(&[base.clone()]);
         let names: Vec<&str> = apps.iter().map(|a| a.name.as_str()).collect();
         assert_eq!(names, vec!["alpha", "Zeta"]);
         let _ = std::fs::remove_dir_all(&base);
@@ -631,44 +606,38 @@ mod tests {
 
     #[test]
     fn icon_lookup_finds_a_themed_icon_and_an_absolute_path() {
-        let base =
-            std::env::temp_dir().join(format!("macksie-launcher-icon-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("macksie-launcher-icon-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let apps_dir = base.join("hicolor").join("48x48").join("apps");
         std::fs::create_dir_all(&apps_dir).unwrap();
         std::fs::write(apps_dir.join("calc.png"), b"png").unwrap();
-        let found = resolve_icon_in("calc", std::slice::from_ref(&base)).expect("themed icon");
+        let found = resolve_icon_in("calc", &[base.clone()]).expect("themed icon");
         assert!(found.ends_with("calc.png"));
         let loose = base.join("loose.png");
         std::fs::write(&loose, b"png").unwrap();
         assert_eq!(
-            resolve_icon_in(&loose.to_string_lossy(), std::slice::from_ref(&base)),
+            resolve_icon_in(&loose.to_string_lossy(), &[base.clone()]),
             Some(loose.clone())
         );
-        assert_eq!(
-            resolve_icon_in("no-such-icon", std::slice::from_ref(&base)),
-            None
-        );
+        assert_eq!(resolve_icon_in("no-such-icon", &[base.clone()]), None);
         let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
     fn the_launch_road_refuses_paths_outside_the_applications_folders() {
-        let base =
-            std::env::temp_dir().join(format!("macksie-launcher-gate-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("macksie-launcher-gate-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         let inside = base.join("ok.desktop");
         std::fs::write(&inside, "[Desktop Entry]\nType=Application\nName=Ok\n").unwrap();
         let outside = std::env::temp_dir().join("not-an-app.desktop");
         std::fs::write(&outside, "x").unwrap();
-        assert!(launchable_path(&inside, std::slice::from_ref(&base)));
-        assert!(!launchable_path(&outside, std::slice::from_ref(&base)));
-        assert!(!launchable_path(
-            Path::new("/etc/passwd"),
-            std::slice::from_ref(&base)
-        ));
+        assert!(launchable_path(&inside, &[base.clone()]));
+        assert!(!launchable_path(&outside, &[base.clone()]));
+        assert!(!launchable_path(Path::new("/etc/passwd"), &[base.clone()]));
         let _ = std::fs::remove_dir_all(&base);
         let _ = std::fs::remove_file(&outside);
     }
 }
+
+

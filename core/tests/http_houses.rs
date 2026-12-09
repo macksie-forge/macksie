@@ -62,10 +62,10 @@ async fn spawn_core(dir: &Path, extra: Value) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -77,7 +77,10 @@ fn activate(store: &accounts::AccountsStore, name: &str, code: &str, now: u64) -
     let ticket = store
         .begin_activation(name, code, now)
         .expect("begin activation");
-    let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
+    let pubkey = base64::Engine::encode(
+        &base64::engine::general_purpose::STANDARD,
+        [7u8; 32],
+    );
     let session = store
         .complete_activation(
             &ticket,
@@ -101,9 +104,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -139,7 +140,12 @@ async fn call(
     (status, parsed)
 }
 
-async fn call_text(client: &reqwest::Client, base: &str, path: &str, token: &str) -> (u16, String) {
+async fn call_text(
+    client: &reqwest::Client,
+    base: &str,
+    path: &str,
+    token: &str,
+) -> (u16, String) {
     let response = client
         .get(format!("{base}{path}"))
         .bearer_auth(token)
@@ -228,12 +234,7 @@ async fn houses_ledger_and_versions_walk_over_http() {
     )
     .await;
     assert_eq!(status, 400);
-    assert!(
-        answer["error"]
-            .as_str()
-            .unwrap()
-            .contains("stands in this house")
-    );
+    assert!(answer["error"].as_str().unwrap().contains("stands in this house"));
     let (status, answer) = call(
         &client,
         base,
@@ -700,20 +701,9 @@ async fn houses_ledger_and_versions_walk_over_http() {
 
     // The file changes on the shelf; the version list names the
     // snapshot, and the restore brings the first bytes back.
-    std::fs::write(
-        files_root.path().join("bench/shirt.txt"),
-        "second draft, longer",
-    )
-    .expect("change the file");
-    let (status, _) = call(
-        &client,
-        base,
-        "POST",
-        "/api/v1/library/rescan",
-        Some(&knight),
-        None,
-    )
-    .await;
+    std::fs::write(files_root.path().join("bench/shirt.txt"), "second draft, longer")
+        .expect("change the file");
+    let (status, _) = call(&client, base, "POST", "/api/v1/library/rescan", Some(&knight), None).await;
     assert_eq!(status, 200);
     let (status, list) = call(
         &client,
@@ -817,7 +807,7 @@ async fn houses_ledger_and_versions_walk_over_http() {
         answer["error"],
         "A family member cannot use the Ledger. The family version has no Ledger."
     );
-    let (status, _answer) = call(
+    let (status, answer) = call(
         &client,
         base,
         "POST",
@@ -841,7 +831,7 @@ async fn houses_ledger_and_versions_walk_over_http() {
         answer["error"],
         "A family member cannot use Versions. The family version has no Versions."
     );
-    let (status, _answer) = call(
+    let (status, answer) = call(
         &client,
         base,
         "GET",
@@ -869,11 +859,7 @@ async fn houses_ledger_and_versions_walk_over_http() {
         let snapshots: Vec<_> = std::fs::read_dir(dir.path().join("versions"))
             .expect("versions folder")
             .collect();
-        assert_eq!(
-            snapshots.len(),
-            1,
-            "one snapshot still rests (the forgotten one is gone)"
-        );
+        assert_eq!(snapshots.len(), 1, "one snapshot still rests (the forgotten one is gone)");
         assert!(
             !files_root.path().join("versions").exists(),
             "no version bytes inside the library root"

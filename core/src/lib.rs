@@ -1,70 +1,84 @@
 pub mod accounts;
+pub mod comments;
+pub mod joining;
 pub mod arrangement;
+pub mod groupings;
 pub mod auth;
 pub mod authorization_query;
 pub mod backup;
 pub mod bank;
+pub mod phone;
 pub mod beacon;
-pub mod benevolence;
 pub mod bridge;
 pub mod calendar;
-pub mod calls;
 pub mod chapters;
-pub mod chatrooms;
 pub mod chronicle;
 pub mod com;
-pub mod comments;
 pub mod compress;
 pub mod compute;
 pub mod config;
 pub mod connector;
-pub mod contacts;
 pub mod content_store;
+pub mod personal_node;
 pub mod continuity;
 pub mod crypto;
-pub mod darkside;
 pub mod device;
 pub mod device_join;
 pub mod directory;
+pub mod darkside;
 pub mod door;
 pub mod error;
 pub mod event_delivery;
 pub mod federation;
 pub mod files;
-pub mod forge;
-pub mod friends;
 pub mod game;
+pub mod shop;
+pub mod library;
+pub mod meetings;
+pub mod meet_photo;
+pub mod chatrooms;
+pub mod work;
+pub mod papers;
+pub mod houses;
+pub mod ledger;
+pub mod friends;
+pub mod kid_reports;
+pub mod planner;
+pub mod contacts;
+pub mod saves;
+pub mod benevolence;
+pub mod split;
+pub mod places;
+pub mod market;
+pub mod wall;
+pub mod teddy;
 pub mod glass;
 pub mod governance;
-pub mod groupings;
 pub mod guild;
-pub mod harp;
 pub mod herald;
-pub mod houses;
+pub mod harp;
+pub mod podcast_index;
 pub mod identity;
 pub mod identity_signer;
 pub mod iptv;
 pub mod ivy;
-pub mod joining;
-mod key_derivation;
-pub mod kid_reports;
-pub mod kin;
 pub mod lantern;
-pub mod ledger;
-pub mod library;
-pub mod location;
-pub mod mail;
-pub mod market;
-pub mod meet_photo;
-pub mod meetings;
+pub mod forge;
+mod key_derivation;
+pub mod kin;
 pub mod melee;
+pub mod mail;
+pub mod location;
+pub mod nav;
 pub mod member_backup;
 pub mod mesh;
 pub mod message;
+pub mod calls;
 pub mod messages;
+pub mod table;
+pub mod wake;
 pub mod mrcp;
 pub mod mrcp_resolver;
-pub mod nav;
 /// Keep / Identity Node boundary traits (H-05).
 ///
 /// Pure trait definitions + request/response types. Today they are
@@ -76,46 +90,32 @@ pub mod node_api;
 pub mod notification;
 pub mod outbox;
 pub mod pairing;
-pub mod papers;
-mod paths;
 pub mod patronage;
-pub mod personal_node;
-pub mod phone;
+mod paths;
 pub mod photoscreen;
 pub mod pic;
-pub mod places;
-pub mod planner;
-mod platform_secret;
 pub mod play;
+mod platform_secret;
 pub mod plaza;
-pub mod podcast_index;
 pub mod protocol;
 pub mod rate_limit;
 pub mod replicator;
 pub mod resource;
 pub mod sanctuary;
-pub mod saves;
+pub mod sentinel;
 pub mod security_log;
 pub mod seeds;
-pub mod sentinel;
 pub mod server;
-pub mod shop;
 /// The local API's Unix-domain socket. Linux only: the peer-credential check
 /// it relies on has no portable equivalent, and every other platform keeps
 /// the loopback TCP listener.
 #[cfg(target_os = "linux")]
 mod socket;
-pub mod split;
 pub mod sync;
-pub mod table;
-pub mod teddy;
 pub mod tls;
 pub mod value;
 pub mod vault_crypto;
 pub mod vault_key_index;
-pub mod wake;
-pub mod wall;
-pub mod work;
 
 use error::AppResult;
 use federation::FederationClient;
@@ -211,7 +211,7 @@ async fn start_inner(
     };
     let pairing = pairing::load_pairing_manager(base_dir_ref, &identity.identity)?;
     let messages = message::load_message_store(base_dir_ref)?;
-    let files = files::load_file_store(base_dir_ref)?;
+    let mut files = files::load_file_store(base_dir_ref)?;
 
     // H-06: Load or create the vault key index for per-object encryption.
     // Private Vault objects are encrypted with AES-256-GCM using per-object
@@ -284,7 +284,10 @@ async fn start_inner(
     let door_address = config.door_address.clone();
     let door_credential_path = config.door_credential_path.clone();
     let door_tls = config.door_tls;
-    let door_local_base = format!("http://{}:{}", config.listen_address, config.listen_port);
+    let door_local_base = format!(
+        "http://{}:{}",
+        config.listen_address, config.listen_port
+    );
     let state_dir_path = paths::state_dir(base_dir_ref)?;
 
     let mesh_enabled = config.mesh_enabled;
@@ -314,7 +317,7 @@ async fn start_inner(
     // on the mesh or registering with the Directory. Invisible identities
     // must produce no network-visible signal.
     let is_invisible = sanctuary.is_invisible(&identity.identity);
-    let _identity_name = identity.identity.clone();
+    let identity_name = identity.identity.clone();
 
     let bound = server::bind(
         identity,

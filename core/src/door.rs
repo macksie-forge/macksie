@@ -38,13 +38,11 @@
 //! request and logs why, and the tunnel stands.
 
 use crate::{error::AppResult, paths::write_private_file};
-use base64::{
-    Engine, engine::general_purpose::STANDARD as B64, engine::general_purpose::URL_SAFE_NO_PAD,
-};
+use base64::{Engine, engine::general_purpose::STANDARD as B64, engine::general_purpose::URL_SAFE_NO_PAD};
 use getrandom::fill;
-use rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use rustls::{ClientConfig, RootCertStore, pki_types::ServerName};
 use std::{
     io,
     path::{Path, PathBuf},
@@ -151,13 +149,9 @@ enum Frame {
         data_b64: String,
     },
     /// The streamed body for `id` is complete.
-    ChunkEnd {
-        id: u64,
-    },
+    ChunkEnd { id: u64 },
     /// The streamed body for `id` is abandoned; discard it whole.
-    ChunkAbort {
-        id: u64,
-    },
+    ChunkAbort { id: u64 },
     Ping,
     Pong,
 }
@@ -268,7 +262,10 @@ pub fn load_or_create_credential(
     fill(&mut bytes).map_err(|error| format!("Could not draw randomness: {error}"))?;
     let credential = URL_SAFE_NO_PAD.encode(bytes);
     write_private_file(&path, credential.as_bytes())?;
-    eprintln!("Door: generated a tunnel credential at {}", path.display());
+    eprintln!(
+        "Door: generated a tunnel credential at {}",
+        path.display()
+    );
     eprintln!(
         "Door: provision the relay with this credential SHA-256: {}",
         credential_sha256_hex(&credential)
@@ -295,7 +292,8 @@ fn tls_client_config() -> Result<Arc<ClientConfig>, String> {
             let loaded = rustls_native_certs::load_native_certs();
             if loaded.certs.is_empty() {
                 return Err(
-                    "no native root certificates could be loaded for the door TLS".to_string(),
+                    "no native root certificates could be loaded for the door TLS"
+                        .to_string(),
                 );
             }
             let mut roots = RootCertStore::empty();
@@ -399,27 +397,9 @@ async fn connect_and_serve(
             .connect(name, tcp)
             .await
             .map_err(|_| TunnelExit::Retry)?;
-        serve(
-            tls,
-            door_address,
-            core_id,
-            credential,
-            local_base,
-            client,
-            spool_dir,
-        )
-        .await
+        serve(tls, door_address, core_id, credential, local_base, client, spool_dir).await
     } else {
-        serve(
-            tcp,
-            door_address,
-            core_id,
-            credential,
-            local_base,
-            client,
-            spool_dir,
-        )
-        .await
+        serve(tcp, door_address, core_id, credential, local_base, client, spool_dir).await
     }
 }
 
@@ -501,9 +481,14 @@ where
     // is not cancel-safe and must never sit inside a select!.
     let (events_tx, mut events_rx) = mpsc::channel::<Frame>(FRAME_QUEUE);
     let reader_task = tokio::spawn(async move {
-        while let Ok(Some(frame)) = read_frame(&mut reader).await {
-            if events_tx.send(frame).await.is_err() {
-                break;
+        loop {
+            match read_frame(&mut reader).await {
+                Ok(Some(frame)) => {
+                    if events_tx.send(frame).await.is_err() {
+                        break;
+                    }
+                }
+                _ => break,
             }
         }
     });
@@ -906,7 +891,8 @@ mod tests {
     #[test]
     fn credential_is_generated_once_and_reloaded() {
         let directory = tempdir().expect("temporary directory");
-        let first = load_or_create_credential(directory.path(), None).expect("generate credential");
+        let first =
+            load_or_create_credential(directory.path(), None).expect("generate credential");
         assert!(!first.is_empty());
         let path = directory.path().join(DEFAULT_CREDENTIAL_FILE);
         assert!(path.exists());
@@ -919,7 +905,8 @@ mod tests {
                 .mode();
             assert_eq!(mode & 0o777, 0o600);
         }
-        let second = load_or_create_credential(directory.path(), None).expect("reload credential");
+        let second =
+            load_or_create_credential(directory.path(), None).expect("reload credential");
         assert_eq!(first, second);
     }
 
@@ -958,6 +945,7 @@ mod tests {
     fn tls_client_config_builds_from_system_roots() {
         assert!(tls_client_config().is_ok());
     }
+
 
     #[test]
     fn welcome_without_a_version_reads_as_the_old_relay() {
@@ -1020,10 +1008,7 @@ mod tests {
             body_b64: "e30=".to_string(),
         };
         write_frame(&mut a, &frame).await.expect("write frame");
-        let back = read_frame(&mut b)
-            .await
-            .expect("read frame")
-            .expect("a frame");
+        let back = read_frame(&mut b).await.expect("read frame").expect("a frame");
         assert_eq!(frame, back);
     }
 }

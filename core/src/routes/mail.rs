@@ -208,10 +208,9 @@ async fn send_letter(
     let from = mail::send_letter(&state.mail, &member, &body.to, &body.subject, &body.body)
         .await
         .map_err(|error| {
-            if error == mail::UNSET_WORDS
-                || error.starts_with("That")
-                || error.starts_with("A subject")
-            {
+            if error == mail::UNSET_WORDS {
+                api_error(StatusCode::BAD_REQUEST, error)
+            } else if error.starts_with("That") || error.starts_with("A subject") {
                 api_error(StatusCode::BAD_REQUEST, error)
             } else {
                 api_error(StatusCode::BAD_GATEWAY, error)

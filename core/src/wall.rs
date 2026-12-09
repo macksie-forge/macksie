@@ -233,7 +233,9 @@ pub fn validate_entry(entry: &KitEntry) -> AppResult<()> {
         "space" => match entry.binding.space {
             Some(space) if (1..=32).contains(&space) => {}
             _ => {
-                return Err("A space binding names a space from 1 to 32.".to_string());
+                return Err(
+                    "A space binding names a space from 1 to 32.".to_string(),
+                );
             }
         },
         "channels-door" | "kart-board" => {}
@@ -253,12 +255,12 @@ pub fn validate_entry(entry: &KitEntry) -> AppResult<()> {
 /// testable on its own.
 pub fn check_manifest(label: &KitLabel, manifest_text: &str) -> AppResult<()> {
     for permission in &label.permissions {
-        if let Some(android) = &permission.android
-            && !manifest_text.contains(android.as_str())
-        {
-            return Err(format!(
-                "The LABEL names a permission the app does not hold: {android}."
-            ));
+        if let Some(android) = &permission.android {
+            if !manifest_text.contains(android.as_str()) {
+                return Err(format!(
+                    "The LABEL names a permission the app does not hold: {android}."
+                ));
+            }
         }
     }
     Ok(())
@@ -302,30 +304,21 @@ impl WallStore {
 
     /// The standing kits, in publish order.
     pub fn kits(&self) -> AppResult<Vec<KitEntry>> {
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Wall lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Wall lock failed".to_string())?;
         Ok(data.kits.clone())
     }
 
     /// The publish log, oldest first — every publish that ever
     /// stood, replacements included.
     pub fn publish_log(&self) -> AppResult<Vec<PublishLogEntry>> {
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Wall lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Wall lock failed".to_string())?;
         Ok(data.publish_log.clone())
     }
 
     /// The chain's head: the last publish's hash, or the
     /// sha256 of empty when nothing has ever been published.
     pub fn index_hash(&self) -> AppResult<String> {
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Wall lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Wall lock failed".to_string())?;
         Ok(data
             .publish_log
             .last()
@@ -343,10 +336,7 @@ impl WallStore {
         entry.published_at = now;
         let canonical = serde_json::to_string(&entry)
             .map_err(|error| format!("Could not serialize the kit entry: {error}"))?;
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Wall lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Wall lock failed".to_string())?;
         let prev_hash = data
             .publish_log
             .last()
@@ -376,10 +366,7 @@ impl WallStore {
     /// whole shelf.
     pub fn installed_for(&self, member: &str) -> AppResult<Vec<String>> {
         let member = member.trim().to_lowercase();
-        let data = self
-            .inner
-            .lock()
-            .map_err(|_| "Wall lock failed".to_string())?;
+        let data = self.inner.lock().map_err(|_| "Wall lock failed".to_string())?;
         Ok(match data.installed.get(&member) {
             Some(ids) => ids.clone(),
             None => data.kits.iter().map(|kit| kit.id.clone()).collect(),
@@ -390,10 +377,7 @@ impl WallStore {
     /// answers the standing set, unchanged.
     pub fn install(&self, member: &str, kit_id: &str) -> AppResult<Vec<String>> {
         let member = member.trim().to_lowercase();
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Wall lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Wall lock failed".to_string())?;
         if !data.kits.iter().any(|kit| kit.id == kit_id) {
             return Err(no_such_kit());
         }
@@ -414,10 +398,7 @@ impl WallStore {
     /// is the one refusal — the same sentence as everywhere.
     pub fn remove(&self, member: &str, kit_id: &str) -> AppResult<Vec<String>> {
         let member = member.trim().to_lowercase();
-        let mut data = self
-            .inner
-            .lock()
-            .map_err(|_| "Wall lock failed".to_string())?;
+        let mut data = self.inner.lock().map_err(|_| "Wall lock failed".to_string())?;
         if !data.kits.iter().any(|kit| kit.id == kit_id) {
             return Err(no_such_kit());
         }
@@ -497,7 +478,11 @@ pub fn fingerprint_source(
     Ok((sha256_hex(&hasher.finalize()), notes))
 }
 
-fn collect_files(root: &Path, path: &Path, out: &mut Vec<(String, PathBuf)>) -> AppResult<()> {
+fn collect_files(
+    root: &Path,
+    path: &Path,
+    out: &mut Vec<(String, PathBuf)>,
+) -> AppResult<()> {
     let canonical = path
         .canonicalize()
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
@@ -534,16 +519,17 @@ fn collect_files(root: &Path, path: &Path, out: &mut Vec<(String, PathBuf)>) -> 
 /// one, fingerprint the source, stamp the tier, and stand the
 /// kit on the Wall of the store given. Nothing is written on
 /// any refusal. Answers the one plain line the tool prints.
-pub fn publish_recipe(store: &WallStore, recipe_dir: &Path, now: u64) -> AppResult<String> {
+pub fn publish_recipe(
+    store: &WallStore,
+    recipe_dir: &Path,
+    now: u64,
+) -> AppResult<String> {
     let recipe_path = recipe_dir.join("kit.json");
-    let text = std::fs::read_to_string(&recipe_path)
-        .map_err(|error| format!("Could not read {}: {error}", recipe_path.display()))?;
-    let recipe: KitRecipe = serde_json::from_str(&text).map_err(|error| {
-        format!(
-            "The recipe at {} does not parse: {error}",
-            recipe_path.display()
-        )
+    let text = std::fs::read_to_string(&recipe_path).map_err(|error| {
+        format!("Could not read {}: {error}", recipe_path.display())
     })?;
+    let recipe: KitRecipe = serde_json::from_str(&text)
+        .map_err(|error| format!("The recipe at {} does not parse: {error}", recipe_path.display()))?;
     let source_root = PathBuf::from(&recipe.source_path);
     if !source_root.is_dir() {
         return Err(format!(
@@ -552,8 +538,9 @@ pub fn publish_recipe(store: &WallStore, recipe_dir: &Path, now: u64) -> AppResu
         ));
     }
     if let Some(manifest_path) = &recipe.manifest_path {
-        let manifest = std::fs::read_to_string(manifest_path)
-            .map_err(|error| format!("Could not read the manifest at {manifest_path}: {error}"))?;
+        let manifest = std::fs::read_to_string(manifest_path).map_err(|error| {
+            format!("Could not read the manifest at {manifest_path}: {error}")
+        })?;
         check_manifest(&recipe.label, &manifest)?;
     }
     let (fingerprint, notes) = fingerprint_source(&source_root, &recipe.source_include)?;
@@ -659,7 +646,8 @@ mod tests {
 
     fn store() -> (tempfile::TempDir, WallStore) {
         let dir = tempdir().expect("tempdir");
-        let store = WallStore::load_from_path(dir.path().join("wall.json")).expect("wall store");
+        let store =
+            WallStore::load_from_path(dir.path().join("wall.json")).expect("wall store");
         (dir, store)
     }
 
@@ -677,15 +665,15 @@ mod tests {
     #[test]
     fn a_manifest_missing_permission_is_refused() {
         let mut label = kit("road", "1").label;
-        let manifest =
-            "<manifest><uses-permission android:name=\"android.permission.INTERNET\"/></manifest>";
+        let manifest = "<manifest><uses-permission android:name=\"android.permission.INTERNET\"/></manifest>";
         let error = check_manifest(&label, manifest).expect_err("must refuse");
         assert_eq!(
             error,
             "The LABEL names a permission the app does not hold: android.permission.ACCESS_FINE_LOCATION."
         );
         // And the same LABEL passes against a manifest that holds it.
-        label.permissions[0].android = Some("android.permission.INTERNET".to_string());
+        label.permissions[0].android =
+            Some("android.permission.INTERNET".to_string());
         check_manifest(&label, manifest).expect("held permission passes");
     }
 
@@ -755,14 +743,8 @@ mod tests {
         // Another member still holds everything.
         assert_eq!(store.installed_for("knight").expect("installed").len(), 3);
         // Unknown kits refuse in the one sentence, both ways.
-        assert_eq!(
-            store.install("dame", "nope").expect_err("refuse"),
-            no_such_kit()
-        );
-        assert_eq!(
-            store.remove("dame", "nope").expect_err("refuse"),
-            no_such_kit()
-        );
+        assert_eq!(store.install("dame", "nope").expect_err("refuse"), no_such_kit());
+        assert_eq!(store.remove("dame", "nope").expect_err("refuse"), no_such_kit());
     }
 
     #[test]
@@ -835,7 +817,8 @@ mod tests {
         // The same recipe claiming a permission the manifest
         // does not hold is refused, and the Wall does not move.
         let mut lying = recipe.clone();
-        lying["label"]["permissions"][0]["android"] = json!("android.permission.CAMERA");
+        lying["label"]["permissions"][0]["android"] =
+            json!("android.permission.CAMERA");
         std::fs::write(
             recipe_dir.join("kit.json"),
             serde_json::to_string_pretty(&lying).expect("recipe json"),

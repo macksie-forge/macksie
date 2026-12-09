@@ -493,7 +493,10 @@ fn device_view(device: &crate::accounts::DeviceRecord, calling: Option<&str>) ->
 
 /// The member's own devices, the one this session rides
 /// marked as current.
-async fn devices_list(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn devices_list(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let (account_name, _family_id, device_id) = session_member_device(&state, &headers, now)?;
     let current = state
@@ -675,16 +678,21 @@ async fn devices_revoke(
 }
 
 /// The member's family standing, both sides of the link.
-async fn family_view(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn family_view(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let (account_name, _family_id) = session_member(&state, &headers, now)?;
     let view = state
         .accounts
         .family_view(&account_name)
         .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Name or word not accepted."))?;
-    Ok(Json(serde_json::to_value(view).map_err(|error| {
-        api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
-    })?))
+    Ok(Json(
+        serde_json::to_value(view).map_err(|error| {
+            api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
+        })?,
+    ))
 }
 
 #[derive(Debug, Deserialize)]

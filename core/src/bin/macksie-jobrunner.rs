@@ -77,10 +77,8 @@ fn now_unix() -> u64 {
 fn load_config() -> Result<Config, String> {
     let core = std::env::var("MACKSIE_RUNNER_CORE")
         .unwrap_or_else(|_| "http://127.0.0.1:7331".to_string());
-    let token_file = std::env::var("MACKSIE_RUNNER_TOKEN_FILE").map_err(|_| {
-        "MACKSIE_RUNNER_TOKEN_FILE is not set — the runner needs the seller's token file."
-            .to_string()
-    })?;
+    let token_file = std::env::var("MACKSIE_RUNNER_TOKEN_FILE")
+        .map_err(|_| "MACKSIE_RUNNER_TOKEN_FILE is not set — the runner needs the seller's token file.".to_string())?;
     let token = std::fs::read_to_string(&token_file)
         .map_err(|error| format!("Could not read the runner token file: {error}"))?
         .trim()
@@ -90,9 +88,7 @@ fn load_config() -> Result<Config, String> {
     }
     let state = std::env::var("MACKSIE_RUNNER_STATE")
         .map(PathBuf::from)
-        .map_err(|_| {
-            "MACKSIE_RUNNER_STATE is not set — the runner needs the Core's state dir.".to_string()
-        })?;
+        .map_err(|_| "MACKSIE_RUNNER_STATE is not set — the runner needs the Core's state dir.".to_string())?;
     let image = std::env::var("MACKSIE_RUNNER_IMAGE")
         .unwrap_or_else(|_| "localhost/macksie-transcribe:base-en".to_string());
     let poll_secs = std::env::var("MACKSIE_RUNNER_POLL_SECS")
@@ -122,7 +118,11 @@ fn image_present(config: &Config) -> bool {
         .unwrap_or(false)
 }
 
-async fn get_json(client: &reqwest::Client, config: &Config, path: &str) -> Result<Value, String> {
+async fn get_json(
+    client: &reqwest::Client,
+    config: &Config,
+    path: &str,
+) -> Result<Value, String> {
     let response = client
         .get(format!("{}{path}", config.core))
         .bearer_auth(&config.token)
@@ -205,7 +205,11 @@ fn parse_cpu_seconds(time_text: &str) -> Option<f64> {
 /// Run one accepted job end to end. Any failure after the
 /// running mark is reported to the Core as a plain failure;
 /// the scratch is wiped either way (§1.5.6).
-async fn run_job(client: &reqwest::Client, config: &Config, job: &Value) -> Result<(), String> {
+async fn run_job(
+    client: &reqwest::Client,
+    config: &Config,
+    job: &Value,
+) -> Result<(), String> {
     let id = job["id"].as_str().ok_or("A job without an id.")?;
     let base = format!("/api/v1/market/compute/jobs/{id}");
     post_json(client, config, &format!("{base}/running"), json!({})).await?;
@@ -230,7 +234,11 @@ async fn run_job_caged(
     base: &str,
 ) -> Result<(), String> {
     let id = job["id"].as_str().ok_or("A job without an id.")?;
-    let scratch = config.state.join("jobrunner").join("scratch").join(id);
+    let scratch = config
+        .state
+        .join("jobrunner")
+        .join("scratch")
+        .join(id);
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch)
         .map_err(|error| format!("Could not make the job scratch: {error}"))?;
@@ -281,16 +289,12 @@ async fn run_job_inner(
             "-v",
             "error",
             "-i",
-            input_path
-                .to_str()
-                .ok_or("A scratch path that is not text.")?,
+            input_path.to_str().ok_or("A scratch path that is not text.")?,
             "-ar",
             "16000",
             "-ac",
             "1",
-            wav_path
-                .to_str()
-                .ok_or("A scratch path that is not text.")?,
+            wav_path.to_str().ok_or("A scratch path that is not text.")?,
         ],
     )?;
     if !convert.status.success() {
@@ -334,14 +338,7 @@ async fn run_job_inner(
     let seconds_wall = started.elapsed().as_secs_f64();
     if !run.status.success() {
         let tail = String::from_utf8_lossy(&run.stderr);
-        let tail: String = tail
-            .chars()
-            .rev()
-            .take(300)
-            .collect::<String>()
-            .chars()
-            .rev()
-            .collect();
+        let tail: String = tail.chars().rev().take(300).collect::<String>().chars().rev().collect();
         return Err(format!("The cage refused the run: {tail}"));
     }
 
@@ -421,9 +418,10 @@ async fn poll_once(client: &reqwest::Client, config: &Config) -> Result<(), Stri
     // job where this member sells.
     let next = jobs
         .iter()
-        .rfind(|job| {
+        .filter(|job| {
             job["seller"].as_str() == Some(my_name) && job["state"].as_str() == Some("accepted")
         })
+        .last()
         .cloned();
     if let Some(job) = next {
         run_job(client, config, &job).await?;

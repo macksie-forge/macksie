@@ -22,9 +22,9 @@ const CORE_ADDR: &str = "127.0.0.1:7331";
 
 mod arena;
 mod device_key;
-mod kart;
 mod launcher;
 mod syncthing;
+mod kart;
 mod transport;
 
 #[derive(Clone)]
@@ -243,10 +243,7 @@ async fn session_bytes_request(
             String::from_utf8_lossy(&bytes)
         ));
     }
-    Ok(CoreResponse {
-        content_type,
-        bytes,
-    })
+    Ok(CoreResponse { content_type, bytes })
 }
 
 #[tauri::command]
@@ -258,7 +255,8 @@ async fn session_request(
     api: State<'_, CoreApi>,
 ) -> Result<serde_json::Value, String> {
     let response =
-        session_bytes_request(api.inner(), &method, &path, body.as_ref(), token.as_deref()).await?;
+        session_bytes_request(api.inner(), &method, &path, body.as_ref(), token.as_deref())
+            .await?;
     serde_json::from_slice(&response.bytes)
         .map_err(|error| format!("Core returned invalid JSON: {error}"))
 }
@@ -305,9 +303,7 @@ fn validate_upload_headers(
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b == b'-')
         {
-            return Err(format!(
-                "Desktop upload requests may only set x-upload-* headers, not {name}"
-            ));
+            return Err(format!("Desktop upload requests may only set x-upload-* headers, not {name}"));
         }
         let value = value
             .as_str()
@@ -395,7 +391,7 @@ async fn session_raw_request(
     method: String,
     path: String,
     body_base64: String,
-    token: Option<String>,
+token: Option<String>,
     upload_headers: Option<serde_json::Value>,
     api: State<'_, CoreApi>,
 ) -> Result<serde_json::Value, String> {
@@ -873,10 +869,7 @@ mod tests {
         let mut map = serde_json::Map::new();
         map.insert("Content-Type".to_string(), serde_json::json!("audio/mp4"));
         assert!(super::validate_upload_headers(&map).is_ok());
-        map.insert(
-            "Content-Type".to_string(),
-            serde_json::json!("audio/ogg;codecs=opus"),
-        );
+        map.insert("Content-Type".to_string(), serde_json::json!("audio/ogg;codecs=opus"));
         assert!(super::validate_upload_headers(&map).is_ok());
         map.insert("Content-Type".to_string(), serde_json::json!("audio/webm"));
         assert!(super::validate_upload_headers(&map).is_err());

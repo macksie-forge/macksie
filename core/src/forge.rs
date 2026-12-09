@@ -504,20 +504,20 @@ impl ForgeStore {
             .git_tokens
             .iter_mut()
             .find(|token| token.token_hash == hash)?;
-        if let Some((repo_owner, repo_name)) = target
-            && !record.repos.is_empty()
-        {
-            // Scoped tokens name only their owner's repos
-            // (minting enforces it), so the scope holds
-            // only under the owner's name and only for a
-            // listed repo.
-            let in_scope = record.owner.eq_ignore_ascii_case(repo_owner)
-                && record
-                    .repos
-                    .iter()
-                    .any(|name| name.eq_ignore_ascii_case(repo_name));
-            if !in_scope {
-                return None;
+        if let Some((repo_owner, repo_name)) = target {
+            if !record.repos.is_empty() {
+                // Scoped tokens name only their owner's repos
+                // (minting enforces it), so the scope holds
+                // only under the owner's name and only for a
+                // listed repo.
+                let in_scope = record.owner.eq_ignore_ascii_case(repo_owner)
+                    && record
+                        .repos
+                        .iter()
+                        .any(|name| name.eq_ignore_ascii_case(repo_name));
+                if !in_scope {
+                    return None;
+                }
             }
         }
         record.last_used_at = Some(now);
@@ -931,10 +931,7 @@ pub fn pkt_line(payload: &str) -> Vec<u8> {
 fn new_git_token() -> AppResult<String> {
     let mut bytes = [0_u8; 32];
     fill(&mut bytes).map_err(|error| format!("Could not draw randomness: {error}"))?;
-    Ok(format!(
-        "{GIT_TOKEN_PREFIX}{}",
-        URL_SAFE_NO_PAD.encode(bytes)
-    ))
+    Ok(format!("{GIT_TOKEN_PREFIX}{}", URL_SAFE_NO_PAD.encode(bytes)))
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -1469,11 +1466,9 @@ mod tests {
         // Near-misses resolve to nobody: a wrong token, a
         // session-shaped token, an empty string.
         assert!(store.authenticate_git_token("mgt_wrong", 201).is_none());
-        assert!(
-            store
-                .authenticate_git_token("some-session-token", 201)
-                .is_none()
-        );
+        assert!(store
+            .authenticate_git_token("some-session-token", 201)
+            .is_none());
         assert!(store.authenticate_git_token("", 201).is_none());
 
         // Another member sees none of it and cannot revoke it —

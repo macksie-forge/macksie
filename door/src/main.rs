@@ -60,10 +60,6 @@ use axum::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use futures_util::StreamExt;
-use rustls::{
-    ServerConfig,
-    pki_types::{CertificateDer, PrivateKeyDer},
-};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
@@ -74,6 +70,10 @@ use std::{
         atomic::{AtomicU64, Ordering},
     },
     time::{Duration, Instant},
+};
+use rustls::{
+    ServerConfig,
+    pki_types::{CertificateDer, PrivateKeyDer},
 };
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
@@ -274,13 +274,9 @@ enum Frame {
         data_b64: String,
     },
     /// The streamed body for `id` is complete.
-    ChunkEnd {
-        id: u64,
-    },
+    ChunkEnd { id: u64 },
     /// The streamed body for `id` is abandoned; discard it whole.
-    ChunkAbort {
-        id: u64,
-    },
+    ChunkAbort { id: u64 },
     Ping,
     Pong,
 }
@@ -491,16 +487,16 @@ fn tunnel_acceptor(config: &DoorConfig) -> Result<Option<TlsAcceptor>, String> {
     match (&config.tunnel_tls_cert, &config.tunnel_tls_key) {
         (None, None) => Ok(None),
         (Some(cert_path), Some(key_path)) => {
-            let cert_pem = std::fs::read(cert_path).map_err(|error| {
-                format!("cannot read tunnel TLS certificate {cert_path}: {error}")
-            })?;
+            let cert_pem = std::fs::read(cert_path)
+                .map_err(|error| format!("cannot read tunnel TLS certificate {cert_path}: {error}"))?;
             let key_pem = std::fs::read(key_path)
                 .map_err(|error| format!("cannot read tunnel TLS key {key_path}: {error}"))?;
             let server_config = server_config_from_pem(&cert_pem, &key_pem)?;
             Ok(Some(TlsAcceptor::from(Arc::new(server_config))))
         }
         _ => Err(
-            "tunnel_tls_cert and tunnel_tls_key must be set together (or both omitted)".to_string(),
+            "tunnel_tls_cert and tunnel_tls_key must be set together (or both omitted)"
+                .to_string(),
         ),
     }
 }
@@ -632,7 +628,15 @@ async fn forward_inner(state: &Arc<DoorState>, request: Request) -> Response {
     // always was. A version-2 Core may be streamed to, chunk by
     // chunk as the phone's bytes arrive.
     let carried = if tunnel.version >= PROTOCOL_VERSION {
-        stream_request_body(&tunnel, id, parts.method.as_str(), &path, &headers, body).await
+        stream_request_body(
+            &tunnel,
+            id,
+            parts.method.as_str(),
+            &path,
+            &headers,
+            body,
+        )
+        .await
     } else {
         match axum::body::to_bytes(body, SMALL_BODY_MAX).await {
             Ok(body_bytes) => {
@@ -672,7 +676,9 @@ async fn forward_inner(state: &Arc<DoorState>, request: Request) -> Response {
                     builder = builder.header(name.as_str(), value.as_str());
                 }
             }
-            builder.body(Body::from(body)).unwrap_or_else(|_| away())
+            builder
+                .body(Body::from(body))
+                .unwrap_or_else(|_| away())
         }
         Ok(Some(Frame::ResBegin {
             status, headers, ..
@@ -1037,10 +1043,7 @@ where
     unregister(&state, &tunnel);
     writer_task.abort();
     reader_task.abort();
-    eprintln!(
-        "door: tunnel down for core {core_id} machine {:.8}",
-        tunnel.machine
-    );
+    eprintln!("door: tunnel down for core {core_id} machine {:.8}", tunnel.machine);
 }
 
 fn unregister(state: &DoorState, tunnel: &Arc<Tunnel>) {
@@ -1055,7 +1058,11 @@ fn unregister(state: &DoorState, tunnel: &Arc<Tunnel>) {
     }
     // Fail every in-flight request: dropping the senders is what a
     // waiting phone sees as the home being away.
-    tunnel.pending.lock().expect("pending map poisoned").clear();
+    tunnel
+        .pending
+        .lock()
+        .expect("pending map poisoned")
+        .clear();
 }
 
 #[tokio::main]
@@ -1122,7 +1129,9 @@ async fn main() {
                             let acceptor = acceptor.clone();
                             tokio::spawn(async move {
                                 match acceptor.accept(stream).await {
-                                    Ok(tls_stream) => handle_tunnel(state, tls_stream).await,
+                                    Ok(tls_stream) => {
+                                        handle_tunnel(state, tls_stream).await
+                                    }
                                     Err(_) => {
                                         eprintln!("door: tunnel TLS handshake failed")
                                     }
@@ -1263,9 +1272,15 @@ pvhEAhgbHmlf992qxeBrNmc7
 
     #[test]
     fn server_config_builds_from_the_fixture_pems() {
-        assert!(server_config_from_pem(TEST_CERT_PEM.as_bytes(), TEST_KEY_PEM.as_bytes()).is_ok());
-        assert!(server_config_from_pem(b"junk", TEST_KEY_PEM.as_bytes()).is_err());
-        assert!(server_config_from_pem(TEST_CERT_PEM.as_bytes(), b"junk").is_err());
+        assert!(
+            server_config_from_pem(TEST_CERT_PEM.as_bytes(), TEST_KEY_PEM.as_bytes()).is_ok()
+        );
+        assert!(
+            server_config_from_pem(b"junk", TEST_KEY_PEM.as_bytes()).is_err()
+        );
+        assert!(
+            server_config_from_pem(TEST_CERT_PEM.as_bytes(), b"junk").is_err()
+        );
     }
 
     #[test]
@@ -1303,9 +1318,7 @@ pvhEAhgbHmlf992qxeBrNmc7
             let (socket, _) = listener.accept().await.expect("accept");
             let mut tls = acceptor.accept(socket).await.expect("server handshake");
             let frame = read_frame(&mut tls).await.expect("read hello");
-            write_frame(&mut tls, &Frame::Welcome { version: 1 })
-                .await
-                .expect("write welcome");
+            write_frame(&mut tls, &Frame::Welcome { version: 1 }).await.expect("write welcome");
             frame
         });
 
@@ -1473,12 +1486,16 @@ pvhEAhgbHmlf992qxeBrNmc7
             .lock()
             .expect("registry")
             .insert(one.key(), one.clone());
-        assert!(Arc::ptr_eq(&state.target_tunnel().expect("default"), &one));
+        assert!(Arc::ptr_eq(
+            &state.target_tunnel().expect("default"),
+            &one
+        ));
         assert!(Arc::ptr_eq(
             &state.tunnel_for_machine(&first).expect("addressed first"),
             &one
         ));
     }
+
 
     /// The frame enum as a version-1 Core defines it: `Welcome` is
     /// a bare unit variant with no version field.
@@ -1591,12 +1608,7 @@ pvhEAhgbHmlf992qxeBrNmc7
                 .await
                 .expect("welcome read")
                 .expect("welcome frame");
-            assert_eq!(
-                welcome,
-                Frame::Welcome {
-                    version: PROTOCOL_VERSION
-                }
-            );
+            assert_eq!(welcome, Frame::Welcome { version: PROTOCOL_VERSION });
             let mut got: Vec<u8> = Vec::new();
             let mut id = 0u64;
             loop {
@@ -1611,16 +1623,16 @@ pvhEAhgbHmlf992qxeBrNmc7
                     }
                     Frame::ChunkEnd { .. } => break,
                     Frame::Req {
-                        id: req_id,
-                        body_b64,
-                        ..
+                        id: req_id, body_b64, ..
                     } => {
                         id = req_id;
                         got = B64.decode(body_b64.as_bytes()).expect("body decodes");
                         break;
                     }
                     Frame::Ping => {
-                        write_frame(&mut writer, &Frame::Pong).await.expect("pong");
+                        write_frame(&mut writer, &Frame::Pong)
+                            .await
+                            .expect("pong");
                     }
                     Frame::Pong => {}
                     other => panic!("unexpected frame {other:?}"),
@@ -1659,19 +1671,19 @@ pvhEAhgbHmlf992qxeBrNmc7
         // The phone sends its body as a stream of 1 MiB pieces with
         // no content length — the shape that forces the relay to
         // discover the size as it goes and switch to chunks.
-        let pieces: Vec<Result<Vec<u8>, io::Error>> = up
-            .chunks(1024 * 1024)
-            .map(|piece| Ok(piece.to_vec()))
-            .collect();
+        let pieces: Vec<Result<Vec<u8>, io::Error>> =
+            up.chunks(1024 * 1024).map(|piece| Ok(piece.to_vec())).collect();
         let request = Request::builder()
             .method("POST")
             .uri("/api/v1/library/upload?shelf=files&name=big.bin")
             .body(Body::from_stream(futures_util::stream::iter(pieces)))
             .expect("request builds");
-        let response =
-            tokio::time::timeout(Duration::from_secs(120), forward_inner(&state, request))
-                .await
-                .expect("the relay answered in time");
+        let response = tokio::time::timeout(
+            Duration::from_secs(120),
+            forward_inner(&state, request),
+        )
+        .await
+        .expect("the relay answered in time");
         assert_eq!(response.status(), StatusCode::OK);
         let body = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
@@ -1756,9 +1768,10 @@ pvhEAhgbHmlf992qxeBrNmc7
             .uri("/health")
             .body(Body::from("hello"))
             .expect("request builds");
-        let response = tokio::time::timeout(Duration::from_secs(30), forward_inner(&state, small))
-            .await
-            .expect("the relay answered in time");
+        let response =
+            tokio::time::timeout(Duration::from_secs(30), forward_inner(&state, small))
+                .await
+                .expect("the relay answered in time");
         assert_eq!(response.status(), StatusCode::OK);
         let body = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
@@ -1871,11 +1884,7 @@ pvhEAhgbHmlf992qxeBrNmc7
             let error = read_frame(&mut reader)
                 .await
                 .expect_err("malformed payload must refuse");
-            assert_eq!(
-                error.kind(),
-                io::ErrorKind::InvalidData,
-                "payload: {payload:?}"
-            );
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData, "payload: {payload:?}");
         }
 
         // A truncated body: the prefix promises ten bytes, three
@@ -1890,65 +1899,14 @@ pvhEAhgbHmlf992qxeBrNmc7
     #[test]
     fn frame_ids_and_terminal_faces_cover_every_variant() {
         let cases: [(Frame, Option<u64>, bool); 12] = [
-            (
-                Frame::Hello {
-                    core_id: "c".into(),
-                    credential: "k".into(),
-                    version: 2,
-                },
-                None,
-                false,
-            ),
+            (Frame::Hello { core_id: "c".into(), credential: "k".into(), version: 2 }, None, false),
             (Frame::Welcome { version: 2 }, None, false),
             (Frame::Error { error: "e".into() }, None, false),
-            (
-                Frame::Req {
-                    id: 3,
-                    method: "GET".into(),
-                    path: "/".into(),
-                    headers: vec![],
-                    body_b64: String::new(),
-                },
-                Some(3),
-                false,
-            ),
-            (
-                Frame::Res {
-                    id: 3,
-                    status: 200,
-                    headers: vec![],
-                    body_b64: String::new(),
-                },
-                Some(3),
-                true,
-            ),
-            (
-                Frame::ReqBegin {
-                    id: 4,
-                    method: "GET".into(),
-                    path: "/".into(),
-                    headers: vec![],
-                },
-                Some(4),
-                false,
-            ),
-            (
-                Frame::ResBegin {
-                    id: 4,
-                    status: 200,
-                    headers: vec![],
-                },
-                Some(4),
-                false,
-            ),
-            (
-                Frame::Chunk {
-                    id: 4,
-                    data_b64: String::new(),
-                },
-                Some(4),
-                false,
-            ),
+            (Frame::Req { id: 3, method: "GET".into(), path: "/".into(), headers: vec![], body_b64: String::new() }, Some(3), false),
+            (Frame::Res { id: 3, status: 200, headers: vec![], body_b64: String::new() }, Some(3), true),
+            (Frame::ReqBegin { id: 4, method: "GET".into(), path: "/".into(), headers: vec![] }, Some(4), false),
+            (Frame::ResBegin { id: 4, status: 200, headers: vec![] }, Some(4), false),
+            (Frame::Chunk { id: 4, data_b64: String::new() }, Some(4), false),
             (Frame::ChunkEnd { id: 4 }, Some(4), true),
             (Frame::ChunkAbort { id: 4 }, Some(4), true),
             (Frame::Ping, None, false),
@@ -1956,11 +1914,7 @@ pvhEAhgbHmlf992qxeBrNmc7
         ];
         for (frame, id, terminal) in cases {
             assert_eq!(frame_request_id(&frame), id, "id of {frame:?}");
-            assert_eq!(
-                frame_is_terminal(&frame),
-                terminal,
-                "terminal face of {frame:?}"
-            );
+            assert_eq!(frame_is_terminal(&frame), terminal, "terminal face of {frame:?}");
         }
     }
 
@@ -1993,4 +1947,5 @@ pvhEAhgbHmlf992qxeBrNmc7
             Some(("abc".to_string(), "/".to_string()))
         );
     }
+
 }

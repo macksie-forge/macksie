@@ -251,7 +251,10 @@ async fn list_signal(
 /// Fresh relay credentials for the session member — the ICE
 /// restart path, and the way a phone that was asleep when it
 /// answered re-arms its relay pair mid-call.
-async fn fresh_ice(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+async fn fresh_ice(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     match ice_for(&state, &member, now) {

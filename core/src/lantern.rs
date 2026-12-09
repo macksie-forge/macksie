@@ -191,10 +191,10 @@ fn is_unsafe_ipv6(ip: Ipv6Addr, allow_loopback: bool) -> bool {
         } else {
             None
         };
-    if let Some(v4) = embedded_v4
-        && is_unsafe_ipv4(v4, allow_loopback)
-    {
-        return true;
+    if let Some(v4) = embedded_v4 {
+        if is_unsafe_ipv4(v4, allow_loopback) {
+            return true;
+        }
     }
     let o = ip.octets();
     ip.is_unspecified()
@@ -257,10 +257,10 @@ pub fn check_proxy_target(url: &reqwest::Url, allow_loopback: bool) -> Result<()
         return Err(OWN_ADDRESSES_REFUSAL.to_string());
     }
     let ip_text = lowered.trim_start_matches('[').trim_end_matches(']');
-    if let Ok(ip) = ip_text.parse::<IpAddr>()
-        && is_unsafe_proxy_address(ip, allow_loopback)
-    {
-        return Err(OWN_ADDRESSES_REFUSAL.to_string());
+    if let Ok(ip) = ip_text.parse::<IpAddr>() {
+        if is_unsafe_proxy_address(ip, allow_loopback) {
+            return Err(OWN_ADDRESSES_REFUSAL.to_string());
+        }
     }
     Ok(())
 }
@@ -450,13 +450,13 @@ pub async fn fetch_public_page_with_resolver(
             })?;
             continue;
         }
-        if let Some(length) = response.content_length()
-            && length > MAX_PROXY_BYTES as u64
-        {
-            return Err(
-                "That page is too large for the public-pages proxy, so it was not carried."
-                    .to_string(),
-            );
+        if let Some(length) = response.content_length() {
+            if length > MAX_PROXY_BYTES as u64 {
+                return Err(
+                    "That page is too large for the public-pages proxy, so it was not carried."
+                        .to_string(),
+                );
+            }
         }
         let content_type = response
             .headers()
@@ -854,7 +854,7 @@ mod tests {
                 "169.254.9.9",
             ],
         ] {
-            let refs: Vec<&str> = answers.to_vec();
+            let refs: Vec<&str> = answers.iter().copied().collect();
             let resolver = StubResolver::new(&[("mixed.test", &refs)]);
             let err = fetch_public_page_with_resolver("http://mixed.test/public", false, &resolver)
                 .await
@@ -972,3 +972,4 @@ mod tests {
         assert!(err.contains("own addresses"), "{err}");
     }
 }
+

@@ -795,10 +795,10 @@ fn live_devices(account: &Account) -> Vec<DeviceRecord> {
 /// Called only inside a genuine mutation — never on load,
 /// never on a plain read (accounts.json discipline).
 fn materialize_devices(account: &mut Account) {
-    if account.devices.is_empty()
-        && let Some(device) = derived_device(account)
-    {
-        account.devices.push(device);
+    if account.devices.is_empty() {
+        if let Some(device) = derived_device(account) {
+            account.devices.push(device);
+        }
     }
 }
 
@@ -836,12 +836,12 @@ fn validate_shop(keeping: &ShopKeeping) -> AccountsResult<()> {
         if chars(&listing.words) > 600 {
             return Err(refuse("a listing's words run to at most 600 letters"));
         }
-        if let Some(note) = &listing.printful
-            && chars(note) > 120
-        {
-            return Err(refuse(
-                "a fulfillment note is spoken in at most 120 letters",
-            ));
+        if let Some(note) = &listing.printful {
+            if chars(note) > 120 {
+                return Err(refuse(
+                    "a fulfillment note is spoken in at most 120 letters",
+                ));
+            }
         }
     }
     Ok(())
@@ -2233,7 +2233,7 @@ impl AccountsStore {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
         let mut circle: Vec<String> = Vec::new();
-        let push = |who: &str, circle: &mut Vec<String>| {
+        let mut push = |who: &str, circle: &mut Vec<String>| {
             if who != name && !circle.iter().any(|held| held == who) {
                 circle.push(who.to_string());
             }
@@ -2332,9 +2332,9 @@ impl AccountsStore {
 
     // ---- The door itself ----
 
-    // Step 1 of activation: present a name + activation code. On success
-    // the code is burned and a 15-minute activation ticket is returned.
-    // The ticket — never the code — is what step 2 presents.
+    /// Step 1 of activation: present a name + activation code. On success
+    /// the code is burned and a 15-minute activation ticket is returned.
+    /// The ticket — never the code — is what step 2 presents.
     // ---- Phone numbers (Run #14) ----
 
     /// Whether this account stands in troll state: a demotion
@@ -2360,8 +2360,7 @@ impl AccountsStore {
     pub fn phone_record(&self, name: &str) -> Option<PhoneRecord> {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
-        data.account(&name)
-            .and_then(|account| account.phone.clone())
+        data.account(&name).and_then(|account| account.phone.clone())
     }
 
     /// Open (or reopen) the verification check for a number:
@@ -2922,14 +2921,15 @@ impl AccountsStore {
     /// `other`, if any. An ask is one fact held in two places; it
     /// is only ever cleared whole, from both sides.
     fn clear_ask_with(data: &mut AccountsData, name: &str, other: &str) {
-        if let Some(account) = data.account_mut(name)
-            && account
+        if let Some(account) = data.account_mut(name) {
+            if account
                 .bond_ask
                 .as_ref()
                 .map(|ask| ask.with == other)
                 .unwrap_or(false)
-        {
-            account.bond_ask = None;
+            {
+                account.bond_ask = None;
+            }
         }
     }
 
@@ -3023,12 +3023,12 @@ impl AccountsStore {
             .iter()
             .filter(|refusal| refusal.with == to)
             .max_by_key(|refusal| refusal.at);
-        if let Some(refusal) = refused
-            && refusal.at.saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS) > now
-        {
-            return Err(AccountsError::Policy(format!(
-                "'{to}' said not now. Asking again waits 33 days from the refusal, and they have not run yet."
-            )));
+        if let Some(refusal) = refused {
+            if refusal.at.saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS) > now {
+                return Err(AccountsError::Policy(format!(
+                    "'{to}' said not now. Asking again waits 33 days from the refusal, and they have not run yet."
+                )));
+            }
         }
         if let Some(account) = data.account_mut(&asker) {
             account.bond_ask = Some(StandingAsk {
@@ -3194,12 +3194,12 @@ impl AccountsStore {
             ));
         }
         let letter = letter.map(str::trim).filter(|letter| !letter.is_empty());
-        if let Some(letter) = letter
-            && letter.split_whitespace().count() > PROPOSAL_LETTER_MAX_WORDS
-        {
-            return Err(AccountsError::Policy(
-                "A proposal's letter is at most 333 words.".to_string(),
-            ));
+        if let Some(letter) = letter {
+            if letter.split_whitespace().count() > PROPOSAL_LETTER_MAX_WORDS {
+                return Err(AccountsError::Policy(
+                    "A proposal's letter is at most 333 words.".to_string(),
+                ));
+            }
         }
         let letter = letter.map(str::to_string);
         let mut data = self.inner.lock().expect("accounts store lock");
@@ -3236,13 +3236,13 @@ impl AccountsStore {
             .filter(|proposal| proposal.from == proposer && proposal.state == ProposalState::No)
             .filter_map(|proposal| proposal.answered_at)
             .max();
-        if let Some(answered_at) = last_no
-            && answered_at.saturating_add(PROPOSAL_REFUSAL_COOLDOWN_SECONDS) > now
-        {
-            return Err(AccountsError::Policy(
+        if let Some(answered_at) = last_no {
+            if answered_at.saturating_add(PROPOSAL_REFUSAL_COOLDOWN_SECONDS) > now {
+                return Err(AccountsError::Policy(
                     "The last answer was no. Proposing again waits 33 days from it, and they have not run yet."
                         .to_string(),
                 ));
+            }
         }
         let partner = bond.with.clone();
         let record = ProposalRecord {
@@ -3329,8 +3329,10 @@ impl AccountsStore {
                     own.state = record.state;
                     own.answered_at = record.answered_at;
                 }
-                if yes && let Some(bond) = &mut account.bond {
-                    bond.state = BondState::Betrothed;
+                if yes {
+                    if let Some(bond) = &mut account.bond {
+                        bond.state = BondState::Betrothed;
+                    }
                 }
             }
         }
@@ -3957,12 +3959,12 @@ impl AccountsStore {
             0
         } else {
             read_note("backup-ledger.json")
-                .filter(|ledger| {
-                    ledger.get("day").and_then(|day| day.as_str())
-                        == Some(format!("{}", now_seconds / 86_400).as_str())
-                })
-                .and_then(|ledger| ledger.get("sent_bytes").and_then(|v| v.as_u64()))
-                .unwrap_or(0)
+            .filter(|ledger| {
+                ledger.get("day").and_then(|day| day.as_str())
+                    == Some(format!("{}", now_seconds / 86_400).as_str())
+            })
+            .and_then(|ledger| ledger.get("sent_bytes").and_then(|v| v.as_u64()))
+            .unwrap_or(0)
         };
         let schedule_field = |key: &str| {
             schedule
@@ -4164,16 +4166,16 @@ impl AccountsStore {
         }
         // The device was seen, just now: its last_seen moves
         // on refresh, the cheap honest place (LOG IN ONCE).
-        if let Some(device_id) = &family_device_id
-            && let Some(account) = data.account_mut(&account_name)
-        {
-            materialize_devices(account);
-            if let Some(device) = account
-                .devices
-                .iter_mut()
-                .find(|device| &device.id == device_id)
-            {
-                device.last_seen_at = now;
+        if let Some(device_id) = &family_device_id {
+            if let Some(account) = data.account_mut(&account_name) {
+                materialize_devices(account);
+                if let Some(device) = account
+                    .devices
+                    .iter_mut()
+                    .find(|device| &device.id == device_id)
+                {
+                    device.last_seen_at = now;
+                }
             }
         }
         data.audit(now, "refresh.rotated", &account_name, "self", "rotated");
@@ -4193,15 +4195,18 @@ impl AccountsStore {
             .iter()
             .find(|record| record.token_hash == token_hash)
             .cloned()
-            && let Some(family) = data
+        {
+            if let Some(family) = data
                 .families
                 .iter_mut()
                 .find(|family| family.family_id == record.family_id)
-            && family.revoked_at.is_none()
-        {
-            family.revoked_at = Some(now);
-            let account = family.account.clone();
-            data.audit(now, "logout", &account, "self", "family revoked");
+            {
+                if family.revoked_at.is_none() {
+                    family.revoked_at = Some(now);
+                    let account = family.account.clone();
+                    data.audit(now, "logout", &account, "self", "family revoked");
+                }
+            }
         }
         self.save(&data).map_err(AccountsError::from)?;
         Ok(())
@@ -4658,17 +4663,13 @@ mod tests {
         store
             .phone_begin("phonemember", "+15551234567", &good, now)
             .expect("begin again");
-        store
-            .phone_confirm("phonemember", &good, now)
-            .expect("confirm");
+        store.phone_confirm("phonemember", &good, now).expect("confirm");
         assert!(store.phone_record("phonemember").expect("record").verified);
         store.phone_remove("phonemember", now).expect("remove");
         assert!(store.phone_record("phonemember").is_none());
         // The troll gate reads demotion as troll state.
         assert!(!store.is_troll_state("phonemember"));
-        store
-            .set_demotion("phonemember", 7, 6, now)
-            .expect("demote");
+        store.set_demotion("phonemember", 7, 6, now).expect("demote");
         assert!(store.is_troll_state("phonemember"));
     }
 
@@ -6608,4 +6609,5 @@ mod tests {
             Err(AccountsError::Rejected)
         ));
     }
+
 }

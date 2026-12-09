@@ -5,7 +5,7 @@ use crate::{
 };
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::StatusCode,
     routing::{get, post},
 };
@@ -199,13 +199,25 @@ async fn create_plaza_topic(
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }
 
+/// Optional paging for a topic's posts. With neither field set the whole
+/// topic comes back, as it always did.
+#[derive(Deserialize)]
+struct PostPageParams {
+    /// How many posts to skip from the start of the topic's list.
+    offset: Option<usize>,
+    /// The most posts to return after the offset. Clamped to
+    /// `MAX_POSTS_PAGE_LIMIT` by the store.
+    limit: Option<usize>,
+}
+
 async fn list_plaza_posts(
     State(state): State<Arc<AppState>>,
     Path(topic_id): Path<String>,
+    Query(params): Query<PostPageParams>,
 ) -> ApiResult<Vec<SignedPost>> {
     state
         .plaza
-        .list_posts(&topic_id)
+        .list_posts_page(&topic_id, params.offset.unwrap_or(0), params.limit)
         .map(Json)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }

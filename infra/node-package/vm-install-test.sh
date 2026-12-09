@@ -11,13 +11,13 @@
 set -euo pipefail
 
 VM_NAME="macksie-install-test"
-BASE_IMAGE="/home/member/vms/images/debian-12-generic-amd64.qcow2"
+BASE_IMAGE="/home/maxwell/vms/images/debian-12-generic-amd64.qcow2"
 OVERLAY_IMAGE="/tmp/${VM_NAME}.qcow2"
 CLOUDINIT_DIR="/tmp/${VM_NAME}-cloudinit"
 CLOUDINIT_ISO="/tmp/${VM_NAME}-seed.iso"
 SSH_KEY=$(cat ~/.ssh/id_ed25519.pub)
 PACKAGE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BINARY_PATH="${PACKAGE_DIR}/../../target/release/macksie-core"
+BINARY_PATH="${PACKAGE_DIR}/../../core/target/release/macksie-core"
 
 cleanup() {
     echo ""

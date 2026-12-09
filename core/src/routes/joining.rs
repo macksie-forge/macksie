@@ -22,6 +22,14 @@
 //!   is refused in plain words; nothing is ever recorded for
 //!   them.
 //!
+//! - `GET /api/v1/joining/waiting` is the founder's own queue:
+//!   who is waiting on the porch's Scroll (name, place, when),
+//!   read-only, from the Core's five-minute cache of the
+//!   entrance (see `places::ScrollWaiting`). It stands on the
+//!   local router only — never on the LAN — and answers a
+//!   founding member alone, since it names people who have
+//!   asked to join and have not been let in.
+//!
 //! Existing members are never gated by any of this: signing in
 //! does not consult this store, and no other road checks it. The
 //! step binds the joining faces of new joins, by the record the
@@ -33,7 +41,7 @@ use axum::{
     Json, Router,
     extract::State,
     http::{HeaderMap, StatusCode, header},
-    routing::get,
+    routing::{get, post},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -45,6 +53,7 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/api/v1/joining/first-comment",
             get(first_comment_state).post(post_first_comment),
         )
+        .route("/api/v1/joining/waiting", get(scroll_waiting))
         .with_state(state)
 }
 
@@ -118,6 +127,33 @@ async fn first_comment_state(
     Ok(Json(step_json(&state, &member)?))
 }
 
+/// The people waiting on the Scroll, newest first, for the
+/// founder's Invite queue: `{ "waiting": [ { name, place,
+/// created_at } ] }`. A sick or unconfigured entrance answers
+/// the last good rows, or an empty list — never an error.
+async fn scroll_waiting(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    if !state.accounts.is_founding(&member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "The Scroll's waiting list is the founders' to read.",
+        ));
+    }
+    let waiting = state
+        .scroll_waiting
+        .waiting(
+            state.entrance_base_url.as_deref(),
+            state.scroll_bridge_key.as_deref(),
+            now,
+        )
+        .await;
+    Ok(Json(json!({ "waiting": waiting })))
+}
+
 #[derive(Deserialize)]
 struct FirstCommentRequest {
     body: String,
@@ -156,14 +192,7 @@ async fn post_first_comment(
     // its bounds and its signature, on the welcome post.
     let comment = state
         .plaza
-        .create_comment(
-            post_id,
-            None,
-            &member,
-            request.body,
-            now,
-            &state.device_keys,
-        )
+        .create_comment(post_id, None, &member, request.body, now, &state.device_keys)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     let record = state
         .joining

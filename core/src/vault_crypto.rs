@@ -499,7 +499,7 @@ mod tests {
         c_private[31] |= 64;
 
         let b_public = x25519(b_private, X25519_BASEPOINT_BYTES);
-        let _c_public = x25519(c_private, X25519_BASEPOINT_BYTES);
+        let c_public = x25519(c_private, X25519_BASEPOINT_BYTES);
 
         let (wrapped, nonce) =
             wrap_cek_for_recipient(&cek, &a_private, &b_public, "file-123").expect("wrap for B");

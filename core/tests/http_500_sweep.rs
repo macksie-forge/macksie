@@ -72,10 +72,10 @@ async fn spawn_core(dir: &Path, lan_enabled: bool) -> RunningCore {
     let client = reqwest::Client::new();
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
-        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200
-        {
-            break;
+        if let Ok(response) = client.get(format!("{}/health", core.url)).send().await {
+            if response.status() == 200 {
+                break;
+            }
         }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
@@ -111,9 +111,7 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store
-        .issue_invite(inviter, name, now)
-        .expect("issue invite");
+    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -225,389 +223,125 @@ async fn unknown_ids_answer_the_status_they_mean() {
         // --- fixed by this sweep: the wrong 400s ---
         // governance: the read roads already said 404 for these
         // sentences; the acting roads said 400.
-        row(
-            "POST",
-            "/api/v1/governance/votes".into(),
-            Who::Node,
-            Some(json!({"ballot_id": b, "choice": "yes"})),
-            404,
-            "Ballot not found",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/governance/appeals/{b}/review"),
-            Who::Node,
-            Some(json!({"result": "upheld"})),
-            404,
-            "Appeal not found",
-        ),
+        row("POST", "/api/v1/governance/votes".into(), Who::Node,
+            Some(json!({"ballot_id": b, "choice": "yes"})), 404, "Ballot not found"),
+        row("POST", format!("/api/v1/governance/appeals/{b}/review"), Who::Node,
+            Some(json!({"result": "upheld"})), 404, "Appeal not found"),
         // herald: reading a publication said 404; publishing,
         // unpublishing, or editing the same ghost said 400.
-        row(
-            "POST",
-            format!("/api/v1/herald/publications/{b}/publish"),
-            Who::Node,
-            None,
-            404,
-            "Herald publication not found",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/herald/publications/{b}/unpublish"),
-            Who::Node,
-            None,
-            404,
-            "Herald publication not found",
-        ),
-        row(
-            "PUT",
-            format!("/api/v1/herald/publications/{b}"),
-            Who::Node,
+        row("POST", format!("/api/v1/herald/publications/{b}/publish"), Who::Node,
+            None, 404, "Herald publication not found"),
+        row("POST", format!("/api/v1/herald/publications/{b}/unpublish"), Who::Node,
+            None, 404, "Herald publication not found"),
+        row("PUT", format!("/api/v1/herald/publications/{b}"), Who::Node,
             Some(json!({"kind": "article", "title": "t", "summary": "s", "body": "x"})),
-            404,
-            "Herald draft not found",
-        ),
+            404, "Herald draft not found"),
         // patronage: the campaign read said 404; the status,
         // update, and edit roads said 400.
-        row(
-            "POST",
-            format!("/api/v1/patronage/campaigns/{b}/status"),
-            Who::Node,
-            Some(json!({"status": "closed"})),
-            404,
-            "Patronage campaign not found",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/patronage/campaigns/{b}/updates"),
-            Who::Node,
-            Some(json!({"title": "t", "body": "x"})),
-            404,
-            "Patronage campaign not found",
-        ),
+        row("POST", format!("/api/v1/patronage/campaigns/{b}/status"), Who::Node,
+            Some(json!({"status": "closed"})), 404, "Patronage campaign not found"),
+        row("POST", format!("/api/v1/patronage/campaigns/{b}/updates"), Who::Node,
+            Some(json!({"title": "t", "body": "x"})), 404, "Patronage campaign not found"),
         // plaza: a ghost topic or post under a new word said 400.
-        row(
-            "POST",
-            format!("/api/v1/plaza/topics/{b}/posts"),
-            Who::Node,
-            Some(json!({"body": "x"})),
-            404,
-            "Topic not found",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/plaza/posts/{b}/comments"),
-            Who::Node,
-            Some(json!({"body": "x", "parent_comment_id": null})),
-            404,
-            "Post not found",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/plaza/posts/{b}/troll-flag"),
-            Who::Node,
-            None,
-            404,
-            "Post not found",
-        ),
+        row("POST", format!("/api/v1/plaza/topics/{b}/posts"), Who::Node,
+            Some(json!({"body": "x"})), 404, "Topic not found"),
+        row("POST", format!("/api/v1/plaza/posts/{b}/comments"), Who::Node,
+            Some(json!({"body": "x", "parent_comment_id": null})), 404, "Post not found"),
+        row("POST", format!("/api/v1/plaza/posts/{b}/troll-flag"), Who::Node,
+            None, 404, "Post not found"),
         // ivy: reading or streaming a ghost video said 404;
         // deleting it said 400.
-        row(
-            "DELETE",
-            format!("/api/v1/ivy/videos/{b}"),
-            Who::Node,
-            None,
-            404,
-            "Unknown video",
-        ),
+        row("DELETE", format!("/api/v1/ivy/videos/{b}"), Who::Node,
+            None, 404, "Unknown video"),
         // guilds: a ghost guild under a new task, or a ghost
         // task under a new state, said 400.
-        row(
-            "POST",
-            format!("/api/v1/guilds/{b}/tasks"),
-            Who::Node,
-            Some(json!({"title": "t", "detail": "d"})),
-            404,
-            "Unknown Guild",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/guilds/tasks/{b}/state"),
-            Who::Node,
-            Some(json!({"state": "complete"})),
-            404,
-            "Unknown Guild task",
-        ),
+        row("POST", format!("/api/v1/guilds/{b}/tasks"), Who::Node,
+            Some(json!({"title": "t", "detail": "d"})), 404, "Unknown Guild"),
+        row("POST", format!("/api/v1/guilds/tasks/{b}/state"), Who::Node,
+            Some(json!({"state": "complete"})), 404, "Unknown Guild task"),
         // shops: answering an order that was never placed
         // said 400; the shop read already said 404 for its ghost.
-        row(
-            "POST",
-            "/api/v1/shops/order/answer".into(),
-            Who::Dame,
-            Some(json!({"order_id": 999999, "answer": "agreed"})),
-            404,
-            "No order by that number",
-        ),
+        row("POST", "/api/v1/shops/order/answer".into(), Who::Dame,
+            Some(json!({"order_id": 999999, "answer": "agreed"})), 404, "No order by that number"),
         // the Table: one road already said 404 for "No case by
         // that number"; the vote, flag, mark, appeal, and carry
         // roads said 400 for the same sentence.
-        row(
-            "POST",
-            "/api/v1/table/vote".into(),
-            Who::Knight,
+        row("POST", "/api/v1/table/vote".into(), Who::Knight,
             Some(json!({"case_id": 999999, "verdict": "remove", "reason": "r"})),
-            404,
-            "No case by that number",
-        ),
-        row(
-            "POST",
-            "/api/v1/table/appeal".into(),
-            Who::Knight,
-            Some(json!({"case_id": 999999})),
-            404,
-            "No case by that number",
-        ),
-        row(
-            "POST",
-            "/api/v1/table/appeal/vote".into(),
-            Who::Knight,
+            404, "No case by that number"),
+        row("POST", "/api/v1/table/appeal".into(), Who::Knight,
+            Some(json!({"case_id": 999999})), 404, "No case by that number"),
+        row("POST", "/api/v1/table/appeal/vote".into(), Who::Knight,
             Some(json!({"case_id": 999999, "verdict": "restore", "reason": "r"})),
-            404,
-            "No case by that number",
-        ),
-        row(
-            "POST",
-            "/api/v1/table/carry".into(),
-            Who::Knight,
-            Some(json!({"case_id": 999999})),
-            404,
-            "No case by that number",
-        ),
-        row(
-            "POST",
-            "/api/v1/table/flag".into(),
-            Who::Knight,
-            Some(json!({"message_id": 999999})),
-            404,
-            "No message by that number — the Table judges words that were spoken",
-        ),
-        row(
-            "POST",
-            "/api/v1/table/mark".into(),
-            Who::Knight,
-            Some(json!({"message_id": 999999, "mark": "rise"})),
-            404,
-            "No message by that number — the Table judges words that were spoken",
-        ),
+            404, "No case by that number"),
+        row("POST", "/api/v1/table/carry".into(), Who::Knight,
+            Some(json!({"case_id": 999999})), 404, "No case by that number"),
+        row("POST", "/api/v1/table/flag".into(), Who::Knight,
+            Some(json!({"message_id": 999999})), 404,
+            "No message by that number — the Table judges words that were spoken"),
+        row("POST", "/api/v1/table/mark".into(), Who::Knight,
+            Some(json!({"message_id": 999999, "mark": "rise"})), 404,
+            "No message by that number — the Table judges words that were spoken"),
         // sentinel: deciding a report that was never filed
         // said 400.
-        row(
-            "POST",
-            format!("/api/v1/sentinel/reports/{b}/decision"),
-            Who::Node,
+        row("POST", format!("/api/v1/sentinel/reports/{b}/decision"), Who::Node,
             Some(json!({"disposition": "dismissed", "note": "x"})),
-            404,
-            "Sentinel report not found",
-        ),
+            404, "Sentinel report not found"),
         // harp: queueing a track that was never signed said 400.
-        row(
-            "POST",
-            "/api/v1/harp/queue".into(),
-            Who::Node,
-            Some(json!({"track_id": b})),
-            404,
-            "Track not found",
-        ),
+        row("POST", "/api/v1/harp/queue".into(), Who::Node,
+            Some(json!({"track_id": b})), 404, "Track not found"),
         // boards: placing a held post that does not stand
         // said 400 (knight is seated above, so the seat gate
         // is not what answers here).
-        row(
-            "POST",
-            "/api/v1/boards/place".into(),
-            Who::Knight,
-            Some(json!({"post_id": b, "place": true})),
-            404,
-            "Post not found",
-        ),
+        row("POST", "/api/v1/boards/place".into(), Who::Knight,
+            Some(json!({"post_id": b, "place": true})), 404, "Post not found"),
         // groupings: removing a grouping that was never made
         // said 400.
-        row(
-            "POST",
-            "/api/v1/groupings/remove".into(),
-            Who::Knight,
-            Some(json!({"id": b})),
-            404,
-            "No grouping by that name stands here.",
-        ),
+        row("POST", "/api/v1/groupings/remove".into(), Who::Knight,
+            Some(json!({"id": b})), 404, "No grouping by that name stands here."),
         // --- spot checks: families the sweep found clean ---
-        row(
-            "DELETE",
-            format!("/api/v1/chronicle/events/{b}"),
-            Who::Node,
-            None,
-            404,
-            "Chronicle event not found",
-        ),
-        row(
-            "GET",
-            format!("/api/v1/treasury/blocks/{b}"),
-            Who::Node,
-            None,
-            404,
-            "Value block not found",
-        ),
-        row(
-            "GET",
-            format!("/api/v1/work/{b}"),
-            Who::Knight,
-            None,
-            404,
-            "No such work post.",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/work/{b}/take"),
-            Who::Knight,
-            Some(json!({})),
-            404,
-            "No such work post.",
-        ),
-        row(
-            "GET",
-            format!("/api/v1/papers/{b}"),
-            Who::Knight,
-            None,
-            404,
-            "No such paper.",
-        ),
-        row(
-            "GET",
-            format!("/api/v1/houses/{b}"),
-            Who::Knight,
-            None,
-            404,
-            "No such house.",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/ledger/invoices/{b}/paid"),
-            Who::Knight,
-            Some(json!({})),
-            404,
-            "No such invoice.",
-        ),
-        row(
-            "POST",
-            "/api/v1/planner/items/999999/done".into(),
-            Who::Knight,
-            Some(json!({})),
-            404,
-            "No such item.",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/benevolence/cards/{b}/answer"),
-            Who::Knight,
-            Some(json!({"words": "x"})),
-            404,
-            "No such card.",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/benevolence/hearths/{b}/fall"),
-            Who::Knight,
-            Some(json!({"reason": "It went dark."})),
-            404,
-            "No such hearth.",
-        ),
-        row(
-            "POST",
-            "/api/v1/wall/install".into(),
-            Who::Knight,
-            Some(json!({"kit": b})),
-            404,
-            "No kit by that name stands on the Wall.",
-        ),
-        row(
-            "POST",
-            "/api/v1/family/friends/approve".into(),
-            Who::Knight,
-            Some(json!({"id": b})),
-            404,
-            "No such friend request.",
-        ),
-        row(
-            "POST",
-            format!("/api/v1/family/reports/{b}/state"),
-            Who::Knight,
-            Some(json!({"state": "looking"})),
-            404,
-            "No such report.",
-        ),
-        row(
-            "POST",
-            "/api/v1/market/compute/jobs/999999/fail".into(),
-            Who::Knight,
-            Some(json!({"reason": "x"})),
-            404,
-            "No such job.",
-        ),
-        row(
-            "GET",
-            format!("/api/v1/nav/packs/{b}"),
-            Who::Knight,
-            None,
-            404,
-            "No such pack stands on this node's shelf.",
-        ),
-        row(
-            "GET",
-            format!("/api/v1/rooms/{b}"),
-            Who::Knight,
-            None,
-            404,
-            "No open room stands beside that board.",
-        ),
-        row(
-            "POST",
-            "/api/v1/teddy/drop".into(),
-            Who::Knight,
-            Some(json!({"id": b})),
-            404,
-            "No such thing stands in your collection.",
-        ),
-        row(
-            "GET",
-            format!("/api/v1/pic/albums/{b}"),
-            Who::Node,
-            None,
-            404,
-            "Private album not found",
-        ),
-        row(
-            "GET",
-            format!("/api/v1/files/{b}/content"),
-            Who::Node,
-            None,
-            404,
-            "Unknown file",
-        ),
-        row(
-            "GET",
-            format!("/api/v1/governance/appeals/{b}"),
-            Who::Node,
-            None,
-            404,
-            "Appeal not found",
-        ),
-        row(
-            "GET",
-            format!("/api/v1/patronage/campaigns/{b}"),
-            Who::Node,
-            None,
-            404,
-            "Patronage campaign not found",
-        ),
+        row("DELETE", format!("/api/v1/chronicle/events/{b}"), Who::Node,
+            None, 404, "Chronicle event not found"),
+        row("GET", format!("/api/v1/treasury/blocks/{b}"), Who::Node,
+            None, 404, "Value block not found"),
+        row("GET", format!("/api/v1/work/{b}"), Who::Knight,
+            None, 404, "No such work post."),
+        row("POST", format!("/api/v1/work/{b}/take"), Who::Knight,
+            Some(json!({})), 404, "No such work post."),
+        row("GET", format!("/api/v1/papers/{b}"), Who::Knight,
+            None, 404, "No such paper."),
+        row("GET", format!("/api/v1/houses/{b}"), Who::Knight,
+            None, 404, "No such house."),
+        row("POST", format!("/api/v1/ledger/invoices/{b}/paid"), Who::Knight,
+            Some(json!({})), 404, "No such invoice."),
+        row("POST", "/api/v1/planner/items/999999/done".into(), Who::Knight,
+            Some(json!({})), 404, "No such item."),
+        row("POST", format!("/api/v1/benevolence/cards/{b}/answer"), Who::Knight,
+            Some(json!({"words": "x"})), 404, "No such card."),
+        row("POST", format!("/api/v1/benevolence/hearths/{b}/fall"), Who::Knight,
+            Some(json!({"reason": "It went dark."})), 404, "No such hearth."),
+        row("POST", "/api/v1/wall/install".into(), Who::Knight,
+            Some(json!({"kit": b})), 404, "No kit by that name stands on the Wall."),
+        row("POST", "/api/v1/family/friends/approve".into(), Who::Knight,
+            Some(json!({"id": b})), 404, "No such friend request."),
+        row("POST", format!("/api/v1/family/reports/{b}/state"), Who::Knight,
+            Some(json!({"state": "looking"})), 404, "No such report."),
+        row("POST", "/api/v1/market/compute/jobs/999999/fail".into(), Who::Knight,
+            Some(json!({"reason": "x"})), 404, "No such job."),
+        row("GET", format!("/api/v1/nav/packs/{b}"), Who::Knight,
+            None, 404, "No such pack stands on this node's shelf."),
+        row("GET", format!("/api/v1/rooms/{b}"), Who::Knight,
+            None, 404, "No open room stands beside that board."),
+        row("POST", "/api/v1/teddy/drop".into(), Who::Knight,
+            Some(json!({"id": b})), 404, "No such thing stands in your collection."),
+        row("GET", format!("/api/v1/pic/albums/{b}"), Who::Node,
+            None, 404, "Private album not found"),
+        row("GET", format!("/api/v1/files/{b}/content"), Who::Node,
+            None, 404, "Unknown file"),
+        row("GET", format!("/api/v1/governance/appeals/{b}"), Who::Node,
+            None, 404, "Appeal not found"),
+        row("GET", format!("/api/v1/patronage/campaigns/{b}"), Who::Node,
+            None, 404, "Patronage campaign not found"),
     ];
 
     for case in &rows {
@@ -665,8 +399,11 @@ async fn melee_signed_roads_map_store_words_not_server_errors() {
             "paired_at_unix": now,
         }]
     });
-    std::fs::write(dir.path().join("trusted_devices.json"), trusted.to_string())
-        .expect("seed trusted devices");
+    std::fs::write(
+        dir.path().join("trusted_devices.json"),
+        trusted.to_string(),
+    )
+    .expect("seed trusted devices");
 
     let core = spawn_core(dir.path(), true).await;
     let lan = core.lan_url.clone().expect("LAN url");

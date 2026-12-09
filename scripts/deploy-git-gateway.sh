@@ -2,7 +2,7 @@
 set -euo pipefail
 
 server="${MACKSIE_SERVER:-macksie-server}"
-remote_dir="/home/member/docker/macksie-git-gateway"
+remote_dir="/home/maxwell/docker/macksie-git-gateway"
 source_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/deploy/git-gateway"
 
 ssh "$server" "install -d -m 0750 '$remote_dir'"

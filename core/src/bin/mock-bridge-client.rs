@@ -22,7 +22,9 @@
 //! state directory) and signs the Bridge session request with the
 //! device's Ed25519 key.
 
-use macksie_core::bridge::BRIDGE_VERSION;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
+use ed25519_dalek::SigningKey;
+use macksie_core::bridge::{BRIDGE_VERSION, BridgeGame};
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -42,16 +44,16 @@ async fn main() {
     let client = reqwest::Client::new();
 
     // Beat 1: verify Keep is healthy.
-    let health = client.get(format!("{keep_url}/health")).send().await;
+    let health = client
+        .get(format!("{keep_url}/health"))
+        .send()
+        .await;
     match health {
         Ok(response) if response.status().is_success() => {
             println!("  [Beat 1]  Keep health .............. OK");
         }
         Ok(response) => {
-            eprintln!(
-                "  [Beat 1]  Keep health .............. FAIL ({})",
-                response.status()
-            );
+            eprintln!("  [Beat 1]  Keep health .............. FAIL ({})", response.status());
             std::process::exit(1);
         }
         Err(error) => {
@@ -71,18 +73,17 @@ async fn main() {
     println!();
 
     // Beat 2: open Bridge session.
-    let session_id =
-        match open_session(&client, &keep_url, &identity, &device_id, &device_keys).await {
-            Ok(sid) => {
-                println!("  [Beat 2]  Bridge session ........... GRANTED");
-                println!("             session_id: {}", truncate(&sid, 24));
-                sid
-            }
-            Err(error) => {
-                eprintln!("  [Beat 2]  Bridge session ........... FAIL ({error})");
-                std::process::exit(1);
-            }
-        };
+    let session_id = match open_session(&client, &keep_url, &identity, &device_id, &device_keys).await {
+        Ok(sid) => {
+            println!("  [Beat 2]  Bridge session ........... GRANTED");
+            println!("             session_id: {}", truncate(&sid, 24));
+            sid
+        }
+        Err(error) => {
+            eprintln!("  [Beat 2]  Bridge session ........... FAIL ({error})");
+            std::process::exit(1);
+        }
+    };
 
     // Read portrait.
     match read_portrait(&client, &keep_url, &session_id, &identity).await {
@@ -98,10 +99,7 @@ async fn main() {
     // Beat 5: list Vault files.
     match list_vault(&client, &keep_url, &session_id).await {
         Ok(files) => {
-            println!(
-                "  [Beat 5]  Vault load ............... OK ({} files)",
-                files.len()
-            );
+            println!("  [Beat 5]  Vault load ............... OK ({} files)", files.len());
             for file in files.iter().take(5) {
                 println!("             - {}", file);
             }
@@ -351,7 +349,10 @@ async fn read_chronicle(
     Ok(count)
 }
 
-async fn unauthorized_call(client: &reqwest::Client, keep_url: &str) -> Result<u16, String> {
+async fn unauthorized_call(
+    client: &reqwest::Client,
+    keep_url: &str,
+) -> Result<u16, String> {
     let envelope = serde_json::json!({
         "bridge_version": BRIDGE_VERSION,
         "session_id": "00000000-0000-0000-0000-000000000000",
@@ -383,7 +384,7 @@ fn state_directory() -> PathBuf {
     }
 }
 
-fn load_device_id(state_dir: &std::path::Path) -> String {
+fn load_device_id(state_dir: &PathBuf) -> String {
     let path = state_dir.join("device.json");
     match std::fs::read_to_string(&path) {
         Ok(text) => {
@@ -397,7 +398,7 @@ fn load_device_id(state_dir: &std::path::Path) -> String {
     }
 }
 
-fn load_identity(state_dir: &std::path::Path) -> String {
+fn load_identity(state_dir: &PathBuf) -> String {
     let path = state_dir.join("identity.json");
     match std::fs::read_to_string(&path) {
         Ok(text) => {

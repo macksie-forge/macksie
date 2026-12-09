@@ -71,6 +71,12 @@
 //! only reads them — cached five minutes in [`ScrollHands`],
 //! and a failed refresh answers from the old cache rather than
 //! inventing a number.
+//!
+//! The Scroll's waiting list is the founder-side read of the same
+//! Scroll: who is actually waiting (name, place, when), cached
+//! five minutes in [`ScrollWaiting`]. Again the Core only reads —
+//! it never raises a hand and never writes to the Scroll — and a
+//! sick or refusing entrance keeps the last good rows answering.
 
 use crate::{
     error::AppResult,
@@ -219,10 +225,7 @@ impl WorldTree {
         for (child, line) in raw.iter().enumerate() {
             if let Some(parent_id) = &line.p {
                 let parent = index.get(parent_id).copied().ok_or_else(|| {
-                    format!(
-                        "World Pack place {} names a parent that is not in the pack",
-                        line.i
-                    )
+                    format!("World Pack place {} names a parent that is not in the pack", line.i)
                 })?;
                 nodes[child].parent = Some(parent);
                 children[parent].push(child);
@@ -583,7 +586,11 @@ impl PlacesStore {
     }
 
     /// A place's light, read against the tree and the lit path.
-    pub fn light(&self, tree: &WorldTree, place_id: &str) -> AppResult<(PlaceLight, usize)> {
+    pub fn light(
+        &self,
+        tree: &WorldTree,
+        place_id: &str,
+    ) -> AppResult<(PlaceLight, usize)> {
         let activation = self.activation(place_id)?;
         let count = activation
             .as_ref()
@@ -676,9 +683,9 @@ impl PlacesStore {
         // Lay the new one down.
         let mut newly_woken: Vec<String> = Vec::new();
         let place_in = |data: &mut PlacesData,
-                        place_id: &str,
-                        list: fn(&mut PlaceActivation) -> &mut Vec<String>,
-                        newly_woken: &mut Vec<String>| {
+                            place_id: &str,
+                            list: fn(&mut PlaceActivation) -> &mut Vec<String>,
+                            newly_woken: &mut Vec<String>| {
             let activation = data.entry(place_id.to_string()).or_default();
             let was_dormant = activation.dormant;
             let was_empty = activation.member_count() == 0;
@@ -834,9 +841,8 @@ impl PlacePetitionsStore {
             if bytes.is_empty() {
                 PlacePetitionsData::default()
             } else {
-                serde_json::from_slice(&bytes).map_err(|error| {
-                    format!("Could not parse the place petitions store: {error}")
-                })?
+                serde_json::from_slice(&bytes)
+                    .map_err(|error| format!("Could not parse the place petitions store: {error}"))?
             }
         } else {
             PlacePetitionsData::default()
@@ -903,7 +909,9 @@ impl PlacePetitionsStore {
             );
         }
         if name.chars().count() > 80 {
-            return Err("That name is too long for a place. Eighty letters at most.".to_string());
+            return Err(
+                "That name is too long for a place. Eighty letters at most.".to_string(),
+            );
         }
         let parent = tree.get(parent_id).ok_or_else(|| {
             format!(
@@ -1161,24 +1169,26 @@ impl ScrollHands {
         };
         if stale {
             let url = format!("{}/api/v1/scroll/hands", base.trim_end_matches('/'));
-            if let Ok(response) = self.client.get(url).send().await
-                && let Ok(value) = response.json::<serde_json::Value>().await
-                && let Some(hands) = value.get("hands").and_then(|hands| hands.as_array())
-            {
-                let mut counts: HashMap<String, usize> = HashMap::new();
-                for hand in hands {
-                    let place = hand.get("place").and_then(|place| place.as_str());
-                    let count = hand.get("count").and_then(|count| count.as_u64());
-                    if let (Some(place), Some(count)) = (place, count) {
-                        *counts.entry(normalize_place_name(place)).or_insert(0) += count as usize;
+            if let Ok(response) = self.client.get(url).send().await {
+                if let Ok(value) = response.json::<serde_json::Value>().await {
+                    if let Some(hands) = value.get("hands").and_then(|hands| hands.as_array()) {
+                        let mut counts: HashMap<String, usize> = HashMap::new();
+                        for hand in hands {
+                            let place = hand.get("place").and_then(|place| place.as_str());
+                            let count = hand.get("count").and_then(|count| count.as_u64());
+                            if let (Some(place), Some(count)) = (place, count) {
+                                *counts.entry(normalize_place_name(place)).or_insert(0) +=
+                                    count as usize;
+                            }
+                        }
+                        let mut cache = self
+                            .cache
+                            .lock()
+                            .unwrap_or_else(|poisoned| poisoned.into_inner());
+                        cache.counts = counts;
+                        cache.fetched_at = now;
                     }
                 }
-                let mut cache = self
-                    .cache
-                    .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
-                cache.counts = counts;
-                cache.fetched_at = now;
             }
         }
         let cache = self
@@ -1190,6 +1200,130 @@ impl ScrollHands {
             .get(&normalize_place_name(place_name))
             .copied()
             .unwrap_or(0)
+    }
+}
+
+// ----------------------------------------------------------------
+// The Scroll's waiting list (Invite's founder-side read)
+// ----------------------------------------------------------------
+
+/// How long a fetched waiting list stands before the next
+/// reading refreshes it: five minutes, the same window the hand
+/// counts keep ([`SCROLL_HANDS_TTL`]) — one patience for both
+/// reads of the same Scroll.
+pub const SCROLL_WAITING_TTL: u64 = SCROLL_HANDS_TTL;
+
+/// One person waiting on the Scroll: the name they gave, the
+/// place they gave (empty when they gave none), and when they
+/// asked, kept as the entrance's own string. No contact details
+/// ever travel on this road, so none are held here.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct ScrollWaitingRow {
+    pub name: String,
+    pub place: String,
+    pub created_at: String,
+}
+
+#[derive(Default)]
+struct ScrollWaitingCache {
+    /// The `now` of the last successful fetch; 0 = never.
+    fetched_at: u64,
+    rows: Vec<ScrollWaitingRow>,
+}
+
+/// The Core's cache of who is waiting on the Scroll, newest
+/// first, as the entrance lists them. Like [`ScrollHands`], the
+/// Core only reads — it never raises a hand and never writes
+/// anything to the Scroll. Unlike the open hand counts, this road
+/// is credential-gated: the entrance answers it only to the
+/// bridge credential, which is sent when the Core has one. A
+/// failed refresh (a refusal included) keeps the old rows and
+/// answers from them; no base configured answers an empty list.
+pub struct ScrollWaiting {
+    cache: Mutex<ScrollWaitingCache>,
+    client: reqwest::Client,
+}
+
+impl Default for ScrollWaiting {
+    fn default() -> Self {
+        Self {
+            cache: Mutex::new(ScrollWaitingCache::default()),
+            client: reqwest::Client::new(),
+        }
+    }
+}
+
+impl ScrollWaiting {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The people waiting, newest first. Refreshes from
+    /// `{base}/api/v1/scroll/waiting` when the cache is older
+    /// than [`SCROLL_WAITING_TTL`] (or was never fetched),
+    /// presenting `Authorization: Bearer <bridge_key>` when a key
+    /// is given and nothing otherwise. The fetch time is stamped
+    /// only on success, so a sick or refusing entrance is
+    /// retried on the next reading while its last good rows keep
+    /// answering.
+    pub async fn waiting(
+        &self,
+        base: Option<&str>,
+        bridge_key: Option<&str>,
+        now: u64,
+    ) -> Vec<ScrollWaitingRow> {
+        let Some(base) = base else {
+            return Vec::new();
+        };
+        let stale = {
+            let cache = self
+                .cache
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            cache.fetched_at == 0 || now.saturating_sub(cache.fetched_at) > SCROLL_WAITING_TTL
+        };
+        if stale {
+            let url = format!("{}/api/v1/scroll/waiting", base.trim_end_matches('/'));
+            let mut request = self.client.get(url);
+            if let Some(key) = bridge_key {
+                request = request.bearer_auth(key);
+            }
+            if let Ok(response) = request.send().await
+                && response.status().is_success()
+                && let Ok(value) = response.json::<serde_json::Value>().await
+                && let Some(waiting) = value.get("waiting").and_then(|waiting| waiting.as_array())
+            {
+                let rows: Vec<ScrollWaitingRow> = waiting
+                    .iter()
+                    .filter_map(|entry| {
+                        let name = entry.get("name").and_then(|name| name.as_str())?;
+                        let text = |key: &str| {
+                            entry
+                                .get(key)
+                                .and_then(|field| field.as_str())
+                                .unwrap_or("")
+                                .to_string()
+                        };
+                        Some(ScrollWaitingRow {
+                            name: name.to_string(),
+                            place: text("place"),
+                            created_at: text("createdAt"),
+                        })
+                    })
+                    .collect();
+                let mut cache = self
+                    .cache
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                cache.rows = rows;
+                cache.fetched_at = now;
+            }
+        }
+        let cache = self
+            .cache
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        cache.rows.clone()
     }
 }
 
@@ -1265,11 +1399,7 @@ mod tests {
             .map(|node| node.name.as_str())
             .collect();
         assert_eq!(children, vec!["Florida", "Pennsylvania"]);
-        assert!(
-            tree.get("pl:US:FL:Okaloosa:999999999")
-                .expect("stub")
-                .retired
-        );
+        assert!(tree.get("pl:US:FL:Okaloosa:999999999").expect("stub").retired);
         assert!(tree.get("pl:NOWHERE").is_none());
     }
 
@@ -1333,9 +1463,7 @@ mod tests {
         store
             .declare(&tree, "ada", CRESTVIEW, &[], &[], 100)
             .expect("declare home");
-        store
-            .set_board_topic(CRESTVIEW, "topic-1")
-            .expect("board topic");
+        store.set_board_topic(CRESTVIEW, "topic-1").expect("board topic");
         // Ada moves away: Crestview empties.
         let outcome = store
             .declare(&tree, "ada", ROBESONIA, &[], &[], 200)
@@ -1453,10 +1581,7 @@ mod tests {
         let err = petitions
             .propose(&tree, "ada", &long, CRESTVIEW, 100)
             .expect_err("long name refuses");
-        assert_eq!(
-            err,
-            "That name is too long for a place. Eighty letters at most."
-        );
+        assert_eq!(err, "That name is too long for a place. Eighty letters at most.");
         let err = petitions
             .propose(&tree, "ada", "Wrights", "pl:US:XX", 100)
             .expect_err("unknown parent refuses");
@@ -1529,10 +1654,7 @@ mod tests {
         assert_eq!(decided.status, "placed");
         assert_eq!(decided.decided_by.as_deref(), Some("cara"));
         assert_eq!(decided.decided_at, Some(200));
-        assert_eq!(
-            decided.decision_words.as_deref(),
-            Some("The map missed it.")
-        );
+        assert_eq!(decided.decision_words.as_deref(), Some("The map missed it."));
         let place_id = format!("{CRESTVIEW}:local:wrights");
         assert_eq!(decided.place_id.as_deref(), Some(place_id.as_str()));
         assert_eq!(decided.place_level, Some(6));
@@ -1579,10 +1701,7 @@ mod tests {
         let first = petitions
             .decide(&mut tree, first.id, "cara", "place", None, 200)
             .expect("place first");
-        assert_eq!(
-            first.place_id.as_deref(),
-            Some(format!("{CRESTVIEW}:local:wrights").as_str())
-        );
+        assert_eq!(first.place_id.as_deref(), Some(format!("{CRESTVIEW}:local:wrights").as_str()));
         let second = petitions
             .decide(&mut tree, second.id, "cara", "place", None, 200)
             .expect("place second");
@@ -1676,10 +1795,7 @@ mod tests {
             .iter()
             .map(|child| child.id.as_str())
             .collect();
-        assert_eq!(
-            children,
-            vec![format!("{CRESTVIEW}:local:wrights").as_str()]
-        );
+        assert_eq!(children, vec![format!("{CRESTVIEW}:local:wrights").as_str()]);
         // The overlay artifact parses and matches: header, then
         // the one planted line in the pack's compact keys.
         petitions
@@ -1776,5 +1892,116 @@ mod tests {
         assert_eq!(hands.count_for(Some(&dead), "Crestview", 1_100).await, 5);
         // Past the window a failed refresh keeps the old counts.
         assert_eq!(hands.count_for(Some(&dead), "Crestview", 2_000).await, 5);
+    }
+
+    /// A stub entrance for the waiting road: it answers with the
+    /// given status and body, counts the fetches it served, and
+    /// remembers the Authorization header of the latest one.
+    async fn start_waiting_stub(
+        status: u16,
+        body: serde_json::Value,
+    ) -> (
+        String,
+        std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        std::sync::Arc<Mutex<Option<String>>>,
+    ) {
+        use axum::{Json, Router, http::HeaderMap, routing::get};
+        let fetches = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = std::sync::Arc::new(Mutex::new(None));
+        let (fetches_in, seen_in) = (fetches.clone(), seen.clone());
+        let app = Router::new().route(
+            "/api/v1/scroll/waiting",
+            get(move |headers: HeaderMap| {
+                let body = body.clone();
+                let (fetches, seen) = (fetches_in.clone(), seen_in.clone());
+                async move {
+                    fetches.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    *seen.lock().unwrap() = headers
+                        .get("authorization")
+                        .and_then(|value| value.to_str().ok())
+                        .map(str::to_string);
+                    (
+                        axum::http::StatusCode::from_u16(status).expect("status"),
+                        Json(body),
+                    )
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind waiting stub");
+        let port = listener.local_addr().expect("stub address").port();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.expect("serve stub");
+        });
+        (format!("http://127.0.0.1:{port}"), fetches, seen)
+    }
+
+    fn waiting_body() -> serde_json::Value {
+        serde_json::json!({
+            "ok": true,
+            "waiting": [
+                { "name": "Ada", "place": "Crestview", "createdAt": "2026-12-08T10:00:00Z" },
+                { "name": "Ben", "place": "", "createdAt": "2026-12-07T09:30:00Z" },
+            ]
+        })
+    }
+
+    #[tokio::test]
+    async fn scroll_waiting_reads_rows_caches_and_survives_a_sick_entrance() {
+        let waiting = ScrollWaiting::new();
+        // No base configured answers an empty list.
+        assert!(waiting.waiting(None, Some("key"), 1_000).await.is_empty());
+        let (base, fetches, _seen) = start_waiting_stub(200, waiting_body()).await;
+        let rows = waiting.waiting(Some(&base), Some("key"), 1_000).await;
+        assert_eq!(
+            rows,
+            vec![
+                ScrollWaitingRow {
+                    name: "Ada".into(),
+                    place: "Crestview".into(),
+                    created_at: "2026-12-08T10:00:00Z".into(),
+                },
+                ScrollWaitingRow {
+                    name: "Ben".into(),
+                    place: String::new(),
+                    created_at: "2026-12-07T09:30:00Z".into(),
+                },
+            ]
+        );
+        // Inside the window the cache answers without a refetch,
+        // even from a dead base.
+        let dead = dead_base().await;
+        assert_eq!(waiting.waiting(Some(&base), Some("key"), 1_100).await, rows);
+        assert_eq!(waiting.waiting(Some(&dead), Some("key"), 1_200).await, rows);
+        assert_eq!(fetches.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // Past the window a failed refresh keeps the last good rows.
+        assert_eq!(waiting.waiting(Some(&dead), Some("key"), 2_000).await, rows);
+        // So does a refusal (403) — and it does not stamp the
+        // fetch time, so the next reading tries again.
+        let (refusing, refusals, _) =
+            start_waiting_stub(403, serde_json::json!({ "ok": false })).await;
+        assert_eq!(waiting.waiting(Some(&refusing), None, 2_100).await, rows);
+        assert_eq!(waiting.waiting(Some(&refusing), None, 2_200).await, rows);
+        assert_eq!(refusals.load(std::sync::atomic::Ordering::SeqCst), 2);
+        // A 200 with no `waiting` array is a sick answer too.
+        let (odd, _, _) = start_waiting_stub(200, serde_json::json!({ "ok": true })).await;
+        assert_eq!(waiting.waiting(Some(&odd), None, 2_300).await, rows);
+    }
+
+    #[tokio::test]
+    async fn scroll_waiting_sends_the_bearer_only_when_a_key_is_configured() {
+        let (base, _, seen) = start_waiting_stub(200, waiting_body()).await;
+        let with_key = ScrollWaiting::new();
+        with_key
+            .waiting(Some(&base), Some("bridge-secret"), 1_000)
+            .await;
+        assert_eq!(
+            seen.lock().unwrap().as_deref(),
+            Some("Bearer bridge-secret")
+        );
+        let without_key = ScrollWaiting::new();
+        without_key.waiting(Some(&base), None, 1_000).await;
+        assert_eq!(seen.lock().unwrap().as_deref(), None);
     }
 }

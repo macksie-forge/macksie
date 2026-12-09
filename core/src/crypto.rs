@@ -534,7 +534,7 @@ fn device_keys_from_stored(stored: StoredDeviceKey, path: Option<&Path>) -> AppR
     };
     Ok(DeviceKeys {
         signing_key: SigningKey::from_bytes(&signing_bytes),
-        exchange_private,
+        exchange_private: exchange_private,
     })
 }
 
