@@ -277,12 +277,12 @@ async fn announce(
             .listings
             .iter()
             .any(|listing| &listing.id == listing_id)
-        {
-            return Err(api_error(
-                StatusCode::BAD_REQUEST,
-                "No such listing on your shop.",
-            ));
-        }
+    {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "No such listing on your shop.",
+        ));
+    }
     let announcement = state
         .shops
         .announce(

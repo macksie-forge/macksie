@@ -66,15 +66,15 @@
 //! `picked` marker (the member has answered the module picker).
 //! BOTH ride as v1-compatible additions, and the version STAYS
 //! 1. Reasoning: every field on these shapes is serde-defaulted
-//! and no arrangement shape denies unknown fields, so an older
-//! Core reading a file that carries `stack`/`picked` ignores
-//! them and keeps the member's kit/quiet/pins exactly; a newer
-//! Core reading an older file defaults them (no stack, not
-//! picked). A version bump to 2 would instead make every older
-//! Core refuse the WHOLE file — hangs, quiets and pins
-//! included — for a member who may never use a stack at all.
-//! The version number is reserved for a change that truly
-//! breaks the reading of the fields that already stand.
+//!    and no arrangement shape denies unknown fields, so an older
+//!    Core reading a file that carries `stack`/`picked` ignores
+//!    them and keeps the member's kit/quiet/pins exactly; a newer
+//!    Core reading an older file defaults them (no stack, not
+//!    picked). A version bump to 2 would instead make every older
+//!    Core refuse the WHOLE file — hangs, quiets and pins
+//!    included — for a member who may never use a stack at all.
+//!    The version number is reserved for a change that truly
+//!    breaks the reading of the fields that already stand.
 //!
 //! THE FRAME, ENCODED HERE (not just in any face):
 //! - Spaces 22 (Dù's post) and 33 (the Centre) are never
@@ -415,9 +415,10 @@ pub fn effective_arrangement(shared: &Arrangement, device: &str) -> Arrangement 
     for (space, entry) in spaces.iter_mut() {
         if let Some(kit) = &entry.kit
             && let Some(copy_space) = copy_hangs.get(kit.as_str())
-                && copy_space != space {
-                    entry.kit = None;
-                }
+            && copy_space != space
+        {
+            entry.kit = None;
+        }
     }
     for (space, entry) in &copy.spaces {
         spaces.insert(*space, entry.clone());

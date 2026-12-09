@@ -226,8 +226,8 @@ pub(crate) struct AppState {
     /// beside the other door stores.
     pub(crate) nav: crate::nav::NavStore,
     /// The Library (see `crate::library`): the node's pictures
-    /// and files shelves, their in-memory index, and the albums
-    /// + labels keepings. Loaded here, beside the other door
+    ///  and files shelves, their in-memory index, and the albums
+    /// and labels keepings. Loaded here, beside the other door
     /// stores.
     pub(crate) library: crate::library::LibraryStore,
     /// The Meetings store (see `crate::meetings`): the rooms of
@@ -1772,17 +1772,18 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   `/api/v1/benevolence/patterns`,
 ///   `/api/v1/benevolence/gifts`, and
 ///   `/api/v1/benevolence/hearths`
+///
 ///   - the Benevolence roads (BENEVOLENCE.md B1): every handler
-///   resolves the member from the accounts access token and acts
-///   only as that member (see `routes::benevolence`), so these
-///   routes carry their own credential too. The list/create/read
-///   paths are exact; the id roads ride the
-///   `/api/v1/benevolence/boards/`, `/api/v1/benevolence/cards/`,
-///   `/api/v1/benevolence/acts/`,
-///   `/api/v1/benevolence/gifts/`, and
-///   `/api/v1/benevolence/hearths/` prefixes because the ids are
-///   part of them - everything under those prefixes still lands
-///   in the same handlers and still needs a member session.
+///     resolves the member from the accounts access token and acts
+///     only as that member (see `routes::benevolence`), so these
+///     routes carry their own credential too. The list/create/read
+///     paths are exact; the id roads ride the
+///     `/api/v1/benevolence/boards/`, `/api/v1/benevolence/cards/`,
+///     `/api/v1/benevolence/acts/`,
+///     `/api/v1/benevolence/gifts/`, and
+///     `/api/v1/benevolence/hearths/` prefixes because the ids are
+///     part of them - everything under those prefixes still lands
+///     in the same handlers and still needs a member session.
 /// - `/api/v1/places/tree`, `/api/v1/places/mine`, and
 ///   `/api/v1/places/declare` — the Commons places roads
 ///   (COMMONS-WORLD.md Slice 1): every handler resolves the
@@ -1849,9 +1850,9 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   file id (and, on revoke, the share id) is part of them —
 ///   everything under those prefixes still lands in the vault
 ///   handlers and still needs a member session.
-/// token, except the auth-exempt page/health routes. Fail closed: a missing
-/// or wrong token is a 401, never a pass-through. A short sliding window of
-/// failures also trips a 429 to slow down any local brute-forcer.
+///   token, except the auth-exempt page/health routes. Fail closed: a missing
+///   or wrong token is a 401, never a pass-through. A short sliding window of
+///   failures also trips a 429 to slow down any local brute-forcer.
 async fn require_local_auth(
     State(state): State<Arc<AppState>>,
     request: AxumRequest,
@@ -4110,10 +4111,6 @@ mod tests {
         url
     }
 
-    /// Serves a Core's full local router on an ephemeral loopback port and
-    /// returns the node's base URL plus the server task handle, so tests can
-    /// take the node offline by aborting the task.
-
     /// The Forge face + REAL git transport, end to end over
     /// HTTP with the system git client (Run #3 lane 2): a lab
     /// member founds a repo through the API, clones it from the
@@ -4399,6 +4396,9 @@ mod tests {
         handle.abort();
     }
 
+    /// Serves a Core's full local router on an ephemeral loopback port and
+    /// returns the node's base URL plus the server task handle, so tests can
+    /// take the node offline by aborting the task.
     async fn spawn_node(
         state: Arc<AppState>,
     ) -> (String, tokio::task::JoinHandle<Result<(), std::io::Error>>) {

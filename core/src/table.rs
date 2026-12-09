@@ -1243,6 +1243,7 @@ impl TableStore {
     /// ask while one waits, and the court refuses it here too.
     /// Opening the case writes the ledger's line, like every
     /// case.
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn flag_photo(
         &self,
         owner: &str,
@@ -1724,9 +1725,10 @@ impl TableStore {
                     .filter_map(|case| case.decided_at_unix)
                     .max();
                 if let Some(decided) = refused_at
-                    && now < decided.saturating_add(RESTORATION_REKNOCK_SECONDS) {
-                        return Err("A refused knock may be spoken again after 33 days".to_string());
-                    }
+                    && now < decided.saturating_add(RESTORATION_REKNOCK_SECONDS)
+                {
+                    return Err("A refused knock may be spoken again after 33 days".to_string());
+                }
             }
             _ => unreachable!("conduct kinds only, checked above"),
         }
@@ -1919,6 +1921,7 @@ impl TableStore {
     /// it, the ledger writes it, and carrying the quarantine
     /// out on the Talk record is the routes' step. A message
     /// already before the Hunt refuses a second calling.
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn hunt_flag(
         &self,
         message_id: u64,
@@ -2188,9 +2191,11 @@ impl TableStore {
                 .map(|case| case.id)
                 .next_back()
                 .unwrap_or(0);
-            let mut extras = LedgerExtras::default();
-            extras.mark_counts = Some(counts);
-            extras.net_sink = Some(counts.net_sink());
+            let extras = LedgerExtras {
+                net_sink: Some(counts.net_sink()),
+                mark_counts: Some(counts),
+                ..Default::default()
+            };
             if collapsed_now {
                 file.collapsed.push(message_id);
                 append_ledger_verdict(

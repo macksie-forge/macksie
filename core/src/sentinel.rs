@@ -95,6 +95,7 @@ impl SentinelStore {
         })
     }
 
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn record_report(
         &self,
         reporter_identity: &str,
@@ -202,7 +203,7 @@ impl SentinelStore {
     pub fn inbox(&self) -> AppResult<Vec<SentinelInboxItem>> {
         let state = self.lock()?;
         let mut reports = state.reports.clone();
-        reports.sort_by(|left, right| right.received_at_unix.cmp(&left.received_at_unix));
+        reports.sort_by_key(|report| std::cmp::Reverse(report.received_at_unix));
         Ok(reports
             .into_iter()
             .map(|report| {

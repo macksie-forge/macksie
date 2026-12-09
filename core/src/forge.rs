@@ -505,20 +505,21 @@ impl ForgeStore {
             .iter_mut()
             .find(|token| token.token_hash == hash)?;
         if let Some((repo_owner, repo_name)) = target
-            && !record.repos.is_empty() {
-                // Scoped tokens name only their owner's repos
-                // (minting enforces it), so the scope holds
-                // only under the owner's name and only for a
-                // listed repo.
-                let in_scope = record.owner.eq_ignore_ascii_case(repo_owner)
-                    && record
-                        .repos
-                        .iter()
-                        .any(|name| name.eq_ignore_ascii_case(repo_name));
-                if !in_scope {
-                    return None;
-                }
+            && !record.repos.is_empty()
+        {
+            // Scoped tokens name only their owner's repos
+            // (minting enforces it), so the scope holds
+            // only under the owner's name and only for a
+            // listed repo.
+            let in_scope = record.owner.eq_ignore_ascii_case(repo_owner)
+                && record
+                    .repos
+                    .iter()
+                    .any(|name| name.eq_ignore_ascii_case(repo_name));
+            if !in_scope {
+                return None;
             }
+        }
         record.last_used_at = Some(now);
         let owner = record.owner.clone();
         // Best effort: a failed stamp write must not refuse a

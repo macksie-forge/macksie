@@ -426,6 +426,7 @@ impl MarketStore {
     /// declared free GiB is the seller's Core's own reading of
     /// its held-market shelf: offered minus what the standing
     /// contracts already reserve.
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn publish_offer(
         &self,
         accounts: &AccountsStore,
@@ -438,14 +439,18 @@ impl MarketStore {
     ) -> AppResult<StorageOffer> {
         let caller = normalize(caller);
         family_refusal(accounts, &caller)?;
-        if !(gib_offered > 0.0) || gib_offered > 1_000_000.0 {
+        if gib_offered.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
+            || gib_offered > 1_000_000.0
+        {
             return Err("An offer names how many GiB it holds, above none.".to_string());
         }
         let price = price.trim().to_string();
         if price.is_empty() || price.chars().count() > 80 {
             return Err("A price is written plainly, in a few letters.".to_string());
         }
-        if !(trickle_gib_day > 0.0) || trickle_gib_day > MAX_DAILY_TRICKLE_GIB {
+        if trickle_gib_day.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
+            || trickle_gib_day > MAX_DAILY_TRICKLE_GIB
+        {
             return Err(format!(
                 "The trickle is at most {MAX_DAILY_TRICKLE_GIB} GiB a day — the kingdom's pacing law, not a tier."
             ));
@@ -542,6 +547,7 @@ impl MarketStore {
     /// names `replaces_id` re-replicates a lost copy: the
     /// lost contract must be the buyer's own and stand LOST,
     /// and the lineage rides the new record.
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn propose_contract(
         &self,
         accounts: &AccountsStore,
@@ -560,13 +566,15 @@ impl MarketStore {
         if buyer == holder {
             return Err("A member does not rent their own shelf.".to_string());
         }
-        if !(gib > 0.0) {
+        if gib.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
             return Err("A contract names how many GiB it holds, above none.".to_string());
         }
         if months == 0 {
             return Err("A contract names its term in months, at least one.".to_string());
         }
-        if !(trickle_gib_day > 0.0) || trickle_gib_day > MAX_DAILY_TRICKLE_GIB {
+        if trickle_gib_day.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater)
+            || trickle_gib_day > MAX_DAILY_TRICKLE_GIB
+        {
             return Err(format!(
                 "The trickle is at most {MAX_DAILY_TRICKLE_GIB} GiB a day — the kingdom's pacing law, not a tier."
             ));
@@ -1062,17 +1070,19 @@ pub fn storage_holder_info(
     let mut gift_free_gib = 0.0_f64;
     let mut market_free_gib = 0.0_f64;
     if let Some(dir) = store.state_dir()
-        && let Ok(config) = crate::config::load_core_config(Some(&dir)) {
-            let quota = config.backup_quota_bytes_per_member as f64 / GIB;
-            let held_total: u64 = crate::member_backup::list_held(Some(&dir))
-                .map(|held| held.iter().map(|(_, _, bytes)| *bytes).sum())
-                .unwrap_or(0);
-            gift_free_gib = (quota - held_total as f64 / GIB).max(0.0);
-        }
+        && let Ok(config) = crate::config::load_core_config(Some(&dir))
+    {
+        let quota = config.backup_quota_bytes_per_member as f64 / GIB;
+        let held_total: u64 = crate::member_backup::list_held(Some(&dir))
+            .map(|held| held.iter().map(|(_, _, bytes)| *bytes).sum())
+            .unwrap_or(0);
+        gift_free_gib = (quota - held_total as f64 / GIB).max(0.0);
+    }
     if let Ok(board) = store.board()
-        && let Some((_, free, _)) = board.iter().find(|(offer, _, _)| offer.member == member) {
-            market_free_gib = *free;
-        }
+        && let Some((_, free, _)) = board.iter().find(|(offer, _, _)| offer.member == member)
+    {
+        market_free_gib = *free;
+    }
     Ok(crate::protocol::StorageHolderInfo {
         gift_free_gib,
         market_free_gib,
@@ -1122,6 +1132,7 @@ pub fn pick_challenge(chunk_count: usize, seed: u64) -> Option<(u64, String)> {
 /// a tampered chunk fails on either check. The outcome is
 /// logged into the contract's proof record. Returns whether
 /// the proof was answered.
+#[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
 pub fn run_challenge_round(
     store: &MarketStore,
     contract_id: &str,
@@ -1706,28 +1717,30 @@ fn detect_gpu() -> String {
     if let Ok(output) = std::process::Command::new("nvidia-smi")
         .args(["--query-gpu=name", "--format=csv,noheader"])
         .output()
-        && output.status.success() {
-            let name = String::from_utf8_lossy(&output.stdout).trim().to_string();
-            if !name.is_empty() {
-                return name;
-            }
+        && output.status.success()
+    {
+        let name = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        if !name.is_empty() {
+            return name;
         }
+    }
     if let Ok(output) = std::process::Command::new("lspci").output()
-        && output.status.success() {
-            let text = String::from_utf8_lossy(&output.stdout);
-            for line in text.lines() {
-                if line.contains("VGA compatible controller") || line.contains("3D controller") {
-                    // "01:00.0 VGA compatible controller: <card> (rev e7)"
-                    if let Some(card) = line.splitn(3, ':').nth(2) {
-                        let card = card.trim();
-                        let card = card.split(" (rev").next().unwrap_or(card).trim();
-                        if !card.is_empty() {
-                            return card.to_string();
-                        }
+        && output.status.success()
+    {
+        let text = String::from_utf8_lossy(&output.stdout);
+        for line in text.lines() {
+            if line.contains("VGA compatible controller") || line.contains("3D controller") {
+                // "01:00.0 VGA compatible controller: <card> (rev e7)"
+                if let Some(card) = line.splitn(3, ':').nth(2) {
+                    let card = card.trim();
+                    let card = card.split(" (rev").next().unwrap_or(card).trim();
+                    if !card.is_empty() {
+                        return card.to_string();
                     }
                 }
             }
         }
+    }
     "No GPU was detected on this node — this card is CPU only.".to_string()
 }
 
@@ -2437,7 +2450,7 @@ impl MarketStore {
         if text.trim().is_empty() || text.chars().count() > 1_000_000 {
             return Err("A result is words — at least a few, at most a book.".to_string());
         }
-        if !(metering.seconds_wall > 0.0) {
+        if metering.seconds_wall.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
             return Err("A run's meter names its wall-clock seconds.".to_string());
         }
         if metering.seconds_cpu < 0.0 || metering.seconds_cpu > metering.seconds_wall * 1_024.0 {

@@ -245,7 +245,10 @@ impl BeaconDirectory {
         let identity_prefix = auth.identity_id.split('@').next().unwrap_or("unknown");
         let private_name = format!(
             "{}.{}",
-            auth.device_key_id.split('-').next_back().unwrap_or("device"),
+            auth.device_key_id
+                .split('-')
+                .next_back()
+                .unwrap_or("device"),
             identity_prefix
         );
 

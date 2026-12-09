@@ -376,6 +376,7 @@ impl ContactsStore {
         self.save(&data)?;
         Ok(out)
     }
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn edit_partial(
         &self,
         caller: &str,
@@ -572,7 +573,7 @@ mod tests {
         let s = store();
         let big: Vec<ContactInput> = (0..=BATCH_MAX).map(|i| input(&format!("P{i}"))).collect();
         assert!(s.import_batch("knight", &big, 100).is_err());
-        let mut bad = vec![input("Good"), input("")];
+        let bad = vec![input("Good"), input("")];
         assert!(s.import_batch("knight", &bad, 100).is_err());
         assert!(
             s.list_for("knight").expect("list").is_empty(),

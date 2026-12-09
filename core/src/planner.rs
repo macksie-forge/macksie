@@ -536,36 +536,37 @@ impl PlannerStore {
     pub fn resolve_day(&self, caller: &str, now: u64, offered: Option<&str>) -> AppResult<String> {
         let caller = normalize(caller);
         if let Some(offered) = offered
-            && let Some(offered_days) = parse_day(offered) {
-                let utc_days = (now / DAY_SECONDS) as i64;
-                if (offered_days - utc_days).abs() <= 2 {
-                    let anchor = DayAnchor {
-                        owner: caller.clone(),
-                        day: offered.to_string(),
-                        at: now,
-                    };
-                    let mut data = self
-                        .inner
-                        .lock()
-                        .map_err(|_| "Planner lock failed".to_string())?;
-                    match data
-                        .day_anchors
-                        .iter_mut()
-                        .find(|standing| standing.owner == caller)
-                    {
-                        Some(standing) if *standing == anchor => {}
-                        Some(standing) => {
-                            *standing = anchor;
-                            self.save(&data)?;
-                        }
-                        None => {
-                            data.day_anchors.push(anchor);
-                            self.save(&data)?;
-                        }
+            && let Some(offered_days) = parse_day(offered)
+        {
+            let utc_days = (now / DAY_SECONDS) as i64;
+            if (offered_days - utc_days).abs() <= 2 {
+                let anchor = DayAnchor {
+                    owner: caller.clone(),
+                    day: offered.to_string(),
+                    at: now,
+                };
+                let mut data = self
+                    .inner
+                    .lock()
+                    .map_err(|_| "Planner lock failed".to_string())?;
+                match data
+                    .day_anchors
+                    .iter_mut()
+                    .find(|standing| standing.owner == caller)
+                {
+                    Some(standing) if *standing == anchor => {}
+                    Some(standing) => {
+                        *standing = anchor;
+                        self.save(&data)?;
                     }
-                    return Ok(offered.to_string());
+                    None => {
+                        data.day_anchors.push(anchor);
+                        self.save(&data)?;
+                    }
                 }
+                return Ok(offered.to_string());
             }
+        }
         let data = self
             .inner
             .lock()
@@ -632,6 +633,7 @@ impl PlannerStore {
 
     /// Add an item to one of the caller's lists. Another
     /// member's list answers with the no-oracle sentence.
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn add_item(
         &self,
         caller: &str,
@@ -779,13 +781,15 @@ impl PlannerStore {
         let habit = list.kind == "habits";
         if habit {
             if let Some(r) = &repeat
-                && r != "none" {
-                    return Err("A habit does not repeat. Its days are its record.".to_string());
-                }
-        } else if let Some(w) = &weekdays
-            && !w.is_empty() {
-                return Err("Weekdays belong to habits.".to_string());
+                && r != "none"
+            {
+                return Err("A habit does not repeat. Its days are its record.".to_string());
             }
+        } else if let Some(w) = &weekdays
+            && !w.is_empty()
+        {
+            return Err("Weekdays belong to habits.".to_string());
+        }
         let stored = data
             .items
             .iter_mut()
@@ -798,10 +802,11 @@ impl PlannerStore {
             stored.due_at = d;
         }
         if let Some(r) = remind_at
-            && stored.remind_at != r {
-                stored.remind_at = r;
-                stored.reminded_at = None;
-            }
+            && stored.remind_at != r
+        {
+            stored.remind_at = r;
+            stored.reminded_at = None;
+        }
         if let Some(r) = repeat {
             stored.repeat = r;
         }
@@ -1316,11 +1321,13 @@ impl PlannerStore {
                 }
                 // If reminded_day != day, fall through and fire for today.
             }
-            if habit && !item.weekdays.is_empty()
+            if habit
+                && !item.weekdays.is_empty()
                 && let Some(wd) = weekday_of(&day)
-                    && !item.weekdays.contains(&wd) {
-                        continue;
-                    }
+                && !item.weekdays.contains(&wd)
+            {
+                continue;
+            }
             item.reminded_at = Some(now);
             due.push(DueReminder {
                 owner,
@@ -1407,9 +1414,10 @@ pub async fn knock_due_reminders_with_notifications(
                 format!("Reminder: {}", entry.words),
                 json!({ "list_id": entry.list_id, "item_id": entry.item_id }),
                 now,
-            ) {
-                eprintln!("planner: could not push reminder notification: {error}");
-            }
+            )
+        {
+            eprintln!("planner: could not push reminder notification: {error}");
+        }
         if let Some(secret) = accounts.wake_secret(&entry.owner) {
             let topic = wake::topic_for_secret(&secret);
             wake.publish_payload(http, &topic, &payload).await;

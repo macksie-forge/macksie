@@ -1653,9 +1653,11 @@ mod tests {
     fn the_hundred_dollar_month_divides_as_the_sheet_prints() {
         // §4.1: $100 in, $1.00 fee reserve declared, $99.00
         // distributable, five members, Standing 330/231/99/66/33.
-        let mut config = SplitConfig::default();
-        config.fee_reserve_sats = 1_667;
-        config.fee_reserve_declared = true;
+        let config = SplitConfig {
+            fee_reserve_sats: 1_667,
+            fee_reserve_declared: true,
+            ..Default::default()
+        };
         let (day, shares) = divide_day(
             &config,
             &inputs(

@@ -807,7 +807,7 @@ fn museum_view_in(data: &TeddyData, now: u64) -> Value {
                 .any(|record| record.state == "public")
         })
         .collect();
-    public.sort_by(|a, b| b.cataloged_at.cmp(&a.cataloged_at));
+    public.sort_by_key(|a| std::cmp::Reverse(a.cataloged_at));
     let kinds: Vec<Value> = data
         .kinds
         .iter()
@@ -1084,6 +1084,18 @@ impl TeddyData {
 
 /// File-backed store for Teddy Quest: one snapshot file, the
 /// wall/planner discipline.
+/// A kind page: the kind, its direct count, its children with
+/// their counts, and the specimens standing directly under it.
+pub type KindPage = (Kind, usize, Vec<(Kind, usize)>, Vec<Specimen>);
+
+/// One quest answer as a view: the specimen id, the specimen's
+/// name, and when the answer was given (unix seconds).
+pub type QuestAnswerView = (String, String, u64);
+
+/// The quest views answer: the member's standing quests with
+/// their answers, and the quests still open to them.
+pub type QuestViews = (Vec<(Quest, Option<QuestAnswerView>)>, Vec<Quest>);
+
 pub struct TeddyStore {
     path: PathBuf,
     inner: Mutex<TeddyData>,
@@ -1245,9 +1257,10 @@ impl TeddyStore {
         data.specimens.push(specimen.clone());
         if let Some(kind_id) = &kind_id {
             if let Some(kind) = data.kinds.iter_mut().find(|kind| &kind.id == kind_id)
-                && kind.first_cataloger.is_none() {
-                    kind.first_cataloger = Some(owner.clone());
-                }
+                && kind.first_cataloger.is_none()
+            {
+                kind.first_cataloger = Some(owner.clone());
+            }
             let index = data.specimens.len() - 1;
             data.specimens[index].placement.push(PlacementMove {
                 from_kind_id: None,
@@ -1281,7 +1294,7 @@ impl TeddyStore {
             .collect();
         // Newest first; the sort is stable, so specimens that
         // share a moment keep their catalog order.
-        shown.sort_by(|a, b| b.cataloged_at.cmp(&a.cataloged_at));
+        shown.sort_by_key(|a| std::cmp::Reverse(a.cataloged_at));
         Ok(shown)
     }
 
@@ -1525,9 +1538,10 @@ impl TeddyStore {
             at: now,
         });
         if let Some(kind) = data.kinds.iter_mut().find(|kind| kind.id == kind_id)
-            && kind.first_cataloger.is_none() {
-                kind.first_cataloger = Some(owner);
-            }
+            && kind.first_cataloger.is_none()
+        {
+            kind.first_cataloger = Some(owner);
+        }
         let specimen = data.specimens[index].clone();
         self.save(&data)?;
         Ok(specimen)
@@ -1727,9 +1741,10 @@ impl TeddyStore {
             None => data.kinds[index].name.clone(),
         };
         if (new_name.is_some() || new_parent_id.is_some())
-            && data.sibling_stands(effective_parent.as_deref(), &effective_name, Some(id)) {
-                return Err("A shelf by that name already stands here.".to_string());
-            }
+            && data.sibling_stands(effective_parent.as_deref(), &effective_name, Some(id))
+        {
+            return Err("A shelf by that name already stands here.".to_string());
+        }
         let kind = &mut data.kinds[index];
         kind.name = effective_name;
         kind.parent_id = effective_parent;
@@ -1880,12 +1895,7 @@ impl TeddyStore {
     /// children with their counts, and the specimens standing
     /// directly under it that this member may see, newest
     /// first. Counts follow the shelf's visibility rule.
-    pub fn kind_page(
-        &self,
-        viewer: &str,
-        circle: &[String],
-        id: &str,
-    ) -> AppResult<(Kind, usize, Vec<(Kind, usize)>, Vec<Specimen>)> {
+    pub fn kind_page(&self, viewer: &str, circle: &[String], id: &str) -> AppResult<KindPage> {
         let viewer = normalize(viewer);
         let circle: Vec<String> = circle.iter().map(|name| normalize(name)).collect();
         let visible_owner =
@@ -1923,7 +1933,7 @@ impl TeddyStore {
             })
             .cloned()
             .collect();
-        specimens.sort_by(|a, b| b.cataloged_at.cmp(&a.cataloged_at));
+        specimens.sort_by_key(|a| std::cmp::Reverse(a.cataloged_at));
         Ok((kind, count, children, specimens))
     }
 
@@ -1970,7 +1980,7 @@ impl TeddyStore {
             })
             .cloned()
             .collect();
-        shown.sort_by(|a, b| b.cataloged_at.cmp(&a.cataloged_at));
+        shown.sort_by_key(|a| std::cmp::Reverse(a.cataloged_at));
         Ok(shown)
     }
 
@@ -2093,12 +2103,14 @@ impl TeddyStore {
             .publications
             .iter_mut()
             .find(|record| record.path == photo_path)
-            && record.state == "waiting" && record.case_id.is_none() {
-                record.state = "private".to_string();
-                record.asked_by = None;
-                record.asked_at = None;
-                record.flags = Vec::new();
-            }
+            && record.state == "waiting"
+            && record.case_id.is_none()
+        {
+            record.state = "private".to_string();
+            record.asked_by = None;
+            record.asked_at = None;
+            record.flags = Vec::new();
+        }
         self.save(&data)
     }
 
@@ -2277,10 +2289,7 @@ impl TeddyStore {
     /// when. And every quest this member has offered, in the
     /// order they offered them. No one else's answers are
     /// counted or shown anywhere (§1).
-    pub fn quest_views(
-        &self,
-        member: &str,
-    ) -> AppResult<(Vec<(Quest, Option<(String, String, u64)>)>, Vec<Quest>)> {
+    pub fn quest_views(&self, member: &str) -> AppResult<QuestViews> {
         let member = normalize(member);
         let data = self
             .inner
@@ -2300,7 +2309,7 @@ impl TeddyStore {
                     (answer.specimen_id.clone(), name, answer.at)
                 })
         };
-        let standing: Vec<(Quest, Option<(String, String, u64)>)> = data
+        let standing: Vec<(Quest, Option<QuestAnswerView>)> = data
             .quests
             .iter()
             .filter(|quest| {
@@ -2527,17 +2536,17 @@ impl TeddyStore {
             // of its own photographs stands cleared beside it.
             if specimen.portrait_state == "ready"
                 && let Some(portrait_path) = &specimen.portrait_path
-                    && specimen
-                        .publications
-                        .iter()
-                        .any(|record| record.state == "public")
-                    {
-                        refs.push((
-                            museum_photo_key(&specimen.owner, portrait_path),
-                            specimen.owner.clone(),
-                            portrait_path.clone(),
-                        ));
-                    }
+                && specimen
+                    .publications
+                    .iter()
+                    .any(|record| record.state == "public")
+            {
+                refs.push((
+                    museum_photo_key(&specimen.owner, portrait_path),
+                    specimen.owner.clone(),
+                    portrait_path.clone(),
+                ));
+            }
         }
         refs
     }

@@ -81,6 +81,7 @@ struct CommentProof<'a> {
 }
 
 impl ThreadComment {
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     fn signed(
         surface: String,
         target_id: String,
@@ -343,10 +344,11 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
     if let Some(parent) = path.parent()
-        && !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)
-                .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
-        }
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
+    }
     let bytes = serde_json::to_vec_pretty(data)
         .map_err(|error| format!("Could not serialize comments: {error}"))?;
     let mut options = OpenOptions::new();

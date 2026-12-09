@@ -168,9 +168,10 @@ fn fix(body: &FixBody, now: u64) -> Result<Position, ApiError> {
 fn partners(state: &AppState, member: &str) -> Vec<String> {
     let mut names: Vec<String> = state.accounts.invite_circle(member).unwrap_or_default();
     if let Some(brief) = state.accounts.bond_brief(member)
-        && !names.contains(&brief.with) {
-            names.push(brief.with);
-        }
+        && !names.contains(&brief.with)
+    {
+        names.push(brief.with);
+    }
     names.retain(|name| name != member);
     names.sort();
     names

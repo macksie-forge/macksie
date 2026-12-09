@@ -417,9 +417,10 @@ fn ensure_board(
 ) -> Result<Option<String>, ApiError> {
     let activation = state.places.activation(place_id).map_err(server_error)?;
     if let Some(record) = &activation
-        && let Some(topic_id) = &record.board_topic_id {
-            return Ok(Some(topic_id.clone()));
-        }
+        && let Some(topic_id) = &record.board_topic_id
+    {
+        return Ok(Some(topic_id.clone()));
+    }
     // Only a lit (or once-lit) place has a board standing; a
     // dark place's board exists as the honest-empty reading
     // and is founded at its waking.

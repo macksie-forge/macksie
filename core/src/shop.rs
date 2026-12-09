@@ -161,6 +161,7 @@ impl ShopStore {
     /// stood the shop, its door, and the listing up (they hold
     /// the accounts record); the store snapshots what the ask
     /// was for and keeps the words within their bound.
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn place_order(
         &self,
         shop: &str,
@@ -351,10 +352,9 @@ pub fn order_json(order: &ShopOrder, for_seller: bool) -> serde_json::Value {
         "state": order.state.as_str(),
         "at": order.at,
     });
-    if for_seller
-        && let Some(note) = &order.printful {
-            view["printful"] = serde_json::Value::String(note.clone());
-        }
+    if for_seller && let Some(note) = &order.printful {
+        view["printful"] = serde_json::Value::String(note.clone());
+    }
     view
 }
 

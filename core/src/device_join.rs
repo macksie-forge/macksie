@@ -176,9 +176,10 @@ impl DeviceJoinStore {
     fn refresh(&self, joins: &mut Vec<JoinRecord>) {
         let Some(path) = &self.path else { return };
         if let Ok(text) = std::fs::read_to_string(path)
-            && let Ok(parsed) = serde_json::from_str::<Vec<JoinRecord>>(&text) {
-                *joins = parsed;
-            }
+            && let Ok(parsed) = serde_json::from_str::<Vec<JoinRecord>>(&text)
+        {
+            *joins = parsed;
+        }
     }
 
     fn save(&self, joins: &[JoinRecord]) -> Result<(), String> {
@@ -333,9 +334,10 @@ impl DeviceJoinStore {
         let mut joins = self.inner.lock().expect("device join lock");
         self.refresh(&mut joins);
         if let Some(join) = joins.iter_mut().find(|join| join.join_id == join_id)
-            && join.status == "pending" {
-                join.status = "denied".to_string();
-            }
+            && join.status == "pending"
+        {
+            join.status = "denied".to_string();
+        }
         self.save(&joins)
     }
 

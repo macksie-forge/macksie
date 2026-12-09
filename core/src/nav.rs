@@ -656,9 +656,10 @@ impl NavStore {
             return;
         };
         if let Ok(text) = std::fs::read_to_string(path)
-            && let Ok(parsed) = serde_json::from_str::<Vec<RegionRequest>>(&text) {
-                *requests = parsed;
-            }
+            && let Ok(parsed) = serde_json::from_str::<Vec<RegionRequest>>(&text)
+        {
+            *requests = parsed;
+        }
     }
 
     /// Write the requests back, whole — the file is small, the

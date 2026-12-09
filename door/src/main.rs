@@ -75,9 +75,11 @@ use std::{
     },
     time::{Duration, Instant},
 };
+#[cfg(test)]
+use tokio::net::TcpStream;
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt},
-    net::{TcpListener, TcpStream},
+    net::TcpListener,
     sync::mpsc,
 };
 use tokio_rustls::TlsAcceptor;

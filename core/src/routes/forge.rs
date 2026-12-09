@@ -110,9 +110,9 @@ fn git_member(
         && let Some(member) = state
             .forge
             .authenticate_git_token_for_repo(token, repo_owner, repo_name, now)
-        {
-            return Ok(member);
-        }
+    {
+        return Ok(member);
+    }
     let basic = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
@@ -125,15 +125,17 @@ fn git_member(
         // cannot be spent under someone else's name.
         if let Some((user, token)) = credentials.split_once(':') {
             if let Some((account_name, _)) = state.accounts.authenticate_access(token, now)
-                && account_name.eq_ignore_ascii_case(user) {
-                    return Ok(account_name);
-                }
+                && account_name.eq_ignore_ascii_case(user)
+            {
+                return Ok(account_name);
+            }
             if let Some(owner) = state
                 .forge
                 .authenticate_git_token_for_repo(token, repo_owner, repo_name, now)
-                && owner.eq_ignore_ascii_case(user) {
-                    return Ok(owner);
-                }
+                && owner.eq_ignore_ascii_case(user)
+            {
+                return Ok(owner);
+            }
         }
     }
     Err(api_error(
@@ -309,13 +311,7 @@ async fn get_readme(
     let readme = state
         .forge
         .readme(&member, &owner, &name)
-        .map_err(|error| {
-            if error == crate::forge::NO_SUCH_REPO {
-                api_error(StatusCode::NOT_FOUND, error)
-            } else {
-                api_error(StatusCode::NOT_FOUND, error)
-            }
-        })?;
+        .map_err(|error| api_error(StatusCode::NOT_FOUND, error))?;
     Ok(Json(serde_json::to_value(readme).map_err(|error| {
         api_error(
             StatusCode::INTERNAL_SERVER_ERROR,

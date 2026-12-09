@@ -75,6 +75,7 @@ struct PublicationProof<'a> {
 }
 
 impl Publication {
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     fn signed(
         publication_id: String,
         kind: PublicationKind,
@@ -191,6 +192,7 @@ impl HeraldStore {
         })
     }
 
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn create_draft(
         &self,
         kind: PublicationKind,
@@ -225,6 +227,7 @@ impl HeraldStore {
         Ok(publication)
     }
 
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn update_draft(
         &self,
         publication_id: &str,
@@ -330,7 +333,7 @@ impl HeraldStore {
     /// All owner records, most recently changed first.
     pub fn all(&self) -> AppResult<Vec<Publication>> {
         let mut entries = self.lock()?.clone();
-        entries.sort_by(|a, b| b.updated_at_unix.cmp(&a.updated_at_unix));
+        entries.sort_by_key(|a| std::cmp::Reverse(a.updated_at_unix));
         Ok(entries)
     }
 

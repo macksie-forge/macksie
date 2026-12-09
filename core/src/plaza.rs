@@ -589,6 +589,7 @@ impl PlazaStore {
         )
     }
 
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn create_post_labeled(
         &self,
         topic_id: String,

@@ -104,9 +104,10 @@ async fn spawn_core(dir: &Path, files_root: &Path) -> RunningCore {
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
         if let Ok(response) = client.get(format!("{}/health", core.url)).send().await
-            && response.status() == 200 {
-                break;
-            }
+            && response.status() == 200
+        {
+            break;
+        }
         assert!(std::time::Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
     }
@@ -187,6 +188,7 @@ async fn download(client: &reqwest::Client, base: &str, token: &str, path: &str)
 
 /// Upload to A, verify A's bytes by hash, deliver the landed file
 /// to B's root (the sync's byte delivery), rescan B, verify B.
+#[allow(clippy::too_many_arguments)] // test helper; a parameter struct is a design change, not a lint fix
 async fn round_trip(
     client: &reqwest::Client,
     a: &RunningCore,

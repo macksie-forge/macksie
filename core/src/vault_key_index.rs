@@ -828,6 +828,7 @@ mod tests {
     // siblings of the first-wrap bug. Lab devices only.
     // -----------------------------------------------------------------
 
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     fn grant_one(
         index: &VaultKeyIndex,
         file_id: &str,

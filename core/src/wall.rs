@@ -254,11 +254,12 @@ pub fn validate_entry(entry: &KitEntry) -> AppResult<()> {
 pub fn check_manifest(label: &KitLabel, manifest_text: &str) -> AppResult<()> {
     for permission in &label.permissions {
         if let Some(android) = &permission.android
-            && !manifest_text.contains(android.as_str()) {
-                return Err(format!(
-                    "The LABEL names a permission the app does not hold: {android}."
-                ));
-            }
+            && !manifest_text.contains(android.as_str())
+        {
+            return Err(format!(
+                "The LABEL names a permission the app does not hold: {android}."
+            ));
+        }
     }
     Ok(())
 }

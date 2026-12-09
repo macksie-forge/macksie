@@ -23,7 +23,7 @@
 //! device's Ed25519 key.
 
 use macksie_core::bridge::BRIDGE_VERSION;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const DEFAULT_KEEP_URL: &str = "http://127.0.0.1:7331";
@@ -383,7 +383,7 @@ fn state_directory() -> PathBuf {
     }
 }
 
-fn load_device_id(state_dir: &PathBuf) -> String {
+fn load_device_id(state_dir: &Path) -> String {
     let path = state_dir.join("device.json");
     match std::fs::read_to_string(&path) {
         Ok(text) => {
@@ -397,7 +397,7 @@ fn load_device_id(state_dir: &PathBuf) -> String {
     }
 }
 
-fn load_identity(state_dir: &PathBuf) -> String {
+fn load_identity(state_dir: &Path) -> String {
     let path = state_dir.join("identity.json");
     match std::fs::read_to_string(&path) {
         Ok(text) => {

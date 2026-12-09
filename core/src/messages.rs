@@ -425,6 +425,7 @@ impl MessageStore {
         self.send_inner(from, to, body, None, true, None, None, sent_at_unix)
     }
 
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     fn send_inner(
         &self,
         from: &str,
@@ -437,9 +438,10 @@ impl MessageStore {
         sent_at_unix: u64,
     ) -> AppResult<DirectMessage> {
         if let Some(seconds) = vanish_after_seconds
-            && !vanish_lifetime_supported(seconds) {
-                return Err(VANISH_FUSE_WORDS.to_string());
-            }
+            && !vanish_lifetime_supported(seconds)
+        {
+            return Err(VANISH_FUSE_WORDS.to_string());
+        }
         require_name(from, "Sender")?;
         require_name(to, "Recipient")?;
         if from == to {

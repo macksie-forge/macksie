@@ -496,6 +496,7 @@ impl IvyStore {
         Ok(path)
     }
 
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn create_video(
         &self,
         title: String,
@@ -1520,7 +1521,7 @@ mod tests {
         let info = ivy_ebml(
             0x1549_A966,
             &[
-                ivy_ebml(0x2AD7_B1, &[0x0F, 0x42, 0x40]),
+                ivy_ebml(0x2A_D7_B1, &[0x0F, 0x42, 0x40]),
                 ivy_ebml(0x5741, b"SecretCam 3000"),
             ]
             .concat(),

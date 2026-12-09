@@ -74,6 +74,7 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
 /// push never fails the action that caused it, and a member is
 /// never notified of their own act. Summaries and payloads carry
 /// ids and names only — never content bodies.
+#[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
 fn notify_once(
     state: &AppState,
     owner: &str,
@@ -295,22 +296,23 @@ async fn post_to_board(
     // keeps. The summary names the actor only, never the words.
     if !post.held
         && let Some(parent_id) = &parent_post_id
-            && let Ok(Some(parent)) = state.plaza.post_by_id(parent_id) {
-                notify_once(
-                    &state,
-                    &parent.author_identity,
-                    &member,
-                    "reply",
-                    format!("{member} replied to your post"),
-                    json!({
-                        "topic_id": post.topic_id,
-                        "post_id": post.post_id,
-                        "parent_post_id": parent_id,
-                    }),
-                    &format!("reply:{}", post.post_id),
-                    now,
-                );
-            }
+        && let Ok(Some(parent)) = state.plaza.post_by_id(parent_id)
+    {
+        notify_once(
+            &state,
+            &parent.author_identity,
+            &member,
+            "reply",
+            format!("{member} replied to your post"),
+            json!({
+                "topic_id": post.topic_id,
+                "post_id": post.post_id,
+                "parent_post_id": parent_id,
+            }),
+            &format!("reply:{}", post.post_id),
+            now,
+        );
+    }
     Ok(Json(json!({
         "post_id": post.post_id,
         "parent_post_id": post.parent_post_id,

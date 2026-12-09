@@ -543,9 +543,10 @@ impl LibraryStore {
             .into_iter()
             .filter(|entry| {
                 if let Some(paths) = album_paths
-                    && !paths.iter().any(|path| path == &entry.path) {
-                        return false;
-                    }
+                    && !paths.iter().any(|path| path == &entry.path)
+                {
+                    return false;
+                }
                 if needle.is_empty() {
                     return true;
                 }
@@ -2037,11 +2038,7 @@ fn strip_mp4(bytes: &[u8]) -> Result<(Vec<u8>, StripOutcome), String> {
     // QuickTime prelude; anything else is not the container its
     // name claims, and is refused rather than passed through.
     match top.first().map(|b| &b.kind) {
-        Some(k)
-            if matches!(
-                k,
-                b"ftyp" | b"styp" | b"free" | b"skip" | b"wide" | b"pnot" | b"mdat" | b"moov"
-            ) => {}
+        Some(b"ftyp" | b"styp" | b"free" | b"skip" | b"wide" | b"pnot" | b"mdat" | b"moov") => {}
         _ => return Err(VIDEO_REFUSAL.to_string()),
     }
     // Every moov box is walked, not just the last one standing:
@@ -3304,7 +3301,7 @@ mod tests {
             ]
             .concat(),
         );
-        let mut info_parts = vec![ebml_uint(0x2AD7_B1, 1_000_000, 3)];
+        let mut info_parts = vec![ebml_uint(0x2A_D7_B1, 1_000_000, 3)];
         if diary {
             info_parts.push(ebml_str(0x4D80, "SecretMux 9"));
             info_parts.push(ebml_str(0x5741, "SecretCam 3000"));

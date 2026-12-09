@@ -137,9 +137,10 @@ impl PlayStore {
         let root = self.root.clone()?;
         if let Ok(cache) = self.cache.lock()
             && let Some((scanned_at, library)) = &*cache
-                && scanned_at.elapsed() < INDEX_TTL {
-                    return Some(library.clone());
-                }
+            && scanned_at.elapsed() < INDEX_TTL
+        {
+            return Some(library.clone());
+        }
         let table = self.load_table(&root);
         let library = Arc::new(scan_library(&root, &table));
         if let Ok(mut cache) = self.cache.lock() {
@@ -241,12 +242,13 @@ impl PlayStore {
             .ok_or("This node keeps no staging area for uploads.")?;
         let meta = self.upload_status(id)?;
         if let Some(expected) = meta.size
-            && expected != meta.received {
-                return Err(format!(
-                    "The upload is not whole: {} of {} bytes stand staged.",
-                    meta.received, expected
-                ));
-            }
+            && expected != meta.received
+        {
+            return Err(format!(
+                "The upload is not whole: {} of {} bytes stand staged.",
+                meta.received, expected
+            ));
+        }
         let part_path = dir.join(format!("{id}.part"));
         let outcome = self.shelve_or_tray(
             &part_path,
@@ -390,9 +392,10 @@ impl PlayStore {
             for entry in read.flatten() {
                 let path = entry.path();
                 if path.extension().is_some_and(|ext| ext == "json")
-                    && let Ok(meta) = read_meta::<TrayMeta>(&path) {
-                        items.push(meta);
-                    }
+                    && let Ok(meta) = read_meta::<TrayMeta>(&path)
+                {
+                    items.push(meta);
+                }
             }
         }
         items.sort_by(|a, b| a.filename.cmp(&b.filename));
@@ -529,10 +532,11 @@ impl PlayStore {
                 .create(true)
                 .append(true)
                 .open(dir.join("launch.log"))
-                && let Ok(errors) = log.try_clone() {
-                    process.stdout(std::process::Stdio::from(log));
-                    process.stderr(std::process::Stdio::from(errors));
-                }
+                && let Ok(errors) = log.try_clone()
+            {
+                process.stdout(std::process::Stdio::from(log));
+                process.stderr(std::process::Stdio::from(errors));
+            }
         }
         use std::os::unix::process::CommandExt;
         process.process_group(0);
@@ -559,9 +563,10 @@ impl PlayStore {
         if let Some(dir) = self.play_dir() {
             let path = dir.join("systems.json");
             if let Ok(text) = std::fs::read_to_string(&path)
-                && let Ok(table) = serde_json::from_str::<SystemTable>(&text) {
-                    return table;
-                }
+                && let Ok(table) = serde_json::from_str::<SystemTable>(&text)
+            {
+                return table;
+            }
             let table = seed_table(root);
             let _ = write_table_file(&path, &table);
             return table;
@@ -653,16 +658,19 @@ fn resolve_root(configured: Option<&str>) -> Option<PathBuf> {
 /// swear the desk has no RetroDECK on it. $HOME is the fallback.
 fn home_dir() -> Option<PathBuf> {
     if let Some(uid) = self_uid()
-        && let Ok(passwd) = std::fs::read_to_string("/etc/passwd") {
-            for line in passwd.lines() {
-                let fields: Vec<&str> = line.split(':').collect();
-                if fields.len() >= 6
-                    && let Ok(found) = fields[2].parse::<u32>()
-                        && found == uid && !fields[5].is_empty() {
-                            return Some(PathBuf::from(fields[5]));
-                        }
+        && let Ok(passwd) = std::fs::read_to_string("/etc/passwd")
+    {
+        for line in passwd.lines() {
+            let fields: Vec<&str> = line.split(':').collect();
+            if fields.len() >= 6
+                && let Ok(found) = fields[2].parse::<u32>()
+                && found == uid
+                && !fields[5].is_empty()
+            {
+                return Some(PathBuf::from(fields[5]));
             }
         }
+    }
     std::env::var("HOME").ok().map(PathBuf::from)
 }
 
@@ -760,9 +768,10 @@ fn esde_system_definitions(root: &Path) -> Vec<SystemDef> {
         }
     };
     if let Some(path) = bundled_file("es_systems.xml")
-        && let Ok(text) = std::fs::read_to_string(&path) {
-            take(parse_systems(&text));
-        }
+        && let Ok(text) = std::fs::read_to_string(&path)
+    {
+        take(parse_systems(&text));
+    }
     let custom = root
         .join("ES-DE")
         .join("custom_systems")
@@ -904,9 +913,10 @@ fn esde_find_rules(root: &Path) -> FindRules {
         take(&text);
     }
     if let Some(path) = bundled_file("es_find_rules.xml")
-        && let Ok(text) = std::fs::read_to_string(&path) {
-            take(&text);
-        }
+        && let Ok(text) = std::fs::read_to_string(&path)
+    {
+        take(&text);
+    }
     rules
 }
 
@@ -1105,11 +1115,12 @@ fn dim_reason(
     // generation's ROMs while the servo and slave chips this core
     // loads are absent. Look inside the set (see cdimono1_missing).
     if def.name == "cdimono1"
-        && let Some(missing) = cdimono1_missing(root) {
-            return Some(format!(
-                "This shelf waits on its BIOS — {missing} is not on this desk."
-            ));
-        }
+        && let Some(missing) = cdimono1_missing(root)
+    {
+        return Some(format!(
+            "This shelf waits on its BIOS — {missing} is not on this desk."
+        ));
+    }
     if def.name == "pcgames" {
         return pcgames_dim_reason(root, entry);
     }
@@ -1154,9 +1165,10 @@ fn dim_reason(
         }
     };
     if let Some(core) = core_named_by(&command)
-        && !core_present(&core) {
-            return Some("Its emulator core is not on this desk.".to_string());
-        }
+        && !core_present(&core)
+    {
+        return Some("Its emulator core is not on this desk.".to_string());
+    }
     None
 }
 
@@ -1174,11 +1186,13 @@ fn pcgames_dim_reason(root: &Path, entry: &PlayEntry) -> Option<String> {
             .strip_prefix("$HOME/")
             .or_else(|| token.strip_prefix("~/"))
             .unwrap_or(token);
-        if token.starts_with("launch-") && token.ends_with(".sh")
+        if token.starts_with("launch-")
+            && token.ends_with(".sh")
             && let Some(home) = home_dir()
-                && !home.join(token).is_file() {
-                    return Some("Its launcher is not on this desk.".to_string());
-                }
+            && !home.join(token).is_file()
+        {
+            return Some("Its launcher is not on this desk.".to_string());
+        }
     }
     // A `flatpak run <id>` the script leans on must be installed.
     let words: Vec<&str> = text.split_whitespace().collect();
@@ -1397,9 +1411,10 @@ fn core_named_by(command: &str) -> Option<String> {
     for word in command.split_whitespace() {
         let word = word.trim_matches(|c| c == '"' || c == '\'');
         if let Some(name) = word.rsplit('/').next()
-            && name.ends_with("_libretro.so") {
-                return Some(name.to_string());
-            }
+            && name.ends_with("_libretro.so")
+        {
+            return Some(name.to_string());
+        }
     }
     None
 }
@@ -1562,9 +1577,10 @@ fn build_command_direct(
     if let Some(home) = home_dir() {
         let wrapper = home.join(".local/bin/eden").to_string_lossy().to_string();
         if (command == wrapper || command.starts_with(&format!("{wrapper} ")))
-            && installed("dev.eden_emu.eden") {
-                command = format!("flatpak run dev.eden_emu.eden{}", &command[wrapper.len()..]);
-            }
+            && installed("dev.eden_emu.eden")
+        {
+            command = format!("flatpak run dev.eden_emu.eden{}", &command[wrapper.len()..]);
+        }
     }
     Ok(command)
 }
@@ -1768,9 +1784,10 @@ fn resolve_emulator(rules: &FindRules, name: &str) -> Result<String, String> {
     for (kind, entry) in entries {
         if kind == "staticpath" && static_entry_exists(entry) {
             if let Some(stripped) = entry.strip_prefix("~/")
-                && let Some(home) = home_dir() {
-                    return Ok(home.join(stripped).to_string_lossy().to_string());
-                }
+                && let Some(home) = home_dir()
+            {
+                return Ok(home.join(stripped).to_string_lossy().to_string());
+            }
             return Ok(entry.clone());
         }
     }
@@ -1810,9 +1827,10 @@ fn on_path(word: &str) -> bool {
         }
     }
     if let Some(files) = flatpak_files_dir()
-        && files.join("bin").join(word).is_file() {
-            return true;
-        }
+        && files.join("bin").join(word).is_file()
+    {
+        return true;
+    }
     false
 }
 
@@ -1824,9 +1842,10 @@ fn on_path(word: &str) -> bool {
 fn sandbox_host_path(path: &Path) -> PathBuf {
     let text = path.to_string_lossy();
     if let Some(rest) = text.strip_prefix("/app/")
-        && let Some(files) = flatpak_files_dir() {
-            return files.join(rest);
-        }
+        && let Some(files) = flatpak_files_dir()
+    {
+        return files.join(rest);
+    }
     if let Some(home) = home_dir() {
         if let Some(rest) = text.strip_prefix("/var/config/") {
             return home
@@ -1974,9 +1993,10 @@ fn harvest_env(
                 continue;
             };
             if let Some((key, value)) = text.split_once('=')
-                && keys.contains(&key) {
-                    found.insert(key.to_string(), value.to_string());
-                }
+                && keys.contains(&key)
+            {
+                found.insert(key.to_string(), value.to_string());
+            }
         }
         if !found.is_empty() {
             return Some(found);
@@ -2565,7 +2585,7 @@ mod tests {
         .unwrap();
         let rules = esde_find_rules(&dir);
         assert!(
-            rules.emulators.get("COMMENTED_EMU").is_none(),
+            !rules.emulators.contains_key("COMMENTED_EMU"),
             "a commented emulator must not resolve"
         );
         std::fs::remove_dir_all(&dir).ok();
@@ -2736,23 +2756,24 @@ mod tests {
              <command>/home/maxwell/.local/bin/eden -f -g %ROM%</command></system></systemList>",
         );
         if let Some(home) = home_dir()
-            && home == Path::new("/home/maxwell") {
-                match launch_plan(
-                    &switch[0],
-                    &rules,
-                    Path::new("/library/roms/switch/Game.nsp"),
-                    roms,
-                    &installed,
-                )
-                .unwrap()
-                {
-                    LaunchPlan::Direct(command) => assert_eq!(
-                        command,
-                        "flatpak run dev.eden_emu.eden -f -g '/library/roms/switch/Game.nsp'"
-                    ),
-                    other => panic!("switch must be direct, got {other:?}"),
-                }
+            && home == Path::new("/home/maxwell")
+        {
+            match launch_plan(
+                &switch[0],
+                &rules,
+                Path::new("/library/roms/switch/Game.nsp"),
+                roms,
+                &installed,
+            )
+            .unwrap()
+            {
+                LaunchPlan::Direct(command) => assert_eq!(
+                    command,
+                    "flatpak run dev.eden_emu.eden -f -g '/library/roms/switch/Game.nsp'"
+                ),
+                other => panic!("switch must be direct, got {other:?}"),
             }
+        }
         // A bundled family still resolves through RetroDECK.
         let gb = parse_systems(
             "<systemList><system><name>gb</name><extension>.gb</extension>\

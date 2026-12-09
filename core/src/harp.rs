@@ -397,9 +397,10 @@ impl HarpStore {
             require_label(audio_ref, "Audio reference", MAX_AUDIO_REF_BYTES)?;
         }
         if let Some(duration_seconds) = update.duration_seconds
-            && duration_seconds == 0 {
-                return Err("Track duration must be greater than zero seconds".to_string());
-            }
+            && duration_seconds == 0
+        {
+            return Err("Track duration must be greater than zero seconds".to_string());
+        }
         let track = tracks
             .iter_mut()
             .find(|t| t.track_id == track_id && t.creator_identity == creator_identity)
@@ -1307,6 +1308,7 @@ impl HarpStore {
         })
     }
 
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn update_download(
         &self,
         download_id: &str,

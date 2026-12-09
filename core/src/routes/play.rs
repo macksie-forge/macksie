@@ -150,12 +150,14 @@ async fn put_system(
 ) -> ApiResult<Value> {
     let member = session_member(&state, &headers, now()?)?;
     if let Some(route) = &request.route
-        && route != "direct" && route != "retrodeck" {
-            return Err(api_error(
-                StatusCode::BAD_REQUEST,
-                "A route is direct or retrodeck — no third road stands.",
-            ));
-        }
+        && route != "direct"
+        && route != "retrodeck"
+    {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "A route is direct or retrodeck — no third road stands.",
+        ));
+    }
     let play = state.play.clone();
     let system_in = system.clone();
     let updated = tokio::task::spawn_blocking(move || -> Result<_, String> {

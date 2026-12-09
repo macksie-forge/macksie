@@ -335,12 +335,13 @@ async fn search(
     let spoken = query.get("q").cloned().unwrap_or_default();
     let place = query.get("place").map(|value| value.as_str());
     if let Some(place_id) = place
-        && !place_known(&state, place_id) {
-            return Err(api_error(
-                StatusCode::NOT_FOUND,
-                "That place is not on the tree. The tree holds the places the World Pack names.",
-            ));
-        }
+        && !place_known(&state, place_id)
+    {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "That place is not on the tree. The tree holds the places the World Pack names.",
+        ));
+    }
     let mut records: Vec<&BusinessRecord> = index.search(&spoken, place);
     records.sort_by(|a, b| {
         crate::places::normalize_place_name(&a.name)

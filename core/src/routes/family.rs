@@ -81,6 +81,7 @@ fn member(state: &AppState, headers: &HeaderMap) -> Result<(String, u64), ApiErr
 /// push never fails the friend action that caused it, and no
 /// one is notified of their own act. Summaries and payloads
 /// carry names only — never content bodies.
+#[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
 fn notify_once(
     state: &AppState,
     owner: &str,
@@ -417,9 +418,10 @@ async fn dashboard(
                 approved_by.push(by.clone());
             }
             if let Some(by) = &connection.approvals.b_side_by
-                && !approved_by.contains(by) {
-                    approved_by.push(by.clone());
-                }
+                && !approved_by.contains(by)
+            {
+                approved_by.push(by.clone());
+            }
             json!({
                 "friend": friend,
                 "approved_by_sides": {

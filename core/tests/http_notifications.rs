@@ -41,9 +41,10 @@ async fn spawn_core(dir: &Path) -> RunningCore {
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
         if let Ok(r) = client.get(format!("{}/health", core.url)).send().await
-            && r.status() == 200 {
-                break;
-            }
+            && r.status() == 200
+        {
+            break;
+        }
         assert!(std::time::Instant::now() < deadline, "core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
     }

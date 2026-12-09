@@ -127,9 +127,10 @@ impl MrcpResolver {
         for b in &state.handle_bindings {
             if b.namespace == namespace && b.normalized_handle == nh {
                 if let Some(exp) = b.expires_at_unix
-                    && exp <= now {
-                        return Ok(None);
-                    }
+                    && exp <= now
+                {
+                    return Ok(None);
+                }
                 return Ok(Some(b.identity_id.clone()));
             }
         }

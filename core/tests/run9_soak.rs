@@ -83,9 +83,10 @@ async fn boot(dir: &Path) -> (String, macksie_core::CoreHandle) {
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
         if let Ok(response) = client.get(format!("{url}/health")).send().await
-            && response.status() == 200 {
-                break;
-            }
+            && response.status() == 200
+        {
+            break;
+        }
         assert!(Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
     }
@@ -338,9 +339,10 @@ async fn worker(
                 })),
             )
             .await
-            && let Some(id) = id_of(&created) {
-                my_contacts.push_back(id);
-            }
+            && let Some(id) = id_of(&created)
+        {
+            my_contacts.push_back(id);
+        }
         if let Some(id) = my_contacts.front().cloned() {
             let _ = ctx
                 .call(
@@ -353,17 +355,18 @@ async fn worker(
                 .await;
         }
         if my_contacts.len() > 3
-            && let Some(id) = my_contacts.pop_front() {
-                let _ = ctx
-                    .call(
-                        Expect::Success,
-                        "POST",
-                        &format!("/api/v1/contacts/{id}/remove"),
-                        Some(&my_token),
-                        Some(json!({})),
-                    )
-                    .await;
-            }
+            && let Some(id) = my_contacts.pop_front()
+        {
+            let _ = ctx
+                .call(
+                    Expect::Success,
+                    "POST",
+                    &format!("/api/v1/contacts/{id}/remove"),
+                    Some(&my_token),
+                    Some(json!({})),
+                )
+                .await;
+        }
         let _ = ctx
             .call(
                 Expect::Success,
@@ -392,26 +395,27 @@ async fn worker(
                     Some(json!({ "words": format!("soak item {seq}") })),
                 )
                 .await
-                && let Some(item_id) = id_of(&item) {
-                    let _ = ctx
-                        .call(
-                            Expect::Success,
-                            "POST",
-                            &format!("/api/v1/planner/items/{item_id}/done"),
-                            Some(&my_token),
-                            Some(json!({})),
-                        )
-                        .await;
-                    let _ = ctx
-                        .call(
-                            Expect::Success,
-                            "POST",
-                            &format!("/api/v1/planner/items/{item_id}/remove"),
-                            Some(&my_token),
-                            Some(json!({})),
-                        )
-                        .await;
-                }
+            && let Some(item_id) = id_of(&item)
+        {
+            let _ = ctx
+                .call(
+                    Expect::Success,
+                    "POST",
+                    &format!("/api/v1/planner/items/{item_id}/done"),
+                    Some(&my_token),
+                    Some(json!({})),
+                )
+                .await;
+            let _ = ctx
+                .call(
+                    Expect::Success,
+                    "POST",
+                    &format!("/api/v1/planner/items/{item_id}/remove"),
+                    Some(&my_token),
+                    Some(json!({})),
+                )
+                .await;
+        }
         // The Library is the owner member's alone: knight's upload
         // lands; dame's is refused 403 by design (audit F1).
         let upload_expect = if me == "knight" {

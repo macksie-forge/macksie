@@ -396,9 +396,10 @@ impl ChatRoomStore {
         allow_trolls: Option<bool>,
     ) -> AppResult<ChatRoom> {
         if let Some(slow) = slow_seconds
-            && slow > SLOW_MAX_SECONDS {
-                return Err(format!("Slow mode is at most {SLOW_MAX_SECONDS} seconds."));
-            }
+            && slow > SLOW_MAX_SECONDS
+        {
+            return Err(format!("Slow mode is at most {SLOW_MAX_SECONDS} seconds."));
+        }
         let mut data = self
             .data
             .lock()
@@ -615,9 +616,9 @@ impl ChatRoomStore {
                 .or_default()
                 .iter_mut()
                 .find(|held| held.member == member)
-            {
-                held.last_post_at = Some(now);
-            }
+        {
+            held.last_post_at = Some(now);
+        }
         Ok(message)
     }
 

@@ -116,6 +116,7 @@ impl NotificationStore {
     /// nothing is written. The check and the write hold the
     /// same lock, so concurrent producers of the same event
     /// still land exactly one entry.
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn push_once(
         &self,
         owner: &str,
@@ -137,6 +138,7 @@ impl NotificationStore {
         )
     }
 
+    #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     fn push_with_key(
         &self,
         owner: &str,
@@ -165,9 +167,10 @@ impl NotificationStore {
         if let Some(key) = &notification.dedupe_key
             && let Some(existing) = items.iter().find(|n| {
                 n.owner == notification.owner && n.dedupe_key.as_deref() == Some(key.as_str())
-            }) {
-                return Ok(existing.clone());
-            }
+            })
+        {
+            return Ok(existing.clone());
+        }
         items.push(notification.clone());
         // Prune: keep at most the newest CAP entries per owner.
         let count = items.iter().filter(|n| n.owner == owner).count();

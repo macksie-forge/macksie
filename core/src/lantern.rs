@@ -192,9 +192,10 @@ fn is_unsafe_ipv6(ip: Ipv6Addr, allow_loopback: bool) -> bool {
             None
         };
     if let Some(v4) = embedded_v4
-        && is_unsafe_ipv4(v4, allow_loopback) {
-            return true;
-        }
+        && is_unsafe_ipv4(v4, allow_loopback)
+    {
+        return true;
+    }
     let o = ip.octets();
     ip.is_unspecified()
         || ip.is_multicast()
@@ -257,9 +258,10 @@ pub fn check_proxy_target(url: &reqwest::Url, allow_loopback: bool) -> Result<()
     }
     let ip_text = lowered.trim_start_matches('[').trim_end_matches(']');
     if let Ok(ip) = ip_text.parse::<IpAddr>()
-        && is_unsafe_proxy_address(ip, allow_loopback) {
-            return Err(OWN_ADDRESSES_REFUSAL.to_string());
-        }
+        && is_unsafe_proxy_address(ip, allow_loopback)
+    {
+        return Err(OWN_ADDRESSES_REFUSAL.to_string());
+    }
     Ok(())
 }
 
@@ -449,12 +451,13 @@ pub async fn fetch_public_page_with_resolver(
             continue;
         }
         if let Some(length) = response.content_length()
-            && length > MAX_PROXY_BYTES as u64 {
-                return Err(
-                    "That page is too large for the public-pages proxy, so it was not carried."
-                        .to_string(),
-                );
-            }
+            && length > MAX_PROXY_BYTES as u64
+        {
+            return Err(
+                "That page is too large for the public-pages proxy, so it was not carried."
+                    .to_string(),
+            );
+        }
         let content_type = response
             .headers()
             .get(reqwest::header::CONTENT_TYPE)

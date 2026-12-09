@@ -117,7 +117,7 @@ fn sanctuary_feed_response(state: &AppState) -> ApiResult<SanctuaryFeedResponse>
                 })
         })
         .collect::<Vec<_>>();
-    posts.sort_by(|a, b| b.post.created_at_unix.cmp(&a.post.created_at_unix));
+    posts.sort_by_key(|a| std::cmp::Reverse(a.post.created_at_unix));
     Ok(Json(SanctuaryFeedResponse {
         preferences,
         topics,

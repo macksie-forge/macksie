@@ -214,9 +214,10 @@ impl HandleBindingV1 {
             }
         }
         if let Some(ref h) = self.previous_binding_hash
-            && !is_valid_blake3_hex(h) {
-                return Err("previous_binding_hash must be 64 hex chars".to_string());
-            }
+            && !is_valid_blake3_hex(h)
+        {
+            return Err("previous_binding_hash must be 64 hex chars".to_string());
+        }
         if self.issuer_identity.is_empty() || self.issuer_identity.len() > 253 {
             return Err("issuer_identity must be 1-253 bytes".to_string());
         }
@@ -380,9 +381,10 @@ impl ReachabilityRecordV1 {
             }
         }
         if let Some(ref h) = self.previous_record_hash
-            && !is_valid_blake3_hex(h) {
-                return Err("previous_record_hash must be 64 hex chars".to_string());
-            }
+            && !is_valid_blake3_hex(h)
+        {
+            return Err("previous_record_hash must be 64 hex chars".to_string());
+        }
         if self.supported_protocol_versions.is_empty() {
             return Err("supported_protocol_versions must be non-empty".to_string());
         }

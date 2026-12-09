@@ -428,7 +428,8 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Conn<S> {
     async fn write_line(&mut self, line: &str) -> Result<(), String> {
         self.stream
             .write_all(line.as_bytes())
-            .await.map(|_| ())
+            .await
+            .map(|_| ())
             .map_err(|_| ERR_CLOSED.to_string())?;
         self.stream
             .write_all(b"\r\n")
@@ -637,9 +638,10 @@ fn parse_fetch_summaries(parts: &[Part]) -> Vec<LetterSummary> {
                         has_attachment: false,
                     });
                 } else if line == ")"
-                    && let Some(letter) = pending.take() {
-                        letters.push(letter);
-                    }
+                    && let Some(letter) = pending.take()
+                {
+                    letters.push(letter);
+                }
             }
             Part::Literal(bytes) => {
                 if let Some(letter) = pending.as_mut() {
@@ -853,11 +855,7 @@ pub fn decode_header_value(value: &str) -> String {
         let decoded = decode_encoded_word(word).unwrap_or_else(|| format!("=?{word}?="));
         // A space between two encoded words is folding, not text.
         let tail = &after[end + 2..];
-        if !tail.starts_with(" =?") {
-            out.push_str(&decoded);
-        } else {
-            out.push_str(&decoded);
-        }
+        out.push_str(&decoded);
         rest = tail;
     }
     out.push_str(rest);

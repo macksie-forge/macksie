@@ -406,9 +406,10 @@ async fn join_room(
         "voice": has_voice,
     });
     if room.sealed
-        && let Some(key) = &room.e2ee_key {
-            answer["e2ee_key"] = Value::String(key.clone());
-        }
+        && let Some(key) = &room.e2ee_key
+    {
+        answer["e2ee_key"] = Value::String(key.clone());
+    }
     Ok(Json(answer))
 }
 
