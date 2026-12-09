@@ -107,7 +107,7 @@ impl SentinelStore {
         keys: &DeviceKeys,
     ) -> AppResult<SentinelReport> {
         validate_report(
-            &reporter_identity.to_string(),
+            reporter_identity,
             &target_identity,
             &source,
             source_reference.as_deref(),

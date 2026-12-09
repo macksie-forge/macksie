@@ -175,11 +175,10 @@ impl DeviceJoinStore {
     /// reads refresh from it, writes refresh before landing.
     fn refresh(&self, joins: &mut Vec<JoinRecord>) {
         let Some(path) = &self.path else { return };
-        if let Ok(text) = std::fs::read_to_string(path) {
-            if let Ok(parsed) = serde_json::from_str::<Vec<JoinRecord>>(&text) {
+        if let Ok(text) = std::fs::read_to_string(path)
+            && let Ok(parsed) = serde_json::from_str::<Vec<JoinRecord>>(&text) {
                 *joins = parsed;
             }
-        }
     }
 
     fn save(&self, joins: &[JoinRecord]) -> Result<(), String> {
@@ -333,11 +332,10 @@ impl DeviceJoinStore {
     pub fn mark_denied(&self, join_id: &str) -> Result<(), String> {
         let mut joins = self.inner.lock().expect("device join lock");
         self.refresh(&mut joins);
-        if let Some(join) = joins.iter_mut().find(|join| join.join_id == join_id) {
-            if join.status == "pending" {
+        if let Some(join) = joins.iter_mut().find(|join| join.join_id == join_id)
+            && join.status == "pending" {
                 join.status = "denied".to_string();
             }
-        }
         self.save(&joins)
     }
 

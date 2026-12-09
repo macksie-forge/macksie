@@ -504,8 +504,8 @@ impl ForgeStore {
             .git_tokens
             .iter_mut()
             .find(|token| token.token_hash == hash)?;
-        if let Some((repo_owner, repo_name)) = target {
-            if !record.repos.is_empty() {
+        if let Some((repo_owner, repo_name)) = target
+            && !record.repos.is_empty() {
                 // Scoped tokens name only their owner's repos
                 // (minting enforces it), so the scope holds
                 // only under the owner's name and only for a
@@ -519,7 +519,6 @@ impl ForgeStore {
                     return None;
                 }
             }
-        }
         record.last_used_at = Some(now);
         let owner = record.owner.clone();
         // Best effort: a failed stamp write must not refuse a

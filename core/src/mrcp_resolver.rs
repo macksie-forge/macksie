@@ -126,11 +126,10 @@ impl MrcpResolver {
 
         for b in &state.handle_bindings {
             if b.namespace == namespace && b.normalized_handle == nh {
-                if let Some(exp) = b.expires_at_unix {
-                    if exp <= now {
+                if let Some(exp) = b.expires_at_unix
+                    && exp <= now {
                         return Ok(None);
                     }
-                }
                 return Ok(Some(b.identity_id.clone()));
             }
         }
@@ -272,7 +271,7 @@ impl MrcpResolver {
 
         state
             .handle_bindings
-            .retain(|b| b.expires_at_unix.map_or(true, |exp| exp > now));
+            .retain(|b| b.expires_at_unix.is_none_or(|exp| exp > now));
         state
             .reachability_records
             .retain(|r| r.expires_at_unix > now);

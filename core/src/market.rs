@@ -1061,20 +1061,18 @@ pub fn storage_holder_info(
     let member = normalize(member);
     let mut gift_free_gib = 0.0_f64;
     let mut market_free_gib = 0.0_f64;
-    if let Some(dir) = store.state_dir() {
-        if let Ok(config) = crate::config::load_core_config(Some(&dir)) {
+    if let Some(dir) = store.state_dir()
+        && let Ok(config) = crate::config::load_core_config(Some(&dir)) {
             let quota = config.backup_quota_bytes_per_member as f64 / GIB;
             let held_total: u64 = crate::member_backup::list_held(Some(&dir))
                 .map(|held| held.iter().map(|(_, _, bytes)| *bytes).sum())
                 .unwrap_or(0);
             gift_free_gib = (quota - held_total as f64 / GIB).max(0.0);
         }
-    }
-    if let Ok(board) = store.board() {
-        if let Some((_, free, _)) = board.iter().find(|(offer, _, _)| offer.member == member) {
+    if let Ok(board) = store.board()
+        && let Some((_, free, _)) = board.iter().find(|(offer, _, _)| offer.member == member) {
             market_free_gib = *free;
         }
-    }
     Ok(crate::protocol::StorageHolderInfo {
         gift_free_gib,
         market_free_gib,
@@ -1110,7 +1108,7 @@ pub fn pick_challenge(chunk_count: usize, seed: u64) -> Option<(u64, String)> {
         return None;
     }
     let mixed = seed ^ (seed << 13) ^ (seed >> 7);
-    let index = (mixed % chunk_count as u64) as u64;
+    let index = mixed % chunk_count as u64;
     Some((index, format!("{mixed:016x}")))
 }
 
@@ -1708,16 +1706,14 @@ fn detect_gpu() -> String {
     if let Ok(output) = std::process::Command::new("nvidia-smi")
         .args(["--query-gpu=name", "--format=csv,noheader"])
         .output()
-    {
-        if output.status.success() {
+        && output.status.success() {
             let name = String::from_utf8_lossy(&output.stdout).trim().to_string();
             if !name.is_empty() {
                 return name;
             }
         }
-    }
-    if let Ok(output) = std::process::Command::new("lspci").output() {
-        if output.status.success() {
+    if let Ok(output) = std::process::Command::new("lspci").output()
+        && output.status.success() {
             let text = String::from_utf8_lossy(&output.stdout);
             for line in text.lines() {
                 if line.contains("VGA compatible controller") || line.contains("3D controller") {
@@ -1732,7 +1728,6 @@ fn detect_gpu() -> String {
                 }
             }
         }
-    }
     "No GPU was detected on this node — this card is CPU only.".to_string()
 }
 

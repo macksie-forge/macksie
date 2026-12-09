@@ -387,7 +387,7 @@ async fn upload(
 async fn stream_to_temp(body: Body, temp: &std::path::Path, cap: u64) -> Result<u64, ApiError> {
     let stream = body
         .into_data_stream()
-        .map_err(|error| std::io::Error::new(std::io::ErrorKind::Other, error));
+        .map_err(std::io::Error::other);
     let reader = tokio_util::io::StreamReader::new(stream);
     tokio::pin!(reader);
     let mut limited = reader.as_mut().take(cap + 1);

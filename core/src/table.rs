@@ -1723,11 +1723,10 @@ impl TableStore {
                     })
                     .filter_map(|case| case.decided_at_unix)
                     .max();
-                if let Some(decided) = refused_at {
-                    if now < decided.saturating_add(RESTORATION_REKNOCK_SECONDS) {
+                if let Some(decided) = refused_at
+                    && now < decided.saturating_add(RESTORATION_REKNOCK_SECONDS) {
                         return Err("A refused knock may be spoken again after 33 days".to_string());
                     }
-                }
             }
             _ => unreachable!("conduct kinds only, checked above"),
         }

@@ -1244,11 +1244,10 @@ impl TeddyStore {
         };
         data.specimens.push(specimen.clone());
         if let Some(kind_id) = &kind_id {
-            if let Some(kind) = data.kinds.iter_mut().find(|kind| &kind.id == kind_id) {
-                if kind.first_cataloger.is_none() {
+            if let Some(kind) = data.kinds.iter_mut().find(|kind| &kind.id == kind_id)
+                && kind.first_cataloger.is_none() {
                     kind.first_cataloger = Some(owner.clone());
                 }
-            }
             let index = data.specimens.len() - 1;
             data.specimens[index].placement.push(PlacementMove {
                 from_kind_id: None,
@@ -1525,11 +1524,10 @@ impl TeddyStore {
             by: owner.clone(),
             at: now,
         });
-        if let Some(kind) = data.kinds.iter_mut().find(|kind| kind.id == kind_id) {
-            if kind.first_cataloger.is_none() {
+        if let Some(kind) = data.kinds.iter_mut().find(|kind| kind.id == kind_id)
+            && kind.first_cataloger.is_none() {
                 kind.first_cataloger = Some(owner);
             }
-        }
         let specimen = data.specimens[index].clone();
         self.save(&data)?;
         Ok(specimen)
@@ -1728,11 +1726,10 @@ impl TeddyStore {
             Some(name) => valid_kind_name(name)?,
             None => data.kinds[index].name.clone(),
         };
-        if new_name.is_some() || new_parent_id.is_some() {
-            if data.sibling_stands(effective_parent.as_deref(), &effective_name, Some(id)) {
+        if (new_name.is_some() || new_parent_id.is_some())
+            && data.sibling_stands(effective_parent.as_deref(), &effective_name, Some(id)) {
                 return Err("A shelf by that name already stands here.".to_string());
             }
-        }
         let kind = &mut data.kinds[index];
         kind.name = effective_name;
         kind.parent_id = effective_parent;
@@ -2096,14 +2093,12 @@ impl TeddyStore {
             .publications
             .iter_mut()
             .find(|record| record.path == photo_path)
-        {
-            if record.state == "waiting" && record.case_id.is_none() {
+            && record.state == "waiting" && record.case_id.is_none() {
                 record.state = "private".to_string();
                 record.asked_by = None;
                 record.asked_at = None;
                 record.flags = Vec::new();
             }
-        }
         self.save(&data)
     }
 
@@ -2269,7 +2264,7 @@ impl TeddyStore {
                 (kind.clone(), count)
             })
             .collect();
-        proposed.sort_by(|a, b| a.0.created_at.cmp(&b.0.created_at));
+        proposed.sort_by_key(|a| a.0.created_at);
         Ok(proposed)
     }
 
@@ -2530,9 +2525,9 @@ impl TeddyStore {
             // under the same key law, when the specimen stands
             // in the museum at all — which is to say, when one
             // of its own photographs stands cleared beside it.
-            if specimen.portrait_state == "ready" {
-                if let Some(portrait_path) = &specimen.portrait_path {
-                    if specimen
+            if specimen.portrait_state == "ready"
+                && let Some(portrait_path) = &specimen.portrait_path
+                    && specimen
                         .publications
                         .iter()
                         .any(|record| record.state == "public")
@@ -2543,8 +2538,6 @@ impl TeddyStore {
                             portrait_path.clone(),
                         ));
                     }
-                }
-            }
         }
         refs
     }

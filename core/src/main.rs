@@ -808,37 +808,6 @@ fn read_hidden_line(prompt: &str) -> io::Result<String> {
     Ok(line)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn backup_export_path_follows_the_subcommand() {
-        let arguments = ["export".to_string(), "/tmp/identity.json".to_string()];
-        assert_eq!(
-            backup_export_path(&arguments, "fallback.json"),
-            PathBuf::from("/tmp/identity.json")
-        );
-        assert_eq!(
-            backup_export_path(&["export".to_string()], "fallback.json"),
-            PathBuf::from("fallback.json")
-        );
-    }
-
-    #[test]
-    fn backup_import_path_and_force_follow_the_subcommand() {
-        let arguments = [
-            "import".to_string(),
-            "/tmp/identity.json".to_string(),
-            "--force".to_string(),
-        ];
-        let (path, force) = backup_import_options(&arguments).expect("valid import options");
-        assert_eq!(path, PathBuf::from("/tmp/identity.json"));
-        assert!(force);
-        assert!(backup_import_options(&["import".to_string()]).is_err());
-    }
-}
-
 /// THE BANK's founder verbs (TREASURY-WALLET.md Addendum B.2):
 /// `bank set-address <bc1q…>` plants the treasury's public
 /// address in core.json — the founder's planting moment, done
@@ -1046,5 +1015,36 @@ fn run_split_command(arguments: &[String]) -> AppResult<()> {
             "usage: macksie-core split <status|table|config|commons-cost <usd_cents> <sats> <note…>>"
                 .to_string(),
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backup_export_path_follows_the_subcommand() {
+        let arguments = ["export".to_string(), "/tmp/identity.json".to_string()];
+        assert_eq!(
+            backup_export_path(&arguments, "fallback.json"),
+            PathBuf::from("/tmp/identity.json")
+        );
+        assert_eq!(
+            backup_export_path(&["export".to_string()], "fallback.json"),
+            PathBuf::from("fallback.json")
+        );
+    }
+
+    #[test]
+    fn backup_import_path_and_force_follow_the_subcommand() {
+        let arguments = [
+            "import".to_string(),
+            "/tmp/identity.json".to_string(),
+            "--force".to_string(),
+        ];
+        let (path, force) = backup_import_options(&arguments).expect("valid import options");
+        assert_eq!(path, PathBuf::from("/tmp/identity.json"));
+        assert!(force);
+        assert!(backup_import_options(&["import".to_string()]).is_err());
     }
 }

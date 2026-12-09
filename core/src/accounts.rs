@@ -795,11 +795,10 @@ fn live_devices(account: &Account) -> Vec<DeviceRecord> {
 /// Called only inside a genuine mutation — never on load,
 /// never on a plain read (accounts.json discipline).
 fn materialize_devices(account: &mut Account) {
-    if account.devices.is_empty() {
-        if let Some(device) = derived_device(account) {
+    if account.devices.is_empty()
+        && let Some(device) = derived_device(account) {
             account.devices.push(device);
         }
-    }
 }
 
 /// The ONE family check (KIDS-MODE.md §10): the founder-set
@@ -836,13 +835,12 @@ fn validate_shop(keeping: &ShopKeeping) -> AccountsResult<()> {
         if chars(&listing.words) > 600 {
             return Err(refuse("a listing's words run to at most 600 letters"));
         }
-        if let Some(note) = &listing.printful {
-            if chars(note) > 120 {
+        if let Some(note) = &listing.printful
+            && chars(note) > 120 {
                 return Err(refuse(
                     "a fulfillment note is spoken in at most 120 letters",
                 ));
             }
-        }
     }
     Ok(())
 }
@@ -2922,8 +2920,8 @@ impl AccountsStore {
     /// `other`, if any. An ask is one fact held in two places; it
     /// is only ever cleared whole, from both sides.
     fn clear_ask_with(data: &mut AccountsData, name: &str, other: &str) {
-        if let Some(account) = data.account_mut(name) {
-            if account
+        if let Some(account) = data.account_mut(name)
+            && account
                 .bond_ask
                 .as_ref()
                 .map(|ask| ask.with == other)
@@ -2931,7 +2929,6 @@ impl AccountsStore {
             {
                 account.bond_ask = None;
             }
-        }
     }
 
     /// Lets a faded ask fall: if the ask on `name`'s record has
@@ -3024,13 +3021,12 @@ impl AccountsStore {
             .iter()
             .filter(|refusal| refusal.with == to)
             .max_by_key(|refusal| refusal.at);
-        if let Some(refusal) = refused {
-            if refusal.at.saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS) > now {
+        if let Some(refusal) = refused
+            && refusal.at.saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS) > now {
                 return Err(AccountsError::Policy(format!(
                     "'{to}' said not now. Asking again waits 33 days from the refusal, and they have not run yet."
                 )));
             }
-        }
         if let Some(account) = data.account_mut(&asker) {
             account.bond_ask = Some(StandingAsk {
                 with: to.clone(),
@@ -3195,13 +3191,12 @@ impl AccountsStore {
             ));
         }
         let letter = letter.map(str::trim).filter(|letter| !letter.is_empty());
-        if let Some(letter) = letter {
-            if letter.split_whitespace().count() > PROPOSAL_LETTER_MAX_WORDS {
+        if let Some(letter) = letter
+            && letter.split_whitespace().count() > PROPOSAL_LETTER_MAX_WORDS {
                 return Err(AccountsError::Policy(
                     "A proposal's letter is at most 333 words.".to_string(),
                 ));
             }
-        }
         let letter = letter.map(str::to_string);
         let mut data = self.inner.lock().expect("accounts store lock");
         let account = data.account(&proposer).ok_or(AccountsError::Rejected)?;
@@ -3237,14 +3232,13 @@ impl AccountsStore {
             .filter(|proposal| proposal.from == proposer && proposal.state == ProposalState::No)
             .filter_map(|proposal| proposal.answered_at)
             .max();
-        if let Some(answered_at) = last_no {
-            if answered_at.saturating_add(PROPOSAL_REFUSAL_COOLDOWN_SECONDS) > now {
+        if let Some(answered_at) = last_no
+            && answered_at.saturating_add(PROPOSAL_REFUSAL_COOLDOWN_SECONDS) > now {
                 return Err(AccountsError::Policy(
                     "The last answer was no. Proposing again waits 33 days from it, and they have not run yet."
                         .to_string(),
                 ));
             }
-        }
         let partner = bond.with.clone();
         let record = ProposalRecord {
             id: random_token().map_err(AccountsError::Internal)?,
@@ -3330,11 +3324,10 @@ impl AccountsStore {
                     own.state = record.state;
                     own.answered_at = record.answered_at;
                 }
-                if yes {
-                    if let Some(bond) = &mut account.bond {
+                if yes
+                    && let Some(bond) = &mut account.bond {
                         bond.state = BondState::Betrothed;
                     }
-                }
             }
         }
         if yes {
@@ -4167,8 +4160,8 @@ impl AccountsStore {
         }
         // The device was seen, just now: its last_seen moves
         // on refresh, the cheap honest place (LOG IN ONCE).
-        if let Some(device_id) = &family_device_id {
-            if let Some(account) = data.account_mut(&account_name) {
+        if let Some(device_id) = &family_device_id
+            && let Some(account) = data.account_mut(&account_name) {
                 materialize_devices(account);
                 if let Some(device) = account
                     .devices
@@ -4178,7 +4171,6 @@ impl AccountsStore {
                     device.last_seen_at = now;
                 }
             }
-        }
         data.audit(now, "refresh.rotated", &account_name, "self", "rotated");
         let session = issue_session(&mut data, &account_name, Some(&family_id), None, now)?;
         data.prune(now);
@@ -4196,19 +4188,15 @@ impl AccountsStore {
             .iter()
             .find(|record| record.token_hash == token_hash)
             .cloned()
-        {
-            if let Some(family) = data
+            && let Some(family) = data
                 .families
                 .iter_mut()
                 .find(|family| family.family_id == record.family_id)
-            {
-                if family.revoked_at.is_none() {
+                && family.revoked_at.is_none() {
                     family.revoked_at = Some(now);
                     let account = family.account.clone();
                     data.audit(now, "logout", &account, "self", "family revoked");
                 }
-            }
-        }
         self.save(&data).map_err(AccountsError::from)?;
         Ok(())
     }

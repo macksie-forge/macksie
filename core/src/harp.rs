@@ -396,11 +396,10 @@ impl HarpStore {
         if let Some(audio_ref) = &update.audio_ref {
             require_label(audio_ref, "Audio reference", MAX_AUDIO_REF_BYTES)?;
         }
-        if let Some(duration_seconds) = update.duration_seconds {
-            if duration_seconds == 0 {
+        if let Some(duration_seconds) = update.duration_seconds
+            && duration_seconds == 0 {
                 return Err("Track duration must be greater than zero seconds".to_string());
             }
-        }
         let track = tracks
             .iter_mut()
             .find(|t| t.track_id == track_id && t.creator_identity == creator_identity)

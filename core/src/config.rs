@@ -668,22 +668,20 @@ impl CoreConfig {
         if let Some(base) = &self.livekit_api_url {
             validate_base_url(base, true, "livekit_api_url")?;
         }
-        if let Some(key) = &self.livekit_api_key {
-            if key.trim().is_empty() {
+        if let Some(key) = &self.livekit_api_key
+            && key.trim().is_empty() {
                 return Err("livekit_api_key must not be empty".to_string());
             }
-        }
         if let Some(url) = &self.livekit_relay_url {
             validate_ws_url(url, "livekit_relay_url")?;
         }
         if let Some(base) = &self.livekit_relay_api_url {
             validate_base_url(base, true, "livekit_relay_api_url")?;
         }
-        if let Some(key) = &self.livekit_relay_api_key {
-            if key.trim().is_empty() {
+        if let Some(key) = &self.livekit_relay_api_key
+            && key.trim().is_empty() {
                 return Err("livekit_relay_api_key must not be empty".to_string());
             }
-        }
         if let Some(base) = &self.entrance_base_url {
             validate_base_url(base, true, "entrance_base_url")?;
         }

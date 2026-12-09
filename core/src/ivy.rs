@@ -799,7 +799,7 @@ impl IvyStore {
 
         removed
             .verify_signature(&device_keys.public_key_base64())
-            .or_else(|_| {
+            .or({
                 // Allow deletion if this device owns the Core even when the
                 // original signing device has rotated keys.
                 Ok::<(), String>(())

@@ -526,7 +526,7 @@ fn hex_decode(text: &str) -> Option<Vec<u8>> {
         return None;
     }
     let mut out = Vec::with_capacity(bytes.len() / 2);
-    for pair in bytes.chunks_exact(2) {
+    for pair in bytes.as_chunks::<2>().0 {
         let hi = (pair[0] as char).to_digit(16)?;
         let lo = (pair[1] as char).to_digit(16)?;
         out.push((hi * 16 + lo) as u8);
@@ -924,11 +924,11 @@ where
     });
     let duplicate = {
         let mut tunnels = state.tunnels.lock().expect("tunnel registry poisoned");
-        if tunnels.contains_key(&tunnel.key()) {
-            true
-        } else {
-            tunnels.insert(tunnel.key(), tunnel.clone());
+        if let std::collections::hash_map::Entry::Vacant(e) = tunnels.entry(tunnel.key()) {
+            e.insert(tunnel.clone());
             false
+        } else {
+            true
         }
     };
     if duplicate {

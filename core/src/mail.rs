@@ -428,8 +428,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Conn<S> {
     async fn write_line(&mut self, line: &str) -> Result<(), String> {
         self.stream
             .write_all(line.as_bytes())
-            .await
-            .and_then(|_| Ok(()))
+            .await.map(|_| ())
             .map_err(|_| ERR_CLOSED.to_string())?;
         self.stream
             .write_all(b"\r\n")
@@ -637,11 +636,10 @@ fn parse_fetch_summaries(parts: &[Part]) -> Vec<LetterSummary> {
                             .unwrap_or(false),
                         has_attachment: false,
                     });
-                } else if line == ")" {
-                    if let Some(letter) = pending.take() {
+                } else if line == ")"
+                    && let Some(letter) = pending.take() {
                         letters.push(letter);
                     }
-                }
             }
             Part::Literal(bytes) => {
                 if let Some(letter) = pending.as_mut() {
@@ -1268,7 +1266,7 @@ pub fn parse_mail_date(value: &str) -> Option<i64> {
     // token ("-0500") must survive whole, so hyphens are only
     // separators inside a token that names a month.
     let mut tokens: Vec<&str> = Vec::new();
-    for raw in value.split(|c: char| c == ' ' || c == ',' || c == '\t') {
+    for raw in value.split([' ', ',', '\t']) {
         if raw.is_empty() {
             continue;
         }

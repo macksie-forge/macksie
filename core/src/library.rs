@@ -542,11 +542,10 @@ impl LibraryStore {
             .entries(Shelf::Pictures)
             .into_iter()
             .filter(|entry| {
-                if let Some(paths) = album_paths {
-                    if !paths.iter().any(|path| path == &entry.path) {
+                if let Some(paths) = album_paths
+                    && !paths.iter().any(|path| path == &entry.path) {
                         return false;
                     }
-                }
                 if needle.is_empty() {
                     return true;
                 }
@@ -627,7 +626,7 @@ impl LibraryStore {
             .into_iter()
             .map(|(name, (path, count, modified))| (name, path, count, modified))
             .collect();
-        folders.sort_by(|a, b| a.0.to_ascii_lowercase().cmp(&b.0.to_ascii_lowercase()));
+        folders.sort_by_key(|a| a.0.to_ascii_lowercase());
         files.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.path.cmp(&b.path)));
         let mut items: Vec<Value> = Vec::new();
         for (name, path, count, modified) in folders {
@@ -3460,7 +3459,7 @@ mod tests {
     #[test]
     fn mp4_uuid_xmp_inside_moov_is_freed() {
         let ftyp = mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
-        let mvhd = mp4_box(b"mvhd", &vec![0u8; 100]);
+        let mvhd = mp4_box(b"mvhd", &[0u8; 100]);
         let moov = mp4_box(b"moov", &[mvhd, xmp_uuid_box(b"SECRETXMP-DIARY")].concat());
         let file = [ftyp, moov].concat();
         let (out, _) = strip_video_bytes("clip.mp4", &file).expect("strip");
@@ -3473,7 +3472,7 @@ mod tests {
     #[test]
     fn mp4_uuid_xmp_inside_trak_is_freed() {
         let ftyp = mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
-        let mvhd = mp4_box(b"mvhd", &vec![0u8; 100]);
+        let mvhd = mp4_box(b"mvhd", &[0u8; 100]);
         let trak = mp4_box(b"trak", &xmp_uuid_box(b"SECRETXMP-DIARY"));
         let moov = mp4_box(b"moov", &[mvhd, trak].concat());
         let file = [ftyp, moov].concat();
@@ -3489,7 +3488,7 @@ mod tests {
         let ftyp = mp4_box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
         let udta = mp4_box(b"udta", &mp4_box(b"loci", b"the secret pier"));
         let moov1 = mp4_box(b"moov", &udta);
-        let mvhd = mp4_box(b"mvhd", &vec![0u8; 100]);
+        let mvhd = mp4_box(b"mvhd", &[0u8; 100]);
         let moov2 = mp4_box(b"moov", &mvhd);
         let file = [ftyp, moov1, moov2].concat();
         let (out, _) = strip_video_bytes("clip.mp4", &file).expect("strip");

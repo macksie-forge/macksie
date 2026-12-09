@@ -70,11 +70,10 @@ impl DemoDirectory {
         // Wait for the Directory to become healthy
         let client = reqwest::Client::new();
         for _ in 0..50 {
-            if let Ok(r) = client.get(format!("{url}/health")).send().await {
-                if r.status().is_success() {
+            if let Ok(r) = client.get(format!("{url}/health")).send().await
+                && r.status().is_success() {
                     break;
                 }
-            }
             tokio::time::sleep(std::time::Duration::from_millis(200)).await;
         }
 
@@ -253,11 +252,9 @@ async fn wait_for_health(core: &DemoCore) {
             .get(format!("{}/api/v1/health", core.url))
             .send()
             .await
-        {
-            if r.status().is_success() {
+            && r.status().is_success() {
                 return;
             }
-        }
         tokio::time::sleep(std::time::Duration::from_millis(200)).await;
     }
     panic!("Core at {} never became healthy", core.url);

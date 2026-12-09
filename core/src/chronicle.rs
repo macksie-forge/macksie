@@ -170,21 +170,18 @@ impl ChronicleStore {
             .events
             .iter()
             .filter(|e| {
-                if let Some(ref event_type) = filter.event_type {
-                    if &e.event_type != event_type {
+                if let Some(ref event_type) = filter.event_type
+                    && &e.event_type != event_type {
                         return false;
                     }
-                }
-                if let Some(ref identity) = filter.identity {
-                    if &e.publisher_identity != identity {
+                if let Some(ref identity) = filter.identity
+                    && &e.publisher_identity != identity {
                         return false;
                     }
-                }
-                if let Some(since) = filter.since_unix {
-                    if e.occurred_at_unix < since {
+                if let Some(since) = filter.since_unix
+                    && e.occurred_at_unix < since {
                         return false;
                     }
-                }
                 true
             })
             .cloned()

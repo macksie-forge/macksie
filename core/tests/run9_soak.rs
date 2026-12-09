@@ -82,11 +82,10 @@ async fn boot(dir: &Path) -> (String, macksie_core::CoreHandle) {
     let client = reqwest::Client::new();
     let deadline = Instant::now() + Duration::from_secs(20);
     loop {
-        if let Ok(response) = client.get(format!("{url}/health")).send().await {
-            if response.status() == 200 {
+        if let Ok(response) = client.get(format!("{url}/health")).send().await
+            && response.status() == 200 {
                 break;
             }
-        }
         assert!(Instant::now() < deadline, "the Core never woke");
         tokio::time::sleep(Duration::from_millis(150)).await;
     }
@@ -339,11 +338,9 @@ async fn worker(
                 })),
             )
             .await
-        {
-            if let Some(id) = id_of(&created) {
+            && let Some(id) = id_of(&created) {
                 my_contacts.push_back(id);
             }
-        }
         if let Some(id) = my_contacts.front().cloned() {
             let _ = ctx
                 .call(
@@ -355,8 +352,8 @@ async fn worker(
                 )
                 .await;
         }
-        if my_contacts.len() > 3 {
-            if let Some(id) = my_contacts.pop_front() {
+        if my_contacts.len() > 3
+            && let Some(id) = my_contacts.pop_front() {
                 let _ = ctx
                     .call(
                         Expect::Success,
@@ -367,7 +364,6 @@ async fn worker(
                     )
                     .await;
             }
-        }
         let _ = ctx
             .call(
                 Expect::Success,
@@ -386,8 +382,8 @@ async fn worker(
                 None,
             )
             .await;
-        if !list_id.is_empty() {
-            if let Some(item) = ctx
+        if !list_id.is_empty()
+            && let Some(item) = ctx
                 .call(
                     Expect::Success,
                     "POST",
@@ -396,8 +392,7 @@ async fn worker(
                     Some(json!({ "words": format!("soak item {seq}") })),
                 )
                 .await
-            {
-                if let Some(item_id) = id_of(&item) {
+                && let Some(item_id) = id_of(&item) {
                     let _ = ctx
                         .call(
                             Expect::Success,
@@ -417,8 +412,6 @@ async fn worker(
                         )
                         .await;
                 }
-            }
-        }
         // The Library is the owner member's alone: knight's upload
         // lands; dame's is refused 403 by design (audit F1).
         let upload_expect = if me == "knight" {
@@ -478,7 +471,7 @@ async fn worker(
             3 => {
                 // A lying upload: executable bytes wearing a .jpg name.
                 let mut exe = b"MZ".to_vec();
-                exe.extend(std::iter::repeat(0x90u8).take(256));
+                exe.extend(std::iter::repeat_n(0x90u8, 256));
                 let _ = ctx
                     .upload(
                         Expect::ClientError,

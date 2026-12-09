@@ -413,13 +413,11 @@ pub fn effective_arrangement(shared: &Arrangement, device: &str) -> Arrangement 
         .filter_map(|(space, entry)| entry.kit.as_deref().map(|kit| (kit, *space)))
         .collect();
     for (space, entry) in spaces.iter_mut() {
-        if let Some(kit) = &entry.kit {
-            if let Some(copy_space) = copy_hangs.get(kit.as_str()) {
-                if copy_space != space {
+        if let Some(kit) = &entry.kit
+            && let Some(copy_space) = copy_hangs.get(kit.as_str())
+                && copy_space != space {
                     entry.kit = None;
                 }
-            }
-        }
     }
     for (space, entry) in &copy.spaces {
         spaces.insert(*space, entry.clone());

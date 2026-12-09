@@ -129,6 +129,12 @@ impl BeaconAddressAssigner {
     }
 }
 
+impl Default for BeaconAddressAssigner {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Simple deterministic hash for address generation.
 /// Not cryptographic — just needs to be stable and well-distributed.
 fn simple_hash(identity: &str, device: &str) -> u32 {
@@ -239,7 +245,7 @@ impl BeaconDirectory {
         let identity_prefix = auth.identity_id.split('@').next().unwrap_or("unknown");
         let private_name = format!(
             "{}.{}",
-            auth.device_key_id.split('-').last().unwrap_or("device"),
+            auth.device_key_id.split('-').next_back().unwrap_or("device"),
             identity_prefix
         );
 
@@ -307,7 +313,7 @@ impl BeaconDirectory {
 
         let peer = peers
             .get_mut(&peer_key)
-            .ok_or_else(|| BeaconError::PeerNotFound(peer_key))?;
+            .ok_or(BeaconError::PeerNotFound(peer_key))?;
 
         peer.endpoints = endpoints;
         peer.online = true;
@@ -325,7 +331,7 @@ impl BeaconDirectory {
 
         let peer = peers
             .get_mut(&peer_key)
-            .ok_or_else(|| BeaconError::PeerNotFound(peer_key))?;
+            .ok_or(BeaconError::PeerNotFound(peer_key))?;
 
         peer.online = false;
         peer.endpoints.clear();

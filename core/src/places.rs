@@ -1167,9 +1167,9 @@ impl ScrollHands {
         };
         if stale {
             let url = format!("{}/api/v1/scroll/hands", base.trim_end_matches('/'));
-            if let Ok(response) = self.client.get(url).send().await {
-                if let Ok(value) = response.json::<serde_json::Value>().await {
-                    if let Some(hands) = value.get("hands").and_then(|hands| hands.as_array()) {
+            if let Ok(response) = self.client.get(url).send().await
+                && let Ok(value) = response.json::<serde_json::Value>().await
+                    && let Some(hands) = value.get("hands").and_then(|hands| hands.as_array()) {
                         let mut counts: HashMap<String, usize> = HashMap::new();
                         for hand in hands {
                             let place = hand.get("place").and_then(|place| place.as_str());
@@ -1186,8 +1186,6 @@ impl ScrollHands {
                         cache.counts = counts;
                         cache.fetched_at = now;
                     }
-                }
-            }
         }
         let cache = self
             .cache

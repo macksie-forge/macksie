@@ -639,13 +639,12 @@ impl BankStore {
         let mut source = String::new();
         for base in [&self.config.primary_base, &self.config.fallback_base] {
             let url = format!("{base}/api/address/{address}");
-            if let Ok(view) = get_json(http, &url).await {
-                if let Some(parsed) = parse_address_view(&view) {
+            if let Ok(view) = get_json(http, &url).await
+                && let Some(parsed) = parse_address_view(&view) {
                     figures = Some(parsed);
                     source = host_label(base);
                     break;
                 }
-            }
         }
 
         // The price has no fallback (blockstream.info publishes
@@ -749,11 +748,10 @@ impl BankStore {
             latches_changed = true;
             newly_latched.push(BankKnock::Split);
         }
-        if latches_changed {
-            if let Err(error) = self.save_latches(&data) {
+        if latches_changed
+            && let Err(error) = self.save_latches(&data) {
                 eprintln!("bank: a latch went unwritten: {error}");
             }
-        }
 
         PollReport {
             outcome: PollOutcome::Updated,
