@@ -36,6 +36,9 @@ pub const PLAZA_AUTHOR_WORDS: &str = "This house can only post on the Plaza as i
 const MAX_TOPIC_NAME_BYTES: usize = 128;
 const MAX_TOPIC_RULES_BYTES: usize = 8 * 1024;
 const MAX_POST_BODY_BYTES: usize = 16 * 1024;
+/// The most posts one page request may ask for. A larger `limit` is
+/// clamped to this, so a caller cannot pull a huge topic in one go.
+pub const MAX_POSTS_PAGE_LIMIT: usize = 500;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct SignedTopic {
@@ -742,6 +745,32 @@ impl PlazaStore {
             .collect())
     }
 
+    /// One page of a topic's posts, in the same order as `list_posts`.
+    /// `offset` skips that many posts from the start (past the end gives
+    /// an empty page). `limit` caps how many come back after the offset;
+    /// `None` means no cap, and `Some(0)` gives an empty page. A limit
+    /// above `MAX_POSTS_PAGE_LIMIT` is clamped to it, so one request can
+    /// never ask for an unbounded number of rows.
+    pub fn list_posts_page(
+        &self,
+        topic_id: &str,
+        offset: usize,
+        limit: Option<usize>,
+    ) -> AppResult<Vec<SignedPost>> {
+        let posts = self
+            .posts
+            .lock()
+            .map_err(|_| "Posts lock failed".to_string())?;
+        let in_topic = posts.iter().filter(|p| p.topic_id == topic_id).skip(offset);
+        Ok(match limit {
+            Some(limit) => in_topic
+                .take(limit.min(MAX_POSTS_PAGE_LIMIT))
+                .cloned()
+                .collect(),
+            None => in_topic.cloned().collect(),
+        })
+    }
+
     /// Every post across every topic, unfiltered by `topic_id` — for
     /// protocol reconcile, which needs "everything that changed" rather
     /// than one topic's posts at a time.
@@ -1019,6 +1048,115 @@ mod tests {
             1
         );
         post.verify(&keys.public_key_base64()).expect("verifies");
+    }
+
+    /// Makes a topic with `count` posts (bodies "post 0", "post 1", ...)
+    /// and returns its id.
+    fn topic_with_posts(store: &PlazaStore, count: usize) -> String {
+        let keys = keys("maxwell");
+        let topic = store
+            .create_topic(
+                "Tech".to_string(),
+                "maxwell.macksie.com",
+                String::new(),
+                1,
+                &keys,
+            )
+            .expect("create topic");
+        for i in 0..count {
+            store
+                .create_post(
+                    topic.topic_id.clone(),
+                    "maxwell.macksie.com",
+                    format!("post {i}"),
+                    2 + i as u64,
+                    &keys,
+                )
+                .expect("create post");
+        }
+        topic.topic_id
+    }
+
+    fn bodies(posts: &[SignedPost]) -> Vec<String> {
+        posts.iter().map(|p| p.body.clone()).collect()
+    }
+
+    #[test]
+    fn list_posts_page_without_paging_returns_everything_in_order() {
+        let (_dir, store) = test_store();
+        let topic_id = topic_with_posts(&store, 5);
+
+        let page = store.list_posts_page(&topic_id, 0, None).expect("page");
+        let all = store.list_posts(&topic_id).expect("list");
+        assert_eq!(bodies(&page), bodies(&all));
+        assert_eq!(page.len(), 5);
+    }
+
+    #[test]
+    fn list_posts_page_returns_the_offset_and_limit_slice() {
+        let (_dir, store) = test_store();
+        let topic_id = topic_with_posts(&store, 5);
+
+        let page = store.list_posts_page(&topic_id, 1, Some(2)).expect("page");
+        assert_eq!(bodies(&page), ["post 1", "post 2"]);
+
+        // A limit that runs past the end just returns what is left.
+        let tail = store.list_posts_page(&topic_id, 3, Some(10)).expect("tail");
+        assert_eq!(bodies(&tail), ["post 3", "post 4"]);
+
+        // Offset alone skips from the start with no cap.
+        let rest = store.list_posts_page(&topic_id, 2, None).expect("rest");
+        assert_eq!(bodies(&rest), ["post 2", "post 3", "post 4"]);
+    }
+
+    #[test]
+    fn list_posts_page_past_the_end_is_empty() {
+        let (_dir, store) = test_store();
+        let topic_id = topic_with_posts(&store, 3);
+
+        assert!(
+            store
+                .list_posts_page(&topic_id, 3, Some(5))
+                .expect("at end")
+                .is_empty()
+        );
+        assert!(
+            store
+                .list_posts_page(&topic_id, 99, None)
+                .expect("past end")
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn list_posts_page_limit_zero_is_empty() {
+        let (_dir, store) = test_store();
+        let topic_id = topic_with_posts(&store, 3);
+
+        assert!(
+            store
+                .list_posts_page(&topic_id, 0, Some(0))
+                .expect("zero")
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn list_posts_page_clamps_limit_to_the_maximum() {
+        let (_dir, store) = test_store();
+        let topic_id = topic_with_posts(&store, MAX_POSTS_PAGE_LIMIT + 5);
+
+        let page = store
+            .list_posts_page(&topic_id, 0, Some(1_000_000))
+            .expect("page");
+        assert_eq!(page.len(), MAX_POSTS_PAGE_LIMIT);
+        assert_eq!(page[0].body, "post 0");
+
+        // Exactly the maximum is allowed as asked.
+        let exact = store
+            .list_posts_page(&topic_id, 0, Some(MAX_POSTS_PAGE_LIMIT))
+            .expect("exact");
+        assert_eq!(exact.len(), MAX_POSTS_PAGE_LIMIT);
     }
 
     #[test]
