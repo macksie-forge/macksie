@@ -362,6 +362,11 @@ pub(crate) struct AppState {
     /// Core's five-minute cache of the entrance's per-place
     /// hand counts, read by the places tree and room roads.
     pub(crate) scroll_hands: crate::places::ScrollHands,
+    /// The Scroll's waiting list (see `crate::places`): the
+    /// Core's five-minute, read-only cache of who the entrance
+    /// says is waiting, read by the joining road for the
+    /// founder's Invite queue.
+    pub(crate) scroll_waiting: crate::places::ScrollWaiting,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -375,6 +380,10 @@ pub(crate) struct AppState {
     /// The public entrance's base URL for the public-live
     /// announcement push; absent = no push, silently.
     pub(crate) entrance_base_url: Option<String>,
+    /// The porch bridge credential, used only to read the
+    /// Scroll's waiting list from the entrance; absent = the
+    /// read is sent without one (and a gated entrance refuses).
+    pub(crate) scroll_bridge_key: Option<String>,
     /// The Talk call store: invitations + signaling envelopes
     /// between the two members (see `crate::calls`). Loaded here,
     /// beside the Talk stores — a call is a Talk act.
@@ -669,6 +678,7 @@ pub async fn bind(
     let livekit_relay =
         crate::meetings::LiveKit::from_config_relay(&config, reqwest::Client::new());
     let entrance_base_url = config.entrance_base_url.clone();
+    let scroll_bridge_key = config.scroll_bridge_key.clone();
     // The house relay, if one is set: host + the shared secret,
     // read once from its file. A relay that cannot be read is a
     // house without one — logged plainly, never fatal: signaling
@@ -821,6 +831,7 @@ pub async fn bind(
         place_petitions,
         chapters,
         scroll_hands: crate::places::ScrollHands::new(),
+        scroll_waiting: crate::places::ScrollWaiting::new(),
         market,
         wall,
         arrangement,
@@ -834,6 +845,7 @@ pub async fn bind(
         livekit,
         livekit_relay,
         entrance_base_url,
+        scroll_bridge_key,
         wake: crate::wake::WakePublisher::with_auth(
             config.wake_base_url.clone(),
             config.wake_auth_token.clone(),
@@ -1563,6 +1575,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/mail/send"
             | "/api/v1/boards"
             | "/api/v1/joining/first-comment"
+            | "/api/v1/joining/waiting"
             | "/api/v1/play/systems"
             | "/api/v1/play/table"
             | "/api/v1/play/launch"
@@ -2381,6 +2394,7 @@ mod tests {
             )
             .expect("test chapters store"),
             scroll_hands: crate::places::ScrollHands::new(),
+            scroll_waiting: crate::places::ScrollWaiting::new(),
             wall: crate::wall::WallStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-wall-test-{suffix}.json")),
             )
@@ -2411,6 +2425,7 @@ mod tests {
             livekit: None,
             livekit_relay: None,
             entrance_base_url: None,
+            scroll_bridge_key: None,
             seeds: SeedStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-seeds-test-{suffix}.json")),
             )

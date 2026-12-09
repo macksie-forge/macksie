@@ -71,6 +71,12 @@
 //! only reads them — cached five minutes in [`ScrollHands`],
 //! and a failed refresh answers from the old cache rather than
 //! inventing a number.
+//!
+//! The Scroll's waiting list is the founder-side read of the same
+//! Scroll: who is actually waiting (name, place, when), cached
+//! five minutes in [`ScrollWaiting`]. Again the Core only reads —
+//! it never raises a hand and never writes to the Scroll — and a
+//! sick or refusing entrance keeps the last good rows answering.
 
 use crate::{
     error::AppResult,
@@ -1197,6 +1203,130 @@ impl ScrollHands {
     }
 }
 
+// ----------------------------------------------------------------
+// The Scroll's waiting list (Invite's founder-side read)
+// ----------------------------------------------------------------
+
+/// How long a fetched waiting list stands before the next
+/// reading refreshes it: five minutes, the same window the hand
+/// counts keep ([`SCROLL_HANDS_TTL`]) — one patience for both
+/// reads of the same Scroll.
+pub const SCROLL_WAITING_TTL: u64 = SCROLL_HANDS_TTL;
+
+/// One person waiting on the Scroll: the name they gave, the
+/// place they gave (empty when they gave none), and when they
+/// asked, kept as the entrance's own string. No contact details
+/// ever travel on this road, so none are held here.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct ScrollWaitingRow {
+    pub name: String,
+    pub place: String,
+    pub created_at: String,
+}
+
+#[derive(Default)]
+struct ScrollWaitingCache {
+    /// The `now` of the last successful fetch; 0 = never.
+    fetched_at: u64,
+    rows: Vec<ScrollWaitingRow>,
+}
+
+/// The Core's cache of who is waiting on the Scroll, newest
+/// first, as the entrance lists them. Like [`ScrollHands`], the
+/// Core only reads — it never raises a hand and never writes
+/// anything to the Scroll. Unlike the open hand counts, this road
+/// is credential-gated: the entrance answers it only to the
+/// bridge credential, which is sent when the Core has one. A
+/// failed refresh (a refusal included) keeps the old rows and
+/// answers from them; no base configured answers an empty list.
+pub struct ScrollWaiting {
+    cache: Mutex<ScrollWaitingCache>,
+    client: reqwest::Client,
+}
+
+impl Default for ScrollWaiting {
+    fn default() -> Self {
+        Self {
+            cache: Mutex::new(ScrollWaitingCache::default()),
+            client: reqwest::Client::new(),
+        }
+    }
+}
+
+impl ScrollWaiting {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The people waiting, newest first. Refreshes from
+    /// `{base}/api/v1/scroll/waiting` when the cache is older
+    /// than [`SCROLL_WAITING_TTL`] (or was never fetched),
+    /// presenting `Authorization: Bearer <bridge_key>` when a key
+    /// is given and nothing otherwise. The fetch time is stamped
+    /// only on success, so a sick or refusing entrance is
+    /// retried on the next reading while its last good rows keep
+    /// answering.
+    pub async fn waiting(
+        &self,
+        base: Option<&str>,
+        bridge_key: Option<&str>,
+        now: u64,
+    ) -> Vec<ScrollWaitingRow> {
+        let Some(base) = base else {
+            return Vec::new();
+        };
+        let stale = {
+            let cache = self
+                .cache
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            cache.fetched_at == 0 || now.saturating_sub(cache.fetched_at) > SCROLL_WAITING_TTL
+        };
+        if stale {
+            let url = format!("{}/api/v1/scroll/waiting", base.trim_end_matches('/'));
+            let mut request = self.client.get(url);
+            if let Some(key) = bridge_key {
+                request = request.bearer_auth(key);
+            }
+            if let Ok(response) = request.send().await
+                && response.status().is_success()
+                && let Ok(value) = response.json::<serde_json::Value>().await
+                && let Some(waiting) = value.get("waiting").and_then(|waiting| waiting.as_array())
+            {
+                let rows: Vec<ScrollWaitingRow> = waiting
+                    .iter()
+                    .filter_map(|entry| {
+                        let name = entry.get("name").and_then(|name| name.as_str())?;
+                        let text = |key: &str| {
+                            entry
+                                .get(key)
+                                .and_then(|field| field.as_str())
+                                .unwrap_or("")
+                                .to_string()
+                        };
+                        Some(ScrollWaitingRow {
+                            name: name.to_string(),
+                            place: text("place"),
+                            created_at: text("createdAt"),
+                        })
+                    })
+                    .collect();
+                let mut cache = self
+                    .cache
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                cache.rows = rows;
+                cache.fetched_at = now;
+            }
+        }
+        let cache = self
+            .cache
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        cache.rows.clone()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1762,5 +1892,116 @@ mod tests {
         assert_eq!(hands.count_for(Some(&dead), "Crestview", 1_100).await, 5);
         // Past the window a failed refresh keeps the old counts.
         assert_eq!(hands.count_for(Some(&dead), "Crestview", 2_000).await, 5);
+    }
+
+    /// A stub entrance for the waiting road: it answers with the
+    /// given status and body, counts the fetches it served, and
+    /// remembers the Authorization header of the latest one.
+    async fn start_waiting_stub(
+        status: u16,
+        body: serde_json::Value,
+    ) -> (
+        String,
+        std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        std::sync::Arc<Mutex<Option<String>>>,
+    ) {
+        use axum::{Json, Router, http::HeaderMap, routing::get};
+        let fetches = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let seen = std::sync::Arc::new(Mutex::new(None));
+        let (fetches_in, seen_in) = (fetches.clone(), seen.clone());
+        let app = Router::new().route(
+            "/api/v1/scroll/waiting",
+            get(move |headers: HeaderMap| {
+                let body = body.clone();
+                let (fetches, seen) = (fetches_in.clone(), seen_in.clone());
+                async move {
+                    fetches.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    *seen.lock().unwrap() = headers
+                        .get("authorization")
+                        .and_then(|value| value.to_str().ok())
+                        .map(str::to_string);
+                    (
+                        axum::http::StatusCode::from_u16(status).expect("status"),
+                        Json(body),
+                    )
+                }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind waiting stub");
+        let port = listener.local_addr().expect("stub address").port();
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.expect("serve stub");
+        });
+        (format!("http://127.0.0.1:{port}"), fetches, seen)
+    }
+
+    fn waiting_body() -> serde_json::Value {
+        serde_json::json!({
+            "ok": true,
+            "waiting": [
+                { "name": "Ada", "place": "Crestview", "createdAt": "2026-12-08T10:00:00Z" },
+                { "name": "Ben", "place": "", "createdAt": "2026-12-07T09:30:00Z" },
+            ]
+        })
+    }
+
+    #[tokio::test]
+    async fn scroll_waiting_reads_rows_caches_and_survives_a_sick_entrance() {
+        let waiting = ScrollWaiting::new();
+        // No base configured answers an empty list.
+        assert!(waiting.waiting(None, Some("key"), 1_000).await.is_empty());
+        let (base, fetches, _seen) = start_waiting_stub(200, waiting_body()).await;
+        let rows = waiting.waiting(Some(&base), Some("key"), 1_000).await;
+        assert_eq!(
+            rows,
+            vec![
+                ScrollWaitingRow {
+                    name: "Ada".into(),
+                    place: "Crestview".into(),
+                    created_at: "2026-12-08T10:00:00Z".into(),
+                },
+                ScrollWaitingRow {
+                    name: "Ben".into(),
+                    place: String::new(),
+                    created_at: "2026-12-07T09:30:00Z".into(),
+                },
+            ]
+        );
+        // Inside the window the cache answers without a refetch,
+        // even from a dead base.
+        let dead = dead_base().await;
+        assert_eq!(waiting.waiting(Some(&base), Some("key"), 1_100).await, rows);
+        assert_eq!(waiting.waiting(Some(&dead), Some("key"), 1_200).await, rows);
+        assert_eq!(fetches.load(std::sync::atomic::Ordering::SeqCst), 1);
+        // Past the window a failed refresh keeps the last good rows.
+        assert_eq!(waiting.waiting(Some(&dead), Some("key"), 2_000).await, rows);
+        // So does a refusal (403) — and it does not stamp the
+        // fetch time, so the next reading tries again.
+        let (refusing, refusals, _) =
+            start_waiting_stub(403, serde_json::json!({ "ok": false })).await;
+        assert_eq!(waiting.waiting(Some(&refusing), None, 2_100).await, rows);
+        assert_eq!(waiting.waiting(Some(&refusing), None, 2_200).await, rows);
+        assert_eq!(refusals.load(std::sync::atomic::Ordering::SeqCst), 2);
+        // A 200 with no `waiting` array is a sick answer too.
+        let (odd, _, _) = start_waiting_stub(200, serde_json::json!({ "ok": true })).await;
+        assert_eq!(waiting.waiting(Some(&odd), None, 2_300).await, rows);
+    }
+
+    #[tokio::test]
+    async fn scroll_waiting_sends_the_bearer_only_when_a_key_is_configured() {
+        let (base, _, seen) = start_waiting_stub(200, waiting_body()).await;
+        let with_key = ScrollWaiting::new();
+        with_key
+            .waiting(Some(&base), Some("bridge-secret"), 1_000)
+            .await;
+        assert_eq!(
+            seen.lock().unwrap().as_deref(),
+            Some("Bearer bridge-secret")
+        );
+        let without_key = ScrollWaiting::new();
+        without_key.waiting(Some(&base), None, 1_000).await;
+        assert_eq!(seen.lock().unwrap().as_deref(), None);
     }
 }
