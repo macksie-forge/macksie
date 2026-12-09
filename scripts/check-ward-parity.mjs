@@ -31,10 +31,19 @@ const coreProjection = regexWards(
   "core/src/routes/protocol.rs",
   /\("(?<slug>[a-z]+)",\s*WardStatus::(?<status>Live|Progress|Foretold)\)/g,
 ).map(({ slug, status }) => ({ slug, status: status.toLowerCase() }));
-const linuxProjection = regexWards(
-  "linux-app/dist/app.js",
-  /\["(?<slug>[a-z]+)",\s*"(?<name>[^"]+)",\s*"(?<tagline>[^"]+)"(?:,\s*"[^"]*"){0,2}\]/g,
+// The Linux projection is read from the WARDS registry block only:
+// the rest of app.js holds other arrays shaped alike that are not Wards.
+const linuxAppSource = read("linux-app/dist/app.js");
+const linuxWardsStart = linuxAppSource.indexOf("const WARDS = [");
+const linuxWardsBlock = linuxAppSource.slice(
+  linuxWardsStart,
+  linuxAppSource.indexOf("\n];", linuxWardsStart),
 );
+const linuxProjection = [
+  ...linuxWardsBlock.matchAll(
+    /\["(?<slug>[a-z]+)",\s*"(?<name>[^"]+)",\s*"(?<tagline>[^"]+)"(?:,\s*"[^"]*"){0,2}\]/g,
+  ),
+].map((match) => ({ ...match.groups }));
 
 if (expected.length !== 18 || new Set(expected.map(({ slug }) => slug)).size !== 18) {
   throw new Error("Canonical Ward catalog must contain exactly 18 unique Wards");
@@ -57,7 +66,10 @@ if (JSON.stringify(coreProjection) !== JSON.stringify(expectedProtocol)) {
   process.exitCode = 1;
 }
 const expectedMetadata = expected.map(({ slug, name, tagline }) => ({ slug, name, tagline }));
-const linuxWards = linuxProjection.filter(({ slug }) => !["kingdom", "kingdom-kart"].includes(slug));
+// Desktop-shell faces that hang under canonical spaces (Benevolence
+// under the Gifts) or are foretold extras (Kingdom) are not catalog
+// Wards; they are pinned by the desktop suite instead.
+const linuxWards = linuxProjection.filter(({ slug }) => !["benevolence", "kingdom", "kingdom-kart"].includes(slug));
 if (JSON.stringify(linuxWards) !== JSON.stringify(expectedMetadata)) {
   console.error("Linux Ward projection differs from the canonical catalog.");
   console.error("Expected:", expectedMetadata);
