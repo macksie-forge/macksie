@@ -425,16 +425,17 @@ pub fn parse_m3u(text: &str) -> (Vec<Channel>, Vec<String>) {
                     .to_string()
             };
             pending = Some((name, attr("group-title"), attr("tvg-logo")));
-        } else if !line.is_empty() && !line.starts_with('#') {
-            if let Some((name, group, logo)) = pending.take() {
-                channels.push(Channel {
-                    ref_id: format!("c{}", channels.len()),
-                    name,
-                    group,
-                    logo,
-                });
-                upstreams.push(line.to_string());
-            }
+        } else if !line.is_empty()
+            && !line.starts_with('#')
+            && let Some((name, group, logo)) = pending.take()
+        {
+            channels.push(Channel {
+                ref_id: format!("c{}", channels.len()),
+                name,
+                group,
+                logo,
+            });
+            upstreams.push(line.to_string());
         }
     }
     (channels, upstreams)

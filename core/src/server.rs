@@ -369,6 +369,7 @@ pub(crate) struct AppState {
     pub(crate) scroll_waiting: crate::places::ScrollWaiting,
     pub(crate) library_shelf: crate::library_public::PublicShelf,
     pub(crate) aerial: crate::aerial::AerialHouse,
+    pub(crate) cameras: crate::camera::CameraStore,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -511,6 +512,7 @@ pub async fn bind(
     let accounts = crate::accounts::load_accounts_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load accounts store: {error}"))?;
     let device_joins = crate::device_join::load_device_join_store(state_dir.as_deref());
+    let cameras = crate::camera::load_camera_store(state_dir.as_deref());
     let seeds = crate::seeds::load_seeds_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load seeds store: {error}"))?;
     let talk_messages = crate::messages::load_message_store(state_dir.as_deref())
@@ -834,6 +836,7 @@ pub async fn bind(
         scroll_waiting: crate::places::ScrollWaiting::new(),
         library_shelf: crate::library_public::PublicShelf::new(),
         aerial: crate::aerial::AerialHouse::new(),
+        cameras,
         market,
         wall,
         arrangement,
@@ -1158,6 +1161,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::nav::router(state.clone()))
         .merge(routes::library::router(state.clone()))
         .merge(routes::aerial::router(state.clone()))
+        .merge(routes::sentry::router(state.clone()))
         .merge(routes::meetings::router(state.clone()))
         .merge(routes::rooms::router(state.clone()))
         .merge(routes::work::router(state.clone()))
@@ -1440,6 +1444,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/me"
             | "/api/v1/wake/status"
             | "/api/v1/aerial/channels"
+            | "/api/v1/sentry/cameras"
+            | "/api/v1/sentry/status"
             | "/api/v1/aerial/play"
             | "/api/v1/accounts/me/backup"
             | "/api/v1/accounts/tongue"
@@ -1670,6 +1676,7 @@ fn is_auth_exempt(path: &str) -> bool {
         // themselves (read, stream, delete, cover) stay on the
         // node's own token, so the exemption names the member
         // suffixes exactly.
+        || path.starts_with("/api/v1/sentry/cameras/")
         || path.starts_with("/api/v1/aerial/guide/")
         || path.starts_with("/api/v1/aerial/stream/")
         || (path.starts_with("/api/v1/ivy/videos/")
@@ -2390,6 +2397,9 @@ mod tests {
             scroll_waiting: crate::places::ScrollWaiting::new(),
             library_shelf: crate::library_public::PublicShelf::new(),
             aerial: crate::aerial::AerialHouse::new(),
+            cameras: crate::camera::load_camera_store(Some(
+                &std::env::temp_dir().join(format!("macksie-cameras-test-{suffix}")),
+            )),
             wall: crate::wall::WallStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-wall-test-{suffix}.json")),
             )

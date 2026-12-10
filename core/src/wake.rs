@@ -209,10 +209,10 @@ impl WakePublisher {
         if !self.enabled() {
             return WakeState::NotSetUp;
         }
-        if let Some((asked_at, state)) = *self.probe_cache.lock().expect("wake probe cache lock") {
-            if now.saturating_sub(asked_at) < 60 {
-                return state;
-            }
+        if let Some((asked_at, state)) = *self.probe_cache.lock().expect("wake probe cache lock")
+            && now.saturating_sub(asked_at) < 60
+        {
+            return state;
         }
         let base = self.base_url.as_deref().unwrap_or_default();
         let mut request = http

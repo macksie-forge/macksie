@@ -1309,16 +1309,16 @@ impl LiveKit {
     /// timed out, refused, or errored. The answer is a bool — no
     /// URL, key, or secret ever rides it.
     pub async fn probe(&self, now: u64) -> bool {
-        if let Some((asked_at, answering)) = *self.probe_cache.lock().expect("probe cache lock") {
-            if now.saturating_sub(asked_at) < 45 {
-                return answering;
-            }
+        if let Some((asked_at, answering)) = *self.probe_cache.lock().expect("probe cache lock")
+            && now.saturating_sub(asked_at) < 45
+        {
+            return answering;
         }
         let call = self.twirp("", "ListRooms", json!({}), now);
-        let answering = match tokio::time::timeout(std::time::Duration::from_secs(3), call).await {
-            Ok(Ok(_)) => true,
-            _ => false,
-        };
+        let answering = matches!(
+            tokio::time::timeout(std::time::Duration::from_secs(3), call).await,
+            Ok(Ok(_))
+        );
         *self.probe_cache.lock().expect("probe cache lock") = Some((now, answering));
         answering
     }

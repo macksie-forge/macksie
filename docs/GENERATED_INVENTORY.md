@@ -16,27 +16,32 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/accounts/refresh` | `core/src/routes/accounts.rs:43` | local | none | no |
 | POST | `/api/v1/accounts/logout` | `core/src/routes/accounts.rs:44` | local | none | no |
 | GET | `/api/v1/accounts/me` | `core/src/routes/accounts.rs:45` | local | none | no |
-| GET | `/api/v1/accounts/me/backup` | `core/src/routes/accounts.rs:46` | local | none | no |
-| POST | `/api/v1/accounts/tongue` | `core/src/routes/accounts.rs:47` | local | none | no |
-| POST | `/api/v1/accounts/layout` | `core/src/routes/accounts.rs:48` | local | none | no |
-| POST | `/api/v1/accounts/pins` | `core/src/routes/accounts.rs:49` | local | none | no |
-| POST | `/api/v1/accounts/iptv` | `core/src/routes/accounts.rs:50` | local | none | no |
-| POST | `/api/v1/accounts/shop` | `core/src/routes/accounts.rs:51` | local | none | no |
-| POST | `/api/v1/accounts/pulse-follows` | `core/src/routes/accounts.rs:52` | local | none | no |
-| POST | `/api/v1/accounts/invite` | `core/src/routes/accounts.rs:53` | local | none | no |
-| POST | `/api/v1/accounts/claim` | `core/src/routes/accounts.rs:54` | local | none | no |
-| POST | `/api/v1/door/device-join` | `core/src/routes/accounts.rs:55` | local | none | no |
-| POST | `/api/v1/door/device-join/poll` | `core/src/routes/accounts.rs:56` | local | none | no |
-| GET | `/api/v1/accounts/devices` | `core/src/routes/accounts.rs:57` | local | none | no |
-| GET | `/api/v1/accounts/devices/pending` | `core/src/routes/accounts.rs:58` | local | none | no |
-| POST | `/api/v1/accounts/devices/approve` | `core/src/routes/accounts.rs:59` | local | none | no |
-| POST | `/api/v1/accounts/devices/deny` | `core/src/routes/accounts.rs:60` | local | none | no |
-| POST | `/api/v1/accounts/devices/revoke` | `core/src/routes/accounts.rs:61` | local | none | no |
-| GET | `/api/v1/accounts/family` | `core/src/routes/accounts.rs:62` | local | none | no |
-| POST | `/api/v1/accounts/family/bring-in` | `core/src/routes/accounts.rs:63` | local | none | no |
-| POST | `/api/v1/accounts/family/link` | `core/src/routes/accounts.rs:64` | local | none | no |
-| POST | `/api/v1/accounts/family/unlink` | `core/src/routes/accounts.rs:65` | local | none | no |
-| POST | `/api/v1/accounts/family/graduate` | `core/src/routes/accounts.rs:66` | local | none | no |
+| GET | `/api/v1/wake/status` | `core/src/routes/accounts.rs:46` | local | none | no |
+| GET | `/api/v1/accounts/me/backup` | `core/src/routes/accounts.rs:47` | local | none | no |
+| POST | `/api/v1/accounts/tongue` | `core/src/routes/accounts.rs:48` | local | none | no |
+| POST | `/api/v1/accounts/layout` | `core/src/routes/accounts.rs:49` | local | none | no |
+| POST | `/api/v1/accounts/pins` | `core/src/routes/accounts.rs:50` | local | none | no |
+| POST | `/api/v1/accounts/iptv` | `core/src/routes/accounts.rs:51` | local | none | no |
+| POST | `/api/v1/accounts/shop` | `core/src/routes/accounts.rs:52` | local | none | no |
+| POST | `/api/v1/accounts/pulse-follows` | `core/src/routes/accounts.rs:53` | local | none | no |
+| POST | `/api/v1/accounts/invite` | `core/src/routes/accounts.rs:54` | local | none | no |
+| POST | `/api/v1/accounts/claim` | `core/src/routes/accounts.rs:55` | local | none | no |
+| POST | `/api/v1/door/device-join` | `core/src/routes/accounts.rs:56` | local | none | no |
+| POST | `/api/v1/door/device-join/poll` | `core/src/routes/accounts.rs:57` | local | none | no |
+| GET | `/api/v1/accounts/devices` | `core/src/routes/accounts.rs:58` | local | none | no |
+| GET | `/api/v1/accounts/devices/pending` | `core/src/routes/accounts.rs:59` | local | none | no |
+| POST | `/api/v1/accounts/devices/approve` | `core/src/routes/accounts.rs:60` | local | none | no |
+| POST | `/api/v1/accounts/devices/deny` | `core/src/routes/accounts.rs:61` | local | none | no |
+| POST | `/api/v1/accounts/devices/revoke` | `core/src/routes/accounts.rs:62` | local | none | no |
+| GET | `/api/v1/accounts/family` | `core/src/routes/accounts.rs:63` | local | none | no |
+| POST | `/api/v1/accounts/family/bring-in` | `core/src/routes/accounts.rs:64` | local | none | no |
+| POST | `/api/v1/accounts/family/link` | `core/src/routes/accounts.rs:65` | local | none | no |
+| POST | `/api/v1/accounts/family/unlink` | `core/src/routes/accounts.rs:66` | local | none | no |
+| POST | `/api/v1/accounts/family/graduate` | `core/src/routes/accounts.rs:67` | local | none | no |
+| GET | `/api/v1/aerial/channels` | `core/src/routes/aerial.rs:30` | local | none | no |
+| GET | `/api/v1/aerial/guide/{ref_id}` | `core/src/routes/aerial.rs:31` | local | bearer | no |
+| POST | `/api/v1/aerial/play` | `core/src/routes/aerial.rs:32` | local | none | no |
+| GET | `/api/v1/aerial/stream/{token}` | `core/src/routes/aerial.rs:33` | local | bearer | no |
 | POST | `/api/v1/arrangement/reset` | `core/src/routes/arrangement.rs:58` | local | none | no |
 | POST | `/api/v1/arrangement/device` | `core/src/routes/arrangement.rs:59` | local | none | no |
 | POST | `/api/v1/arrangement/device/drop` | `core/src/routes/arrangement.rs:60` | local | none | no |
@@ -192,21 +197,22 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/ledger/invoices/{id}/paid` | `core/src/routes/ledger.rs:48` | local | bearer | no |
 | POST | `/api/v1/ledger/invoices/{id}/unpaid` | `core/src/routes/ledger.rs:49` | local | bearer | no |
 | GET | `/api/v1/library` | `core/src/routes/library.rs:47` | local | none | no |
-| GET | `/api/v1/library/photos` | `core/src/routes/library.rs:48` | local | none | no |
-| GET | `/api/v1/library/files` | `core/src/routes/library.rs:49` | local | none | no |
-| GET | `/api/v1/library/music` | `core/src/routes/library.rs:50` | local | none | no |
-| GET | `/api/v1/library/bytes` | `core/src/routes/library.rs:51` | local | none | no |
-| POST | `/api/v1/library/rescan` | `core/src/routes/library.rs:56` | local | none | no |
-| GET,POST | `/api/v1/library/albums` | `core/src/routes/library.rs:57` | local | none | no |
-| POST | `/api/v1/library/albums/{id}/add` | `core/src/routes/library.rs:58` | local | bearer | no |
-| POST | `/api/v1/library/albums/{id}/remove` | `core/src/routes/library.rs:59` | local | bearer | no |
-| POST | `/api/v1/library/albums/{id}/drop` | `core/src/routes/library.rs:60` | local | bearer | no |
-| POST | `/api/v1/library/label` | `core/src/routes/library.rs:61` | local | none | no |
-| POST | `/api/v1/library/versions/{id}/forget` | `core/src/routes/library.rs:70` | local | bearer | no |
-| POST | `/api/v1/library/publish` | `core/src/routes/library.rs:71` | local | none | no |
-| POST | `/api/v1/library/unpublish` | `core/src/routes/library.rs:72` | local | none | no |
-| GET | `/api/v1/library/plaza` | `core/src/routes/library.rs:73` | local | none | no |
-| GET | `/api/v1/library/plaza/bytes` | `core/src/routes/library.rs:74` | local | none | no |
+| GET | `/api/v1/library/shelf` | `core/src/routes/library.rs:48` | local | none | no |
+| GET | `/api/v1/library/photos` | `core/src/routes/library.rs:49` | local | none | no |
+| GET | `/api/v1/library/files` | `core/src/routes/library.rs:50` | local | none | no |
+| GET | `/api/v1/library/music` | `core/src/routes/library.rs:51` | local | none | no |
+| GET | `/api/v1/library/bytes` | `core/src/routes/library.rs:52` | local | none | no |
+| POST | `/api/v1/library/rescan` | `core/src/routes/library.rs:57` | local | none | no |
+| GET,POST | `/api/v1/library/albums` | `core/src/routes/library.rs:58` | local | none | no |
+| POST | `/api/v1/library/albums/{id}/add` | `core/src/routes/library.rs:59` | local | bearer | no |
+| POST | `/api/v1/library/albums/{id}/remove` | `core/src/routes/library.rs:60` | local | bearer | no |
+| POST | `/api/v1/library/albums/{id}/drop` | `core/src/routes/library.rs:61` | local | bearer | no |
+| POST | `/api/v1/library/label` | `core/src/routes/library.rs:62` | local | none | no |
+| POST | `/api/v1/library/versions/{id}/forget` | `core/src/routes/library.rs:71` | local | bearer | no |
+| POST | `/api/v1/library/publish` | `core/src/routes/library.rs:72` | local | none | no |
+| POST | `/api/v1/library/unpublish` | `core/src/routes/library.rs:73` | local | none | no |
+| GET | `/api/v1/library/plaza` | `core/src/routes/library.rs:74` | local | none | no |
+| GET | `/api/v1/library/plaza/bytes` | `core/src/routes/library.rs:75` | local | none | no |
 | POST | `/api/v1/location/share` | `core/src/routes/location.rs:32` | local | none | no |
 | POST | `/api/v1/location/publish` | `core/src/routes/location.rs:33` | local | none | no |
 | GET | `/api/v1/location/circle` | `core/src/routes/location.rs:34` | local | none | no |
@@ -223,19 +229,20 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/market/compute/jobs/{id}/fail` | `core/src/routes/market.rs:106` | local | bearer | no |
 | GET | `/api/v1/market/compute/jobs/{id}/result` | `core/src/routes/market.rs:107` | local | bearer | no |
 | GET,POST | `/api/v1/meetings` | `core/src/routes/meetings.rs:50` | local | none | no |
-| GET | `/api/v1/meetings/{id}` | `core/src/routes/meetings.rs:51` | local | bearer | no |
-| POST | `/api/v1/meetings/{id}/posts` | `core/src/routes/meetings.rs:52` | local | bearer | no |
-| POST | `/api/v1/meetings/{id}/join` | `core/src/routes/meetings.rs:53` | local | bearer | no |
-| POST | `/api/v1/meetings/{id}/hand` | `core/src/routes/meetings.rs:54` | local | bearer | no |
-| POST | `/api/v1/meetings/{id}/host` | `core/src/routes/meetings.rs:55` | local | bearer | no |
-| POST | `/api/v1/meetings/{id}/leave` | `core/src/routes/meetings.rs:56` | local | bearer | no |
-| POST | `/api/v1/meetings/{id}/move` | `core/src/routes/meetings.rs:57` | local | bearer | no |
-| GET,POST | `/api/v1/lives` | `core/src/routes/meetings.rs:58` | local | none | no |
-| GET | `/api/v1/lives/{id}` | `core/src/routes/meetings.rs:59` | local | bearer | no |
-| POST | `/api/v1/lives/{id}/posts` | `core/src/routes/meetings.rs:60` | local | bearer | no |
-| POST | `/api/v1/lives/{id}/marks` | `core/src/routes/meetings.rs:61` | local | bearer | no |
-| POST | `/api/v1/lives/{id}/join` | `core/src/routes/meetings.rs:62` | local | bearer | no |
-| POST | `/api/v1/lives/{id}/host` | `core/src/routes/meetings.rs:63` | local | bearer | no |
+| GET | `/api/v1/meetings/media` | `core/src/routes/meetings.rs:51` | local | bearer | no |
+| GET | `/api/v1/meetings/{id}` | `core/src/routes/meetings.rs:52` | local | bearer | no |
+| POST | `/api/v1/meetings/{id}/posts` | `core/src/routes/meetings.rs:53` | local | bearer | no |
+| POST | `/api/v1/meetings/{id}/join` | `core/src/routes/meetings.rs:54` | local | bearer | no |
+| POST | `/api/v1/meetings/{id}/hand` | `core/src/routes/meetings.rs:55` | local | bearer | no |
+| POST | `/api/v1/meetings/{id}/host` | `core/src/routes/meetings.rs:56` | local | bearer | no |
+| POST | `/api/v1/meetings/{id}/leave` | `core/src/routes/meetings.rs:57` | local | bearer | no |
+| POST | `/api/v1/meetings/{id}/move` | `core/src/routes/meetings.rs:58` | local | bearer | no |
+| GET,POST | `/api/v1/lives` | `core/src/routes/meetings.rs:59` | local | none | no |
+| GET | `/api/v1/lives/{id}` | `core/src/routes/meetings.rs:60` | local | bearer | no |
+| POST | `/api/v1/lives/{id}/posts` | `core/src/routes/meetings.rs:61` | local | bearer | no |
+| POST | `/api/v1/lives/{id}/marks` | `core/src/routes/meetings.rs:62` | local | bearer | no |
+| POST | `/api/v1/lives/{id}/join` | `core/src/routes/meetings.rs:63` | local | bearer | no |
+| POST | `/api/v1/lives/{id}/host` | `core/src/routes/meetings.rs:64` | local | bearer | no |
 | GET | `/api/v1/melee/leaderboard/{game}` | `core/src/routes/melee.rs:47` | local | bearer | no |
 | GET | `/api/v1/melee/tournaments` | `core/src/routes/melee.rs:59` | local | bearer | no |
 | GET | `/api/v1/melee/leaderboard/{game}` | `core/src/routes/melee.rs:64` | local | bearer | no |
@@ -427,9 +434,9 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/work/{id}/take` | `core/src/routes/work.rs:44` | local | bearer | no |
 | POST | `/api/v1/work/{id}/close` | `core/src/routes/work.rs:45` | local | bearer | no |
 | POST | `/api/v1/work/{id}/withdraw` | `core/src/routes/work.rs:46` | local | bearer | no |
-| ? | `/api/v1/signup` | `core/src/server.rs:1140` | ? | none | no |
+| ? | `/api/v1/signup` | `core/src/server.rs:1144` | ? | none | no |
 
-_419 route registrations._
+_426 route registrations._
 
 ## Capability Inventory
 
@@ -661,10 +668,10 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/routes/com.rs:297` |
 | `protocol_version` | 1 | `core/src/routes/com.rs:307` |
 | `protocol_version` | 1 | `core/src/routes/harp.rs:1258` |
-| `protocol_version` | 1 | `core/src/server.rs:3721` |
-| `protocol_version` | 1 | `core/src/server.rs:3743` |
-| `protocol_version` | 1 | `core/src/server.rs:3765` |
-| `protocol_version` | 1 | `core/src/server.rs:3788` |
+| `protocol_version` | 1 | `core/src/server.rs:3734` |
+| `protocol_version` | 1 | `core/src/server.rs:3756` |
+| `protocol_version` | 1 | `core/src/server.rs:3778` |
+| `protocol_version` | 1 | `core/src/server.rs:3801` |
 | `protocol_version` | 1 | `core/src/sync.rs:125` |
 | `protocol_version` | 1 | `core/src/sync.rs:487` |
 | `protocol_version` | 1 | `core/src/sync.rs:84` |
@@ -678,7 +685,7 @@ _Source: `cargo test --release`._
 
 | Binary result line | Passed | Failed | Ignored |
 |--------------------|-------:|-------:|--------:|
-| (cargo test line) | 1149 | 0 | 0 |
+| (cargo test line) | 1154 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
@@ -689,6 +696,7 @@ _Source: `cargo test --release`._
 | (cargo test line) | 6 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 13 | 0 | 0 |
 | (cargo test line) | 3 | 0 | 0 |
@@ -722,9 +730,10 @@ _Source: `cargo test --release`._
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 1 | 0 | 0 |
 | (cargo test line) | 1 | 0 | 0 |
-| (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 1 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
 | (cargo test line) | 11 | 0 | 0 |
 | (cargo test line) | 3 | 0 | 0 |
 | (cargo test line) | 5 | 0 | 0 |
@@ -742,14 +751,15 @@ _Source: `cargo test --release`._
 | (cargo test line) | 3 | 0 | 0 |
 | (cargo test line) | 10 | 0 | 0 |
 | (cargo test line) | 3 | 0 | 0 |
-| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 5 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 5 | 0 | 0 |
-| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 1 | 0 | 0 |
 | (cargo test line) | 6 | 0 | 0 |
 | (cargo test line) | 7 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
 | (cargo test line) | 3 | 0 | 0 |
 | (cargo test line) | 1 | 0 | 0 |
 | (cargo test line) | 4 | 0 | 0 |
@@ -758,4 +768,4 @@ _Source: `cargo test --release`._
 | (cargo test line) | 0 | 0 | 1 |
 | (cargo test line) | 0 | 0 | 0 |
 
-**Totals:** 1422 passed, 0 failed, 1 ignored.
+**Totals:** 1433 passed, 0 failed, 1 ignored.

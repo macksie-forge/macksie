@@ -72,6 +72,7 @@ pub mod sanctuary;
 pub mod saves;
 pub mod seeds;
 pub mod sentinel;
+pub mod sentry;
 pub mod shops;
 pub mod signup;
 pub mod split;

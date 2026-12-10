@@ -10,6 +10,7 @@ pub mod benevolence;
 pub mod bridge;
 pub mod calendar;
 pub mod calls;
+pub mod camera;
 pub mod chapters;
 pub mod chatrooms;
 pub mod chronicle;

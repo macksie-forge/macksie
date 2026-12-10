@@ -421,14 +421,13 @@ async fn table_state(State(state): State<Arc<AppState>>, headers: HeaderMap) -> 
                 // court that cannot be read simply carries no
                 // counts — the face then shows nothing rather
                 // than a guess.
-                if let Ok((court_seats, _chapter)) = court_pool(&state, case) {
-                    if let Ok((seated_count, panel_size, votes_needed)) =
+                if let Ok((court_seats, _chapter)) = court_pool(&state, case)
+                    && let Ok((seated_count, panel_size, votes_needed)) =
                         state.table.panel_need(case, &court_seats)
-                    {
-                        value["seated_count"] = json!(seated_count);
-                        value["panel_size"] = json!(panel_size);
-                        value["votes_needed"] = json!(votes_needed);
-                    }
+                {
+                    value["seated_count"] = json!(seated_count);
+                    value["panel_size"] = json!(panel_size);
+                    value["votes_needed"] = json!(votes_needed);
                 }
             }
             value["court"] = court_json(
