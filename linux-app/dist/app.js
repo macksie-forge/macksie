@@ -8396,6 +8396,7 @@ function renderShopsFace() {
     body = `
       <h2 class="section-title">${escapeHtml(s.sign || s.member)}</h2>
       <p class="hint">Kept by ${escapeHtml(s.member)} · ${s.open ? "Its door stands open." : "Its door is shut."}</p>
+      <p class="hint">${escapeHtml(dp0Faces().PAYMENT_WORDS)}</p>
       <div class="item-list">${s.listings.map((l) => `
         <div class="item">
           <div class="item-title"><span>${escapeHtml(l.title)}</span><span class="badge neutral">${escapeHtml(l.priceWords)}</span></div>
@@ -8421,7 +8422,7 @@ function renderShopsFace() {
           <div class="item-meta">${escapeHtml(a.shop)} · ${escapeHtml(FacesLib.mailDateWords(a.at))}</div>
         </div>`).join("") || emptyHintHtml(`No announcements — Pulse carries only the shops you follow.`)}</div>` : `<p class="hint">Pulse is being fetched&hellip;</p>`}`;
   }
-  return bbHead("Shops", "Every member's shop, and Pulse — the announcements of the shops you follow.", "Open a shop to see its shelf. Pulse below is the announcements of the shops you follow, in the order they were spoken.", shopsState) + body;
+  return bbHead("Shops", "Every member's shop, and Pulse — the announcements of the shops you follow.", "Open a shop to see its shelf. Pulse below is the announcements of the shops you follow, in the order they were spoken.", shopsState) + (shopsState.shop ? "" : `<p class="hint">${escapeHtml(dp0Faces().PAYMENT_WORDS)}</p>`) + body;
 }
 async function loadShopsFace() {
   if (shopsState.loading) return;
@@ -8681,6 +8682,8 @@ function renderWallFace() {
         <div class="item-title"><span>${escapeHtml(k.name)}</span><span class="badge ${k.installed ? "warn" : "neutral"}">${k.installed ? "On your shelf" : "On the Wall"}</span></div>
         <div class="item-meta">${escapeHtml(k.oneWord)} · version ${escapeHtml(k.version)} · by ${escapeHtml(k.maker)}${k.price ? ` · ${escapeHtml(k.price)}` : ""}</div>
         ${k.tierWords ? `<div class="item-meta">Trust: ${escapeHtml(k.tierWords)}</div>` : ""}
+        ${(() => { const src = dp0Faces().kitSourceWords(k); return `<div class="item-meta" title="${escapeHtml(src.title)}">${escapeHtml(src.text)}</div>`; })()}
+        <div class="item-meta">${escapeHtml(dp0Faces().KIT_SOURCE_HONESTY)}</div>
         <div class="item-meta">${k.hang ? `Hung in space ${escapeHtml(String(k.hang.space != null ? k.hang.space : k.hang))}.` : "Not hung in any space."}</div>
         <div class="item-actions">
           ${k.installed ? `<button class="btn small" data-wall-remove="${escapeHtml(k.id)}">Give it back</button>` : `<button class="btn small" data-wall-install="${escapeHtml(k.id)}">Take it down</button>`}
