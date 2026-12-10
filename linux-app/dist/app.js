@@ -8404,6 +8404,7 @@ function renderShopsFace() {
       <h2 class="section-title">${escapeHtml(s.sign || s.member)}</h2>
       <p class="hint">Kept by ${escapeHtml(s.member)} · ${s.open ? "Its door stands open." : "Its door is shut."}</p>
       <p class="hint">${escapeHtml(dp0Faces().PAYMENT_WORDS)}</p>
+      ${s.payWords ? `<p>How ${escapeHtml(s.member)} likes to be paid, in their own words: ${escapeHtml(s.payWords)}</p>` : ""}
       <div class="item-list">${s.listings.map((l) => `
         <div class="item">
           <div class="item-title"><span>${escapeHtml(l.title)}</span><span class="badge neutral">${escapeHtml(l.priceWords)}</span></div>

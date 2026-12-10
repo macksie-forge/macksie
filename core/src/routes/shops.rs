@@ -94,6 +94,7 @@ fn public_shop_json(member: &str, keeping: &ShopKeeping) -> Value {
         "member": member,
         "sign": keeping.sign,
         "open": keeping.open,
+        "pay_words": keeping.pay_words,
         "listings": listings,
     })
 }
@@ -191,7 +192,26 @@ async fn place_order(
             now,
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
-    Ok(Json(order_json(&order, false)))
+    Ok(Json(buyer_order_json(&state, &order)))
+}
+
+/// The buyer's view of one order: the shared order shape plus,
+/// once the seller has agreed (or the order is done), the
+/// seller's payment words from their shop keeping. Before an
+/// agreement the words are not in the buyer's JSON at all — the
+/// same discipline as the seller's fulfilment note, mirrored.
+fn buyer_order_json(state: &AppState, order: &crate::shop::ShopOrder) -> Value {
+    let mut view = order_json(order, false);
+    if matches!(
+        order.state,
+        crate::shop::OrderState::Agreed | crate::shop::OrderState::Done
+    ) && let Some(keeping) = state.accounts.shop(&order.shop)
+        && let Some(words) = keeping.pay_words
+        && !words.trim().is_empty()
+    {
+        view["pay_words"] = json!(words);
+    }
+    view
 }
 
 #[derive(Deserialize)]
@@ -239,7 +259,7 @@ async fn my_orders(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Ap
     Ok(Json(json!({
         "member": member,
         "orders_in": orders_in.iter().map(|order| order_json(order, true)).collect::<Vec<_>>(),
-        "orders_out": orders_out.iter().map(|order| order_json(order, false)).collect::<Vec<_>>(),
+        "orders_out": orders_out.iter().map(|order| buyer_order_json(&state, order)).collect::<Vec<_>>(),
     })))
 }
 

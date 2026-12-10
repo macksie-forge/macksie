@@ -1138,6 +1138,7 @@ function shopView(shop) {
     member: String(shop.member || ""),
     sign: String(shop.sign || ""),
     open: !!shop.open,
+    payWords: String(shop.pay_words || ""),
     listings: ((shop.listings) || []).map(shopListingView),
   };
 }

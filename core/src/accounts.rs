@@ -621,6 +621,12 @@ pub struct ShopKeeping {
     pub open: bool,
     #[serde(default)]
     pub listings: Vec<Listing>,
+    /// How the seller likes to be paid, in their own words
+    /// (app-gaps brief 6b): free text the buyer reads on the shop
+    /// page and on their order once the seller has agreed. Never
+    /// a payment path — Macksie holds no till and takes no cut.
+    #[serde(default)]
+    pub pay_words: Option<String>,
 }
 
 /// A formal warning standing on a member (MODERATION.md §2.5):
@@ -828,6 +834,13 @@ fn validate_shop(keeping: &ShopKeeping) -> AccountsResult<()> {
     }
     if keeping.listings.len() > 33 {
         return Err(refuse("a shop's shelf holds at most 33 listings"));
+    }
+    if let Some(words) = &keeping.pay_words
+        && words.chars().count() > 280
+    {
+        return Err(refuse(
+            "the payment words run to at most 280 letters — a line or two, in your own words",
+        ));
     }
     let mut seen = std::collections::BTreeSet::new();
     for listing in &keeping.listings {

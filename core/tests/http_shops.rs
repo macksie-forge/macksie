@@ -886,3 +886,115 @@ async fn shops_pulse_and_the_demotion_walk_over_http() {
         "restored words are born standing: {post}"
     );
 }
+
+#[tokio::test]
+async fn pay_words_ride_the_shop_and_reach_the_buyer_only_after_agreement() {
+    // App-gaps brief 6b: the seller's payment words stand on the
+    // shop page; the buyer's order carries them only once the
+    // seller has agreed — never before, and an over-long set of
+    // words is refused in words.
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let seller = seed_founder(dir.path(), "seller", now);
+    let buyer = seed_invitee(dir.path(), "seller", "buyer", now);
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+
+    let shop = json!({
+        "sign": "Seller's Shelf",
+        "open": true,
+        "pay_words": "Cash at pickup, or a check in the post.",
+        "listings": [
+            { "id": "mug", "title": "A mug", "words": "Stoneware.", "price_cents": 500, "kind": "thing" }
+        ],
+    });
+    let (status, body) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/shop",
+        Some(&seller),
+        Some(json!({ "shop": shop })),
+    )
+    .await;
+    assert_eq!(status, 200, "the shop sets with its words: {body}");
+
+    // Over-long words refuse the whole set.
+    let mut long_shop = shop.clone();
+    long_shop["pay_words"] = json!("x".repeat(281));
+    let (status, body) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/accounts/shop",
+        Some(&seller),
+        Some(json!({ "shop": long_shop })),
+    )
+    .await;
+    assert_eq!(status, 400, "281 letters refuse: {body}");
+
+    // The public shop page carries the words.
+    let (status, view) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/shops?member=seller",
+        Some(&buyer),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(view["pay_words"], "Cash at pickup, or a check in the post.");
+
+    // The buyer asks: no payment words on the asked order.
+    let (status, order) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/shops/order",
+        Some(&buyer),
+        Some(json!({ "shop": "seller", "listing_id": "mug", "words": "One, please." })),
+    )
+    .await;
+    assert_eq!(status, 200, "the ask lands: {order}");
+    assert!(
+        order.get("pay_words").is_none(),
+        "nothing before agreement: {order}"
+    );
+    let order_id = order["id"].as_u64().expect("order id");
+
+    // The seller agrees; the buyer's own list now carries them.
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/shops/order/answer",
+        Some(&seller),
+        Some(json!({ "order_id": order_id, "answer": "agreed" })),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (status, mine) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/shops/mine",
+        Some(&buyer),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    let agreed = mine["orders_out"]
+        .as_array()
+        .expect("orders out")
+        .iter()
+        .find(|o| o["id"] == order_id)
+        .expect("the order stands in the buyer's list")
+        .clone();
+    assert_eq!(
+        agreed["pay_words"],
+        "Cash at pickup, or a check in the post."
+    );
+    drop(core);
+}
