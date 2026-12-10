@@ -255,12 +255,14 @@ async fn complete(
 
 async fn login(
     State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
     Json(request): Json<LoginRequest>,
 ) -> ApiResult<SessionResponse> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let source = super::signup::request_source(&headers);
     let session = state
         .accounts
-        .login(&request.username, &request.password, now)
+        .login(&request.username, &request.password, &source, now)
         .map_err(fail)?;
     Ok(Json(session.into()))
 }
