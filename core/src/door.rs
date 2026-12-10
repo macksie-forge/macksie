@@ -644,6 +644,56 @@ fn refusal(id: u64, status: u16, body: &'static str) -> Frame {
     }
 }
 
+/// The door's replay allowlist — the ONLY judgment the tunnel adds.
+///
+/// The tunnel exists so the public porch and a member's phone can
+/// reach this house's public face: the porch pages, the Plaza, the
+/// public uploads and assets, and the joining knock. Everything
+/// else in the local router — accounts, settings, files, the
+/// joining waiting list, every member's private roads — is NOT
+/// reachable through the door, whatever credential the tunnel
+/// itself carries. Default is deny.
+///
+/// The path is sanitised before it is matched: it must begin with
+/// exactly one `/`, and may not contain `@`, `\\`, `..`, or any
+/// whitespace or control character. The `@` rule kills a real
+/// attack shape, not a theoretical one: the loopback URL is built
+/// as `{local_base}{path}`, so a path beginning with `@` would
+/// turn the loopback authority into userinfo and point the
+/// request at an attacker's host.
+fn replay_allowed(method: &str, path: &str) -> bool {
+    if !path.starts_with('/') || path.starts_with("//") {
+        return false;
+    }
+    if path
+        .chars()
+        .any(|c| c == '@' || c == '\\' || c.is_whitespace() || c.is_control())
+    {
+        return false;
+    }
+    if path.contains("..") {
+        return false;
+    }
+    let path_only = path.split(['?', '#']).next().unwrap_or(path);
+    match path_only {
+        "/"
+        | "/index.html"
+        | "/favicon.ico"
+        | "/styles.css"
+        | "/macksie-app.js"
+        | "/wards-data.js"
+        | "/robots.txt"
+        | "/apple-touch-icon.png"
+        | "/apple-touch-icon-precomposed.png" => true,
+        "/api/v1/joining" => method == "POST",
+        _ => {
+            (path_only.starts_with("/api/v1/plaza") && (method == "GET" || method == "POST"))
+                || (path_only.starts_with("/assets/") && method == "GET")
+                || (path_only.starts_with("/uploads/") && method == "GET")
+        }
+    }
+}
+
 /// Answers one relayed request from this Core's own loopback stack.
 /// Whatever the local stack says — including its 401s — is the
 /// answer; the tunnel adds no judgment of its own.
@@ -664,12 +714,18 @@ async fn dispatch(
     else {
         unreachable!("dispatch is only called for request frames");
     };
+    if !replay_allowed(&method, &path) {
+        let _ = outbound.send(refusal(id, 403, "not-allowed")).await;
+        return;
+    }
     let Ok(method) = reqwest::Method::from_bytes(method.as_bytes()) else {
         let _ = outbound.send(refusal(id, 502, "method")).await;
         return;
     };
     let body = B64.decode(body_b64.as_bytes()).unwrap_or_default();
-    let mut request = client.request(method, format!("{local_base}{path}"));
+    let mut request = client
+        .request(method, format!("{local_base}{path}"))
+        .header("x-macksie-via-door", "1");
     for (name, value) in &headers {
         if is_hop_by_hop(name) {
             continue;
@@ -703,6 +759,11 @@ async fn dispatch_spooled(
 ) {
     let id_path = spool.path.clone();
     let id = spool.id;
+    if !replay_allowed(&spool.method, &spool.request_path) {
+        let _ = std::fs::remove_file(&id_path);
+        let _ = outbound.send(refusal(id, 403, "not-allowed")).await;
+        return;
+    }
     let Ok(method) = reqwest::Method::from_bytes(spool.method.as_bytes()) else {
         let _ = std::fs::remove_file(&id_path);
         let _ = outbound.send(refusal(id, 502, "method")).await;
@@ -719,6 +780,7 @@ async fn dispatch_spooled(
     let stream = tokio_util::io::ReaderStream::new(file);
     let mut request = client
         .request(method, format!("{local_base}{}", spool.request_path))
+        .header("x-macksie-via-door", "1")
         .body(reqwest::Body::wrap_stream(stream));
     for (name, value) in &spool.headers {
         if is_hop_by_hop(name) {
@@ -1008,6 +1070,46 @@ mod tests {
         };
         assert!(!frame_fits(&big));
         assert!(frame_fits(&Frame::Ping));
+    }
+
+    #[test]
+    fn replay_allowlist_admits_the_public_face_only() {
+        // The porch pages and public prefixes ride the door.
+        assert!(replay_allowed("GET", "/"));
+        assert!(replay_allowed("GET", "/index.html"));
+        assert!(replay_allowed("GET", "/styles.css"));
+        assert!(replay_allowed("GET", "/api/v1/plaza/topics"));
+        assert!(replay_allowed(
+            "GET",
+            "/api/v1/plaza/topics/1/posts?offset=2"
+        ));
+        assert!(replay_allowed("GET", "/assets/butterfly.svg"));
+        assert!(replay_allowed("GET", "/uploads/knight/pic.png"));
+        assert!(replay_allowed("POST", "/api/v1/joining"));
+        // Everything else is refused, including roads that exist.
+        assert!(!replay_allowed("GET", "/api/v1/joining/waiting"));
+        assert!(!replay_allowed("GET", "/api/v1/joining"));
+        assert!(!replay_allowed("POST", "/api/v1/accounts/login"));
+        assert!(!replay_allowed("GET", "/api/v1/accounts/me"));
+        assert!(!replay_allowed("GET", "/api/v1/files"));
+        assert!(!replay_allowed("DELETE", "/api/v1/plaza/topics/1"));
+        assert!(!replay_allowed("GET", "api/v1/plaza/topics"));
+        assert!(!replay_allowed("GET", ""));
+    }
+
+    #[test]
+    fn replay_allowlist_kills_the_userinfo_ssrf_shape() {
+        // The sweep's open question, settled: a path beginning with
+        // `@` would make reqwest read the loopback authority as
+        // userinfo and send the request to the named host instead.
+        // The sanitizer refuses every such shape before the URL is
+        // built, so the claim is dead in code.
+        assert!(!replay_allowed("GET", "@evil.example/api/v1/plaza"));
+        assert!(!replay_allowed("GET", "/@evil.example/"));
+        assert!(!replay_allowed("GET", "//evil.example/api/v1/plaza"));
+        assert!(!replay_allowed("GET", "/api/v1/plaza/../../accounts"));
+        assert!(!replay_allowed("GET", "/api\\v1\\plaza"));
+        assert!(!replay_allowed("GET", "/api/v1/plaza topics"));
     }
 
     #[tokio::test]
