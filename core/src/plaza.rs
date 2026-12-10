@@ -40,6 +40,11 @@ const MAX_POST_BODY_BYTES: usize = 16 * 1024;
 /// clamped to this, so a caller cannot pull a huge topic in one go.
 pub const MAX_POSTS_PAGE_LIMIT: usize = 500;
 
+/// The page a caller gets when they name no limit at all
+/// (phase 6): bounded like every other page, so omitting `limit`
+/// can no longer pull a whole topic in one answer.
+pub const DEFAULT_POSTS_PAGE_LIMIT: usize = 100;
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct SignedTopic {
     pub protocol_version: u8,
@@ -791,13 +796,10 @@ impl PlazaStore {
             .lock()
             .map_err(|_| "Posts lock failed".to_string())?;
         let in_topic = posts.iter().filter(|p| p.topic_id == topic_id).skip(offset);
-        Ok(match limit {
-            Some(limit) => in_topic
-                .take(limit.min(MAX_POSTS_PAGE_LIMIT))
-                .cloned()
-                .collect(),
-            None => in_topic.cloned().collect(),
-        })
+        let limit = limit
+            .unwrap_or(DEFAULT_POSTS_PAGE_LIMIT)
+            .min(MAX_POSTS_PAGE_LIMIT);
+        Ok(in_topic.take(limit).cloned().collect())
     }
 
     /// Every post across every topic, unfiltered by `topic_id` — for
@@ -1119,6 +1121,17 @@ mod tests {
         let all = store.list_posts(&topic_id).expect("list");
         assert_eq!(bodies(&page), bodies(&all));
         assert_eq!(page.len(), 5);
+    }
+
+    #[test]
+    fn list_posts_page_without_a_limit_is_bounded_by_the_default() {
+        let (_dir, store) = test_store();
+        let topic_id = topic_with_posts(&store, 105);
+        let page = store.list_posts_page(&topic_id, 0, None).expect("page");
+        assert_eq!(page.len(), DEFAULT_POSTS_PAGE_LIMIT);
+        // The rest is one offset away, not gone.
+        let rest = store.list_posts_page(&topic_id, 100, None).expect("rest");
+        assert_eq!(rest.len(), 5);
     }
 
     #[test]

@@ -6136,6 +6136,7 @@ mod tests {
             sign: "Dame's Shelf".to_string(),
             open: true,
             listings: vec![a_listing("mug")],
+            pay_words: None,
         };
         let saved = store
             .set_shop("dame", Some(keeping.clone()), now)
@@ -6156,6 +6157,7 @@ mod tests {
             sign: "Dame's Shelf".to_string(),
             open: true,
             listings: vec![a_listing("mug")],
+            pay_words: None,
         };
         store
             .set_shop("dame", Some(good.clone()), now)
