@@ -8222,7 +8222,32 @@ async function loadCommonsThread(bizId) {
 }
 
 /* ---------------- Commons — space 14 ---------------- */
-let commonsState = { tree: null, room: null, coverage: null, search: null, biz: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftQuery: "", thread: null, threadError: null, threadDraft: "", threadCorrection: false, threadNote: "", threadNoteTone: "", expanded: [] };
+let commonsState = { tree: null, room: null, coverage: null, coverageFailed: false, search: null, biz: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftQuery: "", thread: null, threadError: null, threadDraft: "", threadCorrection: false, threadNote: "", threadNoteTone: "", expanded: [] };
+function commonsCoverageHtml() {
+  const f = dp0Faces();
+  if (commonsState.coverageFailed) {
+    return `<p class="hint">The directory's coverage could not be read.</p>`;
+  }
+  const c = commonsState.coverage;
+  if (!c) return "";
+  const fmt = f.commonsCountWords || ((n) => String(n));
+  const dateWords = f.commonsDateWords || ((v) => String(v || ""));
+  const head = `<p class="hint">The directory holds ${fmt(c.totalBusinesses)} businesses in its packs${c.regions.length ? `, from ${c.regions.length} regional pack${c.regions.length === 1 ? "" : "s"}` : ""}.</p>`;
+  const records = c.totalRecords && c.totalRecords !== c.totalBusinesses
+    ? `<p class="hint">The packs hold ${fmt(c.totalRecords)} records in all; some businesses stand in more than one pack, so the business count is the smaller number.</p>`
+    : "";
+  const rows = c.regions.length
+    ? `<div class="item-list">${c.regions.map((r) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(r.region)}</span></div>
+          <div class="item-meta">${fmt(r.count)} records${r.packVersion ? ` · pack ${escapeHtml(r.packVersion)}` : ""}${r.overtureRelease ? ` · release ${escapeHtml(r.overtureRelease)}` : ""}${r.ingestedAt ? ` · loaded ${escapeHtml(dateWords(r.ingestedAt))}` : ""}</div>
+        </div>`).join("")}</div>`
+    : emptyHintHtml(`No packs loaded.`);
+  const honesty = `<p class="hint">These are the packs this computer has loaded. They are a count, not a promise that every business is listed.</p>`;
+  const attribution = c.attribution ? `<p class="hint">${escapeHtml(c.attribution)}</p>` : "";
+  return head + records + rows + honesty + attribution;
+}
+
 function renderCommonsFace() {
   let body = "";
   if (commonsState.biz) {
@@ -8273,7 +8298,7 @@ function renderCommonsFace() {
           </div>
         </div>`).join("") || emptyHintHtml(`No places stand inside this one.`)}</div>
       <h2 class="section-title">Find a business</h2>
-      ${commonsState.coverage ? `<p class="hint">The directory holds ${commonsState.coverage.total} businesses in its packs.</p>` : ""}
+      ${commonsCoverageHtml()}
       <label class="field"><span>Business name</span><input type="text" id="commons-q" value="${escapeHtml(commonsState.draftQuery)}" /></label>
       <div class="item-actions" style="margin-top:10px"><button class="btn" id="commons-search">Search the directory</button></div>
       ${commonsState.search ? `<div class="item-list">${commonsState.search.businesses.map((s) => `
@@ -8289,7 +8314,7 @@ async function loadCommonsFace() {
   commonsState.loading = true;
   try {
     commonsState.tree = await dp0Faces().placesTree("pl:EARTH");
-    try { commonsState.coverage = await dp0Faces().directoryCoverage(); } catch (error) { commonsState.coverage = null; }
+    try { commonsState.coverage = await dp0Faces().directoryCoverage(); commonsState.coverageFailed = false; } catch (error) { commonsState.coverage = null; commonsState.coverageFailed = true; }
     commonsState.failed = false; commonsState.error = null;
   } catch (error) { commonsState.failed = true; commonsState.error = playCleanError(error); }
   commonsState.loading = false;
