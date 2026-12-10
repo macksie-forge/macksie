@@ -19,6 +19,7 @@
 //! monolith and this composition — a pure route split.
 
 pub mod accounts;
+pub mod aerial;
 pub mod arrangement;
 pub mod auth;
 pub mod bank;

@@ -52,14 +52,15 @@ const WARDS = [
  * standing rail is primary navigation, not a roadmap, so it only leads
  * with what a person can actually use right now. [slug, name, tag, sigil,
  * href, external] — `external` means "open in the system browser" rather
- * than navigate the app's own router (used for capabilities, like IPTV
- * playback and Syncthing's own UI, that already have a complete working
- * page elsewhere and don't need to be rebuilt inside this shell yet). */
+ * than navigate the app's own router (used for capabilities, like
+ * Syncthing's own UI, that already have a complete working page
+ * elsewhere and don't need to be rebuilt inside this shell yet).
+ * Aerial stands in this rail beside the spaces: it is its own
+ * app, not one of the 33. */
 /* The rail: the working faces, named by their canonical space.
  * [slug, name, tag, sigil, href, external] — `external` means "open
- * in the system browser" rather than navigate the app's own router
- * (IPTV playback already has a complete working page on the Core
- * and does not need rebuilding inside this shell yet). Every other
+ * in the system browser" rather than navigate the app's own router.
+ * Every other
  * space stands on the butterfly grid itself, one click away on
  * the home page and the Modules page. */
 const FUNCTIONING_NODES = [
@@ -72,7 +73,7 @@ const FUNCTIONING_NODES = [
   ["portrait", "Photos", "Space 7 · Your Photos & Files, On This Node", "\u263A", "#/ward/portrait", false],
   ["herald", "Herald", "Space 8 · Signed Drafts, Publishing & RSS", "\u25A4", "#/ward/herald", false],
   ["ivy", "Ivy", "Space 11 · Films & Your Own Channels", "\u2767", "#/ward/ivy", false],
-  ["iptv", "IPTV", "Space 11 · Live TV, Bring Your Own Provider", "\u25A4", "http://127.0.0.1:7331/iptv", true],
+  ["aerial", "Aerial", "Live TV · Watching live TV with your own TV login", "\u25A4", "#/aerial", false],
   ["allapps", "All Apps", "Space 30 · Every App On This Computer", "\u25A6", "#/apps", false],
   ["filesync", "Files", "Space 32 · Syncthing & Backup, On This Machine", "\u27F2", "#/sync", false],
 ];
@@ -690,6 +691,7 @@ function render(opts) {
   else if (route === "rooms") el.innerHTML = renderRoomsFace();
   else if (route === "commons") el.innerHTML = renderCommonsFace();
   else if (route === "library") el.innerHTML = renderLibraryFace();
+  else if (route === "aerial") el.innerHTML = renderAerialFace();
   else if (route === "centre") el.innerHTML = renderCentreFace();
   else if (route === "shops") el.innerHTML = renderShopsFace();
   else if (route === "meetings") el.innerHTML = renderMeetingsFace();
@@ -727,6 +729,7 @@ function render(opts) {
   if (route === "rooms") bindRoomsFace();
   if (route === "commons") bindCommonsFace();
   if (route === "library") bindLibraryFace();
+  if (route === "aerial") bindAerialFace();
   if (route === "centre") bindCentreFace();
   if (route === "shops") bindShopsFace();
   if (route === "meetings") bindMeetingsFace();
@@ -8428,6 +8431,111 @@ async function loadLibraryFace() {
 }
 function bindLibraryFace() {
   if (FacesLib.loadGate(libraryState, !!libraryState.shelf, Date.now())) loadLibraryFace();
+}
+
+/* ---------------- Aerial — live TV with your own TV login ---------------- */
+let aerialState = { view: null, loading: false, failed: false, error: null, note: "", noteTone: "", playing: null, playUrl: "", playFailed: false, guide: null, kind: "xtream", server: "", username: "", password: "", m3u: "" };
+function renderAerialFace() {
+  let body = "";
+  const v = aerialState.view;
+  if (!v) {
+    body = bbLoading(aerialState, "Aerial");
+  } else if (!v.configured) {
+    body = `
+      <p class="hint">Watching live TV with your own TV login. Macksie ships no TV service and no shared login — your provider account stays on this computer, in your own keeping, and nowhere else.</p>
+      <label class="field"><span>How your provider speaks</span><select id="aerial-kind">
+        <option value="xtream" ${aerialState.kind === "xtream" ? "selected" : ""}>A TV login (a server, a name, and a word)</option>
+        <option value="m3u" ${aerialState.kind === "m3u" ? "selected" : ""}>A playlist address (M3U)</option>
+      </select></label>
+      ${aerialState.kind === "xtream" ? `
+      <label class="field"><span>Server address</span><input type="text" id="aerial-server" value="${escapeHtml(aerialState.server)}" placeholder="http://your-provider.example" /></label>
+      <label class="field"><span>Your name there</span><input type="text" id="aerial-username" value="${escapeHtml(aerialState.username)}" /></label>
+      <label class="field"><span>Your word there</span><input type="password" id="aerial-password" value="${escapeHtml(aerialState.password)}" /></label>` : `
+      <label class="field"><span>Playlist address</span><input type="text" id="aerial-m3u" value="${escapeHtml(aerialState.m3u)}" placeholder="http://your-provider.example/list.m3u" /></label>`}
+      <div class="item-actions" style="margin-top:10px"><button class="btn" id="aerial-save">Save my TV login</button></div>`;
+  } else {
+    const groups = new Map();
+    for (const c of v.channels) {
+      const g = c.group || "Channels";
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(c);
+    }
+    const player = aerialState.playing ? `
+      <h2 class="section-title">${escapeHtml(aerialState.playing.name)}</h2>
+      ${aerialState.playFailed
+        ? `<p class="hint">This channel's stream could not be played in the app. The channel stands on your list; the app's player could not read its stream.</p>`
+        : `<video id="aerial-video" controls autoplay playsinline style="width:100%;background:#000" src="${escapeHtml(CORE_BASE + aerialState.playUrl)}"></video>`}
+      ${aerialState.guide ? (aerialState.guide.listings.length
+        ? `<div class="item-list">${aerialState.guide.listings.map((l, i) => `<div class="item-meta">${i === 0 ? "Now: " : "Next: "}${escapeHtml(l.title)}${l.start ? ` · ${escapeHtml(l.start)} – ${escapeHtml(l.end)}` : ""}</div>`).join("")}</div>`
+        : `${emptyHintHtml(`No guide stands for this channel.`)}`) : ""}` : "";
+    body = `
+      ${v.failed ? `<p class="hint">${escapeHtml(v.words)}</p>` : ""}
+      ${player}
+      ${[...groups.entries()].map(([g, channels]) => `
+      <h2 class="section-title">${escapeHtml(g)}</h2>
+      <div class="item-list">${channels.map((c) => `
+        <div class="item" data-aerial-play="${escapeHtml(c.refId)}" style="cursor:pointer">
+          <div class="item-title"><span>${escapeHtml(c.name)}</span></div>
+        </div>`).join("")}</div>`).join("") || emptyHintHtml(`No channels stand on your list.`)}`;
+  }
+  return bbHead("Aerial", "Watching live TV with your own TV login.", "Your channels, from your own TV account, played here in Macksie. Your login stays on this computer — it is never shared, never sent anywhere else.", aerialState) + body;
+}
+async function loadAerialFace() {
+  if (aerialState.loading) return;
+  aerialState.loading = true;
+  try {
+    aerialState.view = await dp0Faces().aerialChannels();
+    aerialState.failed = false; aerialState.error = null;
+  } catch (error) { aerialState.failed = true; aerialState.error = playCleanError(error); }
+  aerialState.loading = false;
+  bbRepaint("aerial", renderAerialFace, bindAerialFace);
+}
+function bindAerialFace() {
+  const kindSel = document.getElementById("aerial-kind");
+  if (kindSel) kindSel.addEventListener("change", () => {
+    aerialState.kind = kindSel.value;
+    for (const [id, key] of [["aerial-server", "server"], ["aerial-username", "username"], ["aerial-password", "password"], ["aerial-m3u", "m3u"]]) {
+      const el = document.getElementById(id);
+      if (el) aerialState[key] = el.value;
+    }
+    bbRepaint("aerial", renderAerialFace, bindAerialFace);
+  });
+  const save = document.getElementById("aerial-save");
+  if (save) save.addEventListener("click", async () => {
+    const get = (id) => (document.getElementById(id) || {}).value || "";
+    const source = aerialState.kind === "xtream"
+      ? { kind: "xtream", server: get("aerial-server").trim(), username: get("aerial-username").trim(), password: get("aerial-password") }
+      : { kind: "m3u", url: get("aerial-m3u").trim() };
+    try {
+      await dp0Faces().aerialSaveSource(source);
+      aerialState.password = "";
+      aerialState.view = null;
+      aerialState.note = "Your TV login is saved on this computer.";
+      aerialState.noteTone = "ok";
+    } catch (error) {
+      aerialState.note = playCleanError(error);
+      aerialState.noteTone = "err";
+    }
+    bbRepaint("aerial", renderAerialFace, bindAerialFace);
+    loadAerialFace();
+  });
+  document.querySelectorAll("[data-aerial-play]").forEach((el) => el.addEventListener("click", async () => {
+    const refId = el.getAttribute("data-aerial-play");
+    const channel = (aerialState.view ? aerialState.view.channels : []).find((c) => c.refId === refId);
+    aerialState.playing = channel || { name: "Channel" };
+    aerialState.playFailed = false;
+    aerialState.guide = null;
+    try {
+      aerialState.playUrl = await dp0Faces().aerialPlay(refId);
+      if (!aerialState.playUrl) aerialState.playFailed = true;
+    } catch (error) { aerialState.playFailed = true; }
+    bbRepaint("aerial", renderAerialFace, bindAerialFace);
+    try { aerialState.guide = await dp0Faces().aerialGuide(refId); } catch (error) { aerialState.guide = { listings: [] }; }
+    bbRepaint("aerial", renderAerialFace, bindAerialFace);
+    const video = document.getElementById("aerial-video");
+    if (video) video.addEventListener("error", () => { aerialState.playFailed = true; bbRepaint("aerial", renderAerialFace, bindAerialFace); }, { once: true });
+  }));
+  if (FacesLib.loadGate(aerialState, !!aerialState.view, Date.now())) loadAerialFace();
 }
 
 /* ---------------- Shops — space 15 ---------------- */

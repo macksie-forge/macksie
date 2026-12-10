@@ -368,6 +368,7 @@ pub(crate) struct AppState {
     /// founder's Invite queue.
     pub(crate) scroll_waiting: crate::places::ScrollWaiting,
     pub(crate) library_shelf: crate::library_public::PublicShelf,
+    pub(crate) aerial: crate::aerial::AerialHouse,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -832,6 +833,7 @@ pub async fn bind(
         scroll_hands: crate::places::ScrollHands::new(),
         scroll_waiting: crate::places::ScrollWaiting::new(),
         library_shelf: crate::library_public::PublicShelf::new(),
+        aerial: crate::aerial::AerialHouse::new(),
         market,
         wall,
         arrangement,
@@ -1155,6 +1157,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::shops::router(state.clone()))
         .merge(routes::nav::router(state.clone()))
         .merge(routes::library::router(state.clone()))
+        .merge(routes::aerial::router(state.clone()))
         .merge(routes::meetings::router(state.clone()))
         .merge(routes::rooms::router(state.clone()))
         .merge(routes::work::router(state.clone()))
@@ -1436,6 +1439,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/logout"
             | "/api/v1/accounts/me"
             | "/api/v1/wake/status"
+            | "/api/v1/aerial/channels"
+            | "/api/v1/aerial/play"
             | "/api/v1/accounts/me/backup"
             | "/api/v1/accounts/tongue"
             | "/api/v1/accounts/layout"
@@ -1665,6 +1670,8 @@ fn is_auth_exempt(path: &str) -> bool {
         // themselves (read, stream, delete, cover) stay on the
         // node's own token, so the exemption names the member
         // suffixes exactly.
+        || path.starts_with("/api/v1/aerial/guide/")
+        || path.starts_with("/api/v1/aerial/stream/")
         || (path.starts_with("/api/v1/ivy/videos/")
             && ["/comments", "/comments/held", "/mark", "/like", "/publish", "/place"]
                 .iter()
@@ -2382,6 +2389,7 @@ mod tests {
             scroll_hands: crate::places::ScrollHands::new(),
             scroll_waiting: crate::places::ScrollWaiting::new(),
             library_shelf: crate::library_public::PublicShelf::new(),
+            aerial: crate::aerial::AerialHouse::new(),
             wall: crate::wall::WallStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-wall-test-{suffix}.json")),
             )

@@ -1044,6 +1044,35 @@ function placeRoomView(answer) {
 // The public shelf's shape (app-gaps brief 5): the Core's cached
 // reader answers the porch's rows; the view keeps the count the
 // shelf itself reports.
+// Aerial's shapes (Phase 8): the channel grid and the guide,
+// read off the Core's Aerial roads. No address, no credential —
+// the Core keeps those; the face holds names and tokens only.
+function aerialChannelsView(answer) {
+  if (!answer) return null;
+  return {
+    configured: !!answer.configured,
+    failed: !!answer.failed,
+    words: String(answer.words || ""),
+    channels: (Array.isArray(answer.channels) ? answer.channels : []).map((c) => ({
+      refId: String((c && c.ref_id) || ""),
+      name: String((c && c.name) || ""),
+      group: String((c && c.group) || ""),
+      logo: String((c && c.logo) || ""),
+    })),
+  };
+}
+
+function aerialGuideView(answer) {
+  if (!answer) return null;
+  return {
+    listings: (Array.isArray(answer.listings) ? answer.listings : []).map((l) => ({
+      title: String((l && l.title) || ""),
+      start: String((l && l.start) || ""),
+      end: String((l && l.end) || ""),
+    })),
+  };
+}
+
 function publicShelfView(answer) {
   if (!answer) return null;
   const rows = (Array.isArray(answer.shelf) ? answer.shelf : []).map((row) => ({
@@ -1895,6 +1924,19 @@ function createFaces(deps) {
     async meetingsList() {
       return meetingsListView(await authedRequest("GET", "/api/v1/meetings", null));
     },
+    async aerialChannels() {
+      return aerialChannelsView(await authedRequest("GET", "/api/v1/aerial/channels", null));
+    },
+    async aerialGuide(refId) {
+      return aerialGuideView(await authedRequest("GET", `/api/v1/aerial/guide/${encodeURIComponent(refId)}`, null));
+    },
+    async aerialPlay(refId) {
+      const answer = await authedRequest("POST", "/api/v1/aerial/play", { ref_id: refId });
+      return answer && answer.url ? String(answer.url) : "";
+    },
+    async aerialSaveSource(source) {
+      return authedRequest("POST", "/api/v1/accounts/iptv", { iptv: { source, favorites: [] } });
+    },
     async libraryShelf() {
       return publicShelfView(await authedRequest("GET", "/api/v1/library/shelf", null));
     },
@@ -2234,8 +2276,9 @@ const TALK_FAMILY_VANISH_WORDS =
  *     earned there — the Bank (19) keeps records, it does not
  *     host giving) · Portrait -> 7 PHOTOS (its face also carries
  *     the Library shelves and the Files browse) · Herald -> 8
- *   Ivy ward -> 11, and IPTV -> 11 IVY's channels side (the
- *     Core's own /iptv page, kept external as it already was)
+ *   Ivy ward -> 11 (videos members upload and watch), and
+ *     Aerial stands beside the spaces as its own app (live TV
+ *     with the member's own TV login — split out of Ivy)
  *   File Sync -> 32 FILES (the sync face is how the member's
  *     files stay in step across their machines)
  *   All Apps -> 30 · Kin -> NO space of its own: canon gives
@@ -2256,7 +2299,7 @@ const SPACES = [
   { n: 8, name: "Herald", line: "The news reader and the Soapbox — the kingdom's paper, written by its people.", route: "#/ward/herald", face: "Herald — drafts, publishing and RSS" },
   { n: 9, name: "Library", line: "The shelf of kept works — books, sounds, and films anyone may read and keep. The Museum is this space's public face.", route: "#/library", face: "Library — the public shelf of works anyone may read and keep" },
   { n: 10, name: "Rooms", line: "Chatrooms — many voices in one room, talking as it happens.", route: "#/rooms", face: "Rooms — stand in a room, speak, pin a line to its board" },
-  { n: 11, name: "Ivy", line: "The video house: short, middle, and long films. Your own channels (your IPTV, your lists) are kept in this room.", route: "#/ward/ivy", face: "Ivy — films, and your own channels" },
+  { n: 11, name: "Ivy", line: "The video house: members uploading videos and watching them — short, middle, and long films. Live TV stands in Aerial, its own app.", route: "#/ward/ivy", face: "Ivy — films, and the videos members share" },
   { n: 12, name: "Plaza", line: "The town square — sealed work stands here where everyone can see it.", route: "#/ward/plaza", face: "Plaza — topics and sealed work" },
   { n: 13, name: "Table", line: "The Round Table: the court. Cases, panels, appeals, and the public ledger of every judgement.", route: "#/ward/court", face: "The Court — proposals, voting, appeals" },
   { n: 14, name: "Commons", line: "The common ground — every place's chapter stands here: its board, its steward, its raised hands.", route: "#/commons", face: "Commons — places, their rooms, and the business directory" },
@@ -2742,9 +2785,9 @@ if (typeof window !== "undefined") {
     talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
     talkThreadsView, talkStandingView, talkMediaPath, talkVoiceMimeSupported,
     TALK_INTRO, TALK_FAMILY_VANISH_WORDS, TALK_VOICE_MIME_WORDS,
-    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, FIRST_COMMENT_WORDS, firstCommentView, firstCommentRequest, inviteStandingView, inviteRequest, inviteIssueView, WAITING_WORDS, WAITING_EMPTY_WORDS, waitingView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, commonsDateWords, commonsCountWords, kitSourceWords, KIT_SOURCE_HONESTY, PAYMENT_WORDS, centreCountWords, meetingsMediaView, wakeStatusView, publicShelfView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
-    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, FIRST_COMMENT_WORDS, firstCommentView, firstCommentRequest, inviteStandingView, inviteRequest, inviteIssueView, WAITING_WORDS, WAITING_EMPTY_WORDS, waitingView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, commonsDateWords, commonsCountWords, kitSourceWords, KIT_SOURCE_HONESTY, PAYMENT_WORDS, centreCountWords, meetingsMediaView, wakeStatusView, publicShelfView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
-    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, FIRST_COMMENT_WORDS, firstCommentView, firstCommentRequest, inviteStandingView, inviteRequest, inviteIssueView, WAITING_WORDS, WAITING_EMPTY_WORDS, waitingView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, commonsDateWords, commonsCountWords, kitSourceWords, KIT_SOURCE_HONESTY, PAYMENT_WORDS, centreCountWords, meetingsMediaView, wakeStatusView, publicShelfView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, FIRST_COMMENT_WORDS, firstCommentView, firstCommentRequest, inviteStandingView, inviteRequest, inviteIssueView, WAITING_WORDS, WAITING_EMPTY_WORDS, waitingView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, commonsDateWords, commonsCountWords, kitSourceWords, KIT_SOURCE_HONESTY, PAYMENT_WORDS, centreCountWords, meetingsMediaView, wakeStatusView, publicShelfView, aerialChannelsView, aerialGuideView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, FIRST_COMMENT_WORDS, firstCommentView, firstCommentRequest, inviteStandingView, inviteRequest, inviteIssueView, WAITING_WORDS, WAITING_EMPTY_WORDS, waitingView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, commonsDateWords, commonsCountWords, kitSourceWords, KIT_SOURCE_HONESTY, PAYMENT_WORDS, centreCountWords, meetingsMediaView, wakeStatusView, publicShelfView, aerialChannelsView, aerialGuideView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, FIRST_COMMENT_WORDS, firstCommentView, firstCommentRequest, inviteStandingView, inviteRequest, inviteIssueView, WAITING_WORDS, WAITING_EMPTY_WORDS, waitingView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, commonsDateWords, commonsCountWords, kitSourceWords, KIT_SOURCE_HONESTY, PAYMENT_WORDS, centreCountWords, meetingsMediaView, wakeStatusView, publicShelfView, aerialChannelsView, aerialGuideView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
     SPACES, spaceByNumber, resolveSpaces, spacesSearch,
     MAIL_UNSET_WORDS, MAIL_CONTACT_WORDS, MAIL_FROZEN_WORDS, MAIL_SENT_WORDS, MAIL_INTRO,
     mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,
@@ -2764,8 +2807,8 @@ if (typeof module !== "undefined" && module.exports) {
     talkVanishWords, talkSendRequest, talkMessageView, talkThreadView,
     talkThreadsView, talkStandingView, talkMediaPath, talkVoiceMimeSupported,
     TALK_INTRO, TALK_FAMILY_VANISH_WORDS, TALK_VOICE_MIME_WORDS,
-    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, FIRST_COMMENT_WORDS, firstCommentView, firstCommentRequest, inviteStandingView, inviteRequest, inviteIssueView, WAITING_WORDS, WAITING_EMPTY_WORDS, waitingView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, commonsDateWords, commonsCountWords, kitSourceWords, KIT_SOURCE_HONESTY, PAYMENT_WORDS, centreCountWords, meetingsMediaView, wakeStatusView, publicShelfView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
-    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, FIRST_COMMENT_WORDS, firstCommentView, firstCommentRequest, inviteStandingView, inviteRequest, inviteIssueView, WAITING_WORDS, WAITING_EMPTY_WORDS, waitingView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, commonsDateWords, commonsCountWords, kitSourceWords, KIT_SOURCE_HONESTY, PAYMENT_WORDS, centreCountWords, meetingsMediaView, wakeStatusView, publicShelfView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, FIRST_COMMENT_WORDS, firstCommentView, firstCommentRequest, inviteStandingView, inviteRequest, inviteIssueView, WAITING_WORDS, WAITING_EMPTY_WORDS, waitingView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, commonsDateWords, commonsCountWords, kitSourceWords, KIT_SOURCE_HONESTY, PAYMENT_WORDS, centreCountWords, meetingsMediaView, wakeStatusView, publicShelfView, aerialChannelsView, aerialGuideView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
+    FROZEN_WORDS, ROOMS_FAMILY_WORDS, WALL_FAMILY_WORDS, COMMONS_FAMILY_WORDS, ROOMS_INTRO, MEETINGS_JOIN_WORDS, FAIR_SEALED_WORDS, boardsListView, boardReadView, boardPostView, boardPostRequest, FIRST_COMMENT_WORDS, firstCommentView, firstCommentRequest, inviteStandingView, inviteRequest, inviteIssueView, WAITING_WORDS, WAITING_EMPTY_WORDS, waitingView, roomsListView, roomView, roomJoinRequest, roomPostRequest, roomMarkRequest, roomPinRequest, roomOpenRequest, placesTreeView, placeRoomView, directoryCoverageView, commonsDateWords, commonsCountWords, kitSourceWords, KIT_SOURCE_HONESTY, PAYMENT_WORDS, centreCountWords, meetingsMediaView, wakeStatusView, publicShelfView, aerialChannelsView, aerialGuideView, businessListView, businessPageView, shopsListView, shopView, pulseView, meetingsListView, meetingRoomView, livesListView, liveView, meetingCreateRequest, workListView, workMineView, workCreateRequest, papersListView, housesListView, storageOffersView, computeOffersView, fairMineView, wallView, kitView, kitRequest, kitDirectory, ARRANGEMENT_VERSION, ARRANGEMENT_INTRO, ARRANGEMENT_FAMILY_WORDS, defaultArrangement, arrangementView, arrangementRequest, arrangementEntry, withSpaceEntry, hangMapFromArrangement, pinnedRow,
     SPACES, spaceByNumber, resolveSpaces, spacesSearch,
     MAIL_UNSET_WORDS, MAIL_CONTACT_WORDS, MAIL_FROZEN_WORDS, MAIL_SENT_WORDS, MAIL_INTRO,
     mailSummaryView, mailInboxView, mailLetterView, mailSendRequest,

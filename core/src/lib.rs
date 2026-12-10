@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod aerial;
 pub mod arrangement;
 pub mod auth;
 pub mod authorization_query;
