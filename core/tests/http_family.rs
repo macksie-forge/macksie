@@ -828,3 +828,36 @@ async fn the_family_version_over_http() {
     let _ = kidc;
     let _ = kidd;
 }
+
+#[tokio::test]
+async fn me_never_carries_the_wake_house_credential() {
+    // Phase 2 hardening: /api/v1/accounts/me once returned the
+    // node-wide ntfy credential (`wake_auth_token`) to every member
+    // session. Nothing consumed it; the field is gone, and this pin
+    // keeps it gone. The member's own wake_topic/wake_base_url stay.
+    let dir = TempDir::new().expect("temp dir");
+    let now = now_unix();
+    let parenta = seed_member(dir.path(), "parenta", now);
+    let core = spawn_core(dir.path()).await;
+    let base = core.url.as_str();
+    let client = reqwest::Client::new();
+    let (status, me) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&parenta),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert!(
+        me.get("wake_auth_token").is_none(),
+        "the node-wide wake credential must never ride a member session: {me}"
+    );
+    assert!(
+        me.get("wake_base_url").is_some(),
+        "the wake base stays: {me}"
+    );
+    drop(core);
+}

@@ -141,10 +141,9 @@ impl WakePublisher {
     }
 
     /// A publisher that also holds the wake house's credential:
-    /// every knock is presented with it, and the member's own
-    /// session can be handed it (through `/api/v1/accounts/me`)
-    /// so their phone subscribes with the same key. The token
-    /// itself is never logged.
+    /// every knock is presented with it. The credential belongs
+    /// to the node alone — it is never handed to a member session
+    /// (see `auth_token`) and never logged.
     pub fn with_auth(base_url: Option<String>, auth_token: Option<String>) -> Self {
         Self {
             base_url: base_url.map(|url| url.trim_end_matches('/').to_string()),
@@ -169,10 +168,14 @@ impl WakePublisher {
         self.base_url.as_deref()
     }
 
-    /// The wake house's credential, as `/api/v1/accounts/me`
-    /// hands it to the member's own phone so the phone can hold
-    /// its subscription on the locked house. `None` when the
-    /// house runs open or wakes do not exist.
+    /// The wake house's credential. It is the NODE's key to its
+    /// ntfy house and is never handed to a member session: an
+    /// earlier shape returned it from `/api/v1/accounts/me`,
+    /// which put the one node-wide credential in every member's
+    /// hands. Nothing consumed it there (checked: no client reads
+    /// the field), so the field is gone. If a phone one day needs
+    /// subscribe auth, the shape to build is a credential scoped
+    /// to the member's own topic — never this one.
     pub fn auth_token(&self) -> Option<&str> {
         self.auth_token.as_deref()
     }
