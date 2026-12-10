@@ -711,3 +711,82 @@ async fn the_table_over_http() {
     .await;
     assert_eq!(status, 401, "a banned account speaks nowhere");
 }
+
+#[tokio::test]
+async fn table_state_carries_the_seated_counts() {
+    // App-gaps brief 2 (Branch B): an open case carries
+    // seated_count / panel_size / votes_needed, computed with the
+    // vote's own arithmetic; a decided case carries none.
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let author = seed_founder(dir.path(), "author", now);
+    let flagger = seed_invitee(dir.path(), "author", "flagger", now);
+    let judge = seed_invitee(dir.path(), "author", "judge", now);
+    let core = spawn_core(dir.path(), json!({})).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+    seat(&client, base, &flagger).await;
+    seat(&client, base, &judge).await;
+    let message_id = speak(
+        &client,
+        base,
+        &author,
+        "Cheap watches, best prices, act now.",
+    )
+    .await;
+    let (status, case) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/table/flag",
+        Some(&flagger),
+        Some(json!({ "message_id": message_id })),
+    )
+    .await;
+    assert_eq!(status, 200, "the flag opens the case: {case}");
+    let case_id = case["id"].as_u64().expect("case id");
+
+    let state = table_state(&client, base, &author).await;
+    let open = state["cases"]
+        .as_array()
+        .expect("cases")
+        .iter()
+        .find(|c| c["id"] == case_id)
+        .expect("the open case stands in the state")
+        .clone();
+    // Two seated, the author aside: the pool is the panel, and
+    // both voices decide — the very numbers the vote enforces.
+    assert_eq!(open["seated_count"], 2, "seated count: {open}");
+    assert_eq!(open["panel_size"], 2, "panel size: {open}");
+    assert_eq!(open["votes_needed"], 2, "votes needed: {open}");
+
+    // Both judges vote to keep: the case decides, and the counts
+    // leave with the open status.
+    for token in [&flagger, &judge] {
+        let (status, answer) = call(
+            &client,
+            base,
+            "POST",
+            "/api/v1/table/vote",
+            Some(token),
+            Some(json!({ "case_id": case_id, "verdict": "keep", "reason": "It stands." })),
+        )
+        .await;
+        assert_eq!(status, 200, "the vote lands: {answer}");
+    }
+    let state = table_state(&client, base, &author).await;
+    let decided = state["cases"]
+        .as_array()
+        .expect("cases")
+        .iter()
+        .find(|c| c["id"] == case_id)
+        .expect("the decided case stands in the state")
+        .clone();
+    assert!(
+        decided.get("seated_count").is_none(),
+        "no counts on a decided case: {decided}"
+    );
+    assert!(decided.get("panel_size").is_none());
+    assert!(decided.get("votes_needed").is_none());
+    drop(core);
+}

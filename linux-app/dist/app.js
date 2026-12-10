@@ -8091,6 +8091,7 @@ function renderCentreFace() {
         <div class="item-title"><span>Case ${c.id}</span><span class="badge neutral">${escapeHtml(c.verdictWords)}</span></div>
         ${words}
         <div class="item-meta">Spoken by ${escapeHtml(c.from)} · brought by ${escapeHtml(c.flaggedBy)}</div>
+        ${c.countWords ? `<p class="hint">${escapeHtml(c.countWords)}</p>` : ""}
         ${votes}
         ${actions}
       </div>`;

@@ -3166,6 +3166,55 @@ fn flaggers_of(file: &TableFile, case: &Case) -> Vec<String> {
 /// panel, which is exactly the founding-scale court. If
 /// stepping aside would empty a surplus pool entirely, the
 /// un-narrowed pool stands (someone must be able to judge).
+impl TableStore {
+    /// The panel arithmetic for one open case, computed exactly
+    /// as the vote computes it — same pool, same sizes, same
+    /// threshold — so the state answer's counts can never drift
+    /// from the rule the vote enforces: (seated_count, panel_size,
+    /// votes_needed). A drawn panel speaks for itself; an undrawn
+    /// one is sized from the pool it would be drawn from. An open
+    /// appeal is measured by the appeal's own rule (founding
+    /// seats, the first panel's voters aside, seven to a panel).
+    pub fn panel_need(
+        &self,
+        case: &Case,
+        court_seats: &[String],
+    ) -> AppResult<(usize, usize, usize)> {
+        let file = self
+            .file
+            .lock()
+            .map_err(|_| "Table lock failed".to_string())?;
+        let appeal_open = case
+            .appeal
+            .as_ref()
+            .is_some_and(|appeal| appeal.status == AppealStatus::Open);
+        if appeal_open {
+            let appeal = case.appeal.as_ref().expect("the appeal stands");
+            let panel_size = if let Some(panel) = &appeal.panel {
+                panel.members.len()
+            } else {
+                let mut aside = flaggers_of(&file, case);
+                for vote in &case.votes {
+                    if !aside.contains(&vote.member) {
+                        aside.push(vote.member.clone());
+                    }
+                }
+                let pool = panel_pool(&file.seats, &case.from, &aside, APPEAL_PANEL_SIZE);
+                pool.len().min(APPEAL_PANEL_SIZE)
+            };
+            return Ok((file.seats.len(), panel_size, panel_size / 2 + 1));
+        }
+        let panel_size = if let Some(panel) = &case.panel {
+            panel.members.len()
+        } else {
+            let flaggers = flaggers_of(&file, case);
+            let pool = panel_pool(court_seats, &case.from, &flaggers, PANEL_SIZE);
+            pool.len().min(PANEL_SIZE)
+        };
+        Ok((court_seats.len(), panel_size, panel_size / 2 + 1))
+    }
+}
+
 fn panel_pool(seats: &[String], author: &str, aside: &[String], panel_size: usize) -> Vec<String> {
     let mut pool: Vec<String> = seats
         .iter()

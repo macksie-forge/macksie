@@ -414,6 +414,23 @@ async fn table_state(State(state): State<Arc<AppState>>, headers: HeaderMap) -> 
             if let Some(clock) = clock {
                 value["clock"] = clock;
             }
+            if case.status == crate::table::CaseStatus::Open {
+                // The seated counts (app-gaps brief 2, Branch B):
+                // computed by the same arithmetic the vote uses,
+                // so the face's sentence is the rule itself. A
+                // court that cannot be read simply carries no
+                // counts — the face then shows nothing rather
+                // than a guess.
+                if let Ok((court_seats, _chapter)) = court_pool(&state, case) {
+                    if let Ok((seated_count, panel_size, votes_needed)) =
+                        state.table.panel_need(case, &court_seats)
+                    {
+                        value["seated_count"] = json!(seated_count);
+                        value["panel_size"] = json!(panel_size);
+                        value["votes_needed"] = json!(votes_needed);
+                    }
+                }
+            }
             value["court"] = court_json(
                 case,
                 case.place_id
