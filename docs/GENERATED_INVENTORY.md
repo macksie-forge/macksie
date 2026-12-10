@@ -354,6 +354,10 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | GET | `/api/v1/seeds/pending` | `core/src/routes/seeds.rs:41` | local | bearer | no |
 | GET | `/api/v1/seeds/boards` | `core/src/routes/seeds.rs:42` | local | bearer | no |
 | POST | `/api/v1/seeds/{seed_id}/answer` | `core/src/routes/seeds.rs:43` | local | bearer | no |
+| GET,POST | `/api/v1/sentry/cameras` | `core/src/routes/sentry.rs:26` | local | none | no |
+| POST | `/api/v1/sentry/cameras/{id}/watch` | `core/src/routes/sentry.rs:27` | local | bearer | no |
+| DELETE | `/api/v1/sentry/cameras/{id}` | `core/src/routes/sentry.rs:28` | local | bearer | no |
+| GET | `/api/v1/sentry/status` | `core/src/routes/sentry.rs:29` | local | none | no |
 | GET | `/api/v1/shops` | `core/src/routes/shops.rs:45` | local | none | no |
 | POST | `/api/v1/shops/order` | `core/src/routes/shops.rs:46` | local | none | no |
 | POST | `/api/v1/shops/order/answer` | `core/src/routes/shops.rs:47` | local | none | no |
@@ -434,9 +438,9 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/work/{id}/take` | `core/src/routes/work.rs:44` | local | bearer | no |
 | POST | `/api/v1/work/{id}/close` | `core/src/routes/work.rs:45` | local | bearer | no |
 | POST | `/api/v1/work/{id}/withdraw` | `core/src/routes/work.rs:46` | local | bearer | no |
-| ? | `/api/v1/signup` | `core/src/server.rs:1144` | ? | none | no |
+| ? | `/api/v1/signup` | `core/src/server.rs:1147` | ? | none | no |
 
-_426 route registrations._
+_430 route registrations._
 
 ## Capability Inventory
 
@@ -668,10 +672,10 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/routes/com.rs:297` |
 | `protocol_version` | 1 | `core/src/routes/com.rs:307` |
 | `protocol_version` | 1 | `core/src/routes/harp.rs:1258` |
-| `protocol_version` | 1 | `core/src/server.rs:3734` |
-| `protocol_version` | 1 | `core/src/server.rs:3756` |
-| `protocol_version` | 1 | `core/src/server.rs:3778` |
-| `protocol_version` | 1 | `core/src/server.rs:3801` |
+| `protocol_version` | 1 | `core/src/server.rs:3744` |
+| `protocol_version` | 1 | `core/src/server.rs:3766` |
+| `protocol_version` | 1 | `core/src/server.rs:3788` |
+| `protocol_version` | 1 | `core/src/server.rs:3811` |
 | `protocol_version` | 1 | `core/src/sync.rs:125` |
 | `protocol_version` | 1 | `core/src/sync.rs:487` |
 | `protocol_version` | 1 | `core/src/sync.rs:84` |
@@ -685,7 +689,7 @@ _Source: `cargo test --release`._
 
 | Binary result line | Passed | Failed | Ignored |
 |--------------------|-------:|-------:|--------:|
-| (cargo test line) | 1154 | 0 | 0 |
+| (cargo test line) | 1159 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
@@ -750,6 +754,7 @@ _Source: `cargo test --release`._
 | (cargo test line) | 5 | 0 | 0 |
 | (cargo test line) | 3 | 0 | 0 |
 | (cargo test line) | 10 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
 | (cargo test line) | 3 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 5 | 0 | 0 |
@@ -768,4 +773,4 @@ _Source: `cargo test --release`._
 | (cargo test line) | 0 | 0 | 1 |
 | (cargo test line) | 0 | 0 | 0 |
 
-**Totals:** 1433 passed, 0 failed, 1 ignored.
+**Totals:** 1439 passed, 0 failed, 1 ignored.
