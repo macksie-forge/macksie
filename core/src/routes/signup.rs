@@ -21,8 +21,17 @@
 //!
 //! Abuse controls:
 //!
-//!   - Per-IP rate limit (shared with the existing LAN limiter class).
+//!   - Per-source rate limit plus a global ceiling, enforced in
+//!     this module (token buckets in `SignupStore::admit`). The
+//!     source is the door-forwarded address when the request rode
+//!     the tunnel (the door marks its replays and the porch relay
+//!     may name the original address), otherwise the loopback
+//!     caller itself — never a hard-coded string.
+//!   - A queue ceiling: past 500 waiting signups the road answers
+//!     503 instead of growing the file without bound.
 //!   - Email address is validated as RFC 5322-ish syntax before write.
+//!   - The free-text `source` field is truncated to 64 characters.
+//!   - The route carries a 4 KB body limit (see server.rs).
 //!   - Queue file is 0600, owned by the Keep's user.
 //!   - Endpoint is auth-exempt (the web form has no token) but NOT
 //!     LAN-exempt; only the loopback router mounts it.
@@ -63,9 +72,62 @@ pub(crate) struct SignupStore {
     queue_path: PathBuf,
     /// In-process dedupe so a stuck form that retries ten times in a
     /// second does not bloat the queue. Persistent dedupe happens in
-    /// the forwarder.
-    recently_seen: Mutex<Vec<(String, u64)>>,
+    /// the forwarder. Keyed by (email, source) so the same address
+    /// arriving by two roads is two signups, not one.
+    recently_seen: Mutex<Vec<(String, String, u64)>>,
+    /// Per-source token buckets and the global bucket (see `admit`).
+    buckets: Mutex<std::collections::HashMap<String, Bucket>>,
+    global_bucket: Mutex<Bucket>,
+    /// How many signups the queue file already holds (counted at
+    /// load, incremented on append) — the ceiling's measure.
+    queued: Mutex<u64>,
 }
+
+#[derive(Clone, Copy, Debug)]
+struct Bucket {
+    tokens: f64,
+    updated_unix: u64,
+}
+
+impl Bucket {
+    fn new(capacity: f64, now_unix: u64) -> Self {
+        Self {
+            tokens: capacity,
+            updated_unix: now_unix,
+        }
+    }
+
+    /// Refills at `per_second` up to `capacity`, then tries to
+    /// spend one token.
+    fn admit(&mut self, capacity: f64, per_second: f64, now_unix: u64) -> bool {
+        let elapsed = now_unix.saturating_sub(self.updated_unix) as f64;
+        self.tokens = (self.tokens + elapsed * per_second).min(capacity);
+        self.updated_unix = now_unix;
+        if self.tokens >= 1.0 {
+            self.tokens -= 1.0;
+            true
+        } else {
+            false
+        }
+    }
+}
+
+/// Why a signup was refused before it reached the queue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AdmitRefusal {
+    /// This source is knocking too fast.
+    SourceRate,
+    /// Every source together is knocking too fast.
+    GlobalRate,
+    /// The queue already holds the ceiling of waiting signups.
+    QueueFull,
+}
+
+const SOURCE_BUCKET_CAPACITY: f64 = 5.0;
+const SOURCE_REFILL_PER_SECOND: f64 = 1.0 / 60.0;
+const GLOBAL_BUCKET_CAPACITY: f64 = 30.0;
+const GLOBAL_REFILL_PER_SECOND: f64 = 0.5;
+pub(crate) const QUEUE_CEILING: u64 = 500;
 
 impl SignupStore {
     pub(crate) fn load(state_dir: Option<&std::path::Path>) -> AppResult<Self> {
@@ -82,21 +144,57 @@ impl SignupStore {
             fs::set_permissions(&queue_path, fs::Permissions::from_mode(0o600))
                 .map_err(|error| format!("Could not secure {}: {error}", queue_path.display()))?;
         }
+        let queued = fs::read_to_string(&queue_path)
+            .map(|contents| {
+                contents
+                    .lines()
+                    .filter(|line| !line.trim().is_empty())
+                    .count() as u64
+            })
+            .unwrap_or(0);
         Ok(Self {
             queue_path,
             recently_seen: Mutex::new(Vec::new()),
+            buckets: Mutex::new(std::collections::HashMap::new()),
+            global_bucket: Mutex::new(Bucket::new(GLOBAL_BUCKET_CAPACITY, 0)),
+            queued: Mutex::new(queued),
         })
     }
 
-    fn is_duplicate(&self, email: &str, now_unix: u64) -> bool {
+    fn is_duplicate(&self, email: &str, source: &str, now_unix: u64) -> bool {
         let mut seen = self.recently_seen.lock().expect("signup dedupe lock");
         // Drop entries older than 60 seconds before scanning.
-        seen.retain(|(_, ts)| now_unix.saturating_sub(*ts) < 60);
-        if seen.iter().any(|(e, _)| e == email) {
+        seen.retain(|(_, _, ts)| now_unix.saturating_sub(*ts) < 60);
+        if seen.iter().any(|(e, s, _)| e == email && s == source) {
             return true;
         }
-        seen.push((email.to_string(), now_unix));
+        seen.push((email.to_string(), source.to_string(), now_unix));
         false
+    }
+
+    /// The abuse gate every signup passes before the queue: queue
+    /// ceiling first (it is the hard bound), then the global
+    /// bucket, then the caller's own bucket.
+    pub(crate) fn admit(&self, source: &str, now_unix: u64) -> Result<(), AdmitRefusal> {
+        if *self.queued.lock().expect("signup queue lock") >= QUEUE_CEILING {
+            return Err(AdmitRefusal::QueueFull);
+        }
+        if !self
+            .global_bucket
+            .lock()
+            .expect("signup global bucket lock")
+            .admit(GLOBAL_BUCKET_CAPACITY, GLOBAL_REFILL_PER_SECOND, now_unix)
+        {
+            return Err(AdmitRefusal::GlobalRate);
+        }
+        let mut buckets = self.buckets.lock().expect("signup bucket lock");
+        let bucket = buckets
+            .entry(source.to_string())
+            .or_insert_with(|| Bucket::new(SOURCE_BUCKET_CAPACITY, now_unix));
+        if !bucket.admit(SOURCE_BUCKET_CAPACITY, SOURCE_REFILL_PER_SECOND, now_unix) {
+            return Err(AdmitRefusal::SourceRate);
+        }
+        Ok(())
     }
 
     fn append(&self, request: &SignupRequest, source_ip: &str, now_unix: u64) -> AppResult<()> {
@@ -119,6 +217,7 @@ impl SignupStore {
         line.push('\n');
         file.write_all(line.as_bytes())
             .map_err(|error| format!("Could not append signup: {error}"))?;
+        *self.queued.lock().expect("signup queue lock") += 1;
         Ok(())
     }
 }
@@ -145,8 +244,36 @@ fn looks_like_email(candidate: &str) -> bool {
         && !domain.ends_with('.')
 }
 
+/// Where a local-router request came from, in one short string.
+///
+/// A request that rode the door tunnel carries the door's own mark
+/// (the Core's tunnel adds `x-macksie-via-door` when it replays —
+/// see `crate::door`); for those, the porch relay's forwarded
+/// address is trusted, because the only way to reach this router
+/// with the mark is through the tunnel. Anything else is the
+/// loopback caller itself. The returned value is a rate-limit key
+/// and a queue record, never an identity claim.
+pub(crate) fn request_source(headers: &axum::http::HeaderMap) -> String {
+    if headers.contains_key("x-macksie-via-door") {
+        if let Some(forwarded) = headers
+            .get("x-forwarded-for")
+            .and_then(|value| value.to_str().ok())
+        {
+            if let Some(first) = forwarded.split(',').next() {
+                let first = first.trim();
+                if !first.is_empty() && first.len() <= 64 {
+                    return first.to_string();
+                }
+            }
+        }
+        return "door".to_string();
+    }
+    "local".to_string()
+}
+
 pub(crate) async fn post_signup(
     axum::extract::State(state): axum::extract::State<std::sync::Arc<crate::server::AppState>>,
+    headers: axum::http::HeaderMap,
     Json(request): Json<SignupRequest>,
 ) -> (StatusCode, Json<SignupResponse>) {
     let now = SystemTime::now()
@@ -166,7 +293,9 @@ pub(crate) async fn post_signup(
 
     let email = request.email.trim().to_ascii_lowercase();
 
-    if state.signup.is_duplicate(&email, now) {
+    let source = request_source(&headers);
+
+    if state.signup.is_duplicate(&email, &source, now) {
         return (
             StatusCode::OK,
             Json(SignupResponse {
@@ -176,15 +305,33 @@ pub(crate) async fn post_signup(
         );
     }
 
+    if let Err(refusal) = state.signup.admit(&source, now) {
+        let (status, message) = match refusal {
+            AdmitRefusal::QueueFull => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "The waiting list is full right now. Try again another day.",
+            ),
+            AdmitRefusal::SourceRate | AdmitRefusal::GlobalRate => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "Too many signups at once. Wait a minute and try again.",
+            ),
+        };
+        return (
+            status,
+            Json(SignupResponse {
+                ok: false,
+                message: message.into(),
+            }),
+        );
+    }
+
     let mut owned_request = request;
     owned_request.email = email;
+    // The free-text source field is the caller's own label; bound
+    // it so a queue line stays a line.
+    owned_request.source = owned_request.source.chars().take(64).collect();
 
-    // Source IP is not extracted here; the Keep already runs behind the
-    // loopback interface and connection-level rate limiting catches
-    // floods before they reach the handler. If the route is ever
-    // exposed on a wider listener, reintroduce ConnectInfo<SocketAddr>
-    // and pass the IP through.
-    match state.signup.append(&owned_request, "loopback", now) {
+    match state.signup.append(&owned_request, &source, now) {
         Ok(()) => (
             StatusCode::OK,
             Json(SignupResponse {
@@ -250,10 +397,53 @@ mod tests {
     fn dedupe_window_blocks_repeats_within_60s() {
         let directory = tempfile::tempdir().expect("tempdir");
         let store = SignupStore::load(Some(directory.path())).expect("load store");
-        assert!(!store.is_duplicate("a@b.co", 1_000));
-        assert!(store.is_duplicate("a@b.co", 1_050));
+        assert!(!store.is_duplicate("a@b.co", "local", 1_000));
+        assert!(store.is_duplicate("a@b.co", "local", 1_050));
+        // The same email by another road is a different signup.
+        assert!(!store.is_duplicate("a@b.co", "door", 1_050));
         // After the window slides, the same email is accepted again.
-        assert!(!store.is_duplicate("a@b.co", 1_070));
+        assert!(!store.is_duplicate("a@b.co", "local", 1_070));
+    }
+
+    #[test]
+    fn admit_refuses_the_sixth_rapid_signup_from_one_source() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let store = SignupStore::load(Some(directory.path())).expect("load store");
+        for _ in 0..5 {
+            assert!(store.admit("203.0.113.7", 1_000).is_ok());
+        }
+        assert_eq!(
+            store.admit("203.0.113.7", 1_000),
+            Err(AdmitRefusal::SourceRate)
+        );
+        // Another source is unaffected, and a minute later the
+        // first source has a token again.
+        assert!(store.admit("203.0.113.8", 1_000).is_ok());
+        assert!(store.admit("203.0.113.7", 1_061).is_ok());
+    }
+
+    #[test]
+    fn admit_refuses_when_the_queue_is_full() {
+        let directory = tempfile::tempdir().expect("tempdir");
+        let mut filler = String::new();
+        for _ in 0..QUEUE_CEILING {
+            filler.push_str("{}\n");
+        }
+        fs::write(directory.path().join(SIGNUP_QUEUE_FILE), filler).expect("fill queue");
+        let store = SignupStore::load(Some(directory.path())).expect("load store");
+        assert_eq!(store.admit("local", 1_000), Err(AdmitRefusal::QueueFull));
+    }
+
+    #[test]
+    fn request_source_trusts_the_forwarded_address_only_via_the_door() {
+        let mut headers = axum::http::HeaderMap::new();
+        headers.insert("x-forwarded-for", "203.0.113.9".parse().unwrap());
+        // No door mark: the forwarded header is ignored.
+        assert_eq!(request_source(&headers), "local");
+        headers.insert("x-macksie-via-door", "1".parse().unwrap());
+        assert_eq!(request_source(&headers), "203.0.113.9");
+        headers.remove("x-forwarded-for");
+        assert_eq!(request_source(&headers), "door");
     }
 
     #[test]

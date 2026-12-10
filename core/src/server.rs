@@ -1136,7 +1136,10 @@ fn build_local_router(state: Arc<AppState>) -> Router {
     // connection layer, so abuse is bounded without requiring
     // authentication or per-IP accounting.
     let public_routes = Router::new()
-        .route("/api/v1/signup", post(routes::signup::post_signup))
+        .route(
+            "/api/v1/signup",
+            post(routes::signup::post_signup).layer(DefaultBodyLimit::max(4096)),
+        )
         .with_state(state.clone());
 
     public_routes
