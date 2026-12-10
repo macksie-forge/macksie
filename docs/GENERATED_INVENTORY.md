@@ -427,7 +427,7 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/work/{id}/take` | `core/src/routes/work.rs:44` | local | bearer | no |
 | POST | `/api/v1/work/{id}/close` | `core/src/routes/work.rs:45` | local | bearer | no |
 | POST | `/api/v1/work/{id}/withdraw` | `core/src/routes/work.rs:46` | local | bearer | no |
-| POST | `/api/v1/signup` | `core/src/server.rs:1139` | ? | none | no |
+| ? | `/api/v1/signup` | `core/src/server.rs:1140` | ? | none | no |
 
 _419 route registrations._
 
@@ -562,7 +562,7 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `(runtime)` | 0600 | `core/src/work.rs:28` |
 | `(runtime)` | 0700 | `core/src/paths.rs:91` |
 | `(runtime)` | 0700 | `core/src/platform_secret.rs:217` |
-| `(runtime)` | 0700 | `core/src/routes/signup.rs:77` |
+| `(runtime)` | 0700 | `core/src/routes/signup.rs:139` |
 | `(runtime)` | 0700 | `core/src/security_log.rs:164` |
 | `\n` | 0600 | `core/src/chronicle.rs:219` |
 | `\n` | 0600 | `core/src/herald.rs:369` |
@@ -661,10 +661,10 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/routes/com.rs:297` |
 | `protocol_version` | 1 | `core/src/routes/com.rs:307` |
 | `protocol_version` | 1 | `core/src/routes/harp.rs:1258` |
-| `protocol_version` | 1 | `core/src/server.rs:3720` |
-| `protocol_version` | 1 | `core/src/server.rs:3742` |
-| `protocol_version` | 1 | `core/src/server.rs:3764` |
-| `protocol_version` | 1 | `core/src/server.rs:3787` |
+| `protocol_version` | 1 | `core/src/server.rs:3721` |
+| `protocol_version` | 1 | `core/src/server.rs:3743` |
+| `protocol_version` | 1 | `core/src/server.rs:3765` |
+| `protocol_version` | 1 | `core/src/server.rs:3788` |
 | `protocol_version` | 1 | `core/src/sync.rs:125` |
 | `protocol_version` | 1 | `core/src/sync.rs:487` |
 | `protocol_version` | 1 | `core/src/sync.rs:84` |
@@ -678,7 +678,7 @@ _Source: `cargo test --release`._
 
 | Binary result line | Passed | Failed | Ignored |
 |--------------------|-------:|-------:|--------:|
-| (cargo test line) | 1142 | 0 | 0 |
+| (cargo test line) | 1149 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
@@ -702,7 +702,7 @@ _Source: `cargo test --release`._
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
-| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 1 | 0 | 0 |
 | (cargo test line) | 4 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
@@ -758,4 +758,4 @@ _Source: `cargo test --release`._
 | (cargo test line) | 0 | 0 | 1 |
 | (cargo test line) | 0 | 0 | 0 |
 
-**Totals:** 1414 passed, 0 failed, 1 ignored.
+**Totals:** 1422 passed, 0 failed, 1 ignored.

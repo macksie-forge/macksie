@@ -1135,11 +1135,9 @@ fn build_local_router(state: Arc<AppState>) -> Router {
     // queue file is 0600 and the Keep already rate-limits at the
     // connection layer, so abuse is bounded without requiring
     // authentication or per-IP accounting.
+    let signup_route = post(routes::signup::post_signup).layer(DefaultBodyLimit::max(4096));
     let public_routes = Router::new()
-        .route(
-            "/api/v1/signup",
-            post(routes::signup::post_signup).layer(DefaultBodyLimit::max(4096)),
-        )
+        .route("/api/v1/signup", signup_route)
         .with_state(state.clone());
 
     public_routes

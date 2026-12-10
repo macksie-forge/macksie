@@ -1287,12 +1287,12 @@ impl LoginGuard {
                 retry_after_seconds: 60,
             });
         }
-        if let Some(pair) = self.pairs.get(&(name.to_string(), source.to_string())) {
-            if now < pair.locked_until {
-                return Err(AccountsError::Throttled {
-                    retry_after_seconds: pair.locked_until - now,
-                });
-            }
+        if let Some(pair) = self.pairs.get(&(name.to_string(), source.to_string()))
+            && now < pair.locked_until
+        {
+            return Err(AccountsError::Throttled {
+                retry_after_seconds: pair.locked_until - now,
+            });
         }
         Ok(())
     }

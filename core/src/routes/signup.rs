@@ -255,15 +255,14 @@ fn looks_like_email(candidate: &str) -> bool {
 /// and a queue record, never an identity claim.
 pub(crate) fn request_source(headers: &axum::http::HeaderMap) -> String {
     if headers.contains_key("x-macksie-via-door") {
-        if let Some(forwarded) = headers
+        if let Some(first) = headers
             .get("x-forwarded-for")
             .and_then(|value| value.to_str().ok())
+            .and_then(|forwarded| forwarded.split(',').next())
         {
-            if let Some(first) = forwarded.split(',').next() {
-                let first = first.trim();
-                if !first.is_empty() && first.len() <= 64 {
-                    return first.to_string();
-                }
+            let first = first.trim();
+            if !first.is_empty() && first.len() <= 64 {
+                return first.to_string();
             }
         }
         return "door".to_string();

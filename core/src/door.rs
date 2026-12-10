@@ -644,23 +644,27 @@ fn refusal(id: u64, status: u16, body: &'static str) -> Frame {
     }
 }
 
-/// The door's replay allowlist — the ONLY judgment the tunnel adds.
+/// The door's replay gate — the ONLY judgment the tunnel adds.
 ///
-/// The tunnel exists so the public porch and a member's phone can
-/// reach this house's public face: the porch pages, the Plaza, the
-/// public uploads and assets, and the joining knock. Everything
-/// else in the local router — accounts, settings, files, the
-/// joining waiting list, every member's private roads — is NOT
-/// reachable through the door, whatever credential the tunnel
-/// itself carries. Default is deny.
+/// Two shapes are refused before any URL is built:
 ///
-/// The path is sanitised before it is matched: it must begin with
-/// exactly one `/`, and may not contain `@`, `\\`, `..`, or any
-/// whitespace or control character. The `@` rule kills a real
-/// attack shape, not a theoretical one: the loopback URL is built
-/// as `{local_base}{path}`, so a path beginning with `@` would
-/// turn the loopback authority into userinfo and point the
-/// request at an attacker's host.
+/// 1. **Unsanitary paths.** The path must begin with exactly one
+///    `/` and may not contain `@`, `\\`, `..`, or any whitespace
+///    or control character. The `@` rule kills a real attack
+///    shape, not a theoretical one: the loopback URL is built as
+///    `{local_base}{path}`, so a path beginning with `@` would
+///    turn the loopback authority into userinfo and point the
+///    request at an attacker's host.
+/// 2. **Roads that are not the door's business.** The door exists
+///    for the public porch (pages, Plaza, assets, uploads, the
+///    joining knock, signups) and for the member's own app away
+///    from home (the API roads, session-gated as always — the
+///    library upload/download streams in `http_door_stream` ride
+///    exactly this way). Anything outside those prefixes is
+///    refused by default, and the house-internal waiting list is
+///    refused by name even though it sits under an allowed
+///    prefix: it was built local-only on purpose, and the door
+///    does not widen it.
 fn replay_allowed(method: &str, path: &str) -> bool {
     if !path.starts_with('/') || path.starts_with("//") {
         return false;
@@ -675,6 +679,10 @@ fn replay_allowed(method: &str, path: &str) -> bool {
         return false;
     }
     let path_only = path.split(['?', '#']).next().unwrap_or(path);
+    // Local-only roads, refused by name whatever the method.
+    if path_only == "/api/v1/joining/waiting" {
+        return false;
+    }
     match path_only {
         "/"
         | "/index.html"
@@ -684,10 +692,11 @@ fn replay_allowed(method: &str, path: &str) -> bool {
         | "/wards-data.js"
         | "/robots.txt"
         | "/apple-touch-icon.png"
-        | "/apple-touch-icon-precomposed.png" => true,
-        "/api/v1/joining" => method == "POST",
+        | "/apple-touch-icon-precomposed.png"
+        | "/health" => true,
+        "/api/v1/joining" | "/api/v1/signup" => method == "POST",
         _ => {
-            (path_only.starts_with("/api/v1/plaza") && (method == "GET" || method == "POST"))
+            path_only.starts_with("/api/v1/")
                 || (path_only.starts_with("/assets/") && method == "GET")
                 || (path_only.starts_with("/uploads/") && method == "GET")
         }
@@ -1078,21 +1087,40 @@ mod tests {
         assert!(replay_allowed("GET", "/"));
         assert!(replay_allowed("GET", "/index.html"));
         assert!(replay_allowed("GET", "/styles.css"));
+        assert!(replay_allowed("GET", "/health"));
         assert!(replay_allowed("GET", "/api/v1/plaza/topics"));
         assert!(replay_allowed(
             "GET",
             "/api/v1/plaza/topics/1/posts?offset=2"
         ));
+        assert!(replay_allowed("POST", "/api/v1/plaza/topics/1/posts"));
         assert!(replay_allowed("GET", "/assets/butterfly.svg"));
         assert!(replay_allowed("GET", "/uploads/knight/pic.png"));
         assert!(replay_allowed("POST", "/api/v1/joining"));
-        // Everything else is refused, including roads that exist.
+        assert!(replay_allowed("POST", "/api/v1/signup"));
+        // The member's own roads ride it too, session-gated as
+        // always (the door-stream suite proves the library pair).
+        assert!(replay_allowed("POST", "/api/v1/accounts/login"));
+        assert!(replay_allowed("GET", "/api/v1/accounts/me"));
+        assert!(replay_allowed(
+            "POST",
+            "/api/v1/library/upload?shelf=files&name=big.bin"
+        ));
+        assert!(replay_allowed(
+            "GET",
+            "/api/v1/library/bytes?shelf=files&path=big.bin"
+        ));
+        // Refused: the local-only waiting list, by name, any method.
         assert!(!replay_allowed("GET", "/api/v1/joining/waiting"));
+        assert!(!replay_allowed("POST", "/api/v1/joining/waiting"));
+        // Refused: method mismatches on the named roads.
         assert!(!replay_allowed("GET", "/api/v1/joining"));
-        assert!(!replay_allowed("POST", "/api/v1/accounts/login"));
-        assert!(!replay_allowed("GET", "/api/v1/accounts/me"));
-        assert!(!replay_allowed("GET", "/api/v1/files"));
-        assert!(!replay_allowed("DELETE", "/api/v1/plaza/topics/1"));
+        assert!(!replay_allowed("GET", "/api/v1/signup"));
+        assert!(!replay_allowed("DELETE", "/uploads/knight/pic.png"));
+        assert!(!replay_allowed("POST", "/assets/butterfly.svg"));
+        // Refused: anything outside the allowed prefixes.
+        assert!(!replay_allowed("GET", "/metrics"));
+        assert!(!replay_allowed("GET", "/debug/pprof"));
         assert!(!replay_allowed("GET", "api/v1/plaza/topics"));
         assert!(!replay_allowed("GET", ""));
     }
