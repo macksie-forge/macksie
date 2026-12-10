@@ -110,7 +110,16 @@ pub struct PollOutcome {
 pub struct DeviceJoinStore {
     path: Option<PathBuf>,
     inner: Mutex<Vec<JoinRecord>>,
+    /// Creation timestamps for the flood gate (in memory only):
+    /// the pending cap alone lets a stranger keep every slot
+    /// filled forever by re-creating as joins expire.
+    creations: Mutex<std::collections::VecDeque<u64>>,
 }
+
+/// At most this many joins may be created inside the window —
+/// a house's real joining pace is a handful a day.
+pub const JOIN_CREATE_MAX: usize = 10;
+pub const JOIN_CREATE_WINDOW_SECONDS: u64 = 10 * 60;
 
 fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
@@ -141,6 +150,7 @@ pub fn load_device_join_store(state_dir: Option<&Path>) -> DeviceJoinStore {
         return DeviceJoinStore {
             path: None,
             inner: Mutex::new(Vec::new()),
+            creations: Mutex::new(std::collections::VecDeque::new()),
         };
     };
     let path = dir.join(DEVICE_JOINS_FILE);
@@ -167,6 +177,7 @@ pub fn load_device_join_store(state_dir: Option<&Path>) -> DeviceJoinStore {
     DeviceJoinStore {
         path: Some(path),
         inner: Mutex::new(joins),
+        creations: Mutex::new(std::collections::VecDeque::new()),
     }
 }
 
@@ -227,6 +238,23 @@ impl DeviceJoinStore {
         let name = name.trim();
         if name.is_empty() || name.chars().count() > 60 {
             return Err("A device is named in at most 60 letters.".to_string());
+        }
+        {
+            let mut creations = self.creations.lock().expect("device join creations lock");
+            while let Some(front) = creations.front() {
+                if now.saturating_sub(*front) >= JOIN_CREATE_WINDOW_SECONDS {
+                    creations.pop_front();
+                } else {
+                    break;
+                }
+            }
+            if creations.len() >= JOIN_CREATE_MAX {
+                return Err(
+                    "Too many devices have asked to join just now — wait a few minutes and try again."
+                        .to_string(),
+                );
+            }
+            creations.push_back(now);
         }
         let mut joins = self.inner.lock().expect("device join lock");
         self.refresh(&mut joins);
@@ -417,6 +445,32 @@ mod tests {
     }
 
     const KEY: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
+
+    #[test]
+    fn join_creation_is_flood_gated() {
+        // Phase 6: the pending cap alone let a stranger keep every
+        // slot filled by re-creating as joins expire. Creation is
+        // now windowed as well.
+        let (_dir, store) = temp_store();
+        let now = 20_000;
+        for i in 0..JOIN_CREATE_MAX {
+            store
+                .create(KEY, "tv", &format!("TV {i}"), now)
+                .expect("create within the window");
+            // Answer each so the pending cap never binds: this
+            // test is about the creation window, not the cap.
+            let pending = store.pending(now);
+            store.mark_denied(&pending[0].join_id).expect("deny");
+        }
+        let refused = store.create(KEY, "tv", "One too many", now);
+        assert!(refused.is_err(), "the window refuses the flood");
+        assert!(
+            store
+                .create(KEY, "tv", "Later TV", now + JOIN_CREATE_WINDOW_SECONDS + 1)
+                .is_ok(),
+            "the window opens again"
+        );
+    }
 
     #[test]
     fn join_lifecycle_and_single_delivery() {

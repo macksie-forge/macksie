@@ -553,7 +553,14 @@ async fn devices_pending(
     headers: HeaderMap,
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    let (_account_name, _family_id) = session_member(&state, &headers, now)?;
+    let (account_name, _family_id) = session_member(&state, &headers, now)?;
+    // The bench's codes are credentials: spoken by the person
+    // joining, typed by the approver. Founders see them (they
+    // hold the house's bench); every other member sees which
+    // devices wait, but never a code that is not theirs to speak
+    // — a listed code would let any member approve or deny a
+    // stranger's join with one tap.
+    let founding = state.accounts.is_founding(&account_name);
     let pending = state
         .device_joins
         .pending(now)
@@ -561,7 +568,7 @@ async fn devices_pending(
         .map(|join| {
             json!({
                 "join_id": join.join_id,
-                "user_code": join.user_code,
+                "user_code": if founding { json!(join.user_code) } else { Value::Null },
                 "class": join.class,
                 "name": join.name,
                 "device_pubkey": join.device_pubkey,

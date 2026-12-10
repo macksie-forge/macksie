@@ -240,7 +240,10 @@ async fn device_join_and_family_walk_over_http() {
         .to_string();
     assert_eq!(user_code.len(), 8);
 
-    // The bench shows it to the member.
+    // The bench shows the waiting device to the member — but
+    // not its code: codes are spoken, and only founders see
+    // them listed (phase 6). Dad approves by typing the code
+    // the TV itself shows him.
     let (status, pending) = call(
         &client,
         base,
@@ -253,7 +256,10 @@ async fn device_join_and_family_walk_over_http() {
     assert_eq!(status, 200);
     let bench = pending["pending"].as_array().expect("bench");
     assert_eq!(bench.len(), 1);
-    assert_eq!(bench[0]["user_code"], user_code);
+    assert!(
+        bench[0]["user_code"].is_null(),
+        "a non-founder never sees a listed code: {bench:?}"
+    );
     assert_eq!(bench[0]["class"], "tv");
 
     // The TV polls: still waiting.
