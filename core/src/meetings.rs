@@ -1170,6 +1170,10 @@ pub fn grant_for(stage: bool, voice: bool) -> Grant {
 #[derive(Clone)]
 pub struct LiveKit {
     pub client_url: String,
+    /// The media probe's cache (app-gaps brief 3): one probe per
+    /// 45 seconds per house, so a busy face cannot hammer the
+    /// media server. (asked_at_unix, answering)
+    probe_cache: std::sync::Arc<std::sync::Mutex<Option<(u64, bool)>>>,
     api_url: String,
     api_key: String,
     secret: String,
@@ -1232,6 +1236,7 @@ impl LiveKit {
             return None;
         }
         Some(LiveKit {
+            probe_cache: std::sync::Arc::new(std::sync::Mutex::new(None)),
             client_url: hearth_url,
             api_url: api_url.trim_end_matches('/').to_string(),
             api_key,
@@ -1243,6 +1248,7 @@ impl LiveKit {
     /// A directly-built pipe for tests and lab states.
     pub fn new(client_url: String, api_url: String, api_key: String, secret: String) -> LiveKit {
         LiveKit {
+            probe_cache: std::sync::Arc::new(std::sync::Mutex::new(None)),
             client_url,
             api_url: api_url.trim_end_matches('/').to_string(),
             api_key,
@@ -1295,6 +1301,26 @@ impl LiveKit {
             "video": { "roomAdmin": true, "roomCreate": true, "room": room_id },
         });
         jwt_hs256(&self.secret, &claims)
+    }
+
+    /// Probe the media server once, cheaply (app-gaps brief 3): a
+    /// ListRooms Twirp call under a 3-second bound. True when the
+    /// server answered and accepted the house's key; false when it
+    /// timed out, refused, or errored. The answer is a bool — no
+    /// URL, key, or secret ever rides it.
+    pub async fn probe(&self, now: u64) -> bool {
+        if let Some((asked_at, answering)) = *self.probe_cache.lock().expect("probe cache lock") {
+            if now.saturating_sub(asked_at) < 45 {
+                return answering;
+            }
+        }
+        let call = self.twirp("", "ListRooms", json!({}), now);
+        let answering = match tokio::time::timeout(std::time::Duration::from_secs(3), call).await {
+            Ok(Ok(_)) => true,
+            _ => false,
+        };
+        *self.probe_cache.lock().expect("probe cache lock") = Some((now, answering));
+        answering
     }
 
     async fn twirp(&self, room_id: &str, method: &str, body: Value, now: u64) -> AppResult<Value> {

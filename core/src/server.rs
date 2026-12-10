@@ -1433,6 +1433,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/refresh"
             | "/api/v1/accounts/logout"
             | "/api/v1/accounts/me"
+            | "/api/v1/wake/status"
             | "/api/v1/accounts/me/backup"
             | "/api/v1/accounts/tongue"
             | "/api/v1/accounts/layout"

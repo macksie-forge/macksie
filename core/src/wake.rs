@@ -129,8 +129,26 @@ pub fn game_meet_payload() -> String {
 /// The Core's hand on the ntfy doorbell. Holds only the
 /// configured base URL; `None` (the default) means the house
 /// publishes no wakes at all.
+/// Whether the house's wake server stands, as the status road
+/// reports it (app-gaps brief 4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WakeState {
+    /// No wake server is configured on this house.
+    NotSetUp,
+    /// The server answers its health path and accepts the key.
+    Answering,
+    /// The server answers but refuses the Core's key (401/403):
+    /// the lock-down and the Core disagree.
+    KeyNotAccepted,
+    /// The server does not answer.
+    NotAnswering,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct WakePublisher {
+    /// The probe's cache: one probe per minute (asked_at_unix,
+    /// state), so a status face cannot knock the server about.
+    probe_cache: std::sync::Arc<std::sync::Mutex<Option<(u64, WakeState)>>>,
     base_url: Option<String>,
     auth_token: Option<String>,
 }
@@ -146,6 +164,7 @@ impl WakePublisher {
     /// (see `auth_token`) and never logged.
     pub fn with_auth(base_url: Option<String>, auth_token: Option<String>) -> Self {
         Self {
+            probe_cache: std::sync::Arc::new(std::sync::Mutex::new(None)),
             base_url: base_url.map(|url| url.trim_end_matches('/').to_string()),
             auth_token: auth_token.filter(|token| !token.trim().is_empty()),
         }
@@ -178,6 +197,43 @@ impl WakePublisher {
     /// to the member's own topic — never this one.
     pub fn auth_token(&self) -> Option<&str> {
         self.auth_token.as_deref()
+    }
+
+    /// Probe the wake server WITHOUT publishing anything: a GET
+    /// on ntfy's health path, the house's own bearer presented,
+    /// three seconds at most, cached for a minute. A 401/403 is
+    /// its own state — the server stands, but the Core's key is
+    /// not accepted there. The answer never carries the URL, the
+    /// token, or any topic.
+    pub async fn probe(&self, http: &reqwest::Client, now: u64) -> WakeState {
+        if !self.enabled() {
+            return WakeState::NotSetUp;
+        }
+        if let Some((asked_at, state)) = *self.probe_cache.lock().expect("wake probe cache lock") {
+            if now.saturating_sub(asked_at) < 60 {
+                return state;
+            }
+        }
+        let base = self.base_url.as_deref().unwrap_or_default();
+        let mut request = http
+            .get(format!("{base}/v1/health"))
+            .timeout(std::time::Duration::from_secs(3));
+        if let Some(token) = &self.auth_token {
+            request = request.bearer_auth(token);
+        }
+        let state = match request.send().await {
+            Ok(response) if response.status().is_success() => WakeState::Answering,
+            Ok(response)
+                if response.status() == reqwest::StatusCode::UNAUTHORIZED
+                    || response.status() == reqwest::StatusCode::FORBIDDEN =>
+            {
+                WakeState::KeyNotAccepted
+            }
+            Ok(_) => WakeState::NotAnswering,
+            Err(_) => WakeState::NotAnswering,
+        };
+        *self.probe_cache.lock().expect("wake probe cache lock") = Some((now, state));
+        state
     }
 
     /// Knock once. Never fails the caller: every outcome other

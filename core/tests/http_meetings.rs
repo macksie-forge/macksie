@@ -466,3 +466,110 @@ async fn meetings_walk_over_http_with_a_stub_sfu() {
     assert_eq!(status, 200);
     assert_eq!(door["stage"], json!(["knight"]));
 }
+
+#[tokio::test]
+async fn media_state_reports_the_three_honest_states() {
+    // App-gaps brief 3: GET /api/v1/meetings/media answers a state
+    // word and a sentence — never a URL, key, or secret.
+    let now = now_unix();
+    let client = reqwest::Client::new();
+
+    // Unauthenticated: the vague 401.
+    let dir = TempDir::new().expect("tempdir");
+    let knight = seed_founder(dir.path(), "knight", now);
+    let core = spawn_core(dir.path(), json!({})).await;
+    let base = core.url.as_str();
+    let (status, _) = call(&client, base, "GET", "/api/v1/meetings/media", None, None).await;
+    assert_eq!(status, 401, "no token, no road");
+    // Unconfigured: not set up, in the standing words.
+    let (status, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/meetings/media",
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(answer["state"], "not_set_up");
+    assert_eq!(answer["words"], "Meetings are not set on this house yet.");
+    assert_eq!(answer["relay"], "not_built");
+    drop(core);
+
+    // Configured against the answering stub: answering, and the
+    // probe is cached — two asks, one ListRooms call.
+    let dir = TempDir::new().expect("tempdir");
+    let knight = seed_founder(dir.path(), "knight", now);
+    let (stub_url, twirp_calls) = spawn_stub().await;
+    let secret_path: PathBuf = dir.path().join("livekit-secret");
+    std::fs::write(&secret_path, "stub-secret\n").expect("write secret");
+    let core = spawn_core(
+        dir.path(),
+        json!({
+            "livekit_hearth_url": "ws://127.0.0.1:7880",
+            "livekit_api_url": stub_url,
+            "livekit_api_key": "APItest",
+            "livekit_api_secret_file": secret_path.to_string_lossy(),
+        }),
+    )
+    .await;
+    let base = core.url.as_str();
+    for _ in 0..2 {
+        let (status, answer) = call(
+            &client,
+            base,
+            "GET",
+            "/api/v1/meetings/media",
+            Some(&knight),
+            None,
+        )
+        .await;
+        assert_eq!(status, 200);
+        assert_eq!(answer["state"], "answering");
+        let text = answer.to_string();
+        assert!(!text.contains("APItest"), "no key in the answer: {text}");
+        assert!(
+            !text.contains("stub-secret"),
+            "no secret in the answer: {text}"
+        );
+        assert!(!text.contains("127.0.0.1"), "no URL in the answer: {text}");
+    }
+    let list_rooms = twirp_calls
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(method, _)| method == "ListRooms")
+        .count();
+    assert_eq!(list_rooms, 1, "the second ask rode the cache");
+    drop(core);
+
+    // Configured against a closed port: not answering.
+    let dir = TempDir::new().expect("tempdir");
+    let knight = seed_founder(dir.path(), "knight", now);
+    let secret_path: PathBuf = dir.path().join("livekit-secret");
+    std::fs::write(&secret_path, "stub-secret\n").expect("write secret");
+    let core = spawn_core(
+        dir.path(),
+        json!({
+            "livekit_hearth_url": "ws://127.0.0.1:7880",
+            "livekit_api_url": "http://127.0.0.1:9",
+            "livekit_api_key": "APItest",
+            "livekit_api_secret_file": secret_path.to_string_lossy(),
+        }),
+    )
+    .await;
+    let base = core.url.as_str();
+    let (status, answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/meetings/media",
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    assert_eq!(answer["state"], "not_answering");
+    drop(core);
+}

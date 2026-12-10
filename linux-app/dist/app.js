@@ -8056,7 +8056,7 @@ function bindThreadPanels(panelFor, repaint) {
  * who may not judge a case sees the plain words that say why
  * — never dead buttons. */
 
-let centreState = { table: null, dark: null, ledger: null, loading: false, failed: false, error: null, note: "", noteTone: "", expandedDark: false };
+let centreState = { table: null, dark: null, ledger: null, wake: null, loading: false, failed: false, error: null, note: "", noteTone: "", expandedDark: false };
 function renderCentreFace() {
   let body = "";
   if (!centreState.table) {
@@ -8123,6 +8123,11 @@ function renderCentreFace() {
         : centreState.ledger.count === 0 ? `<p class="hint">${escapeHtml(FacesLib.CENTRE_LEDGER_EMPTY_WORDS)}</p>`
         : `<div class="item-list">${centreState.ledger.lines.map((line) => `<div class="item"><div class="item-meta">${escapeHtml(line)}</div></div>`).join("")}</div>`}`;
   }
+  if (centreState.wake) {
+    body += `<h2 class="section-title">The wake server</h2>
+      <p class="hint">${escapeHtml(centreState.wake.words)}</p>
+      <p class="hint">${escapeHtml(centreState.wake.limit)}</p>`;
+  }
   return bbHead("Centre — Heaven and Hell", "The moderation seat: where the Table's verdicts land.", FacesLib.CENTRE_INTRO, centreState) + body;
 }
 async function loadCentreFace() {
@@ -8132,6 +8137,7 @@ async function loadCentreFace() {
     centreState.table = await dp0Faces().centreTable();
     try { centreState.dark = await dp0Faces().centreDark(); } catch (error) { centreState.dark = FacesLib.darkSideView(null); }
     try { centreState.ledger = await dp0Faces().centreLedger(); } catch (error) { centreState.ledger = centreState.table ? centreState.table.ledger : null; }
+    try { centreState.wake = await dp0Faces().wakeStatus(); } catch (error) { centreState.wake = null; }
     centreState.failed = false; centreState.error = null;
   } catch (error) { centreState.failed = true; centreState.error = playCleanError(error); }
   centreState.loading = false;
@@ -8447,7 +8453,7 @@ function bindShopsFace() {
 }
 
 /* ---------------- Meetings — space 16 ---------------- */
-let meetingsState = { list: null, detail: null, lives: null, loading: false, failed: false, error: null, note: "", noteTone: "", draftName: "", draftMembers: "", draftBody: "" };
+let meetingsState = { list: null, detail: null, lives: null, media: null, mediaFailed: false, loading: false, failed: false, error: null, note: "", noteTone: "", draftName: "", draftMembers: "", draftBody: "" };
 function renderMeetingsFace() {
   let body = "";
   if (meetingsState.detail) {
@@ -8484,13 +8490,19 @@ function renderMeetingsFace() {
         <div class="item-meta">Host ${escapeHtml(l.host)}${l.watchers != null ? ` · ${l.watchers} watching` : ""}</div></div>`).join("") || emptyHintHtml(`No lives stand.`)}</div>` : `<p class="hint">The lives are being fetched&hellip;</p>`}
       <p class="hint">${escapeHtml(FacesLib.MEETINGS_JOIN_WORDS)}</p>`;
   }
-  return bbHead("Meetings", "Gatherings: rooms of many, and lives. A meeting is never recorded.", "Your meetings and their words stand here; a meeting can be stood up below. Going live and joining a call happen where the call itself can stand.", meetingsState) + body;
+  const mediaLine = meetingsState.mediaFailed
+    ? `<p class="hint">The media server's standing could not be checked just now.</p>`
+    : meetingsState.media
+      ? `<p class="hint">${escapeHtml(meetingsState.media.words)}${meetingsState.media.relayWords ? ` ${escapeHtml(meetingsState.media.relayWords)}` : ""}</p>`
+      : "";
+  return bbHead("Meetings", "Gatherings: rooms of many, and lives. A meeting is never recorded.", "Your meetings and their words stand here; a meeting can be stood up below. Going live and joining a call happen where the call itself can stand.", meetingsState) + mediaLine + body;
 }
 async function loadMeetingsFace() {
   if (meetingsState.loading) return;
   meetingsState.loading = true;
   try {
     meetingsState.list = await dp0Faces().meetingsList();
+    try { meetingsState.media = await dp0Faces().meetingsMedia(); meetingsState.mediaFailed = false; } catch (error) { meetingsState.media = null; meetingsState.mediaFailed = true; }
     try { meetingsState.lives = await dp0Faces().livesList(); } catch (error) { meetingsState.lives = { lives: [] }; }
     meetingsState.failed = false; meetingsState.error = null;
   } catch (error) { meetingsState.failed = true; meetingsState.error = playCleanError(error); }

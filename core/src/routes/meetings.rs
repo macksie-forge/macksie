@@ -48,6 +48,7 @@ use std::sync::Arc;
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/meetings", get(list_rooms).post(create_room))
+        .route("/api/v1/meetings/media", get(media_state))
         .route("/api/v1/meetings/{id}", get(room_detail))
         .route("/api/v1/meetings/{id}/posts", post(post_to_room))
         .route("/api/v1/meetings/{id}/join", post(join_room))
@@ -112,6 +113,35 @@ fn lit_for(state: &AppState, placement: Placement) -> Result<&crate::meetings::L
 
 /// Any pipe at all, or the M1 unlit sentence — the gate for the
 /// roads that read the record and need no media truth.
+/// GET /api/v1/meetings/media — whether the house's media server
+/// is lit and answering, in words (app-gaps brief 3). Three honest
+/// states and no more; the answer carries no URL, key, or secret.
+/// The relay reports itself not built yet (slice M2) and is never
+/// probed.
+async fn media_state(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+    let now = now()?;
+    let _member = session_member(&state, &headers, now)?;
+    let Some(livekit) = &state.livekit else {
+        return Ok(Json(json!({
+            "state": "not_set_up",
+            "words": crate::meetings::UNLIT_WORDS,
+            "relay": "not_built",
+            "relay_words": "The kingdom's relay is not built yet.",
+        })));
+    };
+    let answering = livekit.probe(now).await;
+    Ok(Json(json!({
+        "state": if answering { "answering" } else { "not_answering" },
+        "words": if answering {
+            "The media server is set up and answering."
+        } else {
+            "The media server is set up but not answering just now."
+        },
+        "relay": "not_built",
+        "relay_words": "The kingdom's relay is not built yet.",
+    })))
+}
+
 fn any_lit(state: &AppState) -> Result<(), ApiError> {
     if state.livekit.is_some() || state.livekit_relay.is_some() {
         Ok(())

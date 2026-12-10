@@ -43,6 +43,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/refresh", post(refresh))
         .route("/api/v1/accounts/logout", post(logout))
         .route("/api/v1/accounts/me", get(me))
+        .route("/api/v1/wake/status", get(wake_status))
         .route("/api/v1/accounts/me/backup", get(me_backup))
         .route("/api/v1/accounts/tongue", post(set_tongue))
         .route("/api/v1/accounts/layout", post(set_layout))
@@ -375,6 +376,40 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "wake_secret": wake_secret,
         "wake_topic": wake_secret.as_deref().map(crate::wake::topic_for_secret),
         "wake_base_url": state.wake.base_url(),
+    })))
+}
+
+/// GET /api/v1/wake/status — whether the house's wake server
+/// (the knock that wakes sleeping phones) is set up and
+/// answering, in words (app-gaps brief 4). The probe publishes
+/// nothing and the answer carries no URL, token, or topic. It
+/// also says what it cannot know: a listening phone is beyond
+/// any server's answer.
+async fn wake_status(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let _member = session_member(&state, &headers, now)?;
+    let wake_state = state.wake.probe(&state.http, now).await;
+    let (state_word, words) = match wake_state {
+        crate::wake::WakeState::NotSetUp => (
+            "not_set_up",
+            "No wake server is set up on this house, so nothing knocks a sleeping phone awake.",
+        ),
+        crate::wake::WakeState::Answering => {
+            ("answering", "The wake server is set up and answering.")
+        }
+        crate::wake::WakeState::KeyNotAccepted => (
+            "key_not_accepted",
+            "The wake server answers, but it does not accept this Core's key — the lock-down and the Core disagree.",
+        ),
+        crate::wake::WakeState::NotAnswering => (
+            "not_answering",
+            "The wake server is set up but not answering just now.",
+        ),
+    };
+    Ok(Json(json!({
+        "state": state_word,
+        "words": words,
+        "limit": "This tells you the server answers. It cannot tell you a phone is listening.",
     })))
 }
 
