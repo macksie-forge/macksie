@@ -24,7 +24,16 @@
 # it can never claim to erase data that was already replicated elsewhere.
 #
 # Usage:
-#   macksie-update check|stage|apply|rollback|status [--yes] [--force]
+#   macksie-update check|stage|apply|rollback|status [--yes] [--force] [--allow-downgrade]
+#
+# Downgrade guard: the signed manifest's `issued_at_unix` is checked
+# against the highest this machine has ever accepted
+# ($DATA_DIR/updates/highest-seen, recorded only after the signature
+# verifies). An older manifest — or a different version re-issued at
+# the same timestamp — is refused: a validly signed OLD release must
+# not be replayable. --allow-downgrade overrides, loudly.
+# Plain http:// update channels are refused except for loopback
+# hosts (or ALLOW_INSECURE_HTTP=1 in the update config).
 #
 set -euo pipefail
 
@@ -38,6 +47,7 @@ CORE_URL="${CORE_URL:-http://127.0.0.1:7331}"
 VERB=""
 ASSUME_YES=0
 FORCE=0
+ALLOW_DOWNGRADE=0
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 warn() { echo "WARNING: $*" >&2; }
@@ -52,6 +62,7 @@ while [ $# -gt 0 ]; do
         check|stage|apply|rollback|status) VERB="$1" ;;
         --yes) ASSUME_YES=1 ;;
         --force) FORCE=1 ;;
+        --allow-downgrade) ALLOW_DOWNGRADE=1 ;;
         *) die "unknown argument: $1" ;;
     esac
     shift
@@ -72,7 +83,17 @@ fetch() {
     local url="$1" out="$2"
     case "$url" in
         file://*) cp "${url#file://}" "$out" ;;
-        http://*|https://*) curl -fsSL --retry 3 "$url" -o "$out" ;;
+        https://*) curl -fsSL --retry 3 "$url" -o "$out" ;;
+        http://*)
+            local host="${url#http://}"
+            host="${host%%/*}"
+            host="${host%%:*}"
+            if [ "$host" = "127.0.0.1" ] || [ "$host" = "localhost" ] || [ "$host" = "[::1]" ] || [ "${ALLOW_INSECURE_HTTP:-0}" = "1" ]; then
+                curl -fsSL --retry 3 "$url" -o "$out"
+            else
+                die "refusing plain http:// update channel for host $host (https required; loopback or ALLOW_INSECURE_HTTP=1 in $UPDATE_CONF only)"
+            fi
+            ;;
         *) die "unsupported URL scheme: $url" ;;
     esac
 }
@@ -83,9 +104,13 @@ fetch() {
 # error (missing key, malformed sig, bad signature) aborts.
 verify_manifest() {
     local base_url="$1"
-    local tmp
-    tmp="$(mktemp -d "$DATA_DIR/updates/verify.XXXXXX")"
-    trap 'rm -rf "$tmp"' RETURN
+    # A fixed verify directory, replaced on every run: the caller
+    # reads the manifest after this function returns, so the
+    # verified bytes must outlive the call (an earlier shape deleted
+    # them via a RETURN trap before the caller could read them).
+    local tmp="$DATA_DIR/updates/verify-current"
+    rm -rf "$tmp"
+    mkdir -p "$tmp"
 
     fetch "$base_url/manifest.json" "$tmp/manifest.json"
     fetch "$base_url/manifest.sig" "$tmp/manifest.sig"
@@ -105,12 +130,53 @@ manifest_field() {
     jq -r "$1" "$2"
 }
 
+HIGHEST_FILE="$DATA_DIR/updates/highest-seen"
+
+# Reads "<issued_at_unix> <version>" of the newest manifest this
+# machine has ever accepted (post signature verification).
+highest_seen() {
+    if [ -f "$HIGHEST_FILE" ]; then
+        cat "$HIGHEST_FILE"
+    else
+        echo "0 "
+    fi
+}
+
+# Refuses a manifest that is not newer than the highest accepted:
+# strictly older issued_at, or the same issued_at carrying a
+# different version (a re-issue). Records a genuinely newer
+# manifest as the new highest. Call ONLY with a manifest whose
+# signature has already verified.
+check_not_downgrade() {
+    local manifest="$1"
+    local issued version h_issued h_version
+    issued="$(manifest_field '.issued_at_unix // 0' "$manifest")"
+    version="$(manifest_field '.version' "$manifest")"
+    read -r h_issued h_version < <(highest_seen) || true
+    h_issued="${h_issued:-0}"
+    case "$issued" in
+        ''|*[!0-9]*) die "manifest issued_at_unix is not a number: $issued" ;;
+    esac
+    if [ "$issued" -lt "$h_issued" ] || { [ "$issued" -eq "$h_issued" ] && [ -n "${h_version:-}" ] && [ "$version" != "$h_version" ]; }; then
+        if [ "$ALLOW_DOWNGRADE" = "1" ]; then
+            warn "ALLOWING a stale/downgrade manifest (issued $issued, version $version; highest seen $h_issued, version ${h_version:-none}) because --allow-downgrade was given"
+            return 0
+        fi
+        die "refusing update: manifest issued_at_unix $issued (version $version) is not newer than the highest already accepted ($h_issued, version ${h_version:-none}) — a signed old release must not replay. Pass --allow-downgrade to override."
+    fi
+    if [ "$issued" -gt "$h_issued" ]; then
+        mkdir -p "$(dirname "$HIGHEST_FILE")"
+        printf '%s %s\n' "$issued" "$version" > "$HIGHEST_FILE"
+    fi
+}
+
 # --- check ---
 cmd_check() {
     [ -f "$RELEASE_KEY" ] || die "no release key at $RELEASE_KEY"
     log "checking $UPDATE_BASE_URL for updates (current: $(current_version))"
     local manifest
     manifest="$(verify_manifest "$UPDATE_BASE_URL")"
+    check_not_downgrade "$manifest"
     local newver payload sha
     newver="$(manifest_field '.version' "$manifest")"
     payload="$(manifest_field '.payload' "$manifest")"
@@ -133,6 +199,7 @@ cmd_stage() {
     [ -f "$RELEASE_KEY" ] || die "no release key at $RELEASE_KEY"
     local manifest
     manifest="$(verify_manifest "$UPDATE_BASE_URL")"
+    check_not_downgrade "$manifest"
     local newver payload sha size
     newver="$(manifest_field '.version' "$manifest")"
     payload="$(manifest_field '.payload' "$manifest")"
@@ -160,6 +227,7 @@ cmd_stage() {
     tar xzf "$STAGED/payload.tar.gz" -C "$STAGED/root"
     echo "$newver" > "$STAGED/version"
     cp "$manifest" "$STAGED/manifest.json"
+    fetch "$UPDATE_BASE_URL/manifest.sig" "$STAGED/manifest.sig"
     touch "$STAGED/apply"
     log "staged version $newver (verified: signature + sha256 ok). Run 'macksie-update apply' to activate."
 }
@@ -167,6 +235,17 @@ cmd_stage() {
 # --- apply ---
 cmd_apply() {
     [ -d "$STAGED/root" ] || die "nothing staged (run 'macksie-update stage' first)"
+    # Re-verify the staged manifest before trusting it: the staged
+    # directory must not be a swap-in path around the signature or
+    # the downgrade guard.
+    [ -f "$STAGED/manifest.json" ] || die "staged manifest missing (run 'macksie-update stage' first)"
+    [ -f "$STAGED/manifest.sig" ] || die "staged signature missing (run 'macksie-update stage' first)"
+    openssl pkeyutl -verify \
+        -pubin -inkey "$RELEASE_KEY" \
+        -rawin -in "$STAGED/manifest.json" \
+        -sigfile "$STAGED/manifest.sig" >/dev/null 2>&1 \
+        || die "staged manifest signature verification FAILED — refusing to apply"
+    check_not_downgrade "$STAGED/manifest.json"
     local newver prevver
     newver="$(cat "$STAGED/version")"
     prevver="$(current_version)"
