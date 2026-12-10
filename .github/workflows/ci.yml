@@ -39,6 +39,22 @@ jobs:
       - name: Guard Ward data against drift
         run: ./scripts/check-ward-data.sh
 
+  dependency-audit:
+    name: Dependency audit (cargo audit, report-only)
+    runs-on: ubuntu-latest
+    # Report-only until its first clean run is seen: the job
+    # publishes the advisory list without failing the build, so
+    # landing it can never turn a green run red on old news. Drop
+    # continue-on-error once a clean run is on record.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+      - name: Audit the workspace lockfile
+        run: cargo audit
+
   rust-core:
     name: Core (fmt, clippy, test, build)
     runs-on: ubuntu-latest
