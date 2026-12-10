@@ -45,6 +45,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/library", get(summary))
+        .route("/api/v1/library/shelf", get(shelf))
         .route("/api/v1/library/photos", get(photos))
         .route("/api/v1/library/files", get(files))
         .route("/api/v1/library/music", get(music))
@@ -131,6 +132,24 @@ async fn rescan(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiRe
 
 /// `GET /api/v1/library/photos` — the pictures shelf as a
 /// timeline, paged, searched, and gathered by album.
+/// GET /api/v1/library/shelf — the public shelf, read through
+/// the Core's cached entrance reader (app-gaps brief 5). The
+/// Core stores none of it; the count is the shelf's own. Session
+/// member only, like its neighbours.
+async fn shelf(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+    let now = now()?;
+    let _member = session_member(&state, &headers, now)?;
+    let rows = state
+        .library_shelf
+        .shelf(state.entrance_base_url.as_deref(), now)
+        .await;
+    Ok(Json(json!({
+        "about": "This is the public shelf — works anyone may read and keep.",
+        "count": rows.len(),
+        "shelf": rows,
+    })))
+}
+
 async fn photos(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,

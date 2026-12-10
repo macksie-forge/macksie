@@ -367,6 +367,7 @@ pub(crate) struct AppState {
     /// says is waiting, read by the joining road for the
     /// founder's Invite queue.
     pub(crate) scroll_waiting: crate::places::ScrollWaiting,
+    pub(crate) library_shelf: crate::library_public::PublicShelf,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -830,6 +831,7 @@ pub async fn bind(
         chapters,
         scroll_hands: crate::places::ScrollHands::new(),
         scroll_waiting: crate::places::ScrollWaiting::new(),
+        library_shelf: crate::library_public::PublicShelf::new(),
         market,
         wall,
         arrangement,
@@ -1589,6 +1591,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/shops/announce"
             | "/api/v1/pulse"
             | "/api/v1/library"
+            | "/api/v1/library/shelf"
             | "/api/v1/library/photos"
             | "/api/v1/library/files"
             | "/api/v1/library/music"
@@ -2378,6 +2381,7 @@ mod tests {
             .expect("test chapters store"),
             scroll_hands: crate::places::ScrollHands::new(),
             scroll_waiting: crate::places::ScrollWaiting::new(),
+            library_shelf: crate::library_public::PublicShelf::new(),
             wall: crate::wall::WallStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-wall-test-{suffix}.json")),
             )

@@ -689,6 +689,7 @@ function render(opts) {
   else if (route === "invite") el.innerHTML = renderInviteFace();
   else if (route === "rooms") el.innerHTML = renderRoomsFace();
   else if (route === "commons") el.innerHTML = renderCommonsFace();
+  else if (route === "library") el.innerHTML = renderLibraryFace();
   else if (route === "centre") el.innerHTML = renderCentreFace();
   else if (route === "shops") el.innerHTML = renderShopsFace();
   else if (route === "meetings") el.innerHTML = renderMeetingsFace();
@@ -725,6 +726,7 @@ function render(opts) {
   if (route === "ward/benevolence") bindBenevolenceFace();
   if (route === "rooms") bindRoomsFace();
   if (route === "commons") bindCommonsFace();
+  if (route === "library") bindLibraryFace();
   if (route === "centre") bindCentreFace();
   if (route === "shops") bindShopsFace();
   if (route === "meetings") bindMeetingsFace();
@@ -8392,6 +8394,40 @@ function bindCommonsFace() {
     bbRepaint("commons", renderCommonsFace, bindCommonsFace);
   }));
   if (FacesLib.loadGate(commonsState, !!(commonsState.tree || commonsState.room || commonsState.biz), Date.now())) loadCommonsFace();
+}
+
+/* ---------------- Library — space 9: the public shelf ---------------- */
+let libraryState = { shelf: null, loading: false, failed: false, error: null, note: "", noteTone: "" };
+function renderLibraryFace() {
+  let body = "";
+  if (!libraryState.shelf) {
+    body = bbLoading(libraryState, "Library");
+  } else {
+    const shelf = libraryState.shelf;
+    body = `
+      <p class="hint">This is the public shelf — works anyone may read and keep. The shelf holds ${shelf.count} work${shelf.count === 1 ? "" : "s"}.</p>
+      <div class="item-list">${shelf.rows.map((row) => `
+        <div class="item">
+          <div class="item-title"><span>${escapeHtml(row.title)}</span><span class="badge neutral">${escapeHtml(row.kind)}</span></div>
+          <div class="item-meta">${escapeHtml(row.author)}${row.year != null ? ` · ${row.year}` : ""}${row.license ? ` · ${escapeHtml(row.license)}` : ""}</div>
+          ${row.source ? `<div class="item-actions"><a class="btn small" href="${escapeHtml(row.source)}" target="_blank" rel="noopener">Read it at ${escapeHtml(row.sourceName || "the source")}</a></div>` : ""}
+        </div>`).join("") || emptyHintHtml(`The public shelf stands empty on this node.`)}
+      </div>`;
+  }
+  return bbHead("Library", "The public shelf — books, sounds, and films anyone may read and keep.", "Every work here is public domain or freely licensed, listed with its source. Your own pictures, files, and music stand in Photos and Files.", libraryState) + body;
+}
+async function loadLibraryFace() {
+  if (libraryState.loading) return;
+  libraryState.loading = true;
+  try {
+    libraryState.shelf = await dp0Faces().libraryShelf();
+    libraryState.failed = false; libraryState.error = null;
+  } catch (error) { libraryState.failed = true; libraryState.error = playCleanError(error); }
+  libraryState.loading = false;
+  bbRepaint("library", renderLibraryFace, bindLibraryFace);
+}
+function bindLibraryFace() {
+  if (FacesLib.loadGate(libraryState, !!libraryState.shelf, Date.now())) loadLibraryFace();
 }
 
 /* ---------------- Shops — space 15 ---------------- */
