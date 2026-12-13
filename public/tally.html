@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>TALLY · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:720px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left;letter-spacing:.12em}
+h1{text-align:left;margin:.25em 0 .15em}
+.sub{line-height:1.65;font-size:1.15rem}
+h2{font-size:1.2rem;margin:30px 0 10px}
+.card{display:block;text-decoration:none;color:inherit;padding:14px 16px;margin:10px 0;border:1px solid #D9C9EE;border-left:4px solid #5E2B97;border-radius:12px;background:#fff}
+.card:hover,.card:focus-visible{background:#F3ECFB}
+.meta{font-size:.9rem;color:#4B3A66;margin-top:4px}
+.tag{display:inline-block;font-size:.72rem;letter-spacing:.14em;font-weight:700;padding:2px 8px;border-radius:6px;margin-left:8px;color:#fff;background:#5E2B97}
+.tag.final{background:#0A0A10}
+.big{min-height:48px;min-width:120px;font:inherit;font-size:1.05rem;border:2px solid #5E2B97;background:#fff;color:#1B0B33;border-radius:12px;padding:8px 18px;cursor:pointer;margin:4px 6px 4px 0}
+.big:hover,.big:focus-visible,.big.on{background:#5E2B97;color:#fff}
+.row{margin:12px 0}
+.rl{display:flex;justify-content:space-between;font-size:1.05rem}
+.bar{height:16px;background:#EDE4F7;border-radius:8px;overflow:hidden}
+.bar>span{display:block;height:100%;background:#5E2B97;border-radius:8px;width:0}
+.hidden-note{background:#F3ECFB;padding:12px;border-radius:10px}
+label.f{display:block;margin:10px 0}
+label.f span{display:block;font-size:.9rem;margin-bottom:4px}
+input[type=text],select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid #BBA6D8;border-radius:8px}
+.tick{display:flex;gap:8px;align-items:center;min-height:40px}
+.note{margin:10px 0;padding:10px 12px;border-radius:8px;background:#F3ECFB}
+.note.warn{background:#fff;border:2px solid #5E2B97}
+nav{margin-top:36px;display:flex;gap:28px;flex-wrap:wrap}
+nav a{color:inherit;text-decoration:none;letter-spacing:.1em}
+@media (prefers-reduced-motion:no-preference){.bar>span{transition:width .6s cubic-bezier(.22,1,.36,1)}.big{transition:background .16s,color .16s}}
+@media (prefers-reduced-motion:reduce){.bar>span,.big{transition:none!important}}
+</style>
+<link rel="stylesheet" href="/pro.css">
+<link rel="stylesheet" href="/beauty.css">
+</head><body>
+<main>
+<p class="k" data-i18n="tallyKicker">Tally · Macksie</p>
+<h1 aria-label="TALLY"><span data-i18n="tallyTitle">Tally</span></h1>
+<p class="sub" id="sentence" data-i18n="tallySentence">Ask a question, let people vote, watch the count together.</p>
+<div id="app" aria-live="polite"><p>Tally is being fetched…</p></div>
+<nav><a href="/commons">◉ <span data-i18n="tallyNavCommons">Commons</span></a><a href="/plaza">⬡ <span data-i18n="tallyNavPlaza">Plaza</span></a><a href="/troll"><span data-i18n="tallyNavTroll">Troll Gate</span></a><a href="/"><span data-i18n="tallyNavHome">Home</span></a></nav>
+</main>
+<script>
+window.MACKSIE_PAGE_I18N = {
+  EN: { tallyKicker: "Tally · Macksie", tallyTitle: "Tally", tallySentence: "Ask a question, let people vote, watch the count together.", tallyNavCommons: "Commons", tallyNavPlaza: "Plaza", tallyNavTroll: "Troll Gate", tallyNavHome: "Home" },
+  ES: { tallyKicker: "Tally · Macksie", tallyTitle: "Tally", tallySentence: "Haz una pregunta, deja que la gente vote, mira el recuento juntos.", tallyNavCommons: "Commons", tallyNavPlaza: "Plaza", tallyNavTroll: "Puerta del Troll", tallyNavHome: "Inicio" },
+  FR: { tallyKicker: "Tally · Macksie", tallyTitle: "Tally", tallySentence: "Posez une question, laissez les gens voter, regardez le décompte ensemble.", tallyNavCommons: "Commons", tallyNavPlaza: "Plaza", tallyNavTroll: "Porte du Troll", tallyNavHome: "Accueil" },
+  DE: { tallyKicker: "Tally · Macksie", tallyTitle: "Tally", tallySentence: "Stelle eine Frage, lass die Leute abstimmen, sieh die Zählung gemeinsam.", tallyNavCommons: "Commons", tallyNavPlaza: "Plaza", tallyNavTroll: "Trolltor", tallyNavHome: "Start" },
+  PT: { tallyKicker: "Tally · Macksie", tallyTitle: "Tally", tallySentence: "Faça uma pergunta, deixe as pessoas votarem, veja a contagem juntos.", tallyNavCommons: "Commons", tallyNavPlaza: "Plaza", tallyNavTroll: "Portão do Troll", tallyNavHome: "Início" }
+};
+</script>
+<script src="/lang.js"></script>
+<script>
+(function () {
+  'use strict';
+  var app = document.getElementById('app');
+  var state = { home: null, poll: null, mode: 'bars', note: '', warn: false, picked: null, timer: null };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function two(n) { return String(n).padStart(2, '0'); }
+  function when(ms) { var d = new Date(ms); return DAY[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ', ' + two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()) + ' UTC'; }
+  function left(ms) { var s = Math.max(0, ms / 1000); if (s < 90) return 'under a minute'; if (s < 3600) return Math.round(s / 60) + ' minutes'; if (s < 86400) { var h = Math.round(s / 3600); return h === 1 ? '1 hour' : h + ' hours'; } var d = Math.round(s / 86400); return d === 1 ? '1 day' : d + ' days'; }
+  function deadline(p) { if (p.final) return 'FINAL — closed ' + when(p.closedAt); if (!p.closesAt) return 'Never closes — the asker will close it'; return 'Closes ' + when(p.closesAt) + ' (' + left(p.closesAt - Date.now()) + ' left)'; }
+  var KIND = { pick_one: 'Pick one', pick_many: 'Pick many', ranked: 'Rank them', rate: 'Rate it', scale: 'Slide the scale' };
+  function kindWords(p) { return p.yesNo ? 'Yes or No' : (KIND[p.kind] || 'Poll'); }
+  function pct(a, b) { return b > 0 ? Math.round(a / b * 100) : 0; }
+  function api(method, path, body) {
+    return fetch(path, { method: method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || 'Something went wrong.'); return j; }); });
+  }
+  function say(t, warn) { state.note = t; state.warn = !!warn; }
+  function card(p) {
+    return '<a class="card" href="#' + esc(p.id) + '"><strong>' + esc(p.question) + '</strong>' + (p.final ? '<span class="tag final">FINAL</span>' : p.daily ? '<span class="tag">Daily Question</span>' : '') +
+      '<div class="meta">' + esc(kindWords(p)) + ' · asked by ' + esc(p.asker) + '</div><div class="meta">' + esc(deadline(p)) + '</div></a>';
+  }
+  function list(title, polls, empty) { return '<h2>' + esc(title) + '</h2>' + (polls && polls.length ? polls.map(card).join('') : '<p class="meta">' + esc(empty) + '</p>'); }
+  function rows(p) {
+    var c = p.counts; if (!c) return [];
+    var v = c.voters;
+    if (p.kind === 'rate') return c.stars.map(function (n, i) { return { label: (i + 1) + ' ★', votes: n, percent: pct(n, v), width: pct(n, v) }; });
+    if (p.kind === 'scale') return c.bands.map(function (n, i) { return { label: (i * 10) + '–' + (i === 9 ? 100 : i * 10 + 9), votes: n, percent: pct(n, v), width: pct(n, v) }; });
+    if (p.kind === 'ranked') { var top = Math.max.apply(null, [1].concat(c.choices.map(function (x) { return x.points; }))); return c.choices.map(function (x) { return { label: x.label, votes: x.firstPlaces, percent: pct(x.firstPlaces, v), width: Math.round(x.points / top * 100), note: x.firstPlaces + ' first place · ' + x.points + ' points' }; }); }
+    return c.choices.map(function (x) { return { label: x.label, votes: x.votes, percent: pct(x.votes, v), width: pct(x.votes, v) }; });
+  }
+  function results(p) {
+    if (!p.resultsVisible) return '<p class="hidden-note">The count is hidden until you vote — no bandwagoning.</p>';
+    var modes = [['bars', 'Bars'], ['percent', 'Percentages'], ['numbers', 'Numbers']].map(function (m) { return '<button class="big' + (state.mode === m[0] ? ' on' : '') + '" data-mode="' + m[0] + '" aria-pressed="' + (state.mode === m[0]) + '">' + m[1] + '</button>'; }).join('');
+    var body = rows(p).map(function (r) {
+      var n = state.mode === 'percent' ? r.percent : r.votes, suf = state.mode === 'percent' ? '%' : '';
+      return '<div class="row"><div class="rl"><span>' + esc(r.label) + '</span><strong class="fig" data-n="' + n + '" data-suf="' + suf + '">' + n + suf + '</strong></div>' +
+        (state.mode === 'numbers' ? '' : '<div class="bar" aria-hidden="true"><span data-w="' + r.width + '"></span></div>') + (r.note ? '<div class="meta">' + esc(r.note) + '</div>' : '') + '</div>';
+    }).join('');
+    var v = p.counts.voters, sum = (v === 1 ? '1 person has voted' : v + ' people have voted') + ((p.kind === 'rate' || p.kind === 'scale') && v ? ' · average ' + p.counts.average : '');
+    var names = p.voters ? '<h2>Who voted</h2><ul>' + p.voters.map(function (x) { return '<li>' + esc(x.name) + '</li>'; }).join('') + '</ul>' : '';
+    return '<div>' + modes + '</div><div>' + body + '</div><p class="meta">' + esc(sum) + '</p>' + names;
+  }
+  function ballot(p, isAsker) {
+    if (p.final) return '<p class="meta">This poll is closed. Its count is FINAL.</p>';
+    if (p.myVote && !p.allowChange) return '<p class="meta">You voted. The asker has locked votes.</p>';
+    var mine = p.myVote ? p.myVote.value : null, h = '';
+    var photo = function (c) { return c.photo ? '<img src="' + esc(c.photo) + '" alt="' + esc(c.label) + '" style="display:block;max-width:140px;max-height:100px;border-radius:8px;margin:0 auto 6px">' : ''; };
+    if (p.kind === 'pick_one') h = p.choices.map(function (c) { return '<button class="big' + (mine && mine[0] === c.choiceId ? ' on' : '') + '" data-pick="' + esc(c.choiceId) + '">' + photo(c) + esc(c.label) + '</button>'; }).join('');
+    else if (p.kind === 'pick_many') { var ch = state.picked || mine || []; h = p.choices.map(function (c) { return '<label class="tick"><input type="checkbox" data-many="' + esc(c.choiceId) + '"' + (ch.indexOf(c.choiceId) >= 0 ? ' checked' : '') + '> ' + photo(c) + esc(c.label) + '</label>'; }).join('') + '<button class="big" id="send-many">Send my picks</button>'; }
+    else if (p.kind === 'ranked') {
+      var order = state.picked || mine || p.choices.map(function (c) { return c.choiceId; }), by = {}; p.choices.forEach(function (c) { by[c.choiceId] = c; });
+      h = '<ol>' + order.filter(function (id) { return by[id]; }).map(function (id, i) { return '<li>' + esc(by[id].label) + ' <button class="big" style="min-width:48px" data-up="' + i + '" aria-label="Move up">▲</button><button class="big" style="min-width:48px" data-down="' + i + '" aria-label="Move down">▼</button></li>'; }).join('') + '</ol><button class="big" id="send-rank">Send my order</button>';
+    } else if (p.kind === 'rate') h = [1, 2, 3, 4, 5].map(function (n) { return '<button class="big' + (mine === n ? ' on' : '') + '" data-rate="' + n + '" aria-label="' + n + ' of 5">' + n + ' ★</button>'; }).join('');
+    else if (p.kind === 'scale') h = '<input type="range" id="scale" min="0" max="100" value="' + (mine == null ? 50 : mine) + '" aria-label="Slide between 0 and 100"> <output id="scale-out">' + (mine == null ? 50 : mine) + '</output> <button class="big" id="send-scale">Send</button>';
+    var sug = (['pick_one', 'pick_many', 'ranked'].indexOf(p.kind) >= 0 && !p.yesNo) ? '<details style="margin:10px 0"><summary>Suggest another choice</summary><label class="f"><span>Your choice</span><input type="text" id="sug" maxlength="120"></label><button class="big" id="send-sug">Suggest it — the asker decides</button></details>' : '';
+    var wait = (p.waitingSuggestions || []).map(function (w) { return isAsker ? '<div class="row">' + esc(w.label) + ' <span class="meta">suggested by ' + esc(w.suggestedBy || '') + '</span> <button class="big" data-ok="' + esc(w.choiceId) + '">Add it</button><button class="big" data-no="' + esc(w.choiceId) + '">Not this one</button></div>' : '<p class="meta">Your suggestion “' + esc(w.label) + '” is waiting for the asker.</p>'; }).join('');
+    return '<div>' + h + '</div>' + sug + wait;
+  }
+  function paint() {
+    var out = '';
+    var note = state.note ? '<div class="note' + (state.warn ? ' warn' : '') + '" role="status">' + esc(state.note) + '</div>' : '';
+    if (location.hash === '#ask') out = askForm() + note;
+    else if (location.hash.length > 1) {
+      var p = state.poll; if (!p) { app.innerHTML = '<p>The poll is being fetched…</p>'; return; }
+      out = note + '<p><a href="#">← Tally</a></p><h2>' + esc(p.question) + (p.final ? '<span class="tag final">FINAL</span>' : '') + '</h2><p class="meta">' + esc(kindWords(p)) + ' · asked by ' + esc(p.asker) + ' · ' + esc(deadline(p)) + '</p>' +
+        '<p class="meta">' + (p.named ? 'Named votes: your vote shows on your Wall' : 'Quiet votes: counts only, never who') + (p.hideUntilVoted ? ' · results appear after you vote' : '') + (p.allowChange ? '' : ' · votes are locked once cast') + '</p>' +
+        ballot(p, state.isAsker) + '<h2>The count</h2>' + results(p) +
+        (state.isAsker ? '<div class="row">' + (p.final ? '<button class="big" id="pin">' + (p.pinned ? 'Unpin from my Wall' : 'Pin this result to my Wall') + '</button>' : '<button class="big" id="close">Close it now</button>') + '</div>' : '') +
+        '<h2>Talk it over</h2>' + (p.comments.length ? p.comments.map(function (c) { return '<div class="card"><strong>' + esc(c.name) + '</strong><p>' + esc(c.body) + '</p></div>'; }).join('') : '<p class="meta">No one has said anything yet.</p>') +
+        '<label class="f"><span>Add to the talk</span><textarea id="say" rows="2"></textarea></label><button class="big" id="send-say">Say it</button>';
+    } else {
+      var h = state.home; if (!h) { app.innerHTML = '<p>Tally is being fetched…</p>'; return; }
+      out = note + '<div class="row"><button class="big" id="ask">Ask a question</button></div><p class="meta">Newest first, and soonest-closing first. Never ranked by votes or comments.</p>' +
+        '<h2>The Daily Question</h2>' + (h.daily ? card(h.daily) : '<p class="meta">No Daily Question yet today. A knight or dame posts one each day.</p>') +
+        (h.canPostDaily ? '<p><a href="#ask-daily">Post today’s Daily Question</a></p>' : '') +
+        list('Closing soon', h.closingSoon, 'Nothing is closing soon.') + list('Polls you made', h.mine, 'You have not asked anything yet.') + list('Polls you voted in', h.voted, 'You have not voted yet.') + list('Newest', h.newest, 'No polls yet. Be the first to ask.') +
+        (h.canTakePart ? '' : '<p class="note">You can read every poll. To vote or ask, save a troll name and a password at the <a href="/troll">Troll Gate</a>.</p>');
+    }
+    app.innerHTML = out; bind(); countUp();
+  }
+  function askForm() {
+    var daily = location.hash === '#ask-daily';
+    var kinds = [['pick_one', 'Pick one'], ['pick_many', 'Pick many'], ['ranked', 'Rank them'], ['rate', 'Rate it'], ['scale', 'Slide the scale'], ['yes_no', 'Yes or No']].map(function (k) { return '<option value="' + k[0] + '">' + k[1] + '</option>'; }).join('');
+    var boxes = [1, 2, 3, 4, 5, 6].map(function (n) { return '<label class="f"><span>Choice ' + n + '</span><input type="text" class="ch" maxlength="120"></label>'; }).join('');
+    return '<h2>' + (daily ? 'The Daily Question' : 'Ask a question') + '</h2><label class="f"><span>Your question</span><input type="text" id="q" maxlength="500"></label>' +
+      '<label class="f"><span>What kind of poll</span><select id="kind">' + kinds + '</select></label><div id="choices">' + boxes + '</div>' +
+      (daily ? '<p class="meta">It closes at the end of today.</p>' : '<label class="f"><span>Closes</span><select id="closes"><option value="hour">In an hour</option><option value="day" selected>In a day</option><option value="week">In a week</option><option value="never">Never</option></select></label>' +
+        '<label class="f"><span>Where does it go</span><select id="surface"><option value="">Just Tally</option><option value="plaza">A Plaza post</option><option value="commons">A Commons topic</option></select></label><label class="f" id="target-wrap" hidden><span>The post’s id</span><input type="text" id="target"></label>') +
+      '<label class="tick"><input type="checkbox" id="named"> Named votes (shown on each voter’s Wall). Off means quiet: counts only.</label>' +
+      '<label class="tick"><input type="checkbox" id="hide"> Hide results until a person has voted</label><label class="tick"><input type="checkbox" id="lock"> Lock votes once cast</label>' +
+      '<div class="row"><button class="big" id="ask-send" data-daily="' + (daily ? '1' : '') + '">Ask it</button><button class="big" id="cancel">Back to Tally</button></div>';
+  }
+  function countUp() {
+    document.querySelectorAll('.bar>span').forEach(function (el) { var w = el.getAttribute('data-w'); if (reduce) { el.style.width = w + '%'; return; } requestAnimationFrame(function () { requestAnimationFrame(function () { el.style.width = w + '%'; }); }); });
+    document.querySelectorAll('.fig').forEach(function (el) {
+      var to = Number(el.getAttribute('data-n')) || 0, suf = el.getAttribute('data-suf') || '';
+      if (reduce || !to) { el.textContent = to + suf; return; }
+      var t0 = performance.now(); (function step(t) { var k = Math.min(1, (t - t0) / 450); el.textContent = Math.round(to * k) + suf; if (k < 1) requestAnimationFrame(step); })(t0);
+    });
+  }
+  function pid() { return location.hash.slice(1); }
+  function act(method, path, body, ok) { return api(method, path, body).then(function (j) { say(ok || '', false); return j; }, function (e) { say(e.message, true); return null; }); }
+  function bind() {
+    var $ = function (id) { return document.getElementById(id); }, p = state.poll;
+    var go = function (h) { location.hash = h; };
+    if ($('ask')) $('ask').onclick = function () { go('#ask'); };
+    if ($('cancel')) $('cancel').onclick = function () { go('#'); };
+    if ($('surface')) $('surface').onchange = function (e) { $('target-wrap').hidden = !e.target.value; };
+    if ($('kind')) $('kind').onchange = function (e) { $('choices').hidden = ['yes_no', 'rate', 'scale'].indexOf(e.target.value) >= 0; };
+    if ($('ask-send')) $('ask-send').onclick = function () {
+      var kind = $('kind').value, q = $('q').value.trim(), daily = $('ask-send').getAttribute('data-daily') === '1';
+      if (!q) { say('Write your question first.', true); return paint(); }
+      var body = { question: q, kind: kind === 'yes_no' ? 'pick_one' : kind, yes_no: kind === 'yes_no', named: $('named').checked, hide_until_voted: $('hide').checked, allow_change: !$('lock').checked };
+      body.choices = (kind === 'yes_no' || kind === 'rate' || kind === 'scale') ? [] : Array.prototype.map.call(document.querySelectorAll('.ch'), function (i) { return { label: i.value.trim() }; }).filter(function (c) { return c.label; });
+      if (!daily) { body.closes_in = $('closes').value; if ($('surface').value) body.attach = { surface: $('surface').value, target_id: $('target').value.trim() }; }
+      act('POST', daily ? '/api/v1/tally/daily' : '/api/v1/tally/polls', body, 'Your poll is up.').then(function (j) { if (j) go('#' + j.poll.id); else paint(); });
+    };
+    document.querySelectorAll('[data-mode]').forEach(function (b) { b.onclick = function () { state.mode = b.getAttribute('data-mode'); paint(); }; });
+    if (!p || location.hash.length < 2 || location.hash.indexOf('#ask') === 0) return;
+    var base = '/api/v1/tally/polls/' + encodeURIComponent(p.id);
+    var vote = function (value, type) { act('POST', base + '/vote', { answer: { type: type, value: value } }, 'Your vote is in.').then(function (j) { if (j) { state.poll = j.poll; state.picked = null; } paint(); }); };
+    document.querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () { vote([b.getAttribute('data-pick')], 'choices'); }; });
+    document.querySelectorAll('[data-rate]').forEach(function (b) { b.onclick = function () { vote(Number(b.getAttribute('data-rate')), 'rating'); }; });
+    if ($('scale')) $('scale').oninput = function (e) { $('scale-out').textContent = e.target.value; };
+    if ($('send-scale')) $('send-scale').onclick = function () { vote(Number($('scale').value), 'scale'); };
+    if ($('send-many')) $('send-many').onclick = function () { vote(Array.prototype.map.call(document.querySelectorAll('[data-many]:checked'), function (i) { return i.getAttribute('data-many'); }), 'choices'); };
+    var cur = function () { return (state.picked || (p.myVote && p.myVote.value) || p.choices.map(function (c) { return c.choiceId; })).slice(); };
+    var move = function (i, d) { var o = cur(), j = i + d; if (j < 0 || j >= o.length) return; var t = o[i]; o[i] = o[j]; o[j] = t; state.picked = o; paint(); };
+    document.querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () { move(Number(b.getAttribute('data-up')), -1); }; });
+    document.querySelectorAll('[data-down]').forEach(function (b) { b.onclick = function () { move(Number(b.getAttribute('data-down')), 1); }; });
+    if ($('send-rank')) $('send-rank').onclick = function () { vote(cur(), 'ranking'); };
+    if ($('send-sug')) $('send-sug').onclick = function () { act('POST', base + '/suggest', { label: $('sug').value }, 'Suggested. The asker decides.').then(function (j) { if (j) state.poll = j.poll; paint(); }); };
+    var decide = function (attr, approve) { document.querySelectorAll('[' + attr + ']').forEach(function (b) { b.onclick = function () { act('POST', base + '/suggestions/' + encodeURIComponent(b.getAttribute(attr)), { approve: approve }, approve ? 'Added.' : 'Left out.').then(function (j) { if (j) state.poll = j.poll; paint(); }); }; }); };
+    decide('data-ok', true); decide('data-no', false);
+    if ($('close')) $('close').onclick = function () { act('POST', base + '/close', {}, 'Closed. The count is FINAL.').then(function (j) { if (j) state.poll = j.poll; paint(); }); };
+    if ($('pin')) $('pin').onclick = function () { act('POST', base + '/pin', { pinned: !p.pinned }, p.pinned ? 'Unpinned.' : 'Pinned to your Wall.').then(function (j) { if (j) state.poll = j.poll; paint(); }); };
+    if ($('send-say')) $('send-say').onclick = function () { act('POST', base + '/comments', { body: $('say').value }, 'Said.').then(function (j) { if (j) state.poll = j.poll; paint(); }); };
+  }
+  function load() {
+    var h = location.hash;
+    if (h.indexOf('#ask') === 0) { state.poll = null; paint(); return Promise.resolve(); }
+    if (h.length > 1) {
+      return api('GET', '/api/v1/tally/polls/' + encodeURIComponent(pid())).then(function (j) { state.poll = j.poll; state.isAsker = j.isAsker; }).catch(function (e) { say(e.message, true); }).then(refreshIfIdle);
+    }
+    return api('GET', '/api/v1/tally/home').then(function (j) { state.home = j; }).catch(function (e) { say(e.message, true); }).then(refreshIfIdle);
+  }
+  /* A refresh never wipes what the visitor is typing. */
+  function refreshIfIdle() {
+    var a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && app.contains(a);
+    var typed = Array.prototype.some.call(document.querySelectorAll('#say,#sug'), function (i) { return i.value; });
+    if (!typing && !typed) paint();
+  }
+  window.addEventListener('hashchange', function () { state.note = ''; state.picked = null; load(); });
+  load();
+  state.timer = setInterval(function () { if (location.hash.indexOf('#ask') !== 0 && !document.hidden) load(); }, 5000);
+})();
+</script>
+<script src="/tip.js"></script>
+</body></html>

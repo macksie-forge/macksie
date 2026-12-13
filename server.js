@@ -15,6 +15,7 @@ const iptv = require('./iptv.js');
 const rss = require('./rss.js');
 const library = require('./library.js');
 const bank = require('./bank.js');
+const tally = require('./tally.js');
 const siteConfig = require('./site-config.js');
 const lives = require('./lives.js');
 const museum = require('./museum.js');
@@ -576,6 +577,14 @@ const trollHandlers = trolls.createHandlers({
   // whole bridge, as it was.
   bridgeSecret: process.env.MACKSIE_BRIDGE_SECRET || '',
 });
+/* TALLY (tally.js, app #34): the polling app's website face. Who is
+   asking comes from the keys the request carries (trolls.identify) and
+   never from a body; the Daily Question is for keepers only. */
+const tallyHandlers = tally.createHandlers({
+  dataDir: DATA_DIR, json, readBody,
+  identify: (req) => trollHandlers.identify(req),
+  placedPostExists: (surface, id) => trollHandlers.placedPostExists(surface, id),
+});
 /* Ivy's Channels (iptv.js — a bring-your-own player: the visitor's own
    Xtream codes or M3U playlist, held in their browser, never kept here) and
    the Podcast Room's feed road (rss.js — a gated proxy, SSRF-disciplined). */
@@ -1118,6 +1127,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/v1/iptv/play' && req.method === 'POST') return await iptvHandlers.play(req, res);
     if (url.pathname === '/api/v1/iptv/hls' && req.method === 'GET') return await iptvHandlers.hls(req, res, url);
     if (url.pathname === '/api/v1/bank' && req.method === 'GET') return bankHandlers.view(req, res);
+    if (url.pathname.startsWith('/api/v1/tally/') && await tallyHandlers.route(req, res, url)) return;
     // The Porch Lives (lives.js): the Core's announce road (bridge
     // word only), the porch list as data, and the two porch pages.
     if (url.pathname === '/internal/lives/announce' && req.method === 'POST') return await livesHandlers.announce(req, res);
@@ -1197,8 +1207,8 @@ const server = http.createServer(async (req, res) => {
     // anyone can petition for an invitation.
     if (url.pathname === '/login' || url.pathname === '/join') { res.writeHead(302, { Location: '/enter.html' }); return res.end(); }
     // static — the entrance, the Scroll, the Charter, and the journey gates
-    const GAME_PAGES = new Set(['/index.html', '/melee.html', '/game.html', '/enter.html', '/charter.html', '/triangle.html', '/grid.html', '/black-gate.html', '/favicon.svg', '/troll.html', '/plaza.html', '/commons.html', '/forge.html', '/ivy.html', '/harp.html', '/podcast.html', '/meet.html', '/library.html', '/museum.html', '/bank.html', '/boards.html', '/herald.html', '/devices.html', '/directory.html', '/gifts.html', '/wall.html', '/photos.html', '/accords.html', '/keepers.html', '/atrium.html', '/kart.html', '/realm.html', '/soon.html', '/atrium.css', '/atrium.js', '/kart.js', '/realm.css', '/realm.js', '/butterfly.js', '/styles.css', '/pro.css', '/beauty.css', '/tip.js', '/lang.js', '/assets/inter-latin.woff2', '/assets/noto-sans-runic.ttf', '/vendor/hls.min.js', '/vendor/qrcode.min.js', '/vendor/livekit-client.umd.js']);
-    const CLEAN_PATHS = { '/plaza': '/plaza.html', '/commons': '/commons.html', '/troll': '/troll.html', '/forge': '/forge.html', '/ivy': '/ivy.html', '/harp': '/harp.html', '/podcast': '/podcast.html', '/meet': '/meet.html', '/library': '/library.html', '/museum': '/museum.html', '/bank': '/bank.html', '/boards': '/boards.html', '/herald': '/herald.html', '/devices': '/devices.html', '/charter': '/charter.html', '/enter': '/enter.html', '/game': '/game.html', '/commons/directory': '/directory.html', '/gifts': '/gifts.html', '/wall': '/wall.html', '/photos': '/photos.html', '/accords': '/accords.html', '/keepers': '/keepers.html' };
+    const GAME_PAGES = new Set(['/index.html', '/melee.html', '/game.html', '/enter.html', '/charter.html', '/triangle.html', '/grid.html', '/black-gate.html', '/favicon.svg', '/troll.html', '/plaza.html', '/commons.html', '/forge.html', '/ivy.html', '/harp.html', '/podcast.html', '/meet.html', '/library.html', '/museum.html', '/bank.html', '/boards.html', '/herald.html', '/devices.html', '/directory.html', '/gifts.html', '/wall.html', '/photos.html', '/accords.html', '/keepers.html', '/tally.html', '/atrium.html', '/kart.html', '/realm.html', '/soon.html', '/atrium.css', '/atrium.js', '/kart.js', '/realm.css', '/realm.js', '/butterfly.js', '/styles.css', '/pro.css', '/beauty.css', '/tip.js', '/lang.js', '/assets/inter-latin.woff2', '/assets/noto-sans-runic.ttf', '/vendor/hls.min.js', '/vendor/qrcode.min.js', '/vendor/livekit-client.umd.js']);
+    const CLEAN_PATHS = { '/plaza': '/plaza.html', '/commons': '/commons.html', '/troll': '/troll.html', '/forge': '/forge.html', '/ivy': '/ivy.html', '/harp': '/harp.html', '/podcast': '/podcast.html', '/meet': '/meet.html', '/library': '/library.html', '/museum': '/museum.html', '/bank': '/bank.html', '/boards': '/boards.html', '/herald': '/herald.html', '/devices': '/devices.html', '/charter': '/charter.html', '/enter': '/enter.html', '/game': '/game.html', '/commons/directory': '/directory.html', '/gifts': '/gifts.html', '/wall': '/wall.html', '/photos': '/photos.html', '/accords': '/accords.html', '/keepers': '/keepers.html', '/tally': '/tally.html' };
     let file = url.pathname === '/' ? '/index.html' : (CLEAN_PATHS[url.pathname] || url.pathname);
     if (!GAME_PAGES.has(file)) return notFound(res, url);
     file = path.normalize(file).replace(/^(\.\.[/\\])+/, '');

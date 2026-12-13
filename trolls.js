@@ -1864,6 +1864,30 @@ function createHandlers(ctx) {
     return json(res, 200, { ok: true, application: { id: app.id, status: app.status, decidedBy: approver, claimId } });
   }
 
+  /* WHO IS ASKING, for Tally (tally.js): one plain answer from the
+     keys the request carries — nothing is ever read from a body.
+       keeper — a knight or dame (the Round Table; the only approvers)
+       troll  — a saved troll account (name + password)
+       mask   — a mayfly mask: it may read, never vote or ask
+       null   — a visitor
+     `key` is the stable identity a vote is kept under. */
+  function identify(req) {
+    const store = loadStore(ctx);
+    const approver = keeperFromReq(ctx, store, req);
+    if (approver) return { kind: 'keeper', key: 'keeper:' + approver, name: approver };
+    const t = trollFromReq(ctx, store, req);
+    if (t) return { kind: 'troll', key: 'troll:' + t.id, name: t.name };
+    const m = maskFromReq(ctx, store, req);
+    if (m) return { kind: 'mask', key: 'mask:' + m.id, name: m.name };
+    return null;
+  }
+  /* A placed post a poll may be attached to: 'plaza' or 'commons'. */
+  function placedPostExists(surface, id) {
+    if (surface !== 'plaza' && surface !== 'commons') return false;
+    const store = loadStore(ctx);
+    return store.posts.some((p) => p.id === id && p.status === 'visible' && p.placements && p.placements[surface]);
+  }
+
   /* The Table takes a claim back before it is spent. Enforcement
      is honest about its shape: the Core cannot hear this house, so
      a revoked claim dies here (no reveal; the troll sees ✕) and at
@@ -1905,6 +1929,7 @@ function createHandlers(ctx) {
     proposeBoard, myBoards, boardsList, boardPosts, keeperDecideBoardProposal,
     keeperAuth, keeperQueue, keeperDecide, keeperDecideApplication, keeperDecideMeet, keeperDecideShop, keeperDecidePulse,
     keeperClaimsRevoke, keeperClaimsResolve,
+    identify, placedPostExists,
   };
 }
 
