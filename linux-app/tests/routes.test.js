@@ -9,7 +9,7 @@ const path = require("node:path");
  * actually handles — a link that falls through to the home page is
  * a door that opens the wrong room. (Found live: the Vault face's
  * "Review access" links pointed at #/portrait, which no branch of
- * the router knows; the Portrait face stands at #/ward/portrait.) */
+ * the router knows; that face is now Photos, at #/photos.) */
 
 const read = (rel) => fs.readFileSync(path.join(__dirname, rel), "utf8");
 
@@ -36,8 +36,8 @@ test("every literal #/ link in the desktop scripts resolves in the router", () =
   }
 });
 
-test("the Vault's Portrait links stand at the Portrait face's own route", () => {
+test("the Vault's album links stand at the Photos face's own route", () => {
   const appJs = read("../dist/app.js");
   assert.ok(!appJs.includes('href="#/portrait"'), "no bare #/portrait links remain");
-  assert.ok(appJs.includes('href="#/ward/portrait"'), "the Portrait face is linked at #/ward/portrait");
+  assert.ok(appJs.includes('href="#/photos"'), "the Photos face is linked at #/photos");
 });

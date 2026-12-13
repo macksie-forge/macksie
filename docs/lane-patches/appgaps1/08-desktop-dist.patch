@@ -1,0 +1,281 @@
+diff --git a/linux-app/dist/app.js b/linux-app/dist/app.js
+index c144683..f0bac7d 100644
+--- a/linux-app/dist/app.js
++++ b/linux-app/dist/app.js
+@@ -72,12 +72,12 @@ const FUNCTIONING_NODES = [
+   ["melee", "Melee Arcade", "Space 3 · Your ROMs, Local Browser Play", "\u2694", "#/ward/melee", false],
+   ["patronage", "Patronage", "Space 5 · The Gifts — Campaigns & Support", "\u2665", "#/ward/patronage", false],
+   ["benevolence", "Benevolence", "Space 5 · The Gifts — Offers & Asks by Place", "\u2740", "#/ward/benevolence", false],
+-  ["portrait", "Photos", "Space 7 · Your Photos & Files, On This Node", "\u263A", "#/ward/portrait", false],
++  ["portrait", "Photos", "Space 7 · Your Photos, On This Node", "\u263A", "#/photos", false],
+   ["herald", "Herald", "Space 8 · Signed Drafts, Publishing & RSS", "\u25A4", "#/ward/herald", false],
+   ["ivy", "Ivy", "Space 11 · Films & Your Own Channels", "\u2767", "#/ward/ivy", false],
+   ["aerial", "Aerial", "Live TV · Watching live TV with your own TV login", "\u25A4", "#/aerial", false],
+   ["allapps", "All Apps", "Space 30 · Every App On This Computer", "\u25A6", "#/apps", false],
+-  ["filesync", "Files", "Space 32 · Syncthing & Backup, On This Machine", "\u27F2", "#/sync", false],
++  ["filesync", "Files", "Space 32 · Your Files, On This Node", "\u27F2", "#/files", false],
+ ];
+ 
+ /* The nine doors the Home app leads with. The other Wards stay reachable
+@@ -650,6 +650,9 @@ function restoreFocus(el, snap) {
+ 
+ function render(opts) {
+   const routine = !!(opts && opts.routine);
++  // The old combined face's address: saved links and pinned layouts
++  // still say it, so it lands on Photos (no extra history step).
++  if (currentPage() === "ward/portrait") window.history.replaceState(null, "", "#/photos");
+   const route = currentPage();
+   // FOUNDER FEEDBACK FIX (2026-12-01 ~21:04): the twelve framed
+   // wards used to navigate the WHOLE window to /ui/index.html —
+@@ -662,7 +665,7 @@ function render(opts) {
+   // hands its window away again — integratedWardSlug() in
+   // faces.js is the one list, and the tests pin that this file
+   // contains no whole-window road to /ui.
+-  const destination = route === "modules" || route.startsWith("ward/") || route === "kin" || route === "games" || route.startsWith("games/") || route === "search" || route === "lantern" || route === "picker"
++  const destination = route === "modules" || route.startsWith("ward/") || route === "photos" || route === "files" || route === "kin" || route === "games" || route.startsWith("games/") || route === "search" || route === "lantern" || route === "picker"
+     ? "modules"
+     : route === "messages" || route === "talk" ? "messages" : route === "profile" ? "profile" : "home";
+   document.querySelectorAll(".bottom-dock a").forEach((a) => {
+@@ -682,7 +685,8 @@ function render(opts) {
+   else if (route === "house") el.innerHTML = renderHouse();
+   else if (route === "kin") el.innerHTML = renderKin();
+   else if (route === "games" || route.startsWith("games/")) el.innerHTML = renderPlay(route);
+-  else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
++  else if (route === "profile" || route === "photos") el.innerHTML = renderPhotosFace();
++  else if (route === "files") el.innerHTML = renderFilesFace();
+   else if (route === "sync") el.innerHTML = renderSyncFace();
+   else if (route === "mail") el.innerHTML = renderMailFace();
+   else if (route === "mylists") el.innerHTML = renderPlannerFace();
+@@ -714,12 +718,12 @@ function render(opts) {
+   else if (route.startsWith("ward/")) el.innerHTML = renderWard(route.slice(5));
+   else el.innerHTML = renderManor();
+   const binding = route === "home" || route === "house" ? "manor"
+-    : route === "profile" || route === "ward/portrait" ? "portrait"
++    : route === "profile" || route === "photos" ? "photos"
+     : route === "ward/vault" ? "vault"
+     : route === "ward/ivy" ? "ivy"
+     : route === "messages" ? "com"
+     : route;
+-  if (["manor", "modules", "kin", "portrait", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
++  if (["manor", "modules", "kin", "photos", "files", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
+   if (route === "sync") bindSyncFace();
+   if (route === "mail") bindMailFace();
+   if (route === "mylists") bindPlannerFace();
+@@ -771,7 +775,8 @@ function wardEntry(slug) {
+ /** The ward a route is standing in, for the system bar and the rail. */
+ function activeWardSlug(route) {
+   if (route === "home") return "manor";
+-  if (route === "profile") return "portrait";
++  if (route === "profile" || route === "photos") return "portrait";
++  if (route === "files" || route === "sync") return "filesync";
+   if (route === "games" || route.startsWith("games/")) return "games";
+   if (route.startsWith("ward/")) return route.slice(5);
+   return null;
+@@ -783,7 +788,8 @@ function setSystemWard(route) {
+     : route === "games" || route.startsWith("games/") ? "Melee — Space 3"
+     : route === "messages" ? "Messages"
+     : route === "talk" ? "Talk — Space 1"
+-    : route === "sync" ? "Files — Space 32"
++    : route === "photos" || route === "profile" ? "Photos — Space 7"
++    : route === "files" || route === "sync" ? "Files — Space 32"
+     : route === "mail" ? "Mail — Space 2"
+     : route === "mylists" ? "My Lists — your own lists and habits"
+     : route === "contacts" ? "Contacts — your own address book"
+@@ -3763,7 +3769,7 @@ function renderKin() {
+               </div>
+               <div class="item-meta">relationship ${short(r.relationship_id, 10)} · since ${toDate(r.created_at_unix)} · ${relGrants.length} grant${relGrants.length === 1 ? "" : "s"} referenced</div>
+               <div class="item-actions">
+-                <a class="btn small" href="#/ward/portrait">Review access</a>
++                <a class="btn small" href="#/photos">Review access</a>
+                 ${r.state === "active" ? `<button class="btn small danger" data-action="end" data-id="${escapeHtml(r.relationship_id)}">End relationship</button>` : ""}
+               </div>
+             </div>`;
+@@ -3777,7 +3783,7 @@ function renderKin() {
+       state.errors.grants
+         ? `<div class="item-error">${escapeHtml(state.errors.grants)}</div>`
+         : mineActive.length === 0
+-          ? `<div class="empty">No grants issued yet. Grant album access from the <a href="#/ward/portrait">Portrait</a> panel.</div>`
++          ? `<div class="empty">No grants issued yet. Grant album access on the <a href="#/photos">Photos</a> page.</div>`
+           : `<div class="item-list">` +
+             mineActive
+               .map((g) => {
+@@ -3846,10 +3852,10 @@ function renderKin() {
+ }
+ 
+ /* ------------------------------------------------------------------ *
+- *  Portrait
++ *  Photos (space 7)
+  * ------------------------------------------------------------------ */
+ 
+-function renderPortrait() {
++function renderPhotosFace() {
+   const album = state.album;
+   const grants = state.grants || [];
+   const albumGrants = grants.filter((g) => g.resource_id.startsWith("pic.album/"));
+@@ -3862,8 +3868,9 @@ function renderPortrait() {
+   return `
+     <section class="portrait-hero" aria-labelledby="portrait-title">
+       <div class="portrait-hero-inner">
++        <span class="eyebrow">PHOTOS — SPACE 7</span>
+         <h1 class="page-title" id="portrait-title">Photos</h1>
+-        <p class="page-sub">Your photos and files on this node — browse them, add to them, and see them here.</p>
++        <p class="page-sub">Your photos on this node — browse them, add to them, and see them here.</p>
+         ${album
+           ? `<div class="portrait-identity-badge">
+                <span class="mono">${escapeHtml(album.owner_identity || "")}</span>
+@@ -3882,10 +3889,6 @@ function renderPortrait() {
+         <span class="portrait-stat-number">${libState.summary ? libState.summary.pictures.count : "…"}</span>
+         <span class="portrait-stat-label">Photos</span>
+       </div>
+-      <div class="portrait-stat">
+-        <span class="portrait-stat-number">${libState.summary ? libState.summary.files.count : "…"}</span>
+-        <span class="portrait-stat-label">Files</span>
+-      </div>
+       <div class="portrait-stat">
+         <span class="portrait-stat-number">${libState.summary && libState.summary.music ? libState.summary.music.count : "…"}</span>
+         <span class="portrait-stat-label">Songs</span>
+@@ -3902,8 +3905,6 @@ function renderPortrait() {
+ 
+     ${renderLibraryPhotosSection()}
+ 
+-    ${renderLibraryFilesSection()}
+-
+     ${renderLibraryMusicSection()}
+ 
+     <section class="portrait-album-card" aria-label="Current album">
+@@ -3990,6 +3991,18 @@ function renderPortrait() {
+   `;
+ }
+ 
++/* ------------------------------------------------------------------ *
++ *  Files (space 32)
++ * ------------------------------------------------------------------ */
++
++function renderFilesFace() {
++  return `
++    <header class="module-head"><div><span class="eyebrow">FILES — SPACE 32</span><h1 class="page-title">Files</h1><p class="page-sub">The files you keep on this node, named and findable.</p></div></header>
++    <div class="item-actions"><a class="btn" href="#/sync">Sync — Syncthing, backup and your other machines</a></div>
++    ${renderLibraryFilesSection()}
++  `;
++}
++
+ /* ------------------------------------------------------------------ *
+  *  Vault
+  * ------------------------------------------------------------------ */
+@@ -4156,8 +4169,9 @@ async function bindPage(page) {
+       document.getElementById("propose-identity")?.focus();
+     });
+   }
+-  if (page === "portrait") {
+-    bindLibraryFace();
++  if (page === "files") bindMemberShelves();
++  if (page === "photos") {
++    bindMemberShelves();
+     document.getElementById("grant-form")?.addEventListener("submit", issueAlbumGrant);
+     document.getElementById("grant-submit")?.addEventListener("click", issueAlbumGrant);
+     document.getElementById("test-album-grant-local")?.addEventListener("click", testAlbumGrantLocal);
+@@ -4853,7 +4867,7 @@ async function readSliceBase64(blob) {
+   return btoa(binary);
+ }
+ 
+-/* ---------------- the Library faces (Portrait) ---------------- */
++/* ---------------- the member's shelves (Photos and Files) ---------------- */
+ 
+ async function loadLibraryFaces() {
+   if (libState.loading) return;
+@@ -4886,11 +4900,12 @@ async function loadLibraryFaces() {
+ 
+ function refreshLibraryFace() {
+   const route = currentPage();
+-  if (route !== "profile" && route !== "ward/portrait") return;
++  const page = route === "files" ? "files" : route === "profile" || route === "photos" ? "photos" : null;
++  if (!page) return;
+   const el = document.getElementById("page");
+   if (!el) return;
+-  el.innerHTML = renderPortrait();
+-  bindPage("portrait");
++  el.innerHTML = page === "files" ? renderFilesFace() : renderPhotosFace();
++  bindPage(page);
+   hydrateLibraryMedia();
+   dp0AfterRender(route);
+ }
+@@ -4984,8 +4999,13 @@ function renderLibraryPhotosSection() {
+ 
+ function renderLibraryFilesSection() {
+   const summary = libState.summary;
+-  if (!summary || !summary.files.lit) {
+-    if (!summary) return "";
++  if (!summary) {
++    return `<section class="portrait-gallery" aria-label="Your files">
++      <h2 class="section-title">Your files</h2>
++      ${libState.error ? roomErrorHtml(libState.error) : `<p class="hint">Fetching your shelves&hellip;</p>`}
++    </section>`;
++  }
++  if (!summary.files.lit) {
+     return `<section class="portrait-gallery" aria-label="Your files">
+       <h2 class="section-title">Your files</h2>
+       <p class="page-sub">Your files on this node, folder by folder.</p>
+@@ -5140,7 +5160,7 @@ async function libraryPlazaAct(relPath, publish) {
+   refreshLibraryFace();
+ }
+ 
+-function bindLibraryFace() {
++function bindMemberShelves() {
+   hydrateLibraryMedia();
+   document.querySelectorAll("[data-lib-publish]").forEach((button) => {
+     button.addEventListener("click", () => libraryPlazaAct(button.getAttribute("data-lib-publish"), true));
+@@ -5445,6 +5465,7 @@ function renderSyncFace() {
+         <div class="item"><div class="item-title"><span class="mono">${escapeHtml(short(peer.deviceId, 18))}</span></div>
+         <div class="item-meta">${escapeHtml(peer.address || "—")}</div></div>`).join("")}</div>`;
+   return `
++    <div class="item-actions"><a class="btn small" href="#/files">&larr; Back to your Files</a></div>
+     <h1 class="page-title">Sync</h1>
+     <p class="page-sub">How this machine's files stay in step: Syncthing moves the folders, the Core keeps the member backup, and the mesh names the other nodes. This face only reads — it changes nothing.</p>
+     ${syncState.error ? roomErrorHtml(syncState.error) : ""}
+diff --git a/linux-app/dist/faces.js b/linux-app/dist/faces.js
+index 924004f..ad5d9a3 100644
+--- a/linux-app/dist/faces.js
++++ b/linux-app/dist/faces.js
+@@ -2285,12 +2285,12 @@ const TALK_FAMILY_VANISH_WORDS =
+  *     Benevolence is where treasure moves, and Standing is
+  *     earned there — the Bank (19) keeps records, it does not
+  *     host giving) · Portrait -> 7 PHOTOS (its face also carries
+- *     the Library shelves and the Files browse) · Herald -> 8
++ *     the member's music shelf) · Herald -> 8
+  *   Ivy ward -> 11 (videos members upload and watch), and
+  *     Aerial stands beside the spaces as its own app (live TV
+  *     with the member's own TV login — split out of Ivy)
+- *   File Sync -> 32 FILES (the sync face is how the member's
+- *     files stay in step across their machines)
++ *   Files browse -> 32 FILES (#/files; the sync face, how the
++ *     files stay in step across machines, is one click inside)
+  *   All Apps -> 30 · Kin -> NO space of its own: canon gives
+  *     family and people to the Centre (33) — the member's own
+  *     business — so Kin stays exactly as reachable as today
+@@ -2305,7 +2305,7 @@ const SPACES = [
+   { n: 4, name: "Lantern", line: "The boards and their discussions — what the kingdom has learned, argued in the open.", route: "#/know", face: "Lantern — the boards: read a board, speak on it" },
+   { n: 5, name: "Gifts", line: "Benevolence: offers and asks of time, talent, and treasure; Standing is earned here.", route: "#/ward/patronage", face: "Patronage — campaigns and support, the Gifts' treasure side", also: [{ name: "Benevolence", route: "#/ward/benevolence", face: "Benevolence — the boards: offers and asks by place" }] },
+   { n: 6, name: "Invite", line: "The member's invites — the door they hold open for their own people.", route: "#/invite", face: "Invite — your invites: make one, see its state" },
+-  { n: 7, name: "Photos", line: "Photographs, kept by their owner; a Teddy specimen's pictures stand on its card here.", route: "#/ward/portrait", face: "Portrait — your photos, albums and grants" },
++  { n: 7, name: "Photos", line: "Photographs, kept by their owner; a Teddy specimen's pictures stand on its card here.", route: "#/photos", face: "Photos — your photos, albums and grants" },
+   { n: 8, name: "Herald", line: "The news reader and the Soapbox — the kingdom's paper, written by its people.", route: "#/ward/herald", face: "Herald — drafts, publishing and RSS" },
+   { n: 9, name: "Library", line: "The shelf of kept works — books, sounds, and films anyone may read and keep. The Museum is this space's public face.", route: "#/library", face: "Library — the public shelf of works anyone may read and keep" },
+   { n: 10, name: "Rooms", line: "Chatrooms — many voices in one room, talking as it happens.", route: "#/rooms", face: "Rooms — stand in a room, speak, pin a line to its board" },
+@@ -2330,7 +2330,7 @@ const SPACES = [
+   { n: 29, name: "Meet", line: "Courting and kindred: the ladder from a blurred card to a name, climbed only by two yeses.", route: null, note: "Meet stands on the website and in the phone app. No desktop face yet." },
+   { n: 30, name: "All Apps", line: "The drawer: every app and kit the member keeps, in one place.", route: "#/apps", face: "All Apps — every app on this computer" },
+   { n: 31, name: "Wall", line: "The Kit Wall — the Forge's shopfront for kits: take a kit down, hang it in a space, give it back.", route: "#/wall", face: "Wall — your kit shelf: take a kit down, give it back" },
+-  { n: 32, name: "Files", line: "The member's files — everything they keep, named and findable.", route: "#/sync", face: "File Sync — Syncthing, backup and the mesh; your files also browse inside Portrait (space 7)" },
++  { n: 32, name: "Files", line: "The member's files — everything they keep, named and findable.", route: "#/files", face: "Files — your files, folder by folder, with Sync one click away" },
+   { n: 33, name: "Centre", line: "The member themselves — their mark, their name, their keys and devices. The middle circle represents heaven and hell.", route: "#/", face: "Your own page — identity, devices, and Kin", centre: true },
+ ];
+ 
+@@ -2691,7 +2691,7 @@ function unifiedSearch(sources, query) {
+   if (Array.isArray(src.files) || (src.errors && src.errors.files)) {
+     const items = [];
+     if (q) for (const file of src.files || []) {
+-      if (searchMatch(file.name, q)) items.push({ label: file.name, detail: file.isFolder ? "A folder in your Files — opens Files" : "A file in your Files — opens Files", route: "#/ward/portrait" });
++      if (searchMatch(file.name, q)) items.push({ label: file.name, detail: file.isFolder ? "A folder in your Files — opens Files" : "A file in your Files — opens Files", route: "#/files" });
+     }
+     finish("Files", items, src.errors && src.errors.files);
+   }

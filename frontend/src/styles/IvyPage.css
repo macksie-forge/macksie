@@ -24,3 +24,5 @@
 .ivy-held-actions button:last-child{background:#FFFFFF;color:#1D2521}
 .ivy-held-actions button:disabled{opacity:.5;cursor:wait}
 .ivy-held-note{color:#1E7B34}
+
+.ivy-captions-row{display:grid;gap:8px;margin-top:9px;font-size:0.8125rem;color:#5C6862}.ivy-captions-row label{display:grid;gap:5px}.ivy-captions-row input{min-width:0;width:100%}.ivy-captions-row button,.ivy-captions-toggle{justify-self:start;padding:7px 12px;border:1px solid #5E2B97;border-radius:10px;background:transparent;color:#5E2B97;font-weight:700;cursor:pointer}.ivy-captions-toggle{display:block;margin:10px auto 0}
