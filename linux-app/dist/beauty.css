@@ -1,0 +1,128 @@
+/* ================================================================
+ * BEAUTY PASS, round 2 (2026-12-13). Loaded LAST. Appearance only.
+ * Purple, black, white. Gallery-modern: crisp whites, true black
+ * where the butterfly needs a stage, violet-tinted shadows.
+ * Brass stays on the butterfly / Xu artwork. Zero teal.
+ * One motion system: entrance 240ms ease-out, micro 160ms,
+ * ambient loops 6-12s. Reduced motion turns ambient OFF.
+ * ================================================================ */
+:root {
+  /* crisp neutrals */
+  --bg:        #FFFFFF;
+  --surface:   #FFFFFF;
+  --surface2:  #FBF9FE;
+  --line:      #E8E3F0;
+  --ink:       #0A0A10;
+  --dim:       #54505F;
+  --faint:     #625D6E;
+  --wash:      #F5F0FC;
+  --wash-line: #DED2F0;
+  --gold-dim:  #E8E3F0;
+  --gold-mid:  #CFC5DF;
+  --input-line:#CFC5DF;
+  --placeholder:#7B7587;
+  --card-shadow: 0 1px 2px rgba(40, 16, 80, 0.06), 0 6px 18px -8px rgba(40, 16, 80, 0.12);
+  --stage:     #050308;   /* true-black stage */
+  --stage-2:   #120A1F;
+  --violet-glow: rgba(94, 43, 151, 0.28);
+
+  /* motion — the one system */
+  --m-enter: 240ms;
+  --m-micro: 160ms;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+
+  /* space + shape — one scale */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px;
+  --radius: 14px;
+  --radius-input: 10px;
+}
+body { background: var(--bg); color: var(--ink); line-height: 1.6; }
+h1, h2, .page-title, .section-title { font-family: var(--font-serif); letter-spacing: -0.01em; }
+.dim, .page-sub { color: var(--dim); }
+
+/* violet focus ring, everywhere */
+:focus-visible { outline: 2px solid #8B5CC8; outline-offset: 2px; border-radius: 6px; }
+
+/* cards breathe, hairlines whisper */
+.card, .module-card, .space-card, .panel { border-radius: var(--radius); box-shadow: var(--card-shadow); border-color: var(--line); }
+
+/* ---------- micro-life ---------- */
+button, .btn, a.btn, .home-doors a, .pinned-chip, .space-card, .card {
+  transition: background-color var(--m-micro) var(--ease-out), border-color var(--m-micro) var(--ease-out),
+              color var(--m-micro) var(--ease-out), box-shadow var(--m-micro) var(--ease-out), transform var(--m-micro) var(--ease-out);
+}
+button:active, .btn:active { transform: scale(0.97); }
+.space-card:hover, .card:hover { transform: translateY(-2px); box-shadow: 0 2px 4px rgba(40,16,80,.08), 0 14px 28px -12px rgba(40,16,80,.22); }
+
+/* ---------- the home: the butterfly's stage ---------- */
+.page:has(> .home) { background: radial-gradient(ellipse at 50% 42%, var(--stage-2) 0%, var(--stage) 72%); color: #F4EFFB; }
+.page .home-head h1.page-title { color: #FFFFFF; font-weight: 400; font-size: 32px; letter-spacing: 0.01em; }
+.page .home-head p.page-sub { color: #CFC4E2; }
+.home > .banner { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); border-left: 3px solid #C45B5B; color: #F4EFFB; box-shadow: none; }
+.home > .banner strong { color: #FFFFFF; }
+.home > .hint { color: #CFC4E2; }
+
+.bfly-wing { fill: url(#bfly-wing-grad); fill-opacity: 0.92; stroke: rgba(205, 180, 240, 0.55); stroke-width: 1.2; filter: drop-shadow(0 10px 30px var(--violet-glow)); }
+.bfly-aura { pointer-events: none; }
+.bfly-hex .shape { fill: #FFFFFF; stroke: rgba(255,255,255,0.9); stroke-width: 1; filter: drop-shadow(0 3px 6px rgba(10, 0, 30, 0.45)); }
+.bfly-hex.door .shape { stroke: #FFFFFF; stroke-width: 1; }
+.bfly-hex.door .bfly-name { fill: #1B0B33; font-weight: 700; }
+.bfly-hex.door .bfly-num { fill: #5E2B97; opacity: 0.8; }
+.bfly-hex.space .shape { fill: rgba(255,255,255,0.07); stroke: rgba(255,255,255,0.32); stroke-dasharray: 3 3; filter: none; }
+.bfly-hex.space .bfly-name { fill: #E4DAF3; font-weight: 500; }
+.bfly-hex.space .bfly-num { fill: #CDBFE6; opacity: 0.8; }
+.bfly-hex.door:hover .shape, .bfly-hex.door:focus-visible .shape { fill: #5E2B97; stroke: #E4D3FA; }
+.bfly-hex.door:hover .bfly-name, .bfly-hex.door:hover .bfly-num,
+.bfly-hex.door:focus-visible .bfly-name, .bfly-hex.door:focus-visible .bfly-num { fill: #FFFFFF; opacity: 1; }
+.bfly-hex:focus-visible .shape { stroke: #FFFFFF; stroke-width: 3; }
+.bfly-antennae path { stroke: #CDB4F0; stroke-width: 2; }
+.bfly-centre-halo { stroke: rgba(205, 180, 240, 0.5); }
+.bfly-centre-ring { fill: #FFFFFF; stroke: #CDB4F0; stroke-width: 2.5; filter: drop-shadow(0 0 14px rgba(150, 100, 220, 0.7)); }
+.bfly-xu { filter: drop-shadow(0 2px 3px rgba(60, 40, 10, 0.3)); }
+
+.home > .space-detail { background: rgba(255,255,255,0.07); border: 1px solid rgba(205,180,240,0.3); color: #F4EFFB; backdrop-filter: blur(10px); }
+.page .home > .space-detail h2.section-title { color: #FFFFFF; }
+.home > .space-detail p { color: #E4DAF3; }
+.home > .space-detail a { color: #D9C2FA; }
+.home-doors a { background: rgba(255,255,255,0.08); border: 1px solid rgba(205,180,240,0.35); color: #FFFFFF; min-height: 40px; }
+.home-doors a:hover { background: #5E2B97; border-color: #CDB4F0; transform: translateY(-1px); }
+.pinned-row-label { color: #CFC4E2; }
+.pinned-chip { background: rgba(255,255,255,0.08); border-color: rgba(205,180,240,0.35); color: #FFFFFF; }
+
+/* ---------- motion ---------- */
+@keyframes b-rise   { from { opacity: 0; transform: translateY(8px); } }
+@keyframes b-fade   { from { opacity: 0; } }
+@keyframes b-breathe{ 0%, 100% { fill-opacity: 0.86; } 50% { fill-opacity: 1; } }
+@keyframes b-aura   { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes b-bob    { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .page > * { animation: b-rise var(--m-enter) var(--ease-out) backwards; }
+  .page > *:nth-child(2) { animation-delay: 40ms; }
+  .page > *:nth-child(3) { animation-delay: 80ms; }
+  .page .space-card, .page .module-grid > * { animation: b-rise var(--m-enter) var(--ease-out) backwards; }
+  .page .module-grid > *:nth-child(2) { animation-delay: 30ms; } .page .module-grid > *:nth-child(3) { animation-delay: 60ms; }
+  .page .module-grid > *:nth-child(4) { animation-delay: 90ms; } .page .module-grid > *:nth-child(n+5) { animation-delay: 120ms; }
+  .bfly-grid > g { animation: b-fade 480ms var(--ease-out) backwards; }
+  .bfly-grid > g:nth-of-type(2) { animation-delay: 80ms; }
+  .bfly-wing { animation: b-breathe 9s ease-in-out infinite; }
+  .bfly-aura { animation: b-aura 8s ease-in-out infinite; }
+  .bfly-xu { animation: b-bob 6s ease-in-out infinite; }
+  .bfly-hex .shape { transition: fill var(--m-micro) var(--ease-out), stroke var(--m-micro) var(--ease-out), transform var(--m-micro) var(--ease-out); }
+  .bfly-hex.door:hover .shape { transform: scale(1.06); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+  .space-card:hover, .card:hover, button:active, .btn:active { transform: none; }
+}
+
+/* ---------- loading is a moment: a small butterfly beat, not a spinner ---------- */
+.loader-inline {
+  width: 1.15em; height: 0.9em; border: 0; border-radius: 0; margin-right: 0.5em;
+  background:
+    radial-gradient(ellipse 46% 70% at 27% 50%, currentColor 98%, transparent 100%),
+    radial-gradient(ellipse 46% 70% at 73% 50%, currentColor 98%, transparent 100%);
+  animation: b-flutter 900ms var(--ease-out) infinite alternate;
+}
+@keyframes b-flutter { from { transform: scaleX(1); opacity: 1; } to { transform: scaleX(0.4); opacity: 0.65; } }
+@media (prefers-reduced-motion: reduce) { .loader-inline { animation: none !important; } }

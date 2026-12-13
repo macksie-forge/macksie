@@ -2257,7 +2257,7 @@ function talkVoiceMimeSupported(mime) {
 }
 
 const TALK_INTRO =
-  "One person, spoken to directly — words and voice notes between you and one other member, through your home Core.";
+  "Words and voice notes, one person at a time.";
 
 const TALK_FAMILY_VANISH_WORDS =
   "Vanishing messages are not part of the family version. In the family version, words stay where they were spoken.";

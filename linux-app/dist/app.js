@@ -783,7 +783,7 @@ function activeWardSlug(route) {
 }
 
 function setSystemWard(route) {
-  const label = route === "modules" ? "The 33 Spaces"
+  const label = route === "modules" ? "All 33 Rooms"
     : route === "kin" ? "Kin — the Centre's Business"
     : route === "games" || route.startsWith("games/") ? "Melee — Space 3"
     : route === "messages" ? "Messages"
@@ -1254,7 +1254,12 @@ function renderButterflyHome() {
   const half = (left) => lattice.cells.filter((cell) => (cell.x < centre.x) === left).map(butterflyCellHtml).join("");
   const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><path class="bfly-wing" aria-hidden="true" d="${wing}"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}></path>${half(left)}</g>`;
   return `${pinnedRowHtml()}
-  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell. A space with a room is a door; the rest stand their line below.">
+  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell. A space with a room is a door; the rest stand their line below. Xu, the butterfly, rests at the centre.">
+    <defs>
+      <linearGradient id="bfly-wing-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CC8"></stop><stop offset="0.55" stop-color="#5E2B97"></stop><stop offset="1" stop-color="#2A1050"></stop></linearGradient>
+      <radialGradient id="bfly-glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#B38AE6" stop-opacity="0.55"></stop><stop offset="1" stop-color="#5E2B97" stop-opacity="0"></stop></radialGradient>
+    </defs>
+    <circle class="bfly-aura" cx="${centre.x}" cy="${centre.y}" r="${r + 120}" fill="url(#bfly-glow)" aria-hidden="true"></circle>
     ${side(true)}
     ${side(false)}
     <g class="bfly-antennae" aria-hidden="true">
@@ -1267,7 +1272,7 @@ function renderButterflyHome() {
       <circle class="bfly-centre-halo" cx="${centre.x}" cy="${centre.y}" r="${r + 8}"></circle>
       <circle class="bfly-centre-ring" cx="${centre.x}" cy="${centre.y}" r="${r}"></circle>
     </g>
-    <g class="bfly-xu" transform="translate(${centre.x} ${centre.y + 2}) scale(${narrow ? 0.66 : 1.02}) translate(-50 -48)" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></g>
+    <g transform="translate(${centre.x} ${centre.y + 2}) scale(${narrow ? 0.66 : 1.02}) translate(-50 -48)" aria-hidden="true"><g class="bfly-xu"><use href="#xu-symbol" width="100" height="100"></use></g></g>
   </svg>
   ${spaceDetailHtml()}`;
 }
@@ -1375,10 +1380,10 @@ function bindSpaceGrid() {
 }
 
 function renderModules() {
-  return `<header class="module-head"><div><span class="eyebrow">THE BUTTERFLY</span><h1 class="page-title">The 33 Spaces</h1><p class="page-sub">Every space in the butterfly, named in words. A space with a room on this desk is a door; a space without one shows its line and says where it lives — it is never a dead click.</p></div><span class="badge neutral">33 SPACES</span></header>
+  return `<header class="module-head"><div><span class="eyebrow">BUTTERFLY</span><h1 class="page-title">All 33 Rooms</h1><p class="page-sub">Every room in one list. Tap one to open it.</p></div><span class="badge neutral">33 SPACES</span></header>
     ${renderCoreBanner()}
-    <p class="hint"><a class="btn" href="#/arrange">Arrange my butterfly</a> — hang kits, quiet spaces, pin favorites. The deep tools live behind that one door, never on the everyday screens.</p>
-    <p class="hint"><a class="btn" href="#/lantern">Lantern</a> — the built-in browser: open the web from inside Macksie. <a class="btn" href="#/search">Search</a> — one box for modules, apps, people and files, each found by name.</p>
+    <p class="hint"><a class="btn" href="#/arrange">Arrange my butterfly</a> — pin your favorites, quiet the rest.</p>
+    <p class="hint"><a class="btn" href="#/lantern">Lantern</a> — browse the web. <a class="btn" href="#/search">Search</a> — find anything.</p>
     ${pickerInviteHtml()}
     <label class="module-search"><span>SEARCH THE SPACES</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">33 shown</small></label>
     ${renderSpaceGrid()}`;
@@ -3372,7 +3377,7 @@ function renderWard(slug) {
 
 function renderCoreBanner() {
   if (state.errors.health) {
-    return `<div class="banner bad"><strong>Macksie is not answering.</strong> The part that runs in the background on this computer is not responding. It is retrying by itself.</div>`;
+    return `<div class="banner bad"><strong>Macksie isn't answering yet.</strong> It is trying again on its own.</div>`;
   }
   return "";
 }
@@ -3489,7 +3494,7 @@ function renderManor() {
   return `<div class="home">
     <header class="home-head">
       <h1 class="page-title">Via Lactea</h1>
-      <p class="page-sub">The same butterfly as the website: pick a space to open its room. Grey ones have no room here yet. Xu, the butterfly, rests at the centre.</p>
+      <p class="page-sub">Tap a room to open it. Dotted ones are coming.</p>
     </header>
     ${state.errors.health ? renderCoreBanner() : ""}
     ${pickerInviteHtml()}
@@ -4801,7 +4806,7 @@ function roomErrorHtml(message) {
     return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Save your account to open this room.</strong> Pick a name and a password. Everything you made stays.</p><button type="button" class="btn primary" data-signin="1">Save your account</button></div>`;
   }
   if (String(message).includes(SIGNED_OUT_SENTENCE)) {
-    return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Sign in to open this room.</strong> What is kept here is yours, so it shows only after you sign in.</p><button type="button" class="btn primary" data-signin="1">Sign in</button></div>`;
+    return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Sign in to open this room.</strong> What is kept here is yours.</p><button type="button" class="btn primary" data-signin="1">Sign in</button></div>`;
   }
   return `<div class="banner bad">${escapeHtml(message)}</div>`;
 }
@@ -9468,7 +9473,7 @@ function renderArrangeFace() {
       ${groupingManager}
       <div class="item-list">${rows}</div>`;
   }
-  return bbHead("Arrange my butterfly", "The tinker drawer — hang kits, quiet spaces, pin favorites.", FacesLib.ARRANGEMENT_INTRO, arrangeState) + body;
+  return bbHead("Arrange my butterfly", "Pin favorites, hang kits, quiet what you do not use.", FacesLib.ARRANGEMENT_INTRO, arrangeState) + body;
 }
 
 async function loadArrangeFace() {
