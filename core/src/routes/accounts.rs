@@ -42,6 +42,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/refresh/challenge", post(challenge))
         .route("/api/v1/accounts/refresh", post(refresh))
         .route("/api/v1/accounts/logout", post(logout))
+        .route("/api/v1/accounts/troll", post(troll_enter))
+        .route("/api/v1/accounts/troll/challenge", post(troll_challenge))
+        .route("/api/v1/accounts/troll/save", post(troll_save))
         .route("/api/v1/accounts/me", get(me))
         .route("/api/v1/accounts/me/backup", get(me_backup))
         .route("/api/v1/accounts/tongue", post(set_tongue))
@@ -160,10 +163,98 @@ struct InviteRequest {
     invitee: String,
 }
 
+#[derive(Debug, Deserialize)]
+struct TrollChallengeRequest {
+    device_pubkey: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct TrollEnterRequest {
+    device_pubkey: String,
+    nonce: String,
+    signature: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct TrollSaveRequest {
+    name: String,
+    password: String,
+}
+
+/// The troll road is for the machine this Core runs on. A request
+/// that was carried here from somewhere else (the door relay, a
+/// reverse proxy or a tunnel) may not make or enter a troll: that
+/// would be open registration on the internet.
+fn from_this_machine(headers: &HeaderMap) -> Result<(), ApiError> {
+    const CARRIED: [&str; 5] = [
+        crate::door::RELAYED_HEADER,
+        "x-forwarded-for",
+        "x-real-ip",
+        "cf-connecting-ip",
+        "forwarded",
+    ];
+    if CARRIED.iter().any(|name| headers.contains_key(*name)) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "A troll account is made on your own computer or phone, not from far away.",
+        ));
+    }
+    Ok(())
+}
+
+async fn troll_challenge(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<TrollChallengeRequest>,
+) -> ApiResult<RefreshChallengeResponse> {
+    from_this_machine(&headers)?;
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let nonce = state
+        .accounts
+        .troll_challenge(&request.device_pubkey, now)
+        .map_err(fail)?;
+    Ok(Json(RefreshChallengeResponse { nonce }))
+}
+
+async fn troll_enter(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<TrollEnterRequest>,
+) -> ApiResult<SessionResponse> {
+    from_this_machine(&headers)?;
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let session = state
+        .accounts
+        .troll_enter(
+            &request.device_pubkey,
+            &request.nonce,
+            &request.signature,
+            now,
+        )
+        .map_err(fail)?;
+    Ok(Json(session.into()))
+}
+
+async fn troll_save(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<TrollSaveRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (key, _family) = session_member(&state, &headers, now)?;
+    let name = state
+        .accounts
+        .save_troll(&key, &request.name, &request.password, now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "account_name": key, "display_name": name, "troll": false })))
+}
+
 /// The session shape the app's `SessionTokens` mirrors.
 #[derive(Debug, Serialize)]
 struct SessionResponse {
     account_name: String,
+    display_name: String,
+    troll: bool,
     device_id: Option<String>,
     access_token: String,
     refresh_token: String,
@@ -177,6 +268,8 @@ impl From<IssuedSession> for SessionResponse {
         SessionResponse {
             device_id: session.device_id,
             account_name: session.account_name,
+            display_name: session.display_name,
+            troll: session.troll,
             access_token: session.access_token,
             refresh_token: session.refresh_token,
             family_id: session.family_id,
@@ -353,6 +446,8 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
     let wake_secret = state.accounts.wake_secret(&account_name);
     Ok(Json(json!({
         "account_name": account_name,
+        "display_name": state.accounts.display_name(&account_name),
+        "troll": state.accounts.is_unsaved_troll(&account_name),
         "family_id": family_id,
         "tongue": tongue,
         "invites_used": invites_used,
