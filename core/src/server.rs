@@ -1890,6 +1890,16 @@ async fn require_local_auth(
         );
     }
 
+    // An unsaved troll's token opens only the troll's own roads,
+    // checked before any road judges the token for itself.
+    if !troll_may_walk(request.uri().path()) && bears_troll_token(&state, request.headers()) {
+        return json_error(
+            StatusCode::FORBIDDEN,
+            "Save your account to open this room.",
+            None,
+        );
+    }
+
     if is_auth_exempt(request.uri().path()) {
         return next.run(request).await;
     }
@@ -1946,6 +1956,67 @@ async fn require_local_auth(
         "application/json".parse().expect("static header"),
     );
     response
+}
+
+/// What an unsaved troll's session may reach: the account's own
+/// door, and the rooms that hold only the caller's own things.
+/// Everything else that answers a member token is shut until the
+/// troll is saved, so a road added later is shut by default.
+/// Talk, invites, the Round Table, the Bond, families, the shared
+/// shelves and the vault are all outside. The phone roads are let
+/// through to their own gate, which refuses a troll in the canon
+/// words.
+fn troll_may_walk(path: &str) -> bool {
+    const ROADS: [&str; 17] = [
+        "/api/v1/accounts/activate",
+        "/api/v1/accounts/activate/complete",
+        "/api/v1/accounts/devices",
+        "/api/v1/accounts/layout",
+        "/api/v1/accounts/login",
+        "/api/v1/accounts/logout",
+        "/api/v1/accounts/me",
+        "/api/v1/accounts/me/backup",
+        "/api/v1/accounts/pins",
+        "/api/v1/accounts/refresh",
+        "/api/v1/accounts/refresh/challenge",
+        "/api/v1/accounts/tongue",
+        "/api/v1/accounts/troll",
+        "/api/v1/accounts/troll/challenge",
+        "/api/v1/accounts/troll/save",
+        "/api/v1/health",
+        "/api/v1/signup",
+    ];
+    const ROOMS: [&str; 7] = [
+        "/api/v1/accounts/phone",
+        "/api/v1/arrangement",
+        "/api/v1/contacts",
+        "/api/v1/groupings",
+        "/api/v1/notifications",
+        "/api/v1/planner",
+        "/api/v1/wall",
+    ];
+    ROADS.contains(&path)
+        || ROOMS.iter().any(|room| {
+            path.strip_prefix(room)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+}
+
+fn bears_troll_token(state: &AppState, headers: &axum::http::HeaderMap) -> bool {
+    let Some(token) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+    else {
+        return false;
+    };
+    let Ok(now) = util::now_unix() else {
+        return false;
+    };
+    state
+        .accounts
+        .authenticate_access(token, now)
+        .is_some_and(|(key, _family)| state.accounts.is_unsaved_troll(&key))
 }
 
 /// A browser can otherwise resolve an attacker-controlled hostname to
