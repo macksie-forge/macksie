@@ -101,28 +101,25 @@ label.gl{margin:16px 0 6px}
 
 <section id="gate">
 <h2 class="gh" aria-label="Who goes there?">ᚦ <span data-i18n="trollGateHead">Who goes there?</span></h2>
-<p class="msg" data-i18n="trollGateIntro">Claim a name: fill in your email, a made-up troll name, and a password, then tick the box and press Claim the name. We send a letter to your email; open it to claim the name. After that, use the Enter form below to sign in.</p>
+<p class="msg" data-i18n="trollGateIntro">Save your name: choose a made-up troll name and a password, then press Claim the name. That is all. You are signed in at once, and what you wrote comes with you.</p>
 <form id="signupForm">
-<label class="gl" for="su-email" aria-label="Email — the gate key">✉ <span data-i18n="trollEmail">Email address</span></label>
-<input id="su-email" type="email" autocomplete="email" required>
 <label class="gl" for="su-name" aria-label="Troll name — not your true name">ᚦ <span data-i18n="trollName">Troll name</span></label>
-<input id="su-name" type="text" maxlength="24" required>
-<p class="consent"><label style="display:inline;text-transform:none;letter-spacing:0;font-size:1rem;color:var(--dim)" aria-label="Write to me at this address so I can claim my name."><input type="checkbox" id="su-consent"> ✉ → ᚦ <span data-i18n="trollConsent">Write to me at this address so I can claim my name.</span></label></p>
-<div class="keyrow" role="img" aria-label="A troll account is a lesser key: it posts under the bridge, earns standing, and holds a mailbox inside the kingdom — letters travel inside these walls only. It cannot hold a number, or Talk — those are for knights and dames. Your address is a petition, not a promise. It is never sold or shared.">
+<input id="su-name" type="text" maxlength="24" autocomplete="username" required>
+<div class="keyrow" role="img" aria-label="A troll account is a lesser key: it posts under the bridge, earns standing, and holds a mailbox inside the kingdom — letters travel inside these walls only. It cannot hold a number, or Talk — those are for knights and dames.">
 <p>ᚨ ⚔ ᛟ ∩ ✉ ♡</p>
 <p class="struck"><span class="no">☎</span> <span class="no">ᚨ</span></p>
 </div>
-<p class="consent" data-i18n="trollConsentNote">A troll account can post under a made-up name and can hold a mailbox inside Macksie only. It cannot hold a phone number. Your address is never sold or shared.</p>
+<p class="consent" data-i18n="trollConsentNote">A troll account can post under a made-up name and can hold a mailbox inside Macksie only. It cannot hold a phone number. Write your password down: with no email address, it cannot be reset.</p>
 <label class="gl" for="su-password" aria-label="Password — at least 10 characters, yours alone">⚿ <span data-i18n="trollPassword">Password</span></label>
 <input id="su-password" type="password" autocomplete="new-password" required minlength="10">
 <button type="submit" aria-label="Claim the name">ᚦ <span data-i18n="trollClaimBtn">Claim the name</span></button>
 <p class="msg" id="su-msg"></p>
 </form>
-<p class="msg" data-i18n="trollLoginIntro">Already claimed a name? Sign in with your email and password. If you lost your password, use the recovery form below and we will send a letter with a way to set a new one.</p>
+<p class="msg" data-i18n="trollLoginIntro">Already claimed a name? Sign in with your troll name and password. An older account with an email address may use the address instead, and may ask for a new password below.</p>
 <form id="loginForm" style="margin-top:26px">
-<label class="gl" for="li-email" aria-label="Email — already under the bridge?">✉ <span data-i18n="trollEmail">Email address</span></label>
-<input id="li-email" type="email" autocomplete="email">
-<label class="gl" for="li-password" aria-label="Password">⚿ <span data-i18n="trollKeyLabel">Your troll key</span></label>
+<label class="gl" for="li-name" aria-label="Troll name — already under the bridge?">ᚦ <span data-i18n="trollLoginName">Troll name or email</span></label>
+<input id="li-name" type="text" autocomplete="username">
+<label class="gl" for="li-password" aria-label="Password">⚿ <span data-i18n="trollPassword">Password</span></label>
 <input id="li-password" type="password" autocomplete="current-password">
 <button type="submit" aria-label="Enter with your password">∩ <span data-i18n="trollEnterBtn">Enter</span></button>
 <p class="msg" id="li-msg"></p>
@@ -616,7 +613,8 @@ $('pwForm').addEventListener('submit', async (e) => {
 });
 $('loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const r = await jpost('/api/v1/trolls/login', { email: $('li-email').value, password: $('li-password').value });
+  const who = $('li-name').value.trim();
+  const r = await jpost('/api/v1/trolls/login', { [who.includes('@') ? 'email' : 'name']: who, password: $('li-password').value });
   const m = $('li-msg');
   if (r.body.error) say(m, '✕ ⚿', r.body.error, false);
   else { say(m, 'ᚦ ✓', 'The gate knows you.', true); loadMe(); loadBoard(); }
@@ -686,7 +684,7 @@ $('tipsForm').addEventListener('submit', async (e) => {
 });
 $('signupForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const signupBody = { email: $('su-email').value, name: $('su-name').value, password: $('su-password').value, consent: $('su-consent').checked };
+  const signupBody = { name: $('su-name').value, password: $('su-password').value };
   try {
     const storedMask = JSON.parse(localStorage.getItem('macksie-mask-v1') || 'null');
     if (storedMask && storedMask.name && storedMask.key && String(storedMask.name).trim().toLowerCase() === String($('su-name').value).trim().toLowerCase()) signupBody.maskKey = storedMask.key;
@@ -697,11 +695,12 @@ $('signupForm').addEventListener('submit', async (e) => {
     const err = String(r.body.error);
     let sign = '✕';
     if (/password/i.test(err)) sign = '✕ ⚿';
-    else if (/address|email/i.test(err)) sign = '✕ ✉';
     else if (/name/i.test(err)) sign = '✕ ᚦ';
     say(m, sign, err, false);
   } else {
-    say(m, '✉', r.body.message || 'A letter is coming.', true);
+    try { localStorage.removeItem('macksie-mask-v1'); } catch {}
+    say(m, 'ᚦ ✓', r.body.message || 'Saved. You are signed in.', true);
+    loadMe(); loadBoard();
   }
 });
 $('postForm').addEventListener('submit', async (e) => {
@@ -719,7 +718,8 @@ $('postForm').addEventListener('submit', async (e) => {
   if (r.status !== 201) { say(m, '✕ ᚨ', r.body.error || 'The words were refused.', false); return; }
   $('post-text').value = ''; $('post-file').value = ''; $('post-board').value = '';
   $('post-text').dispatchEvent(new Event('input'));
-  say(m, '✓', 'Spoken.', true);
+  if (r.body.held) say(m, '❚❚', 'Held. The Round Table reads it before it stands.', true);
+  else say(m, '✓', 'Spoken.', true);
   loadBoard(); loadMe();
 });
 $('boardForm').addEventListener('submit', async (e) => {
@@ -743,8 +743,8 @@ loadMe(); loadBoard();
   EN: {
     "trollKicker": "The Troll Gate · Macksie",
     "trollTitle": "The Troll Gate",
-    "trollGateIntro": "Claim a name: fill in your email, a made-up troll name, and a password, then tick the box and press Claim the name. We send a letter to your email; open it to claim the name. After that, use the Enter form below to sign in.",
-    "trollLoginIntro": "Already claimed a name? Sign in with your email and password. If you lost your password, use the recovery form below and we will send a letter with a way to set a new one.",
+    "trollGateIntro": "Save your name: choose a made-up troll name and a password, then press Claim the name. That is all. You are signed in at once, and what you wrote comes with you.",
+    "trollLoginIntro": "Already claimed a name? Sign in with your troll name and password. An older account with an email address may use the address instead, and may ask for a new password below.",
     "trollMineIntro": "This is your troll account. From here you can write posts, set tip addresses, ask for a full account, run a shop, and read and send letters in your mailbox. Each part below says what it does.",
     "trollSetPwIntro": "This account has no password yet. Set one here; you will use it to sign in.",
     "trollPostIntro": "Write a post here. The Round Table reads every post before it stands on the board. You may add a sound or a short film, and you may offer the post to a board.",
@@ -762,13 +762,11 @@ loadMe(); loadBoard();
     "trollRiverUnreadable": "The announcements could not be read. Please try again in a little while.",
     "trollSub": "The Troll Gate is where anyone may write under a made-up name. No real name and no phone number, ever. The Round Table reads every post before it stands.",
     "trollGateHead": "Who goes there?",
-    "trollEmail": "Email address",
+    "trollLoginName": "Troll name or email",
     "trollName": "Troll name",
-    "trollConsent": "Write to me at this address so I can claim my name.",
-    "trollConsentNote": "A troll account can post under a made-up name and can hold a mailbox inside Macksie only. It cannot hold a phone number. Your address is never sold or shared.",
+    "trollConsentNote": "A troll account can post under a made-up name and can hold a mailbox inside Macksie only. It cannot hold a phone number. Write your password down: with no email address, it cannot be reset.",
     "trollPassword": "Password",
     "trollClaimBtn": "Claim the name",
-    "trollKeyLabel": "Your troll key",
     "trollEnterBtn": "Enter",
     "trollRecoverEmail": "Email address for a new password",
     "trollRecoverBtn": "Send the recovery letter",
@@ -825,8 +823,8 @@ loadMe(); loadBoard();
   ES: {
     "trollKicker": "La Puerta del Trol · Macksie",
     "trollTitle": "La Puerta del Trol",
-    "trollGateIntro": "Reclama un nombre: escribe tu correo, un nombre de trol inventado y una contraseña, marca la casilla y pulsa Reclamar el nombre. Te enviamos una carta a tu correo; ábrela para reclamar el nombre. Después, usa el formulario Entrar de abajo para entrar.",
-    "trollLoginIntro": "¿Ya reclamaste un nombre? Entra con tu correo y tu contraseña. Si perdiste tu contraseña, usa el formulario de recuperación de abajo y te enviaremos una carta con una forma de poner una nueva.",
+    "trollGateIntro": "Guarda tu nombre: elige un nombre de trol inventado y una contraseña, y pulsa Reclamar el nombre. Eso es todo. Entras al momento, y lo que escribiste viene contigo.",
+    "trollLoginIntro": "¿Ya reclamaste un nombre? Entra con tu nombre de trol y tu contraseña. Una cuenta antigua con correo puede usar la dirección y pedir una contraseña nueva abajo.",
     "trollMineIntro": "Esta es tu cuenta de trol. Desde aquí puedes escribir textos, poner direcciones para propinas, pedir una cuenta completa, llevar una tienda y leer y enviar cartas en tu buzón. Cada parte de abajo dice lo que hace.",
     "trollSetPwIntro": "Esta cuenta aún no tiene contraseña. Pon una aquí; la usarás para entrar.",
     "trollPostIntro": "Escribe un texto aquí. La Mesa Redonda lee cada texto antes de que se publique en el tablero. Puedes añadir un sonido o una película corta, y puedes ofrecer el texto a un tablero.",
@@ -844,13 +842,11 @@ loadMe(); loadBoard();
     "trollRiverUnreadable": "No se pudieron leer los anuncios. Inténtalo de nuevo dentro de un rato.",
     "trollSub": "La Puerta del Trol es donde cualquiera puede escribir con un nombre inventado. Sin nombre real y sin número de teléfono, nunca. La Mesa Redonda lee cada texto antes de que se publique.",
     "trollGateHead": "¿Quién va ahí?",
-    "trollEmail": "Dirección de correo",
+    "trollLoginName": "Nombre de trol o correo",
     "trollName": "Nombre de trol",
-    "trollConsent": "Escríbeme a esta dirección para poder reclamar mi nombre.",
-    "trollConsentNote": "Una cuenta de trol puede publicar con un nombre inventado y puede tener un buzón solo dentro de Macksie. No puede tener un número de teléfono. Tu dirección nunca se vende ni se comparte.",
+    "trollConsentNote": "Una cuenta de trol puede publicar con un nombre inventado y puede tener un buzón solo dentro de Macksie. No puede tener un número de teléfono. Anota tu contraseña: sin correo, no se puede restablecer.",
     "trollPassword": "Contraseña",
     "trollClaimBtn": "Reclamar el nombre",
-    "trollKeyLabel": "Tu clave de trol",
     "trollEnterBtn": "Entrar",
     "trollRecoverEmail": "Dirección de correo para una contraseña nueva",
     "trollRecoverBtn": "Enviar la carta de recuperación",
@@ -907,8 +903,8 @@ loadMe(); loadBoard();
   FR: {
     "trollKicker": "La Porte du Troll · Macksie",
     "trollTitle": "La Porte du Troll",
-    "trollGateIntro": "Réclamez un nom : écrivez votre courriel, un nom de troll inventé et un mot de passe, cochez la case et appuyez sur Réclamer le nom. Nous envoyons une lettre à votre courriel ; ouvrez-la pour réclamer le nom. Ensuite, utilisez le formulaire Entrer ci-dessous pour vous connecter.",
-    "trollLoginIntro": "Vous avez déjà réclamé un nom ? Connectez-vous avec votre courriel et votre mot de passe. Si vous avez perdu votre mot de passe, utilisez le formulaire de récupération ci-dessous et nous enverrons une lettre avec un moyen d'en choisir un nouveau.",
+    "trollGateIntro": "Gardez votre nom : choisissez un nom de troll inventé et un mot de passe, puis appuyez sur Réclamer le nom. C’est tout. Vous êtes connecté aussitôt, et ce que vous avez écrit vous suit.",
+    "trollLoginIntro": "Vous avez déjà réclamé un nom ? Connectez-vous avec votre nom de troll et votre mot de passe. Un ancien compte avec courriel peut utiliser l’adresse et demander un nouveau mot de passe ci-dessous.",
     "trollMineIntro": "Voici votre compte de troll. D'ici, vous pouvez écrire des textes, définir des adresses pour les pourboires, demander un compte complet, tenir une boutique, et lire et envoyer des lettres dans votre boîte. Chaque partie ci-dessous dit ce qu'elle fait.",
     "trollSetPwIntro": "Ce compte n'a pas encore de mot de passe. Choisissez-en un ici ; vous l'utiliserez pour vous connecter.",
     "trollPostIntro": "Écrivez un texte ici. La Table Ronde lit chaque texte avant qu'il ne paraisse sur le panneau. Vous pouvez ajouter un son ou un court film, et vous pouvez offrir le texte à un panneau.",
@@ -926,13 +922,11 @@ loadMe(); loadBoard();
     "trollRiverUnreadable": "Les annonces n'ont pas pu être lues. Réessayez dans un petit moment.",
     "trollSub": "La Porte du Troll est l'endroit où tout le monde peut écrire sous un nom inventé. Aucun vrai nom et aucun numéro de téléphone, jamais. La Table Ronde lit chaque texte avant qu'il ne paraisse.",
     "trollGateHead": "Qui va là ?",
-    "trollEmail": "Adresse courriel",
+    "trollLoginName": "Nom de troll ou courriel",
     "trollName": "Nom de troll",
-    "trollConsent": "Écris-moi à cette adresse pour que je puisse réclamer mon nom.",
-    "trollConsentNote": "Un compte de troll peut publier sous un nom inventé et peut avoir une boîte aux lettres uniquement dans Macksie. Il ne peut pas avoir de numéro de téléphone. Votre adresse n'est jamais vendue ni partagée.",
+    "trollConsentNote": "Un compte de troll peut publier sous un nom inventé et peut avoir une boîte aux lettres uniquement dans Macksie. Il ne peut pas avoir de numéro de téléphone. Notez votre mot de passe : sans courriel, il ne peut pas être réinitialisé.",
     "trollPassword": "Mot de passe",
     "trollClaimBtn": "Réclamer le nom",
-    "trollKeyLabel": "Votre clé de troll",
     "trollEnterBtn": "Entrer",
     "trollRecoverEmail": "Adresse courriel pour un nouveau mot de passe",
     "trollRecoverBtn": "Envoyer la lettre de récupération",
@@ -989,8 +983,8 @@ loadMe(); loadBoard();
   DE: {
     "trollKicker": "Das Trolltor · Macksie",
     "trollTitle": "Das Trolltor",
-    "trollGateIntro": "Beanspruche einen Namen: Trage deine E-Mail, einen erfundenen Trollnamen und ein Passwort ein, setze das Häkchen und drücke auf Den Namen beanspruchen. Wir senden einen Brief an deine E-Mail; öffne ihn, um den Namen zu beanspruchen. Danach melde dich mit dem Formular Eintreten unten an.",
-    "trollLoginIntro": "Hast du schon einen Namen beansprucht? Melde dich mit deiner E-Mail und deinem Passwort an. Wenn du dein Passwort verloren hast, nutze das Formular zur Wiederherstellung unten und wir senden einen Brief mit einem Weg, ein neues festzulegen.",
+    "trollGateIntro": "Sichere deinen Namen: Wähle einen erfundenen Trollnamen und ein Passwort und drücke auf Den Namen beanspruchen. Das ist alles. Du bist sofort angemeldet, und was du geschrieben hast, kommt mit.",
+    "trollLoginIntro": "Hast du schon einen Namen beansprucht? Melde dich mit deinem Trollnamen und Passwort an. Ein älteres Konto mit E-Mail kann die Adresse nutzen und unten ein neues Passwort anfordern.",
     "trollMineIntro": "Dies ist dein Trollkonto. Von hier aus kannst du Beiträge schreiben, Trinkgeld-Adressen festlegen, um ein volles Konto bitten, einen Laden führen und Briefe in deinem Postfach lesen und senden. Jeder Teil unten sagt, was er tut.",
     "trollSetPwIntro": "Dieses Konto hat noch kein Passwort. Lege hier eines fest; du wirst es zum Anmelden nutzen.",
     "trollPostIntro": "Schreibe hier einen Beitrag. Der Runde Tisch liest jeden Beitrag, bevor er auf der Tafel erscheint. Du kannst einen Ton oder einen kurzen Film hinzufügen und den Beitrag einer Tafel anbieten.",
@@ -1008,13 +1002,11 @@ loadMe(); loadBoard();
     "trollRiverUnreadable": "Die Ankündigungen konnten nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.",
     "trollSub": "Das Trolltor ist der Ort, wo jeder unter einem erfundenen Namen schreiben kann. Kein echter Name und keine Telefonnummer, niemals. Der Runde Tisch liest jeden Beitrag, bevor er erscheint.",
     "trollGateHead": "Wer da?",
-    "trollEmail": "E-Mail-Adresse",
+    "trollLoginName": "Trollname oder E-Mail",
     "trollName": "Trollname",
-    "trollConsent": "Schreibe mir an diese Adresse, damit ich meinen Namen beanspruchen kann.",
-    "trollConsentNote": "Ein Trollkonto kann unter einem erfundenen Namen schreiben und kann ein Postfach nur innerhalb von Macksie haben. Es kann keine Telefonnummer haben. Deine Adresse wird niemals verkauft oder geteilt.",
+    "trollConsentNote": "Ein Trollkonto kann unter einem erfundenen Namen schreiben und kann ein Postfach nur innerhalb von Macksie haben. Es kann keine Telefonnummer haben. Schreib dein Passwort auf: Ohne E-Mail kann es nicht zurückgesetzt werden.",
     "trollPassword": "Passwort",
     "trollClaimBtn": "Den Namen beanspruchen",
-    "trollKeyLabel": "Dein Trollschlüssel",
     "trollEnterBtn": "Eintreten",
     "trollRecoverEmail": "E-Mail-Adresse für ein neues Passwort",
     "trollRecoverBtn": "Den Brief zur Wiederherstellung senden",
@@ -1071,8 +1063,8 @@ loadMe(); loadBoard();
   PT: {
     "trollKicker": "O Portão do Troll · Macksie",
     "trollTitle": "O Portão do Troll",
-    "trollGateIntro": "Reivindica um nome: escreve o teu e-mail, um nome de troll inventado e uma senha, marca a caixa e prime Reivindicar o nome. Enviamos uma carta para o teu e-mail; abre-a para reivindicar o nome. Depois, usa o formulário Entrar abaixo para entrar.",
-    "trollLoginIntro": "Já reivindicaste um nome? Entra com o teu e-mail e a tua senha. Se perdeste a tua senha, usa o formulário de recuperação abaixo e enviaremos uma carta com uma forma de definir uma nova.",
+    "trollGateIntro": "Guarda o teu nome: escolhe um nome de troll inventado e uma senha, e prime Reivindicar o nome. É tudo. Entras de imediato, e o que escreveste vai contigo.",
+    "trollLoginIntro": "Já reivindicaste um nome? Entra com o teu nome de troll e a tua senha. Uma conta antiga com e-mail pode usar o endereço e pedir uma senha nova abaixo.",
     "trollMineIntro": "Esta é a tua conta de troll. Daqui podes escrever textos, definir endereços para gorjetas, pedir uma conta completa, gerir uma loja e ler e enviar cartas na tua caixa de correio. Cada parte abaixo diz o que faz.",
     "trollSetPwIntro": "Esta conta ainda não tem senha. Define uma aqui; vais usá-la para entrar.",
     "trollPostIntro": "Escreve um texto aqui. A Mesa Redonda lê cada texto antes de ele aparecer no quadro. Podes adicionar um som ou um filme curto, e podes oferecer o texto a um quadro.",
@@ -1090,13 +1082,11 @@ loadMe(); loadBoard();
     "trollRiverUnreadable": "Os anúncios não puderam ser lidos. Tenta de novo daqui a um pouco.",
     "trollSub": "O Portão do Troll é onde qualquer pessoa pode escrever com um nome inventado. Sem nome real e sem número de telefone, nunca. A Mesa Redonda lê cada texto antes de ele aparecer.",
     "trollGateHead": "Quem vai aí?",
-    "trollEmail": "Endereço de e-mail",
+    "trollLoginName": "Nome de troll ou e-mail",
     "trollName": "Nome de troll",
-    "trollConsent": "Escreve-me para este endereço para eu poder reivindicar o meu nome.",
-    "trollConsentNote": "Uma conta de troll pode publicar com um nome inventado e pode ter uma caixa de correio apenas dentro da Macksie. Não pode ter um número de telefone. O teu endereço nunca é vendido nem partilhado.",
+    "trollConsentNote": "Uma conta de troll pode publicar com um nome inventado e pode ter uma caixa de correio apenas dentro da Macksie. Não pode ter um número de telefone. Anota a tua senha: sem e-mail, não pode ser reposta.",
     "trollPassword": "Senha",
     "trollClaimBtn": "Reivindicar o nome",
-    "trollKeyLabel": "A tua chave de troll",
     "trollEnterBtn": "Entrar",
     "trollRecoverEmail": "Endereço de e-mail para uma senha nova",
     "trollRecoverBtn": "Enviar a carta de recuperação",

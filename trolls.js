@@ -36,7 +36,16 @@
    numerology of 3s: PROMOTION_THRESHOLD 33, hold at 3 reports,
    re-application after +9 standing earned since a decline.
 
-   Emails: collected with the Scroll's honesty — a petition, promises
+   SAVING NEEDS A NAME AND A PASSWORD, NOTHING ELSE (founder order,
+   no-login build 2026-12-12): no address, no tick box, no letter. The
+   account is confirmed at once, and a mask claimed this way keeps its
+   record, so every post and mark carries over. Such an account has no
+   way to recover a forgotten password, and the page says so. Its
+   posts are born held, as a mask's are, until the Table places them. A request
+   that DOES carry an address (older clients) walks the old road below,
+   unchanged.
+
+   Emails, where one is given: collected with the Scroll's honesty — a petition, promises
    nothing, never sold or shared, no trackers. Stored in a SEPARATE store
    (data/trolls.json), never mixed with the Scroll list. Double opt-in,
    same 48-hour confirm pattern as the Scroll.
@@ -167,6 +176,7 @@ const COLUMN_MASK_PER_HOUR = 6;        // mask pieces per IP per hour
    mask may later be CLAIMED at signup (the SAVE road), keeping the
    same record, so its posts and standing carry into the account. */
 const MASK_MINT_PER_HOUR = 6;          // new masks per corner per hour
+const NAME_SAVE_PER_HOUR = 6;          // name-and-password saves per corner per hour
 const HERALD_PUBLIC_MAX = 100;
 const MAIL_DOMAIN = 'troll.macksie.com';
 const MEMBER_BOXES = ['knight', 'dame'];   // internal letters may address the two founders
@@ -631,11 +641,13 @@ function createHandlers(ctx) {
     let data; try { data = JSON.parse(await ctx.readBody(req) || '{}'); } catch { return json(res, 400, { ok: false, error: 'That request could not be read.' }); }
     if (data.website) return json(res, 200, { ok: true, status: 'pending' }); // honeypot: silently accept
     const email = String(data.email || '').trim().toLowerCase();
-    if (!ctx.validEmail(email)) return json(res, 422, { ok: false, error: 'Please enter a valid email address.' });
+    /* No address at all is the plain save: name and password. */
+    const nameOnly = email === '';
+    if (!nameOnly && !ctx.validEmail(email)) return json(res, 422, { ok: false, error: 'Please enter a valid email address.' });
     const nv = validTrollName(data.name);
     if (nv.error) return json(res, 422, { ok: false, error: nv.error });
     if (!validPassword(data.password)) return json(res, 422, { ok: false, error: `Choose a password of at least ${PASSWORD_MIN} characters — this account is really yours.` });
-    if (data.consent !== true) return json(res, 422, { ok: false, error: 'Please tick the consent box so we can email you.' });
+    if (!nameOnly && data.consent !== true) return json(res, 422, { ok: false, error: 'Please tick the consent box so we can email you.' });
     const store = loadStore(ctx);
     const nameTaken = store.trolls.find((t) => t.name.toLowerCase() === nv.name.toLowerCase());
     /* The SAVE road: a mayfly may claim its own mask as an account.
@@ -650,6 +662,7 @@ function createHandlers(ctx) {
         else return json(res, 409, { ok: false, error: 'That mask is already worn. If it is yours, claim it with the key this device holds — or choose another name.' });
       } else return json(res, 409, { ok: false, error: 'That troll name is already claimed.' });
     }
+    if (nameOnly) return saveByName(res, ip, store, nv.name, String(data.password), claimRec);
     const existing = store.trolls.find((t) => t.email === email);
     if (existing && existing.status === 'confirmed') return json(res, 409, { ok: false, error: 'That address already holds a troll account.' });
     const token = ctx.newToken();
@@ -672,6 +685,24 @@ function createHandlers(ctx) {
     });
     const localHint = (!process.env.SMTP_HOST && process.env.NODE_ENV !== 'production') ? { devConfirmUrl: confirmUrl } : {};
     return json(res, 201, { ok: true, status: 'pending', message: 'Almost there — check your inbox and speak the word.', delivery: delivery.sent ? 'sent' : 'queued', ...localHint });
+  }
+
+  /* The plain save. The mask record itself becomes the account (same
+     id), so nothing it wrote is left behind. Signed in at once. */
+  function saveByName(res, ip, store, name, password, claimRec) {
+    if (tooFast('namesave:' + ip, NAME_SAVE_PER_HOUR)) return json(res, 429, { ok: false, error: 'Too many new accounts from this corner in an hour. Rest a while and try again.' });
+    const cred = ctx.newToken();
+    const now = new Date().toISOString();
+    const rec = claimRec || { id: crypto.randomUUID(), createdAt: now };
+    Object.assign(rec, {
+      name, status: 'confirmed', confirmedAt: now, passwordHash: hashPassword(password),
+      credTokenHash: ctx.hash(cred), ipHash: ctx.hash(ip), maskKeyHash: null, updatedAt: now, byName: true,
+    });
+    if (!claimRec) store.trolls.push(rec);
+    mailNameFor(store, rec);
+    saveStore(ctx, store);
+    ctx.setTrollCookie(res, cred);
+    return json(res, 201, { ok: true, status: 'confirmed', name, token: cred, message: 'Saved. You are signed in. Keep your password safe: with no email address, it cannot be reset.' });
   }
 
   function confirm(res, url) {
@@ -699,10 +730,14 @@ function createHandlers(ctx) {
     let data; try { data = JSON.parse(await ctx.readBody(req) || '{}'); } catch { return json(res, 400, { ok: false, error: 'That request could not be read.' }); }
     const email = String(data.email || '').trim().toLowerCase();
     const store = loadStore(ctx);
-    const t = store.trolls.find((x) => x.email === email && x.status === 'confirmed');
+    const name = String(data.name || '').trim().toLowerCase();
+    /* A name is public, so wrong guesses at one are paced too. */
+    if (!email && name && tooFast('loginname:' + name, 33)) return json(res, 429, { ok: false, error: 'Slow down a moment.' });
+    const t = store.trolls.find((x) => x.status === 'confirmed'
+      && (email ? x.email === email : Boolean(name) && x.name.toLowerCase() === name));
     // One plain refusal for every failure — no oracle about which half failed.
     if (!t || !t.passwordHash || !verifyPassword(String(data.password || ''), t.passwordHash)) {
-      return json(res, 401, { ok: false, error: 'That email and password do not match.' });
+      return json(res, 401, { ok: false, error: email ? 'That email and password do not match.' : 'That name and password do not match.' });
     }
     if (tooFast('login:' + t.id, 33)) return json(res, 429, { ok: false, error: 'Slow down a moment.' });
     const cred = ctx.newToken(); // a login mints a fresh session; the old key dies
@@ -1324,10 +1359,14 @@ function createHandlers(ctx) {
       status: 'visible', marks: [], reports: [], placements: { plaza: null, commons: null, board: null }, rejectedBy: null, rejectedAt: null,
       boardId: board ? board.id : null,
     };
+    /* A name-only account has proved nothing but a name, so its words
+       are born held, as a mask's are: the page promises the Table
+       reads them first. */
+    if (t.byName) Object.assign(post, { status: 'held', wasPublic: false });
     store.posts.push(post);
     if (media) media.postId = post.id;
     saveStore(ctx, store);
-    return json(res, 201, { ok: true, post: postView(store, post) });
+    return json(res, 201, { ok: true, held: post.status === 'held', post: postView(store, post) });
   }
 
   /* ---------- the mayfly road: post first, under a mask ---------- */

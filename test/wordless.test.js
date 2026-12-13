@@ -230,7 +230,7 @@ test('words: the troll gate speaks — and its truth still stands in signs', () 
   const vis = visibleText(html);
   assert.ok(vis.includes('The Troll Gate'), 'the name stands in words');
   assert.ok(vis.includes('The Troll Gate is where anyone may write under a made-up name.'), 'the explaining sentence');
-  for (const s of ['Email address', 'Troll name', 'Password', 'Your troll key', 'Your post'])
+  for (const s of ['Email address', 'Troll name', 'Password', 'Troll name or email', 'Your post'])
     assert.ok(vis.includes(s), 'the form speaks: ' + s);
   // the lesser key: a lit row of what it opens, a struck row of what it
   // cannot — the sentence itself rides the row's aria-label only.

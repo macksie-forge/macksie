@@ -626,3 +626,74 @@ test('app key: login and reset carry the token in the body; posts/mine shows eve
     assert.equal(me.status, 401, 'the reset killed the pre-reset key');
   });
 });
+
+/* ---------- the plain save (no-login build): name and password only ---------- */
+test('save: a name and a password are enough — signed in at once, no address, no tick box', async () => {
+  await withServer({}, async (base, dir) => {
+    const ip = { 'X-Forwarded-For': '10.7.0.1' };
+    const r = await jpost(base, '/api/v1/trolls/signup', { name: 'Plainsaver', password: 'under-the-bridge-9' }, ip);
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.status, 'confirmed');
+    assert.ok(r.body.token, 'the session comes back with the save');
+    const rec = JSON.parse(fs.readFileSync(path.join(dir, 'trolls.json'), 'utf8')).trolls[0];
+    assert.ok(!('email' in rec) && !('consent' in rec), 'nothing about an address is kept');
+    assert.ok(!JSON.stringify(rec).includes('under-the-bridge-9'), 'the password is never stored plain');
+    const me = await jget(base, '/api/v1/trolls/me', { Authorization: `Bearer ${r.body.token}` });
+    assert.equal(me.status, 200);
+    let again = await jpost(base, '/api/v1/trolls/login', { name: 'plainsaver', password: 'under-the-bridge-9' }, ip);
+    assert.equal(again.status, 200, 'sign in by name');
+    again = await jpost(base, '/api/v1/trolls/login', { name: 'plainsaver', password: 'wrong-wrong-wrong' }, ip);
+    assert.equal(again.status, 401);
+    again = await jpost(base, '/api/v1/trolls/signup', { name: 'PLAINSAVER', password: 'under-the-bridge-9' }, { 'X-Forwarded-For': '10.7.0.2' });
+    assert.equal(again.status, 409, 'the name is spoken for');
+    again = await jpost(base, '/api/v1/trolls/signup', { name: 'Shortie', password: 'short' }, ip);
+    assert.equal(again.status, 422, 'the password rule still holds');
+  });
+});
+
+test('save: a mask saved by name carries its post over, and only the holder of the key can do it', async () => {
+  await withServer(KEEPER_ENV, async (base, dir) => {
+    const ip = { 'X-Forwarded-For': '10.7.1.1' };
+    const posted = await jpost(base, '/api/v1/trolls/mayfly/post', { name: 'Carrycat', text: 'written before any account' }, ip);
+    assert.equal(posted.status, 201, JSON.stringify(posted.body));
+    const key = posted.body.maskKey;
+    assert.ok(key, 'the mask key was handed out: ' + JSON.stringify(posted.body));
+    const before = JSON.parse(fs.readFileSync(path.join(dir, 'trolls.json'), 'utf8'));
+    const theft = await jpost(base, '/api/v1/trolls/signup', { name: 'Carrycat', password: 'under-the-bridge-9' }, { 'X-Forwarded-For': '10.7.1.2' });
+    assert.equal(theft.status, 409, 'no key, no claim');
+    const saved = await jpost(base, '/api/v1/trolls/signup', { name: 'Carrycat', password: 'under-the-bridge-9', maskKey: key }, ip);
+    assert.equal(saved.status, 201, JSON.stringify(saved.body));
+    const after = JSON.parse(fs.readFileSync(path.join(dir, 'trolls.json'), 'utf8'));
+    assert.equal(after.trolls.length, before.trolls.length, 'the mask became the account; no second record');
+    assert.equal(after.trolls[0].id, before.trolls[0].id);
+    assert.deepEqual(after.posts, before.posts, 'every post is exactly as it was');
+    assert.equal(after.posts[0].trollId, after.trolls[0].id);
+    const me = await jget(base, '/api/v1/trolls/me', { Authorization: `Bearer ${saved.body.token}` });
+    assert.equal(me.status, 200);
+    assert.equal(me.body.name, 'Carrycat');
+    assert.equal(me.body.quota.postsUsed, 1, 'the post counts as mine');
+  });
+});
+
+test('save: what a name-only account writes is held until the Table places it', async () => {
+  await withServer({}, async (base) => {
+    const ip = { 'X-Forwarded-For': '10.7.3.1' };
+    const saved = await jpost(base, '/api/v1/trolls/signup', { name: 'Quietone', password: 'under-the-bridge-9' }, ip);
+    const auth = { Authorization: `Bearer ${saved.body.token}` };
+    const r = await jpost(base, '/api/v1/trolls/posts', { text: 'not yet read' }, auth);
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.held, true);
+    const board = await jget(base, '/api/v1/trolls/posts');
+    assert.ok(!JSON.stringify(board.body).includes('not yet read'), 'not on the public board');
+  });
+});
+
+test('save: name-only accounts are paced per corner', async () => {
+  await withServer({}, async (base) => {
+    let last = 0;
+    for (let i = 0; i < 8 && last !== 429; i++) {
+      last = (await jpost(base, '/api/v1/trolls/signup', { name: 'Flood' + i, password: 'under-the-bridge-9' }, { 'X-Forwarded-For': '10.7.2.1' })).status;
+    }
+    assert.equal(last, 429);
+  });
+});
