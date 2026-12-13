@@ -8,6 +8,7 @@
 
 const CORE_BASE = "http://127.0.0.1:7331";
 const API = `${CORE_BASE}/api/v1`;
+const TROLL_ROOM_SENTENCE = "Save your account to open this room.";
 const SIGNED_OUT_SENTENCE = "Sign in first. What is kept here is yours, so it opens only once you are signed in.";
 /* [slug, name, one-line purpose, sigil]. Sigils are deliberately drawn from
  * the well-covered symbol blocks — a ward that renders as a tofu box on
@@ -4782,6 +4783,9 @@ async function dp0SessionRawRequest(method, path, { bodyBase64, headers }) {
 }
 
 function roomErrorHtml(message) {
+  if (String(message).includes(TROLL_ROOM_SENTENCE)) {
+    return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Save your account to open this room.</strong> Pick a name and a password. Everything you made stays.</p><button type="button" class="btn primary" data-signin="1">Save your account</button></div>`;
+  }
   if (String(message).includes(SIGNED_OUT_SENTENCE)) {
     return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Sign in to open this room.</strong> What is kept here is yours, so it shows only after you sign in.</p><button type="button" class="btn primary" data-signin="1">Sign in</button></div>`;
   }
@@ -4797,7 +4801,8 @@ function dp0ReopenLockedRooms(member) {
   for (const room of [playState, libState, trayState, syncState, mailState, plannerState, contactsState, inboxState, talkState,
     knowState, inviteState, benevolenceState, roomsState, centreState, commonsState, libraryState, aerialState, shopsState,
     meetingsState, workState, fairState, wallState, searchState, pickerState, arrangeState, plazaState, ivyState]) {
-    if (!String(room.error || "").includes(SIGNED_OUT_SENTENCE)) continue;
+    const refusal = String(room.error || "");
+    if (!refusal.includes(SIGNED_OUT_SENTENCE) && (member.troll || !refusal.includes(TROLL_ROOM_SENTENCE))) continue;
     room.error = null;
     if ("failed" in room) room.failed = false;
     if ("loading" in room) room.loading = false;
@@ -7166,10 +7171,16 @@ function dp0UpdateCrown(member) {
   const name = document.getElementById("crown-member-name");
   const sub = document.getElementById("crown-member-sub");
   if (!chip || !name || !sub) return;
-  if (member) {
+  if (member && member.troll) {
+    chip.dataset.state = "out";
+    name.textContent = "SAVE";
+    sub.textContent = "your account";
+    chip.title = "You are a troll here. Save your account with a name and a password.";
+  } else if (member) {
     chip.dataset.state = "in";
-    name.textContent = member.accountName.toUpperCase();
+    name.textContent = (member.displayName || member.accountName).toUpperCase();
     sub.textContent = "member of this house";
+    chip.title = "Your account";
   } else {
     chip.dataset.state = "out";
     name.textContent = "SIGN IN";
@@ -7191,6 +7202,7 @@ function dp0SignInDialog() {
     <p class="bp-error" id="dp0-login-error"></p>
     <div class="bp-dialog-actions">
       <button type="button" class="bp-primary" id="dp0-login-go">SIGN IN</button>
+      <button type="button" id="dp0-pass-go">OPEN A PASS</button>
       <button type="button" id="dp0-activate-go">ACTIVATE WITH A CODE</button>
       <button type="button" id="dp0-login-cancel">BACK</button>
     </div>
@@ -7209,6 +7221,10 @@ function dp0SignInDialog() {
   overlay.querySelector("#dp0-activate-go").addEventListener("click", () => {
     dp0CloseDialog();
     dp0ActivateDialog({ step: 1 });
+  });
+  overlay.querySelector("#dp0-pass-go").addEventListener("click", () => {
+    dp0CloseDialog();
+    dp0PassDialog();
   });
   overlay.querySelector("#dp0-join-go").addEventListener("click", async () => {
     const panel = overlay.querySelector("#dp0-join-panel");
@@ -7249,7 +7265,7 @@ function dp0SignInDialog() {
     try {
       const member = await dp0.session.login(name, pass);
       dp0CloseDialog();
-      toast("Signed in", `This house is open to ${member.accountName}.`, "");
+      toast("Signed in", `This house is open to ${member.displayName || member.accountName}.`, "");
     } catch (err) {
       error.textContent = String(err && err.message ? err.message : err).replace(/^Core returned HTTP \d+: /, "");
     }
@@ -7299,7 +7315,7 @@ function dp0ActivateDialog(opts) {
     <small class="bp-field-hint">The name the code was made for.</small>
     <label for="dp0-act-code">CODE</label>
     <input id="dp0-act-code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
-    <small class="bp-field-hint">Paste the whole code as it was given to you.</small>
+    <small class="bp-field-hint">The short code (XXXX-XXXX), or the whole long code. Capitals and the dash do not matter.</small>
     <p class="bp-error" id="dp0-act-error" role="alert"></p>
     <div class="bp-dialog-actions">
       <button type="button" class="bp-primary" id="dp0-act-next">CONTINUE</button>
@@ -7373,7 +7389,7 @@ function dp0ActivateDialog(opts) {
     try {
       const member = await dp0.session.completeActivation({ password, backupEmail, claim });
       dp0CloseDialog();
-      toast("Activated", `This house is open to ${member.accountName}.`, "");
+      toast("Activated", `This house is open to ${member.displayName || member.accountName}.`, "");
     } catch (err) {
       const failure = dp0ActivationError(err, 2);
       if (failure.kind === "ticket") {
@@ -7388,10 +7404,11 @@ function dp0ActivateDialog(opts) {
 }
 
 function dp0AccountDialog(member) {
+  if (member.troll) { dp0SaveDialog(); return; }
   const overlay = document.createElement("div");
   overlay.className = "bp-dialog-overlay";
   overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Member">
-    <h2>${escapeHtml(member.accountName)}</h2>
+    <h2>${escapeHtml(member.displayName || member.accountName)}</h2>
     <p>You are signed in to this house as its member. Signing out kills
     this session's whole family at the Core, on every device it rides.</p>
     <div class="bp-dialog-actions">
@@ -7407,6 +7424,7 @@ function dp0AccountDialog(member) {
     await dp0.session.logout();
     dp0CloseDialog();
     toast("Signed out", "The house is a skeleton again until a member signs in.", "");
+    dp0.session.enterTroll?.();
   });
 }
 
@@ -7460,6 +7478,162 @@ async function dp0RenderPendingJoins(overlay, member) {
     row.append(label, approve, deny);
     panel.appendChild(row);
   }
+}
+
+/* ---------------- the troll: save the account ---------------- */
+
+/** A name and a password. Nothing else is asked. */
+function dp0SaveDialog() {
+  const overlay = document.createElement("div");
+  overlay.className = "bp-dialog-overlay";
+  overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Save your account">
+    <h2>Save your account</h2>
+    <p>You are a troll here: free, private, no sign-in. Pick a name and a password to keep your account. Everything you made stays.</p>
+    <label for="dp0-save-name">NAME</label>
+    <input id="dp0-save-name" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="24" />
+    <small class="bp-field-hint">2 to 24 letters or numbers, no spaces.</small>
+    <label for="dp0-save-pass">PASSWORD</label>
+    <input id="dp0-save-pass" type="password" autocomplete="new-password" />
+    <small class="bp-field-hint">At least 12 characters. No email is kept, so it cannot be reset. Write it down.</small>
+    <p class="bp-error" id="dp0-save-error" role="alert"></p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-save-go">SAVE MY ACCOUNT</button>
+      <button type="button" id="dp0-save-signin">I HAVE AN ACCOUNT</button>
+      <button type="button" id="dp0-save-pass-open">OPEN A PASS</button>
+      <button type="button" id="dp0-save-later">NOT NOW</button>
+    </div>
+  </section>`;
+  dp0OpenDialog(overlay);
+  const error = overlay.querySelector("#dp0-save-error");
+  overlay.querySelector("#dp0-save-later").addEventListener("click", () => dp0CloseDialog());
+  overlay.querySelector("#dp0-save-signin").addEventListener("click", () => { dp0CloseDialog(); dp0SignInDialog(); });
+  overlay.querySelector("#dp0-save-pass-open").addEventListener("click", () => { dp0CloseDialog(); dp0PassDialog(); });
+  overlay.querySelector("#dp0-save-go").addEventListener("click", async () => {
+    const name = overlay.querySelector("#dp0-save-name").value;
+    const password = overlay.querySelector("#dp0-save-pass").value;
+    if (!name.trim()) { error.textContent = "Pick a name first — the box is empty."; return; }
+    if (password.length < 12) { error.textContent = "Your password needs at least 12 characters."; return; }
+    try {
+      const member = await dp0.session.saveTroll({ name, password });
+      dp0CloseDialog();
+      toast("Saved", `You are ${member.displayName || member.accountName}. Everything is still here.`, "");
+    } catch (err) {
+      error.textContent = dp0ActivationError(err, 2).text;
+    }
+  });
+}
+
+/* ---------------- a pass: a file or link the app opens ---------------- */
+
+function dp0PassDialog() {
+  const overlay = document.createElement("div");
+  overlay.className = "bp-dialog-overlay";
+  overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Open a pass">
+    <h2>Open a pass</h2>
+    <p>A pass is the file or link someone gave you. It works once. You can also drop the file onto this window.</p>
+    <label for="dp0-pass-file">PASS FILE</label>
+    <input id="dp0-pass-file" type="file" accept=".macksie-pass" />
+    <label for="dp0-pass-link">OR PASTE THE PASS LINK</label>
+    <input id="dp0-pass-link" type="password" autocomplete="off" spellcheck="false" />
+    <p class="bp-error" id="dp0-pass-error" role="alert"></p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-pass-next">CONTINUE</button>
+      <button type="button" id="dp0-pass-code">TYPE A CODE INSTEAD</button>
+      <button type="button" id="dp0-pass-back">BACK</button>
+    </div>
+  </section>`;
+  dp0OpenDialog(overlay);
+  const error = overlay.querySelector("#dp0-pass-error");
+  overlay.querySelector("#dp0-pass-back").addEventListener("click", () => dp0CloseDialog());
+  overlay.querySelector("#dp0-pass-code").addEventListener("click", () => { dp0CloseDialog(); dp0ActivateDialog({ step: 1 }); });
+  overlay.querySelector("#dp0-pass-file").addEventListener("change", async (event) => {
+    const file = event.target.files && event.target.files[0];
+    if (file) dp0OfferPass(await dp0ReadPassFile(file), error);
+  });
+  overlay.querySelector("#dp0-pass-next").addEventListener("click", () => {
+    dp0OfferPass(overlay.querySelector("#dp0-pass-link").value, error);
+  });
+}
+
+/** A file too big to be a pass is not read at all. */
+async function dp0ReadPassFile(file) {
+  return file.size <= window.MacksiePass.PASS_MAX_BYTES ? file.text() : "";
+}
+
+/** Read what was given and, if it is a pass, ask before opening
+ *  it: opening spends it. */
+function dp0OfferPass(text, errorSlot) {
+  let pass;
+  try {
+    pass = window.MacksiePass.parsePass(text);
+  } catch (err) {
+    if (errorSlot) errorSlot.textContent = err.message;
+    else toast("Pass not opened", err.message, "");
+    return;
+  }
+  if (errorSlot) dp0CloseDialog();
+  const member = dp0.session && dp0.session.member();
+  const overlay = document.createElement("div");
+  overlay.className = "bp-dialog-overlay";
+  overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Open this pass">
+    <h2>Open a pass for ${escapeHtml(pass.seat)}?</h2>
+    <p>Next you choose a password and a backup email.</p>
+    ${member && member.troll ? "<p>What you made as a troll stays with the troll on this computer. It does not move to this account.</p>" : ""}
+    <p class="bp-error" id="dp0-offer-error" role="alert"></p>
+    <div class="bp-dialog-actions">
+      <button type="button" class="bp-primary" id="dp0-offer-open">OPEN</button>
+      <button type="button" id="dp0-offer-cancel">CANCEL</button>
+    </div>
+  </section>`;
+  dp0OpenDialog(overlay);
+  const error = overlay.querySelector("#dp0-offer-error");
+  if (!dp0CanActivateHere()) {
+    error.textContent = "A pass only opens in the Macksie desktop app, which holds this computer's own key.";
+    overlay.querySelector("#dp0-offer-open").disabled = true;
+  }
+  overlay.querySelector("#dp0-offer-cancel").addEventListener("click", () => dp0CloseDialog());
+  overlay.querySelector("#dp0-offer-open").addEventListener("click", async () => {
+    if (!dp0CanActivateHere()) return;
+    try {
+      const begun = await dp0.session.beginActivation(pass.seat, pass.secret);
+      dp0CloseDialog();
+      dp0ActivateDialog({ step: 2, accountName: begun.accountName });
+    } catch (err) {
+      const failure = dp0ActivationError(err, 1);
+      error.textContent = failure.kind === "refused"
+        ? "This pass has been used, taken back, or replaced. Ask for a new one."
+        : failure.text;
+    }
+  });
+}
+
+/** A pass dropped on the window, or handed to the app when it
+ *  started (the file was opened with Macksie). */
+function dp0ListenForPasses() {
+  if (!window.MacksiePass) return;
+  document.addEventListener("dragover", (event) => {
+    if (event.dataTransfer?.types?.includes("Files")) event.preventDefault();
+  });
+  document.addEventListener("drop", async (event) => {
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    event.preventDefault();
+    if (!file.name.endsWith(".macksie-pass")) return;
+    dp0OfferPass(await dp0ReadPassFile(file), null);
+  });
+  Promise.resolve(dp0Invoke("opened_pass"))
+    .then((text) => { if (text) dp0OfferPass(text, null); })
+    .catch(() => {});
+}
+
+/** Said once, the first time this computer walks in as a troll. */
+function dp0TellTroll(member) {
+  if (!member || !member.troll) return;
+  try {
+    if (window.localStorage.getItem("macksie-troll-told")) return;
+    window.localStorage.setItem("macksie-troll-told", "1");
+  } catch { return; }
+  toast("You are a troll here", "Free, private, no sign-in. Save your account any time.", "");
 }
 
 /* ---------------- engine boot ---------------- */
@@ -7563,7 +7737,10 @@ function dp0Init() {
       deviceName: () => dp0Invoke("device_name") ?? Promise.resolve(null),
       onChange: (member) => { dp0UpdateCrown(member); dp0ReopenLockedRooms(member); },
     });
-    dp0.session.restore();
+    dp0.session.restore()
+      .then((member) => member || dp0.session.enterTroll())
+      .then(dp0TellTroll);
+    dp0ListenForPasses();
   }
 
   dp0AfterRender(currentPage());
@@ -7760,7 +7937,11 @@ function renderInviteFace() {
       <p class="hint">${escapeHtml(inviteState.standing.leftWords)} You have given ${inviteState.standing.invitesUsed} so far.</p>
       ${inviteState.issued ? `<div class="item"><div class="item-title"><span>An invite for ${escapeHtml(inviteState.issued.invitee)}</span></div>
         <div class="item-meta">Carry this code to them by hand — it is shown once, and it is theirs alone:</div>
-        <p class="mono" style="white-space:pre-wrap">${escapeHtml(inviteState.issued.code)}</p></div>` : ""}
+        <p class="mono" style="white-space:pre-wrap">${escapeHtml(inviteState.issued.code)}</p>
+        ${inviteState.issued.passLink ? `<div class="item-meta">Easier: send them this pass link. They open Macksie, choose Open a pass, and paste it. It works once.</div>
+        <p class="mono" style="word-break:break-all">${escapeHtml(inviteState.issued.passLink)}</p>
+        <div class="item-actions"><button class="btn" id="invite-pass-copy">Copy the pass link</button><button class="btn" id="invite-pass-short">Read it out instead</button></div>
+        ${inviteState.issued.shortCode ? `<p>Say this: name <b>${escapeHtml(inviteState.issued.invitee)}</b>, code <b class="mono">${escapeHtml(inviteState.issued.shortCode)}</b></p>` : ""}` : ""}</div>` : ""}
       ${inviteWaitingHtml()}
       <h2 class="section-title">Give an invite</h2>
       <label class="field"><span>The name they will stand under</span><input type="text" id="invite-name" value="${escapeHtml(inviteState.draftInvitee)}" /></label>
@@ -7786,6 +7967,15 @@ async function loadInviteFace() {
 }
 function bindInviteFace() {
   document.getElementById("invite-name")?.addEventListener("input", (e) => { inviteState.draftInvitee = e.target.value; });
+  document.getElementById("invite-pass-copy")?.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(inviteState.issued.passLink); toast("Copied", "Send it only to them. It works once.", ""); }
+    catch { toast("Not copied", "Select the link and copy it by hand.", ""); }
+  });
+  document.getElementById("invite-pass-short")?.addEventListener("click", async () => {
+    try { inviteState.issued.shortCode = await dp0Faces().passShortCode(inviteState.issued.passId); }
+    catch (error) { inviteState.note = playCleanError(error); inviteState.noteTone = "err"; }
+    bbRepaint("invite", renderInviteFace, bindInviteFace);
+  });
   document.getElementById("invite-give")?.addEventListener("click", async () => {
     const name = (document.getElementById("invite-name")?.value ?? inviteState.draftInvitee).trim();
     if (!name) { inviteState.note = "Write the name they will stand under first — the box is empty."; inviteState.noteTone = "err"; bbRepaint("invite", renderInviteFace, bindInviteFace); return; }

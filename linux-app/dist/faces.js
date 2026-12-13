@@ -898,12 +898,17 @@ function inviteRequest(invitee) {
 }
 function inviteIssueView(answer) {
   if (!answer) return null;
-  return {
+  const view = {
     inviter: String(answer.inviter || ""),
     invitee: String(answer.invitee || ""),
     code: String(answer.code || ""),
     codeExpiresAtMs: Number(answer.code_expires_at_ms) || 0,
   };
+  if (answer.pass && answer.pass.link) {
+    view.passLink = String(answer.pass.link);
+    view.passId = String(answer.pass.pass?.pass_id || "");
+  }
+  return view;
 }
 
 /* ---- Invite waiting list (6) — the Scroll, founders' read-only ---- */
@@ -1773,6 +1778,11 @@ function createFaces(deps) {
     },
     async inviteIssue(invitee) {
       return inviteIssueView(await authedRequest("POST", "/api/v1/accounts/invite", inviteRequest(invitee)));
+    },
+
+    async passShortCode(passId) {
+      const answer = await authedRequest("POST", "/api/v1/accounts/passes/short", { pass_id: passId });
+      return String((answer && answer.short_code) || "");
     },
 
     async inviteWaiting() {

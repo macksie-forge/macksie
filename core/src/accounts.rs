@@ -63,6 +63,13 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+mod pass;
+pub use pass::{
+    PERSONA_PASS_TTL_SECONDS, Pass, PassRow, SHORT_CODE_MAX_TRIES, SHORT_CODE_TTL_SECONDS,
+};
+mod troll;
+pub use troll::{MAX_NEW_TROLLS_PER_DAY, MAX_UNSAVED_TROLLS};
+
 pub const ACCOUNTS_FILE: &str = "accounts.json";
 
 /// The bridge word's home: a mode-600 file beside `accounts.json`,
@@ -187,6 +194,10 @@ pub struct IssuedInvite {
 
 pub struct IssuedSession {
     pub account_name: String,
+    /// The name a person sees: the saved name, else the key.
+    pub display_name: String,
+    /// True while the account is an unsaved troll.
+    pub troll: bool,
     /// The device this session rides (LOG IN ONCE, item (g)):
     /// the registered device whose key refresh signatures are
     /// verified against. `None` only for sessions minted before
@@ -274,8 +285,19 @@ impl Throttle {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct Account {
+    /// The permanent key: every store files the member's things
+    /// under it, so it is never renamed (see `accounts/troll.rs`).
     name: String,
     state: AccountState,
+    /// An unsaved troll: no name or password chosen yet.
+    #[serde(default)]
+    troll: bool,
+    /// Began as a troll and holds no seat from a pass: no invites.
+    #[serde(default)]
+    unseated: bool,
+    /// The name chosen when a troll was saved.
+    #[serde(default)]
+    saved_name: Option<String>,
     /// Argon2id PHC string; `None` until activation sets the first one.
     password_hash: Option<String>,
     backup_email: Option<String>,
@@ -1050,6 +1072,49 @@ struct MeetPassPayload {
     exp: u64,
 }
 
+impl Account {
+    /// A pending account with nothing in it.
+    fn blank(name: &str, now: u64) -> Account {
+        Account {
+            name: name.to_string(),
+            state: AccountState::Pending,
+            troll: false,
+            unseated: false,
+            saved_name: None,
+            password_hash: None,
+            backup_email: None,
+            device_pubkey: None,
+            tongue: None,
+            phone: None,
+            invited_by: None,
+            founding: false,
+            hunt_duty: false,
+            wake_secret: None,
+            carried: None,
+            layout: std::collections::BTreeMap::new(),
+            pins: std::collections::BTreeMap::new(),
+            iptv: None,
+            shop: None,
+            pulse_follows: Vec::new(),
+            meet_photo: None,
+            warning: None,
+            demotion: None,
+            frozen: None,
+            banned: None,
+            family: false,
+            devices: Vec::new(),
+            family_link: None,
+            graduated_at: None,
+            bond: None,
+            bond_ask: None,
+            proposals: Vec::new(),
+            bond_ask_refusals: Vec::new(),
+            created_at: now,
+            throttle: Throttle::default(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct ActivationCode {
     account: String,
@@ -1057,6 +1122,16 @@ struct ActivationCode {
     issued_at: u64,
     expires_at: u64,
     consumed_at: Option<u64>,
+    /// The public id of the pass carrying this code. Empty on codes
+    /// written before passes existed.
+    #[serde(default)]
+    pass_id: String,
+    #[serde(default)]
+    short_hash: Option<String>,
+    #[serde(default)]
+    short_expires_at: u64,
+    #[serde(default)]
+    short_tries: u32,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -1195,6 +1270,9 @@ struct AccountsData {
     /// [`SpentClaim`].
     #[serde(default)]
     spent_claims: Vec<SpentClaim>,
+    /// Entry challenges for the troll road.
+    #[serde(default)]
+    troll_challenges: Vec<troll::TrollChallenge>,
 }
 
 impl AccountsData {
@@ -1410,43 +1488,10 @@ impl AccountsStore {
     pub fn seed_account(&self, name: &str, now: u64) -> AppResult<bool> {
         let name = normalize_name(name);
         let mut data = self.inner.lock().expect("accounts store lock");
-        if data.account(&name).is_some() {
+        if data.name_taken(&name) {
             return Ok(false);
         }
-        data.accounts.push(Account {
-            name: name.clone(),
-            state: AccountState::Pending,
-            password_hash: None,
-            backup_email: None,
-            device_pubkey: None,
-            tongue: None,
-            phone: None,
-            invited_by: None,
-            founding: false,
-            hunt_duty: false,
-            wake_secret: None,
-            carried: None,
-            layout: std::collections::BTreeMap::new(),
-            pins: std::collections::BTreeMap::new(),
-            iptv: None,
-            shop: None,
-            pulse_follows: Vec::new(),
-            meet_photo: None,
-            warning: None,
-            demotion: None,
-            frozen: None,
-            banned: None,
-            family: false,
-            devices: Vec::new(),
-            family_link: None,
-            graduated_at: None,
-            bond: None,
-            bond_ask: None,
-            proposals: Vec::new(),
-            bond_ask_refusals: Vec::new(),
-            created_at: now,
-            throttle: Throttle::default(),
-        });
+        data.accounts.push(Account::blank(&name, now));
         data.audit(now, "account.seeded", &name, "founder", "created");
         self.save(&data)?;
         Ok(true)
@@ -1596,13 +1641,8 @@ impl AccountsStore {
         data.codes
             .retain(|code| code.account != name || code.consumed_at.is_some());
         let code = random_token()?;
-        data.codes.push(ActivationCode {
-            account: name.clone(),
-            code_hash: sha256_hex(code.as_bytes()),
-            issued_at: now,
-            expires_at: now.saturating_add(CODE_TTL_SECONDS),
-            consumed_at: None,
-        });
+        data.codes
+            .push(ActivationCode::new(&name, &code, now, CODE_TTL_SECONDS)?);
         data.audit(now, "activation.code_issued", &name, "founder", "issued");
         self.save(&data)?;
         Ok(code)
@@ -1641,7 +1681,12 @@ impl AccountsStore {
                 "Only a member who has entered may invite.".to_string(),
             ));
         }
-        if data.account(&invitee).is_some() {
+        if inviter_account.unseated {
+            return Err(AccountsError::Policy(
+                "Invites come with a seat. Open a pass to get one.".to_string(),
+            ));
+        }
+        if data.name_taken(&invitee) {
             return Err(AccountsError::Policy(format!(
                 "The name '{invitee}' is already spoken for."
             )));
@@ -1652,50 +1697,14 @@ impl AccountsStore {
                 "All three of your invites are already given.".to_string(),
             ));
         }
-        data.accounts.push(Account {
-            name: invitee.clone(),
-            state: AccountState::Pending,
-            password_hash: None,
-            backup_email: None,
-            device_pubkey: None,
-            tongue: None,
-            phone: None,
-            invited_by: Some(inviter.clone()),
-            founding: false,
-            hunt_duty: false,
-            wake_secret: None,
-            carried: None,
-            layout: std::collections::BTreeMap::new(),
-            pins: std::collections::BTreeMap::new(),
-            iptv: None,
-            shop: None,
-            pulse_follows: Vec::new(),
-            meet_photo: None,
-            warning: None,
-            demotion: None,
-            frozen: None,
-            banned: None,
-            family: false,
-            devices: Vec::new(),
-            family_link: None,
-            graduated_at: None,
-            bond: None,
-            bond_ask: None,
-            proposals: Vec::new(),
-            bond_ask_refusals: Vec::new(),
-            created_at: now,
-            throttle: Throttle::default(),
-        });
+        let mut account = Account::blank(&invitee, now);
+        account.invited_by = Some(inviter.clone());
+        data.accounts.push(account);
         let code = random_token().map_err(AccountsError::Internal)?;
         data.codes
             .retain(|existing| existing.account != invitee || existing.consumed_at.is_some());
-        data.codes.push(ActivationCode {
-            account: invitee.clone(),
-            code_hash: sha256_hex(code.as_bytes()),
-            issued_at: now,
-            expires_at: now.saturating_add(CODE_TTL_SECONDS),
-            consumed_at: None,
-        });
+        data.codes
+            .push(ActivationCode::new(&invitee, &code, now, CODE_TTL_SECONDS).map_err(AccountsError::from)?);
         data.audit(now, "account.invited", &invitee, &inviter, "invited");
         data.audit(now, "activation.code_issued", &invitee, &inviter, "issued");
         self.save(&data).map_err(AccountsError::Internal)?;
@@ -1722,6 +1731,8 @@ impl AccountsStore {
         let used = data.invites_given(&name);
         let left = if account.founding {
             None
+        } else if account.unseated {
+            Some(0)
         } else {
             Some(MAX_MEMBER_INVITES.saturating_sub(used))
         };
@@ -2089,37 +2100,14 @@ impl AccountsStore {
                 "Only a member who has entered may bring a child in.".to_string(),
             ));
         }
-        if data.account(&child).is_some() {
+        if data.name_taken(&child) {
             return Err(AccountsError::Policy(format!(
                 "The name '{child}' is already spoken for."
             )));
         }
-        data.accounts.push(Account {
-            name: child.clone(),
-            state: AccountState::Pending,
-            password_hash: None,
-            backup_email: None,
-            device_pubkey: None,
-            tongue: None,
-            phone: None,
-            invited_by: None,
-            founding: false,
-            hunt_duty: false,
-            wake_secret: None,
-            carried: None,
-            layout: std::collections::BTreeMap::new(),
-            pins: std::collections::BTreeMap::new(),
-            iptv: None,
-            shop: None,
-            pulse_follows: Vec::new(),
-            meet_photo: None,
-            warning: None,
-            demotion: None,
-            frozen: None,
-            banned: None,
-            family: true,
-            devices: Vec::new(),
-            family_link: Some(FamilyLink {
+        let mut account = Account::blank(&child, now);
+        account.family = true;
+        account.family_link = Some(FamilyLink {
                 linked_parents: vec![ParentLink {
                     parent: parent.clone(),
                     attested_at: now,
@@ -2128,23 +2116,11 @@ impl AccountsStore {
                 shop_parent: parent.clone(),
                 created_at: now,
                 graduation_pending_by: None,
-            }),
-            graduated_at: None,
-            bond: None,
-            bond_ask: None,
-            proposals: Vec::new(),
-            bond_ask_refusals: Vec::new(),
-            created_at: now,
-            throttle: Throttle::default(),
-        });
+            });
+        data.accounts.push(account);
         let code = random_token().map_err(AccountsError::Internal)?;
-        data.codes.push(ActivationCode {
-            account: child.clone(),
-            code_hash: sha256_hex(code.as_bytes()),
-            issued_at: now,
-            expires_at: now.saturating_add(CODE_TTL_SECONDS),
-            consumed_at: None,
-        });
+        data.codes
+            .push(ActivationCode::new(&child, &code, now, CODE_TTL_SECONDS).map_err(AccountsError::from)?);
         if !data.backup_holders.contains_key(&child) {
             data.backup_holders.insert(child.clone(), parent.clone());
         }
@@ -2460,13 +2436,17 @@ impl AccountsStore {
     /// roads refuse on this check before anything else.
     pub fn is_troll_state(&self, name: &str) -> bool {
         let name = normalize_name(name);
-        if name.starts_with("troll:") {
-            return true;
-        }
         let data = self.inner.lock().expect("accounts store lock");
-        data.account(&name)
-            .map(|account| account.demotion.is_some())
-            .unwrap_or(false)
+        match data.account(&name) {
+            // A saved troll keeps its `troll:` key but is not a
+            // troll any more.
+            Some(account) => {
+                account.troll
+                    || account.demotion.is_some()
+                    || (name.starts_with("troll:") && account.saved_name.is_none())
+            }
+            None => name.starts_with("troll:"),
+        }
     }
 
     /// The member's phone keeping, whole — for the member's
@@ -2577,13 +2557,31 @@ impl AccountsStore {
         account.throttle.check(now)?;
 
         let code_hash = sha256_hex(code.trim().as_bytes());
+        let short = pass::short_form(code);
+        let short_hash = short.as_deref().map(|short| sha256_hex(short.as_bytes()));
         let valid = data.codes.iter().any(|record| {
             record.account == name
-                && record.code_hash == code_hash
                 && record.consumed_at.is_none()
                 && record.expires_at > now
+                && (record.code_hash == code_hash
+                    || (short_hash.is_some()
+                        && record.short_hash == short_hash
+                        && record.short_expires_at > now))
         });
         if !valid {
+            // Too many wrong short codes kill the short code only.
+            if short.is_some() {
+                for record in data.codes.iter_mut().filter(|record| {
+                    record.account == name
+                        && record.consumed_at.is_none()
+                        && record.short_hash.is_some()
+                }) {
+                    record.short_tries = record.short_tries.saturating_add(1);
+                    if record.short_tries >= SHORT_CODE_MAX_TRIES {
+                        record.short_hash = None;
+                    }
+                }
+            }
             if let Some(account) = data.account_mut(&name) {
                 account.throttle.record_failure(now);
             }
@@ -4143,6 +4141,12 @@ impl AccountsStore {
         now: u64,
     ) -> AccountsResult<IssuedSession> {
         let name = normalize_name(name);
+        // A saved troll signs in by its spoken name; the name
+        // resolves to the account's permanent key (Lane C-prime).
+        let name = {
+            let data = self.inner.lock().expect("accounts store lock");
+            data.key_for(&name)
+        };
         // The flood guard answers first, identically for real and
         // unknown names, so its refusals leak nothing.
         self.login_guard
@@ -4526,7 +4530,18 @@ fn issue_session(
         issued_at: now,
         burned_at: None,
     });
+    let (display_name, troll) = data
+        .account(account_name)
+        .map(|account| {
+            (
+                account.saved_name.clone().unwrap_or_else(|| account_name.to_string()),
+                account.troll,
+            )
+        })
+        .unwrap_or_else(|| (account_name.to_string(), false));
     Ok(IssuedSession {
+        display_name,
+        troll,
         device_id: family_device,
         account_name: account_name.to_string(),
         access_token,
@@ -4562,6 +4577,7 @@ fn normalize_name(name: &str) -> String {
 fn validate_invitee_name(name: &str) -> Result<(), AccountsError> {
     if name.is_empty()
         || name.len() > 64
+        || name.starts_with("troll:")
         || name.chars().any(|c| c.is_whitespace() || c.is_control())
     {
         return Err(AccountsError::Policy(

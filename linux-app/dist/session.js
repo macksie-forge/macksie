@@ -28,6 +28,16 @@
  * joined computer lasts until the device is revoked or the
  * member signs out.
  *
+ * With no account at all the app walks in as a troll, on this
+ * computer's own key and with no screen asked of anyone:
+ *
+ *   POST /api/v1/accounts/troll/challenge {device_pubkey} -> nonce
+ *   POST /api/v1/accounts/troll           {device_pubkey, nonce, signature} -> session
+ *   POST /api/v1/accounts/troll/save      (Bearer) {name, password}
+ *
+ * A troll's account name is its permanent key; `displayName` is
+ * the name to show, once saving has given it one.
+ *
  * Password sign-in stays as the fallback door. Its session
  * rides the member's first device key, which this machine does
  * not hold, so a password sign-in still lasts about fifteen
@@ -70,8 +80,16 @@ function createSession(deps) {
   let pendingJoin = null; // {joinId, userCode, pollSecret, expiresAtMs}
   let refreshInFlight = null;
 
+  /** Only what differs from a plain member is added. */
+  function troll_marks() {
+    const marks = {};
+    if (current.troll) marks.troll = true;
+    if (current.displayName && current.displayName !== current.accountName) marks.displayName = current.displayName;
+    return marks;
+  }
+
   function publish() {
-    onChange(current ? { accountName: current.accountName, familyId: current.familyId } : null);
+    onChange(current ? { accountName: current.accountName, familyId: current.familyId, ...troll_marks() } : null);
   }
 
   async function storeSecret(name, value) {
@@ -104,6 +122,8 @@ function createSession(deps) {
     }
     current = {
       accountName: session.account_name,
+      displayName: session.display_name || session.account_name,
+      troll: Boolean(session.troll),
       accessToken: session.access_token,
       refreshToken: session.refresh_token,
       familyId: session.family_id,
@@ -121,7 +141,7 @@ function createSession(deps) {
 
   function publicMember() {
     return current
-      ? { accountName: current.accountName, familyId: current.familyId, deviceId: current.deviceId, joined: current.joined }
+      ? { accountName: current.accountName, familyId: current.familyId, deviceId: current.deviceId, joined: current.joined, ...troll_marks() }
       : null;
   }
 
@@ -182,6 +202,14 @@ function createSession(deps) {
       if (!renewed || !current) throw error;
       return request(method, path, body || null, current.accessToken);
     }
+  }
+
+  /** Who the Core says this is: the name to show, and whether
+   *  the account is still a troll. */
+  function learn(me) {
+    current.accountName = me.account_name || current.accountName;
+    current.displayName = me.display_name || current.accountName;
+    current.troll = Boolean(me.troll);
   }
 
   return {
@@ -343,7 +371,7 @@ function createSession(deps) {
       if (current) {
         try {
           const me = await authedRequest("GET", "/api/v1/accounts/me", null);
-          current.accountName = me.account_name || current.accountName;
+          learn(me);
           publish();
           return publicMember();
         } catch {
@@ -355,13 +383,51 @@ function createSession(deps) {
       if (!renewed) return null;
       try {
         const me = await authedRequest("GET", "/api/v1/accounts/me", null);
-        current.accountName = me.account_name || current.accountName;
+        learn(me);
         publish();
         return publicMember();
       } catch {
         dropSession();
         return null;
       }
+    },
+
+    /** No account on this computer: walk in as its troll. A
+     *  computer that remembers a member stays signed out, and
+     *  the Core refuses a key whose account was saved. Quiet on
+     *  every failure: the app works without it. */
+    async enterTroll() {
+      if (current) return publicMember();
+      if (!devicePublicKey || !deviceSignNonce) return null;
+      try {
+        const remembered = secretLookup ? await secretLookup(ACCOUNT_SECRET_NAME).catch(() => null) : null;
+        if (remembered && !String(remembered).startsWith("troll:")) return null;
+        const publicKey = await devicePublicKey();
+        const challenge = await request("POST", "/api/v1/accounts/troll/challenge", { device_pubkey: publicKey }, null);
+        const signature = await deviceSignNonce(challenge.nonce);
+        const session = await request("POST", "/api/v1/accounts/troll", {
+          device_pubkey: publicKey,
+          nonce: challenge.nonce,
+          signature,
+        }, null);
+        if (current) return publicMember();
+        return await adopt(session, session.device_id || null);
+      } catch {
+        return null;
+      }
+    },
+
+    /** Save the troll: a name and a password, nothing else. The
+     *  session and everything in the rooms carry straight on. */
+    async saveTroll({ name, password }) {
+      const answer = await authedRequest("POST", "/api/v1/accounts/troll/save", {
+        name: String(name || "").trim(),
+        password: String(password || ""),
+      });
+      current.troll = false;
+      current.displayName = answer.display_name || current.displayName;
+      publish();
+      return publicMember();
     },
 
     async me() {

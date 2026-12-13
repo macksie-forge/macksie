@@ -203,6 +203,10 @@ fn frame_fits(frame: &Frame) -> bool {
     serde_json::to_vec(frame).is_ok_and(|bytes| bytes.len() <= MAX_FRAME)
 }
 
+/// Set on every request this Core answers for the relay, so a road
+/// that is only for this machine can tell the difference.
+pub const RELAYED_HEADER: &str = "x-macksie-relayed";
+
 /// Headers that describe the hop, not the message — never forwarded
 /// onto the loopback stack (it sets its own).
 fn is_hop_by_hop(name: &str) -> bool {
@@ -218,6 +222,7 @@ fn is_hop_by_hop(name: &str) -> bool {
             | "upgrade"
             | "host"
             | "content-length"
+            | RELAYED_HEADER
     )
 }
 
@@ -734,7 +739,8 @@ async fn dispatch(
     let body = B64.decode(body_b64.as_bytes()).unwrap_or_default();
     let mut request = client
         .request(method, format!("{local_base}{path}"))
-        .header("x-macksie-via-door", "1");
+        .header("x-macksie-via-door", "1")
+        .header(RELAYED_HEADER, "1");
     for (name, value) in &headers {
         if is_hop_by_hop(name) {
             continue;
@@ -790,6 +796,7 @@ async fn dispatch_spooled(
     let mut request = client
         .request(method, format!("{local_base}{}", spool.request_path))
         .header("x-macksie-via-door", "1")
+        .header(RELAYED_HEADER, "1")
         .body(reqwest::Body::wrap_stream(stream));
     for (name, value) in &spool.headers {
         if is_hop_by_hop(name) {
