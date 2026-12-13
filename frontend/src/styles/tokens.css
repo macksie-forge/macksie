@@ -20,8 +20,8 @@
   --m-brass: #9A7B24;   /* brass — butterfly/Xu marks ONLY, never chrome or text */
 
   /* --- canvas --- */
-  --m-black:         #FAFAF7;   /* base canvas, everywhere (run 14 light) */
-  --m-ink:           #1D2521;   /* the ink — primary text */
+  --m-black:         #FFFFFF;   /* base canvas, everywhere (run 14 light) */
+  --m-ink:           #0A0A10;   /* the ink — primary text */
   --m-panel:         #FFFFFF;   /* raised cards, rail, topbar */
   --m-panel-raised:  #FFFFFF;   /* double-raised panels */
 
@@ -29,25 +29,25 @@
   --m-gold:          #5E2B97;   /* THE ACCENT — Macksie purple: borders, active states, primary actions */
   --m-gold-bright:   #4B2078;   /* hover — the accent, darker */
   --m-gold-pressed:  #3B1A66;   /* pressed — the accent, darkest */
-  --m-wash:          #F3EEFA;   /* lavender wash — selected / lit / empty-state fills */
-  --m-wash-line:     #DCCFF0;   /* lavender hairline on a wash */
-  --m-gold-dim:      #D8DED9;  /* hairline borders */
-  --m-gold-mid:      #C6CFC8;  /* stronger borders (also the input border) */
+  --m-wash:          #F5F0FC;   /* lavender wash — selected / lit / empty-state fills */
+  --m-wash-line:     #DED2F0;   /* lavender hairline on a wash */
+  --m-gold-dim:      #E8E3F0;  /* hairline borders */
+  --m-gold-mid:      #CFC5DF;  /* stronger borders (also the input border) */
 
   /* --- aliases kept for CSS var compatibility --- */
   --m-line:          var(--m-gold-dim);
   --m-line-strong:   var(--m-gold-mid);
 
   /* --- text --- */
-  --m-parchment:     #1D2521;   /* primary body text */
-  --m-cream:         #1D2521;   /* alias — same value, keep both names */
+  --m-parchment:     #0A0A10;   /* primary body text */
+  --m-cream:         #0A0A10;   /* alias — same value, keep both names */
   --m-paper-ink:     #FFFFFF;   /* text rendered on accent surfaces */
-  --m-muted:         #5C6862;   /* secondary labels, timestamps, metadata */
-  --m-placeholder:   #8A958D;   /* input placeholder text */
-  --m-input-line:    #C6CFC8;   /* input border */
-  --m-input-hover:   #9FAEA5;   /* input border on hover */
-  --m-disabled-fill: #E9EDEA;   /* disabled control fill */
-  --m-disabled-text: #7A857E;   /* disabled control text */
+  --m-muted:         #54505F;   /* secondary labels, timestamps, metadata */
+  --m-placeholder:   #7B7587;   /* input placeholder text */
+  --m-input-line:    #CFC5DF;   /* input border */
+  --m-input-hover:   #A790C9;   /* input border on hover */
+  --m-disabled-fill: #EFEBF5;   /* disabled control fill */
+  --m-disabled-text: #7B7587;   /* disabled control text */
 
   /* --- state colors — always paired with text, never color-only --- */
   --m-green:         #1E7B34;   /* verified / healthy / online */

@@ -373,3 +373,17 @@
 /* Com: the open thread's avatar is a <span>, so the thread-status rule gave its letter the error red on purple (invisible). */
 .com-thread > header > .com-contact-mark { margin-left: 0; color: var(--m-paper-ink); gap: 0; display: grid; place-items: center; width: 38px; }
 .com-search-note { font-size: 0.875rem; line-height: 1.5; color: var(--m-muted); }
+
+/* ===== BEAUTY PASS round 2 (2026-12-13): focus, motion, lift — appearance only ===== */
+:root { --b-enter: 240ms; --b-micro: 160ms; --b-ease: cubic-bezier(.16, 1, .3, 1); }
+:focus-visible { outline: 2px solid #8B5CC8; outline-offset: 2px; }
+button, a, input, select, textarea { transition: background-color var(--b-micro) var(--b-ease), border-color var(--b-micro) var(--b-ease), color var(--b-micro) var(--b-ease), box-shadow var(--b-micro) var(--b-ease), transform var(--b-micro) var(--b-ease); }
+button:active { transform: scale(0.97); }
+@keyframes b-rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: no-preference) {
+  main > *, .room > * { animation: b-rise var(--b-enter) var(--b-ease) backwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; }
+  button:active { transform: none; }
+}
