@@ -34,6 +34,32 @@ async fn main() {
     }
 }
 
+/// A new file only its owner can read. An existing file is left
+/// alone.
+fn create_private_file(path: &std::path::Path) -> AppResult<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt as _;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+        .map_err(|error| format!("Could not create {}: {error}", path.display()))
+}
+
+fn accounts_words(error: macksie_core::accounts::AccountsError) -> String {
+    use macksie_core::accounts::AccountsError;
+    match error {
+        AccountsError::Policy(message)
+        | AccountsError::Forbidden(message)
+        | AccountsError::Internal(message) => message,
+        AccountsError::Rejected => "Not accepted.".to_string(),
+        AccountsError::Throttled { retry_after_seconds } => {
+            format!("Too many attempts. Wait {retry_after_seconds} seconds.")
+        }
+        AccountsError::Disabled => "This door is closed for now.".to_string(),
+    }
+}
+
 fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
     let store = macksie_core::accounts::load_accounts_store(None)?;
     let now = macksie_core::accounts::now_seconds();
@@ -66,6 +92,55 @@ fn run_accounts_command(arguments: &[String]) -> AppResult<()> {
             let code = store.reset_account(name, now)?;
             println!("Account '{name}' reset: sessions revoked, password wiped, pending activation.");
             println!("Fresh activation code - single-use, expires in 72 h:");
+            println!("{code}");
+            Ok(())
+        }
+        Some("pass") => {
+            let name = need_name("Usage: macksie-core accounts pass <name> [--out <file>]")?;
+            let out = match (arguments.get(2).map(String::as_str), arguments.get(3)) {
+                (Some("--out"), Some(path)) => std::path::PathBuf::from(path),
+                (None, _) => std::path::PathBuf::from(format!("{name}.macksie-pass")),
+                _ => return Err("Usage: macksie-core accounts pass <name> [--out <file>]".to_string()),
+            };
+            let node = macksie_core::config::load_core_config(None)
+                .ok()
+                .and_then(|config| config.door_address)
+                .unwrap_or_default();
+            // The file is opened before the pass is made, so a bad
+            // path never leaves an earlier pass dead for nothing.
+            let mut file = create_private_file(&out)?;
+            let pass = match store.issue_pass(name, None, &node, now) {
+                Ok(pass) => pass,
+                Err(error) => {
+                    let _ = std::fs::remove_file(&out);
+                    return Err(accounts_words(error));
+                }
+            };
+            let body = serde_json::to_vec_pretty(&pass)
+                .map_err(|error| format!("Could not write the pass: {error}"))?;
+            std::io::Write::write_all(&mut file, &body)
+                .map_err(|error| format!("Could not write {}: {error}", out.display()))?;
+            println!("Pass for '{}' written to {}.", pass.seat, out.display());
+            println!("Pass id {} - works once, until {} (unix time).", pass.pass_id, pass.expires);
+            println!("The file is the key to the seat. Hand it over, then delete your copy.");
+            Ok(())
+        }
+        Some("passes") => {
+            for row in store.passes(None, now) {
+                println!("{}\t{}\t{}\t{}", row.pass_id, row.seat, row.status, row.expires);
+            }
+            Ok(())
+        }
+        Some("pass-revoke") => {
+            let pass_id = need_name("Usage: macksie-core accounts pass-revoke <pass_id>")?;
+            store.revoke_pass(pass_id, None, now).map_err(accounts_words)?;
+            println!("Pass {pass_id} taken back.");
+            Ok(())
+        }
+        Some("short-code") => {
+            let pass_id = need_name("Usage: macksie-core accounts short-code <pass_id>")?;
+            let code = store.add_short_code(pass_id, None, now).map_err(accounts_words)?;
+            println!("Short code - works once, for 24 h, with the seat name:");
             println!("{code}");
             Ok(())
         }
