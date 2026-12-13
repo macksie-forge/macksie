@@ -23,6 +23,7 @@ pub mod connector;
 pub mod contacts;
 pub mod content_store;
 pub mod continuity;
+pub mod copies;
 pub mod crypto;
 pub mod darkside;
 pub mod device;

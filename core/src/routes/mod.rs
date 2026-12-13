@@ -33,6 +33,7 @@ pub mod chronicle;
 pub mod com;
 pub mod comments;
 pub mod contacts;
+pub mod copies;
 pub mod directory;
 pub mod family;
 pub mod forge;
