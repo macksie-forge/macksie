@@ -13,7 +13,7 @@
 //! own preferences say otherwise, exactly as on the Plaza surfaces.
 
 use crate::server::AppState;
-use crate::ivy::{MAX_VIDEO_BYTES, NewVideoMeta, SignedVideo, VideoAudience, DEFAULT_FEED_PAGE};
+use crate::ivy::{CAPTION_REFUSAL, MAX_CAPTION_BYTES, MAX_VIDEO_BYTES, NewVideoMeta, SignedVideo, VideoAudience, DEFAULT_FEED_PAGE};
 use crate::server::util::{ApiResult, api_error, now_unix};
 use crate::table::Mark;
 use axum::{
@@ -38,6 +38,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/videos/{video_id}", get(get_ivy_video).delete(delete_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/stream", get(stream_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/cover", get(get_ivy_cover))
+        .route("/api/v1/ivy/videos/{video_id}/captions", get(get_ivy_captions).post(set_ivy_captions).delete(remove_ivy_captions))
         .route("/api/v1/ivy/videos/{video_id}/publish", post(publish_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/place", post(place_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/comments", get(list_ivy_comments).post(create_ivy_comment))
@@ -63,6 +64,7 @@ pub fn lan_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/videos", get(list_public_ivy_videos))
         .route("/api/v1/ivy/videos/{video_id}", get(get_public_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/stream", get(stream_public_ivy_video))
+        .route("/api/v1/ivy/videos/{video_id}/captions", get(get_public_ivy_captions))
         .route("/api/v1/ivy/feed/latest", get(feed_latest_lan))
         .route("/api/v1/ivy/creators/{creator}", get(creator_page_lan))
         .with_state(state)
@@ -400,6 +402,94 @@ async fn get_ivy_cover(
         .header(header::CONTENT_LENGTH, bytes.len())
         .body(Body::from(bytes))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+// ---- Captions ----
+//
+// Captions follow the video's own visibility, as the stream does: the
+// owner's local road (the node's own token, like upload and delete)
+// reads them for any clip; the LAN reads them only for a public one.
+
+#[derive(Deserialize)]
+struct CaptionsRequest {
+    file_base64: String,
+}
+
+fn captions_error(error: String) -> crate::server::util::ApiError {
+    let status = if error == "Unknown video" || error == "This video has no captions" {
+        StatusCode::NOT_FOUND
+    } else if error == CAPTION_REFUSAL {
+        StatusCode::BAD_REQUEST
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    };
+    api_error(status, error)
+}
+
+fn captions_bytes(state: &AppState, video_id: &str) -> Response {
+    let path = match state.ivy.captions_file_path(video_id) {
+        Ok(path) => path,
+        Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
+    };
+    match std::fs::read(&path) {
+        Ok(bytes) => Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "text/vtt; charset=utf-8")
+            .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+            .header(header::CONTENT_LENGTH, bytes.len())
+            .body(Body::from(bytes))
+            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response()),
+        Err(error) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Could not read captions file: {error}"),
+        )
+        .into_response(),
+    }
+}
+
+async fn get_ivy_captions(
+    State(state): State<Arc<AppState>>,
+    Path(video_id): Path<String>,
+) -> Response {
+    captions_bytes(&state, &video_id)
+}
+
+async fn get_public_ivy_captions(
+    State(state): State<Arc<AppState>>,
+    Path(video_id): Path<String>,
+) -> Response {
+    match state.ivy.get_public_video(&video_id) {
+        Ok(_) => captions_bytes(&state, &video_id),
+        Err(error) => api_error(StatusCode::NOT_FOUND, error).into_response(),
+    }
+}
+
+async fn set_ivy_captions(
+    State(state): State<Arc<AppState>>,
+    Path(video_id): Path<String>,
+    Json(request): Json<CaptionsRequest>,
+) -> ApiResult<SignedVideo> {
+    let refuse = || api_error(StatusCode::BAD_REQUEST, CAPTION_REFUSAL);
+    if request.file_base64.len() > MAX_CAPTION_BYTES * 4 / 3 + 8 {
+        return Err(refuse());
+    }
+    let bytes = STANDARD.decode(&request.file_base64).map_err(|_| refuse())?;
+    state
+        .ivy
+        .set_captions(&video_id, &bytes)
+        .map(Json)
+        .map_err(captions_error)
+}
+
+async fn remove_ivy_captions(
+    State(state): State<Arc<AppState>>,
+    Path(video_id): Path<String>,
+) -> ApiResult<SignedVideo> {
+    state
+        .ivy
+        .remove_captions(&video_id)
+        .map(Json)
+        .map_err(captions_error)
 }
 
 async fn delete_ivy_video(

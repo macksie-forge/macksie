@@ -41,6 +41,8 @@ pub fn lan_router(state: Arc<AppState>) -> Router {
         .route("/api/v1/herald/publications", get(list_publications))
         .route("/api/v1/herald/publications/{publication_id}", get(get_publication))
         .route("/api/v1/herald/feed.xml", get(rss_feed))
+        .route("/herald", get(public_page))
+        .route("/herald/{publication_id}", get(public_publication_page))
         .with_state(state)
 }
 
@@ -227,6 +229,115 @@ async fn rss_feed(State(state): State<Arc<AppState>>) -> Response {
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rss version=\"2.0\"><channel><title>{title}</title><description>Published work by {author}</description>{items}</channel></rss>"
     );
     ([(header::CONTENT_TYPE, "application/rss+xml; charset=utf-8")], body).into_response()
+}
+
+// ---- The read-only page (LAN only) ----
+//
+// Plain server-rendered HTML over the same published-only roads: no
+// script, no drafts, and every stored word escaped as text.
+
+const PAGE_SCOPE_WORDS: &str =
+    "Published on this computer. This page is visible on this network only.";
+const PAGE_COMMENT_WORDS: &str = "Comments are for members, in the app.";
+const PAGE_STYLE: &str = "body{margin:0 auto;max-width:44rem;padding:1.5rem;background:#FAF8FD;color:#1D1B22;font:1.05rem/1.6 system-ui,sans-serif}h1,h2,a{color:#5E2B97}.scope{background:#EFE7F8;border-radius:10px;padding:.7rem 1rem}.meta{color:#5C5866;font-size:.9rem}article{border-top:1px solid #DDD0EC;padding:.5rem 0}h1,h2,p{overflow-wrap:anywhere}p{white-space:pre-wrap}";
+
+fn page_response(status: StatusCode, title: &str, content: &str) -> Response {
+    let body = format!(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>{}</title><link rel=\"alternate\" type=\"application/rss+xml\" href=\"/api/v1/herald/feed.xml\"><style>{PAGE_STYLE}</style></head><body><p class=\"scope\">{PAGE_SCOPE_WORDS}</p>{content}<hr><p class=\"meta\">{PAGE_COMMENT_WORDS} <a href=\"/api/v1/herald/feed.xml\">RSS feed</a></p></body></html>",
+        xml_text(title)
+    );
+    (
+        status,
+        [
+            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            (header::CONTENT_SECURITY_POLICY, "default-src 'none'; style-src 'unsafe-inline'"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+/// Kind, date and author, plus the signature line when the record's
+/// signature checks out. A node's key, not a verified person.
+fn page_meta(publication: &Publication) -> String {
+    let kind = match publication.kind {
+        PublicationKind::Article => "Article",
+        PublicationKind::Newsletter => "Newsletter",
+        PublicationKind::Book => "Book",
+    };
+    let date = publication
+        .published_at_unix
+        .map(|at| format!(" · {}", crate::bank::date_string(at)))
+        .unwrap_or_default();
+    let author = xml_text(&publication.author_identity);
+    let signed = if publication.verify().is_ok() {
+        format!("Signed by {author} with this node's key")
+    } else {
+        format!("By {author}")
+    };
+    format!("<p class=\"meta\">{kind}{date} · {signed}</p>")
+}
+
+async fn public_page(State(state): State<Arc<AppState>>) -> Response {
+    let mut publications = match state.herald.published() {
+        Ok(publications) => publications,
+        Err(_) => {
+            return page_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Herald",
+                "<h1>Herald</h1><p>The publications could not be read.</p>",
+            );
+        }
+    };
+    // Newest first, and nothing else: no ranking.
+    publications.sort_by(|a, b| b.published_at_unix.cmp(&a.published_at_unix));
+    let mut content = "<h1>Herald</h1>".to_string();
+    if publications.is_empty() {
+        content.push_str("<p>Nothing has been published yet.</p>");
+    }
+    for publication in &publications {
+        content.push_str(&format!(
+            "<article><h2><a href=\"/herald/{}\">{}</a></h2>{}<p>{}</p></article>",
+            xml_text(&publication.publication_id),
+            xml_text(&publication.title),
+            page_meta(publication),
+            xml_text(&publication.summary),
+        ));
+    }
+    page_response(StatusCode::OK, "Herald", &content)
+}
+
+async fn public_publication_page(
+    State(state): State<Arc<AppState>>,
+    Path(publication_id): Path<String>,
+) -> Response {
+    // The same published-only rule as the public detail road: a draft
+    // answers exactly as a publication that does not exist.
+    let publication = match get_publication(State(state), Path(publication_id)).await {
+        Ok(Json(publication)) => publication,
+        Err(_) => {
+            return page_response(
+                StatusCode::NOT_FOUND,
+                "Herald",
+                "<p><a href=\"/herald\">All publications</a></p><p>That publication is not here.</p>",
+            );
+        }
+    };
+    let paragraphs = publication
+        .body
+        .replace("\r\n", "\n")
+        .split("\n\n")
+        .filter(|paragraph| !paragraph.trim().is_empty())
+        .map(|paragraph| format!("<p>{}</p>", xml_text(paragraph)))
+        .collect::<String>();
+    let content = format!(
+        "<p><a href=\"/herald\">All publications</a></p><h1>{}</h1>{}{paragraphs}",
+        xml_text(&publication.title),
+        page_meta(&publication),
+    );
+    page_response(StatusCode::OK, &publication.title, &content)
 }
 
 /// Fetches only the reviewed built-in RSS sources. This deliberately accepts

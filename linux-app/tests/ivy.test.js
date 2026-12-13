@@ -130,6 +130,7 @@ test("the preload window is the clip and its successor only", () => {
   assert.equal(ivy.RANGE_HEADER, "bytes=0-262143");
   assert.equal(ivy.streamPath("a b"), "/ivy/videos/a%20b/stream");
   assert.equal(ivy.coverPath("v1"), "/ivy/videos/v1/cover");
+  assert.equal(ivy.captionsPath("a b"), "/ivy/videos/a%20b/captions");
 });
 
 test("upload guards mirror the Core", () => {
