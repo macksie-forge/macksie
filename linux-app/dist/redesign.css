@@ -1,0 +1,128 @@
+/* ================================================================
+ * Redesign round 1 (2026-12-12). Loaded LAST.
+ * One screen around the butterfly; purple accent; brass only on Xu;
+ * words on every control.
+ * ================================================================ */
+
+/* ---------- home: the butterfly owns the window ---------- */
+.shell:has(> .page > .home) { grid-template-columns: minmax(0, 1fr); }
+.shell:has(> .page > .home) > .ward-sidebar { display: none; }
+.page:has(> .home) { display: flex; flex-direction: column; padding: 14px 20px 12px; }
+.home { flex: 1 0 auto; display: flex; flex-direction: column; gap: 8px; min-height: 100%; height: 100%; }
+.home > * { flex: 0 0 auto; }
+.home-head { text-align: center; }
+.page .home-head h1.page-title { justify-content: center; font-size: 30px; margin: 0; }
+.page .home-head p.page-sub { margin: 2px auto 0; max-width: none; }
+.home > .banner { margin: 0; }
+.home > .hint { margin: 0; text-align: center; }
+.home > .pinned-row { justify-content: center; margin: 0; }
+.home > svg.bfly-grid { flex: 1 1 0; min-height: 240px; width: 100%; height: auto; margin: 0; overflow: visible; }
+
+.home > .space-detail {
+  box-sizing: border-box; height: 76px; overflow-y: auto; margin: 0 auto; width: min(880px, 100%);
+  background: var(--surface); border: 1px solid var(--wash-line); border-radius: 12px;
+  padding: 8px 16px; text-align: center;
+}
+.page .home > .space-detail h2.section-title { display: inline; margin: 0 8px 0 0; font: 700 15px var(--font-serif); color: var(--gold2); }
+.page .home > .space-detail h2.section-title::before { display: none; }
+.home > .space-detail p { display: inline; margin: 0 6px 0 0; font-size: 13px; line-height: 1.6; }
+
+.home-doors { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.home-doors a {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  color: var(--gold2); font-size: 13px; font-weight: 600; text-decoration: none;
+}
+.home-doors a:hover { background: var(--wash); border-color: var(--gold); }
+.home-doors .count { background: var(--gold); color: #FFFFFF; border-radius: 999px; padding: 1px 7px; font-size: 11px; }
+
+/* the lattice itself: white doors on lavender wings; grey where no room stands */
+.bfly-wing { fill: var(--wash); stroke: var(--wash-line); stroke-width: 1.5; }
+.bfly-hex .shape { fill: var(--surface); }
+.bfly-hex.door .shape { stroke: #B9A3DA; stroke-width: 1.6; }
+.bfly-hex.space .shape { fill: var(--bg); stroke: var(--line); stroke-dasharray: 4 3; }
+.bfly-hex.space .bfly-name { fill: var(--dim, #5C6862); font-weight: 500; }
+.bfly-hex.door .bfly-name { font-weight: 700; }
+.bfly-hex.door:hover .shape, .bfly-hex.door:focus-visible .shape { fill: var(--gold); stroke: var(--gold); }
+.bfly-hex.door:hover .bfly-name, .bfly-hex.door:hover .bfly-num,
+.bfly-hex.door:focus-visible .bfly-name, .bfly-hex.door:focus-visible .bfly-num { fill: #FFFFFF; opacity: 1; }
+.bfly-num { opacity: 0.45; }
+.bfly-antennae path { stroke-width: 2.4; }
+@media (max-width: 760px) {
+  .page:has(> .home) { padding: 10px 6px; }
+  .page .home-head h1.page-title { font-size: 24px; }
+  .page .home-head p.page-sub { font-size: 13px; padding: 0 8px; }
+  .home > svg.bfly-grid .bfly-num { display: none; }
+  .home > .space-detail { height: 96px; }
+  .home-doors { gap: 6px; }
+  .home-doors a { min-height: 32px; padding: 0 10px; font-size: 12px; }
+}
+
+/* ---------- the shell ---------- */
+.bp-hint { display: none; }
+body.pad-seen .bp-hint { display: flex; }
+
+.ward-rail { padding: 8px; gap: 1px; }
+.side-ward { padding: 5px 10px; min-height: 30px; align-items: center; }
+.side-ward .side-text small { display: none; }
+.side-ward .side-text b { font-size: 13.5px; font-weight: 600; letter-spacing: 0; color: var(--ink); }
+.side-ward.active .side-text b { color: var(--gold2); font-weight: 700; }
+.ward-sidebar .rail-kin { margin-top: 6px; }
+.side-user { padding: 8px 14px; }
+
+.bottom-dock .dock-mark { background: var(--surface); border: 1px solid var(--wash-line); }
+
+@media (max-width: 900px) {
+  .page:has(> .home) { padding-bottom: calc(var(--dock-h) + 8px); }
+}
+
+/* ---------- rooms: calm heads, readable measure ---------- */
+.page:not(:has(> .home)):not(:has(> .ward-frame)) { max-width: 1040px; }
+.module-head .eyebrow { display: none; }
+
+/* ---------- the 33 as a list: compact cards, many to a screen ---------- */
+.page .space-grid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; }
+.page .space-card { min-height: 0; padding: 10px 12px 12px; gap: 4px; }
+.page .space-card .space-name { font-size: 15px; }
+.page .space-card .module-subtitle { font-size: 12px; line-height: 1.4; }
+.page .space-card .badge { font-size: 9px; }
+
+/* ---------- signed out: a card with a way in, not a red error ---------- */
+.signin-card {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center;
+  background: var(--surface); border: 1px solid var(--wash-line); border-radius: 16px;
+  padding: 28px 24px; max-width: 460px; margin: 24px auto;
+}
+.signin-card svg { width: 76px; height: 76px; }
+.signin-card p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--dim, #5C6862); }
+.signin-card strong { display: block; font: 700 18px var(--font-serif); color: var(--ink); }
+.page:has(.signin-card) .fetch-fail { display: none; }
+
+/* the rail fits a 800px-tall window without scrolling */
+.ward-rail .side-ward { min-height: 32px; height: 32px; padding: 0 10px; flex: none; margin: 0; }
+.ward-rail .side-ward.rail-kin { margin-top: 4px; height: 36px; }
+
+/* ---------- Photos: a calm head and one row of counts ---------- */
+.portrait-hero { min-height: 0; margin: 0 0 16px; padding: 0 0 12px; border-bottom: 1px solid var(--wash-line); }
+.page .portrait-hero .page-title { font-size: clamp(26px, 2.6vw, 34px); }
+.portrait-hero .page-sub { font-style: normal; margin-bottom: 0; }
+.portrait-stats { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin: 0 0 8px; padding: 0; gap: 10px; }
+.portrait-stat { padding: 10px 8px; }
+
+/* on the home, a passing notice stands clear of the butterfly and its doors */
+@media (min-width: 901px) { body:has(.page > .home) .toast-root { bottom: auto; top: 76px; } }
+
+.page .portrait-honest-state { margin-inline: 0; box-sizing: border-box; max-width: 100%; }
+
+/* the smallest window the app allows (390 x 680) still holds the whole home */
+@media (max-width: 480px) {
+  .page:has(> .home) { padding-top: 6px; }
+  .home { gap: 6px; }
+  .page .home-head h1.page-title { font-size: 20px; }
+  .page .home-head h1.page-title::before { width: 24px; height: 24px; }
+  .page .home-head p.page-sub { font-size: 12px; line-height: 1.4; }
+  .home > svg.bfly-grid { min-height: 170px; }
+  .home > .space-detail { height: 58px; padding: 6px 10px; }
+  .home-doors { gap: 4px; }
+  .home-doors a { min-height: 28px; padding: 0 8px; font-size: 11.5px; }
+}

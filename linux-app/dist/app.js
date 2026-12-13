@@ -8,6 +8,7 @@
 
 const CORE_BASE = "http://127.0.0.1:7331";
 const API = `${CORE_BASE}/api/v1`;
+const SIGNED_OUT_SENTENCE = "Sign in first. What is kept here is yours, so it opens only once you are signed in.";
 /* [slug, name, one-line purpose, sigil]. Sigils are deliberately drawn from
  * the well-covered symbol blocks — a ward that renders as a tofu box on
  * someone else's machine is not a ward, it is a bug. */
@@ -275,14 +276,14 @@ function setCorePill() {
   const pill = document.getElementById("core-pill");
   if (state.errors.health) {
     pill.dataset.state = "error";
-    pill.textContent = "CORE OFFLINE";
+    pill.textContent = "OFFLINE";
   } else if (state.health?.status === "ok") {
     // the neon hums — core is alive on this node
     pill.dataset.state = "ok";
-    pill.textContent = "CORE ONLINE";
+    pill.textContent = "ONLINE";
   } else {
     pill.dataset.state = "unknown";
-    pill.textContent = "CORE …";
+    pill.textContent = "CHECKING…";
   }
   setSideUser();
   setBell();
@@ -677,6 +678,7 @@ function render(opts) {
   const quietFocus = routine && dp0QuietFocus(el);
   if (route === "home") el.innerHTML = renderManor();
   else if (route === "modules") el.innerHTML = renderModules();
+  else if (route === "house") el.innerHTML = renderHouse();
   else if (route === "kin") el.innerHTML = renderKin();
   else if (route === "games" || route.startsWith("games/")) el.innerHTML = renderPlay(route);
   else if (route === "profile" || route === "ward/portrait") el.innerHTML = renderPortrait();
@@ -710,7 +712,7 @@ function render(opts) {
   else if (route === "messages") el.innerHTML = renderCom();
   else if (route.startsWith("ward/")) el.innerHTML = renderWard(route.slice(5));
   else el.innerHTML = renderManor();
-  const binding = route === "home" ? "manor"
+  const binding = route === "home" || route === "house" ? "manor"
     : route === "profile" || route === "ward/portrait" ? "portrait"
     : route === "ward/vault" ? "vault"
     : route === "ward/ivy" ? "ivy"
@@ -785,6 +787,8 @@ function setSystemWard(route) {
     : route === "mylists" ? "My Lists — your own lists and habits"
     : route === "contacts" ? "Contacts — your own address book"
     : route === "inbox" ? "Notifications — your own inbox"
+    : route === "house" ? "This computer"
+    : route === "home" ? "Home"
     : route === "know" ? "Know — Space 4"
     : route === "invite" ? "Invite — Space 6"
     : route === "ward/benevolence" ? "Benevolence — Space 5"
@@ -875,6 +879,9 @@ function tickClock() {
 }
 
 function bindShell() {
+  document.addEventListener("click", (event) => {
+    if (event.target?.closest?.("[data-signin]")) document.getElementById("crown-member")?.click();
+  });
   tickClock();
   setInterval(tickClock, 15000);
 
@@ -1000,15 +1007,19 @@ function renderWardRail(route) {
   // eighteen-Ward vision, honestly labeled by status, stays one click away
   // behind ALL MODULES.
   const nodeLink = ([slug, name, tag, sigil, target, external]) =>
-    `<a class="side-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""}><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${escapeHtml(name.toUpperCase())}</b><small>${escapeHtml(tag)}</small></span></a>`;
+    `<a class="side-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""}><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${escapeHtml(name)}</b><small>${escapeHtml(tag)}</small></span></a>`;
 
   if (rail) {
-    rail.innerHTML = `<a class="side-ward side-launcher${route === "modules" ? " active" : ""}" href="#/modules"><span class="side-glyph" aria-hidden="true">${textGlyph("▦")}</span><span class="side-text"><b>ALL MODULES</b><small>The 33 Spaces</small></span></a>` +
+    const own = (slug, href2, name, sigil, tag, extra = "") =>
+      `<a class="side-ward${extra}${route === slug ? " active" : ""}" href="${href2}"><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${name}</b><small>${tag}</small></span></a>`;
+    const unread = inboxUnreadCount();
+    rail.innerHTML = own("home", "#/", "Home", "\u2302", "Your butterfly") +
+      own("modules", "#/modules", "All 33 spaces", "▦", "The whole list", " side-launcher") +
       FUNCTIONING_NODES.map(nodeLink).join("") +
-      `<a class="side-ward rail-kin${route === "kin" ? " active" : ""}" href="#/kin"><span class="side-glyph" aria-hidden="true">${textGlyph("☍")}</span><span class="side-text"><b>KIN</b><small>The Centre's Business</small></span></a>` +
-      `<a class="side-ward${route === "mylists" ? " active" : ""}" href="#/mylists"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2630")}</span><span class="side-text"><b>MY LISTS</b><small>Your Lists &amp; Habits</small></span></a>` +
-      `<a class="side-ward${route === "contacts" ? " active" : ""}" href="#/contacts"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2706")}</span><span class="side-text"><b>MY CONTACTS</b><small>Your Address Book</small></span></a>` +
-      `<a class="side-ward${route === "inbox" ? " active" : ""}" href="#/inbox"><span class="side-glyph" aria-hidden="true">${textGlyph("\u2709")}</span><span class="side-text"><b>NOTIFICATIONS</b><small>${inboxUnreadCount() ? `Your Inbox · ${inboxUnreadCount()} unread` : "Your Inbox"}</small></span></a>`;
+      own("kin", "#/kin", "My people", "☍", "Who you share with", " rail-kin") +
+      own("mylists", "#/mylists", "My Lists", "\u2630", "Your lists and habits") +
+      own("contacts", "#/contacts", "My Contacts", "\u2706", "Your address book") +
+      own("inbox", "#/inbox", unread ? `Notifications (${unread})` : "Notifications", "\u2709", unread ? `Your Inbox · ${inboxUnreadCount()} unread` : "Your Inbox");
   }
 
   // The same rail, folded into tiles for the drawer.
@@ -1017,7 +1028,7 @@ function renderWardRail(route) {
     const drawerNodeLink = ([slug, name, tag, sigil, target, external]) =>
       `<a class="rail-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""} title="${escapeHtml(tag)}"><span aria-hidden="true">${textGlyph(sigil)}</span><b>${escapeHtml(name)}</b></a>`;
     drawer.innerHTML = FUNCTIONING_NODES.map(drawerNodeLink).join("") +
-      `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">KIN &mdash; THE CENTRE'S BUSINESS: GRANTS, RELATIONSHIPS, REVOCATIONS</a>` +
+      `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">My people &mdash; who you share with</a>` +
       `<a class="rail-ward${route === "mylists" ? " active" : ""}" href="#/mylists" title="Your lists and habits"><span aria-hidden="true">${textGlyph("\u2630")}</span><b>My Lists</b></a>` +
       `<a class="rail-ward${route === "contacts" ? " active" : ""}" href="#/contacts" title="Your address book"><span aria-hidden="true">${textGlyph("\u2706")}</span><b>My Contacts</b></a>` +
       `<a class="rail-ward${route === "inbox" ? " active" : ""}" href="#/inbox" title="Your notifications"><span aria-hidden="true">${textGlyph("\u2709")}</span><b>${escapeHtml(FacesLib.notificationsDoorLabel(inboxUnreadCount()))}</b></a>`;
@@ -1155,7 +1166,7 @@ function spaceDetailHtml() {
   if (!space) return "";
   let standing = "";
   if (space.centre) {
-    standing = `<p>${escapeHtml(space.line)}</p><p class="hint">The centre is you — your mark, your name, your keys and devices. <a href="#/">Your own page</a> stands at home, and <a href="#/kin">Kin</a> — your people, grants and revocations — is the Centre's business, one click away. Nothing is scored at the centre.</p><p class="hint">The Centre is also the moderation seat — the Table's cases, the Dark Side, and the public ledger stand in <a href="#/centre">the Centre room</a>, beside your own page, never instead of it.</p>`;
+    standing = `<p>${escapeHtml(space.line)}</p><p class="hint">The centre is you. Open <a href="#/">your own page</a>, <a href="#/kin">your people (Kin)</a>, or <a href="#/centre">the Centre room</a> with the Table's cases and the public ledger.</p>`;
   } else if (space.stackCards && space.stackCards.length > 1) {
     const cards = space.stackCards;
     const index = ((spaceCardIndex % cards.length) + cards.length) % cards.length;
@@ -1218,35 +1229,51 @@ function butterflyCellHtml(cell) {
   return `<g class="${classes}" tabindex="0" role="button" data-space-detail="${cell.n}" aria-pressed="${spaceDetailN === cell.n}" aria-label="${escapeHtml(cell.name)} — ${escapeHtml(cell.line)}">${inner}</g>`;
 }
 
+/* A narrow window draws the same lattice with the two wings drawn
+ * closer to Xu, so every name stays readable without scrolling. */
+const BFLY_NARROW_QUERY = "(max-width: 760px)";
+function butterflyIsNarrow() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(BFLY_NARROW_QUERY).matches;
+}
+
 function renderButterflyHome() {
   const lattice = FacesLib.butterflyCells(resolvedSpaces());
   const centre = lattice.centre;
-  const threads = lattice.cells
-    .map((cell) => `<line class="bfly-thread" x1="${centre.x}" y1="${centre.y}" x2="${cell.x}" y2="${cell.y}"></line>`)
-    .join("");
-  const cells = lattice.cells.map(butterflyCellHtml).join("");
+  const narrow = butterflyIsNarrow();
+  const pull = narrow ? 60 : 0; // how far each wing is drawn in toward the centre
+  const r = narrow ? 36 : centre.r;
+  const viewBox = narrow ? "70 96 740 390" : "8 96 864 390";
+  const wing = "M430 268C396 160 250 96 92 106C18 112 6 168 20 238C28 280 52 296 74 304C30 330 14 386 44 434C78 488 178 490 262 468C348 446 406 372 430 308Z";
+  const half = (left) => lattice.cells.filter((cell) => (cell.x < centre.x) === left).map(butterflyCellHtml).join("");
+  const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><path class="bfly-wing" aria-hidden="true" d="${wing}"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}></path>${half(left)}</g>`;
   return `${pinnedRowHtml()}
-  <svg class="bfly-grid" viewBox="${lattice.viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell. A space with a room is a door; the rest stand their line below.">
+  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell. A space with a room is a door; the rest stand their line below.">
+    ${side(true)}
+    ${side(false)}
     <g class="bfly-antennae" aria-hidden="true">
-      <path d="M${centre.x - 12} ${centre.y - 50} Q${centre.x - 44} ${centre.y - 118} ${centre.x - 29} ${centre.y - 164}"></path>
-      <path d="M${centre.x + 12} ${centre.y - 50} Q${centre.x + 44} ${centre.y - 118} ${centre.x + 29} ${centre.y - 164}"></path>
-      <circle cx="${centre.x - 29}" cy="${centre.y - 164}" r="3.5"></circle>
-      <circle cx="${centre.x + 29}" cy="${centre.y - 164}" r="3.5"></circle>
+      <path d="M${centre.x - 10} ${centre.y - r + 4} Q${centre.x - 40} ${centre.y - 118} ${centre.x - 27} ${centre.y - 160}"></path>
+      <path d="M${centre.x + 10} ${centre.y - r + 4} Q${centre.x + 40} ${centre.y - 118} ${centre.x + 27} ${centre.y - 160}"></path>
+      <circle cx="${centre.x - 27}" cy="${centre.y - 160}" r="4.5"></circle>
+      <circle cx="${centre.x + 27}" cy="${centre.y - 160}" r="4.5"></circle>
     </g>
-    <g aria-hidden="true">${threads}</g>
-    ${cells}
     <g class="bfly-centre" tabindex="0" role="button" data-space-detail="33" aria-pressed="${spaceDetailN === 33}" aria-label="The centre — Heaven and Hell. The member themselves.">
-      <circle class="bfly-centre-halo" cx="${centre.x}" cy="${centre.y}" r="${centre.r + 11}"></circle>
-      <circle class="bfly-centre-ring" cx="${centre.x}" cy="${centre.y}" r="${centre.r}"></circle>
-      <polygon class="bfly-centre-hex" points="${FacesLib.butterflyHexPoints(centre.x, centre.y)}"></polygon>
-      <circle class="bfly-centre-dot" cx="${centre.x}" cy="${centre.y}" r="7"></circle>
+      <circle class="bfly-centre-halo" cx="${centre.x}" cy="${centre.y}" r="${r + 8}"></circle>
+      <circle class="bfly-centre-ring" cx="${centre.x}" cy="${centre.y}" r="${r}"></circle>
     </g>
-    <g class="bfly-xu" transform="translate(${centre.x} ${centre.y + 2}) scale(0.8) translate(-50 -54)" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></g>
+    <g class="bfly-xu" transform="translate(${centre.x} ${centre.y + 2}) scale(${narrow ? 0.66 : 1.02}) translate(-50 -48)" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></g>
   </svg>
   ${spaceDetailHtml()}`;
 }
 
+let butterflyWidthWatched = false;
+function watchButterflyWidth() {
+  if (butterflyWidthWatched || typeof window.matchMedia !== "function") return;
+  butterflyWidthWatched = true;
+  window.matchMedia(BFLY_NARROW_QUERY).addEventListener?.("change", () => { if (currentPage() === "home") render(); });
+}
+
 function bindButterflyHome() {
+  watchButterflyWidth();
   // The porch's pattern: hovering or focusing a named space stands
   // its line in the detail panel, before any click.
   document.querySelectorAll(".bfly-hex[data-space-detail], .bfly-centre[data-space-detail]").forEach((cell) => {
@@ -1606,7 +1633,7 @@ function renderPlayHome() {
     <section class="play-kart-card"><div><h2>The Boards</h2><p>Every recorded race and match from both kingdom games, in one room.</p></div><a class="btn" href="#/games/board">Read the boards &rarr;</a></section>
     <section class="play-kart-card"><div><h2>Game Night</h2><p>One act starts the night on both games. The boards stand between rounds.</p></div><a class="btn" href="#/games/night">Open Game Night &rarr;</a></section>`;
   let shelvesHtml;
-  if (playState.error) shelvesHtml = `<div class="banner bad">${escapeHtml(playState.error)}</div>`;
+  if (playState.error) shelvesHtml = `${roomErrorHtml(playState.error)}`;
   else if (!playState.systems) shelvesHtml = `<p class="hint">Walking to your shelves&hellip;</p>`;
   else if (!playState.systems.length) shelvesHtml = emptyStateHtml("This desk has no library yet. When games stand on its shelves, they will stand here.", `<a class="btn" href="#/">Back to the butterfly</a>`);
   else shelvesHtml = playState.systems.map(playShelfSection).join("");
@@ -1622,7 +1649,7 @@ function renderPlayHome() {
 
 function renderPlayShelf(system) {
   const data = playState.shelves.get(system);
-  if (playState.error && !data) return `<p class="hint"><a href="#/games">&larr; Play</a></p><div class="banner bad">${escapeHtml(playState.error)}</div>`;
+  if (playState.error && !data) return `<p class="hint"><a href="#/games">&larr; Play</a></p>${roomErrorHtml(playState.error)}`;
   if (!data) return `<p class="hint"><a href="#/games">&larr; Play</a></p><p class="hint">Fetching this shelf&hellip;</p>`;
   const { shelf, entries } = data;
   return `<p class="hint"><a href="#/games">&larr; All shelves</a></p>
@@ -1649,7 +1676,7 @@ function findKartEntry() {
 function renderPlayGame(entryId) {
   const found = findPlayEntry(entryId);
   if (!found) {
-    if (playState.error) return `<p class="hint"><a href="#/games">&larr; Play</a></p><div class="banner bad">${escapeHtml(playState.error)}</div>`;
+    if (playState.error) return `<p class="hint"><a href="#/games">&larr; Play</a></p>${roomErrorHtml(playState.error)}`;
     return `<p class="hint"><a href="#/games">&larr; Play</a></p><p class="hint">Fetching that game&hellip;</p>`;
   }
   const { entry, shelf } = found;
@@ -2399,7 +2426,7 @@ function renderPlaza() {
     return `${head}<div class="banner bad"><strong>Plaza is unreachable.</strong> The Keep is not answering on 127.0.0.1:7331.</div>`;
   }
   if (plazaState.error) {
-    return `${head}<div class="banner bad">${escapeHtml(plazaState.error)}</div><a class="btn" href="#/ward/plaza" onclick="plazaState.view='list';plazaState.error=null;">Back to topics</a>`;
+    return `${head}${roomErrorHtml(plazaState.error)}<a class="btn" href="#/ward/plaza" onclick="plazaState.view='list';plazaState.error=null;">Back to topics</a>`;
   }
   let body = "";
   if (plazaState.view === "list") body = renderPlazaTopics();
@@ -3050,7 +3077,7 @@ function renderIvy() {
     return `${head}<div class="banner bad"><strong>Ivy is unreachable.</strong> The Keep is not answering on 127.0.0.1:7331.</div>`;
   }
   if (ivyState.error) {
-    return `${head}<div class="banner bad">${escapeHtml(ivyState.error)}</div><button class="btn" id="ivy-retry">Retry</button>`;
+    return `${head}${roomErrorHtml(ivyState.error)}<button class="btn" id="ivy-retry">Retry</button>`;
   }
 
   const styleBlock = `<style>
@@ -3338,10 +3365,7 @@ function renderWard(slug) {
 
 function renderCoreBanner() {
   if (state.errors.health) {
-    return `<div class="banner bad"><strong>Core unreachable.</strong> This app embeds macksie-core; if you are seeing this, the embedded or system Core is not answering on 127.0.0.1:7331. Retrying automatically.</div>`;
-  }
-  if (state.health?.status === "ok") {
-    return `<div class="banner ok"><strong>⬢ Core online</strong> — this node is live. <strong>⬢ maxwell.macksie.com</strong> — serving from this machine.</div>`;
+    return `<div class="banner bad"><strong>Macksie is not answering.</strong> The part that runs in the background on this computer is not responding. It is retrying by itself.</div>`;
   }
   return "";
 }
@@ -3455,19 +3479,30 @@ function renderWards() {
 }
 
 function renderManor() {
+  return `<div class="home">
+    <header class="home-head">
+      <h1 class="page-title">Via Lactea</h1>
+      <p class="page-sub">The same butterfly as the website: pick a space to open its room. Grey ones have no room here yet. Xu, the butterfly, rests at the centre.</p>
+    </header>
+    ${state.errors.health ? renderCoreBanner() : ""}
+    ${pickerInviteHtml()}
+    ${renderButterflyHome()}
+    ${renderHomeDoors()}
+  </div>`;
+}
+
+/* "This computer" — who this node is, its people, its sync and the
+ * member's phone. It stood under the butterfly and pushed the home
+ * past one screen; it is one labelled click away instead. */
+function renderHouse() {
   const id = state.identity;
   const pendingRequests = (state.relationships || []).filter(
     (r) => r.state === "proposed" && r.party_b_identity === id?.identity,
   ).length;
   const unread = (state.notifications || []).filter((n) => !n.read).length;
   return `
+    <header class="module-head"><div><h1 class="page-title">This computer</h1><p class="page-sub">Who this computer is, the people it knows, what is still syncing, and your phone number.</p></div></header>
     ${renderCoreBanner()}
-    <h1 class="page-title">Via Lactea</h1>
-    <p class="page-sub">The same butterfly as the website's porch — every space named in words. A space with a room on this desk is a door; a space without one stands its line below and says where it lives. The circle in the middle is Heaven and Hell — it is you. Xu, the butterfly, rests at the centre.</p>
-    ${pickerInviteHtml()}
-    ${renderButterflyHome()}
-    ${renderHomeDoors()}
-
     <h2 class="section-title">This node, in plain state</h2>
     <p class="page-sub">${escapeHtml(id?.display_name || "This node")} · ${escapeHtml(id?.identity || "…")} · device ${escapeHtml(state.device?.device_name || "…")}</p>
     <div class="grid">
@@ -3826,8 +3861,7 @@ function renderPortrait() {
   return `
     <section class="portrait-hero" aria-labelledby="portrait-title">
       <div class="portrait-hero-inner">
-        <div class="portrait-sigil" aria-hidden="true">☺</div>
-        <h1 class="page-title" id="portrait-title">Portrait</h1>
+        <h1 class="page-title" id="portrait-title">Photos</h1>
         <p class="page-sub">Your photos and files on this node — browse them, add to them, and see them here.</p>
         ${album
           ? `<div class="portrait-identity-badge">
@@ -3857,11 +3891,11 @@ function renderPortrait() {
       </div>
       <div class="portrait-stat">
         <span class="portrait-stat-number">${activeAlbumGrants.length}</span>
-        <span class="portrait-stat-label">Active grants</span>
+        <span class="portrait-stat-label">Shared with others</span>
       </div>
       <div class="portrait-stat">
         <span class="portrait-stat-number">${revokedAlbumGrants.length}</span>
-        <span class="portrait-stat-label">Revoked</span>
+        <span class="portrait-stat-label">Sharing stopped</span>
       </div>
     </section>
 
@@ -4747,6 +4781,31 @@ async function dp0SessionRawRequest(method, path, { bodyBase64, headers }) {
   return data;
 }
 
+function roomErrorHtml(message) {
+  if (String(message).includes(SIGNED_OUT_SENTENCE)) {
+    return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Sign in to open this room.</strong> What is kept here is yours, so it shows only after you sign in.</p><button type="button" class="btn primary" data-signin="1">Sign in</button></div>`;
+  }
+  return `<div class="banner bad">${escapeHtml(message)}</div>`;
+}
+
+/** A room that refused while signed out keeps that refusal. Once the
+ *  member is in, forget it and ask again, so no open door still says
+ *  "sign in". */
+function dp0ReopenLockedRooms(member) {
+  if (!member) return;
+  let reopened = false;
+  for (const room of [playState, libState, trayState, syncState, mailState, plannerState, contactsState, inboxState, talkState,
+    knowState, inviteState, benevolenceState, roomsState, centreState, commonsState, libraryState, aerialState, shopsState,
+    meetingsState, workState, fairState, wallState, searchState, pickerState, arrangeState, plazaState, ivyState]) {
+    if (!String(room.error || "").includes(SIGNED_OUT_SENTENCE)) continue;
+    room.error = null;
+    if ("failed" in room) room.failed = false;
+    if ("loading" in room) room.loading = false;
+    reopened = true;
+  }
+  if (reopened) render();
+}
+
 /** The faces object over this shell's session. Signed out, the
  *  authed roads refuse in plain words — the faces render that
  *  refusal instead of an empty room. */
@@ -4754,7 +4813,7 @@ function dp0Faces() {
   return FacesLib.createFaces({
     authedRequest: (method, path, body) => {
       if (!dp0.session || !dp0.session.member()) {
-        return Promise.reject(new Error("Sign in with the chip at the top — these shelves are the member's own, and the Core serves them to the member only."));
+        return Promise.reject(new Error(SIGNED_OUT_SENTENCE));
       }
       return dp0.session.authedRequest(method, path, body);
     },
@@ -4864,7 +4923,7 @@ function renderLibraryPhotosSection() {
     return `<section class="portrait-gallery" aria-label="Your photos">
       <h2 class="section-title">Your photos</h2>
       <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
-      <div class="banner bad">${escapeHtml(libState.error)}</div>
+      ${roomErrorHtml(libState.error)}
     </section>`;
   }
   if (!summary) {
@@ -5119,7 +5178,7 @@ function renderPlayUploadCard() {
   const trayRows = tray === null
     ? `<p class="hint">Fetching the tray&hellip;</p>`
     : trayState.error
-      ? `<div class="banner bad">${escapeHtml(trayState.error)}</div>`
+      ? roomErrorHtml(trayState.error)
       : tray.length === 0
         ? `<p class="hint">The tray is empty. A game file the Core cannot place — its shelf is unclear, or one already stands under its name — waits here with its reason.</p>`
         : `<div class="item-list">${tray.map((item) => `
@@ -5273,7 +5332,7 @@ function renderAllApps() {
     <header class="module-head"><div><span class="eyebrow">MACKSIE / SPACE 30 · ALL APPS</span><h1 class="page-title">All Apps</h1><p class="page-sub">Every app on this computer, in one place. Search for an app, then choose it to open it — it opens on this computer, outside Macksie, and stays open when Macksie closes.</p></div><span class="badge neutral">${st.apps ? `${st.apps.length} APPS` : "READING"}</span></header>
     ${renderCoreBanner()}
     <label class="module-search"><span>SEARCH YOUR APPS</span><input id="allapps-search" type="search" autocomplete="off" placeholder="Type an app's name" value="${escapeHtml(st.query)}" /><small id="allapps-count">${st.apps ? `${shown.length} of ${st.apps.length} shown` : ""}</small></label>
-    ${st.error ? `<div class="banner bad">${escapeHtml(st.error)}</div>` : ""}
+    ${st.error ? (typeof roomErrorHtml === "function" ? roomErrorHtml(st.error) : `<div class="banner bad">${escapeHtml(st.error)}</div>`) : ""}
     ${st.status ? `<p class="hint">${escapeHtml(st.status)}</p>` : ""}
     ${body}
   `;
@@ -5383,7 +5442,7 @@ function renderSyncFace() {
   return `
     <h1 class="page-title">Sync</h1>
     <p class="page-sub">How this machine's files stay in step: Syncthing moves the folders, the Core keeps the member backup, and the mesh names the other nodes. This face only reads — it changes nothing.</p>
-    ${syncState.error ? `<div class="banner bad">${escapeHtml(syncState.error)}</div>` : ""}
+    ${syncState.error ? roomErrorHtml(syncState.error) : ""}
     <h2 class="section-title">Syncthing on this machine</h2>
     ${syncthingSection}
     <div class="item-actions" style="margin-top:10px">
@@ -5474,7 +5533,7 @@ function renderMailFace() {
       </div>`;
   } else if (!inbox) {
     body = mailState.failed
-      ? `<p class="hint">The letters could not be fetched.</p>`
+      ? `<p class="hint fetch-fail">The letters could not be fetched.</p>`
       : `<p class="hint">The letters are being fetched&hellip;</p>`;
   } else if (!inbox.mailSet) {
     body = `${emptyStateHtml("No letters yet — the mail has not been tied to your name.", "", "compact")}`;
@@ -5510,7 +5569,7 @@ function renderMailFace() {
     <h1 class="page-title">Mail</h1>
     <p class="page-sub">Your letters, read and written through your home Core. The letters live on the Macksie mail server (mail.macksie.com), not on this computer — and any mail app can read them too, over IMAP. This face is one road to them, not the only one.</p>
     <p class="hint">${escapeHtml(FacesLib.MAIL_INTRO)}</p>
-    ${mailState.error ? `<div class="banner bad">${escapeHtml(mailState.error)}</div>` : ""}
+    ${mailState.error ? roomErrorHtml(mailState.error) : ""}
     ${body}
   `;
 }
@@ -5767,7 +5826,7 @@ function plannerDetailHtml() {
   }
   if (!detail || !detail.list) {
     return plannerState.failed
-      ? `<p class="hint">That list could not be fetched.</p>`
+      ? `<p class="hint fetch-fail">That list could not be fetched.</p>`
       : `<p class="hint">The list is being fetched&hellip;</p>`;
   }
   const list = detail.list;
@@ -5827,7 +5886,7 @@ function renderPlannerFace() {
   let body = "";
   if (!lists) {
     body = plannerState.failed
-      ? `<p class="hint">Your lists could not be fetched.</p>`
+      ? `<p class="hint fetch-fail">Your lists could not be fetched.</p>`
       : `<p class="hint">Your lists are being fetched&hellip;</p>`;
   } else {
     const inCalendar = plannerState.view === "calendar";
@@ -5857,7 +5916,7 @@ function renderPlannerFace() {
   return `
     <h1 class="page-title">My Lists</h1>
     <p class="page-sub">${escapeHtml(FacesLib.PLANNER_INTRO)}</p>
-    ${plannerState.error ? `<div class="banner bad">${escapeHtml(plannerState.error)}</div>` : ""}
+    ${plannerState.error ? roomErrorHtml(plannerState.error) : ""}
     ${body}
   `;
 }
@@ -6173,7 +6232,7 @@ function renderContactsFace() {
   let body = "";
   if (!book) {
     body = contactsState.failed
-      ? `<p class="hint">Your contacts could not be fetched.</p>`
+      ? `<p class="hint fetch-fail">Your contacts could not be fetched.</p>`
       : `<p class="hint">Your contacts are being fetched&hellip;</p>`;
   } else {
     const shown = FacesLib.contactsFilterByName(book.contacts, contactsState.query);
@@ -6199,7 +6258,7 @@ function renderContactsFace() {
   return `
     <h1 class="page-title">My Contacts</h1>
     <p class="page-sub">${escapeHtml(FacesLib.CONTACTS_INTRO)}</p>
-    ${contactsState.error ? `<div class="banner bad">${escapeHtml(contactsState.error)}</div>` : ""}
+    ${contactsState.error ? roomErrorHtml(contactsState.error) : ""}
     ${body}
   `;
 }
@@ -6392,7 +6451,7 @@ function renderInboxFace() {
   let body = "";
   if (!inbox) {
     body = inboxState.failed
-      ? `<p class="hint">Your notifications could not be fetched.</p>`
+      ? `<p class="hint fetch-fail">Your notifications could not be fetched.</p>`
       : `<p class="hint">Your notifications are being fetched&hellip;</p>`;
   } else if (inbox.items.length === 0) {
     body = emptyStateHtml(FacesLib.NOTIFICATIONS_EMPTY_WORDS, `<button class="btn" id="inbox-refresh">Ask again</button>`);
@@ -6417,7 +6476,7 @@ function renderInboxFace() {
   return `
     <h1 class="page-title">Notifications</h1>
     <p class="page-sub">${escapeHtml(FacesLib.NOTIFICATIONS_INTRO)}</p>
-    ${inboxState.error ? `<div class="banner bad">${escapeHtml(inboxState.error)}</div>` : ""}
+    ${inboxState.error ? roomErrorHtml(inboxState.error) : ""}
     ${body}
   `;
 }
@@ -6511,20 +6570,21 @@ function bindInboxFace() {
  *  so they never join the grid. */
 function renderHomeDoors() {
   const unread = inboxUnreadCount();
-  return `
-    <h2 class="section-title">Your own rooms</h2>
-    <div class="grid">
-      <div class="card">
-        <h3>My Lists</h3>
-        <p class="hint">${escapeHtml(FacesLib.PLANNER_INTRO)}</p>
-        <div class="item-actions"><a class="btn" href="#/mylists">Open My Lists</a></div>
-      </div>
-      <div class="card">
-        <h3>Notifications${unread ? ` <span class="count">${unread} new</span>` : ""}</h3>
-        <p class="hint">${escapeHtml(FacesLib.NOTIFICATIONS_INTRO)}</p>
-        <div class="item-actions"><a class="btn" href="#/inbox">Open your notifications</a></div>
-      </div>
-    </div>`;
+  const me = state.identity?.identity;
+  const pending = (state.relationships || []).filter((r) => r.state === "proposed" && r.party_b_identity === me).length;
+  const door = (href, words, count) => `<a href="${href}">${words}${count ? ` <span class="count">${count}</span>` : ""}</a>`;
+  return `<nav class="home-doors" aria-label="More than the butterfly">
+    ${door("#/inbox", "Notifications", unread ? `${unread} new` : "")}
+    ${door("#/contacts", "My Contacts")}
+    ${door("#/mylists", "My Lists")}
+    ${door("#/kin", "My people", pending ? `${pending} waiting` : "")}
+    ${door("#/aerial", "Live TV")}
+    ${door("#/search", "Search")}
+    ${door("#/lantern", "Web browser")}
+    ${door("#/modules", "All 33 as a list")}
+    ${door("#/arrange", "Arrange my butterfly")}
+    ${door("#/house", "This computer")}
+  </nav>`;
 }
 
 /* ---------------- the Talk face — space 1 ----------------
@@ -6611,7 +6671,7 @@ function renderTalkFace() {
   let body = "";
   if (!thread) {
     body = talkState.failed
-      ? `<p class="hint">Your words could not be fetched.</p>`
+      ? `<p class="hint fetch-fail">Your words could not be fetched.</p>`
       : `<p class="hint">Your words are being fetched&hellip;</p>`;
   } else {
     const threads = FacesLib.talkThreadsView(thread, me);
@@ -6654,7 +6714,7 @@ function renderTalkFace() {
   return `
     <header class="module-head"><div><span class="eyebrow">MACKSIE / SPACE 1 · TALK</span><h1 class="page-title">Talk</h1><p class="page-sub">${escapeHtml(FacesLib.TALK_INTRO)}</p></div></header>
     ${renderCoreBanner()}
-    ${talkState.error ? `<div class="banner bad">${escapeHtml(talkState.error)}</div>` : ""}
+    ${talkState.error ? roomErrorHtml(talkState.error) : ""}
     ${body}
   `;
 }
@@ -7121,12 +7181,12 @@ function dp0SignInDialog() {
   const overlay = document.createElement("div");
   overlay.className = "bp-dialog-overlay";
   overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Sign in">
-    <h2>Sign in to this house</h2>
-    <p>Your name and word at the node's own door. The word goes to this
-    house's Core and nowhere else.</p>
-    <label for="dp0-login-name">NAME</label>
+    <h2>Sign in</h2>
+    <p>Your name and password. They go only to your own Macksie and
+    nowhere else.</p>
+    <label for="dp0-login-name">YOUR NAME</label>
     <input id="dp0-login-name" type="text" autocomplete="username" />
-    <label for="dp0-login-pass">WORD</label>
+    <label for="dp0-login-pass">PASSWORD</label>
     <input id="dp0-login-pass" type="password" autocomplete="current-password" />
     <p class="bp-error" id="dp0-login-error"></p>
     <div class="bp-dialog-actions">
@@ -7134,9 +7194,8 @@ function dp0SignInDialog() {
       <button type="button" id="dp0-activate-go">ACTIVATE WITH A CODE</button>
       <button type="button" id="dp0-login-cancel">BACK</button>
     </div>
-    <p><small>A password sign-in lasts about fifteen minutes, because
-    its renewal is bound to your first device's key. Join this
-    computer instead and it stays signed in on its own key.</small></p>
+    <p><small>Signing in with a password lasts about fifteen minutes. To stay
+    signed in, join this computer to your account instead.</small></p>
     <h3>Join this computer</h3>
     <p>This computer can join your account as its own device, so it
     stays signed in and can renew itself quietly.</p>
@@ -7432,6 +7491,7 @@ function dp0Init() {
   });
   dp0.poller = window.MacksieFocus.createGamepadPoller(dp0.engine, null);
   dp0.poller.start();
+  window.addEventListener("gamepadconnected", () => document.body.classList.add("pad-seen"));
   window.addEventListener("gamepadconnected", () => toast("Controller", "A gamepad is driving the shell. D-pad moves, A opens, B goes back.", ""));
 
   // Keyboard parity, capture phase: arrows always drive the engine
@@ -7501,7 +7561,7 @@ function dp0Init() {
       deviceSignNonce: (nonce) => dp0Invoke("device_sign_nonce", { nonce }) ?? Promise.reject(new Error("no shell")),
       deviceSignJoin: (grant) => dp0Invoke("device_sign_join", { joinId: grant.joinId, devicePubkey: grant.devicePubkey, userCode: grant.userCode }) ?? Promise.reject(new Error("no shell")),
       deviceName: () => dp0Invoke("device_name") ?? Promise.resolve(null),
-      onChange: (member) => dp0UpdateCrown(member),
+      onChange: (member) => { dp0UpdateCrown(member); dp0ReopenLockedRooms(member); },
     });
     dp0.session.restore();
   }
@@ -7568,11 +7628,11 @@ function bbHead(title, sub, intro, state) {
     <h1 class="page-title">${escapeHtml(title)}</h1>
     <p class="page-sub">${escapeHtml(sub)}</p>
     <p class="hint">${escapeHtml(intro)}</p>
-    ${state.error ? `<div class="banner bad">${escapeHtml(state.error)}</div>` : ""}
+    ${state.error ? (typeof roomErrorHtml === "function" ? roomErrorHtml(state.error) : `<div class="banner bad">${escapeHtml(state.error)}</div>`) : ""}
     ${state.note ? `<div class="form-note ${escapeHtml(state.noteTone || "")}">${escapeHtml(state.note)}</div>` : ""}`;
 }
 function bbLoading(state, what) {
-  return state.failed ? `<p class="hint">${escapeHtml(what)} could not be fetched.</p>` : `<p class="hint">${escapeHtml(what)} are being fetched&hellip;</p>`;
+  return state.failed ? `<p class="hint fetch-fail">${escapeHtml(what)} could not be fetched.</p>` : `<p class="hint">${escapeHtml(what)} are being fetched&hellip;</p>`;
 }
 
 /* ---------------- Know — space 4 ---------------- */
@@ -7779,7 +7839,7 @@ function renderBenevolenceFace() {
         </div>`).join("")}</div>`;
   }
   return `<header class="module-head"><div><span class="eyebrow">GIFTS — SPACE 5</span><h1 class="page-title ward-title">Benevolence</h1><p class="page-sub">${escapeHtml(FacesLib.BENEVOLENCE_INTRO)}</p></div></header>
-    ${st.error ? `<div class="banner bad">${escapeHtml(st.error)}</div>` : ""}
+    ${st.error ? (typeof roomErrorHtml === "function" ? roomErrorHtml(st.error) : `<div class="banner bad">${escapeHtml(st.error)}</div>`) : ""}
     ${body}
     <div class="item-actions" style="margin-top:10px"><a class="btn secondary" href="#/ward/patronage">Patronage — campaigns and support</a></div>`;
 }
@@ -8238,7 +8298,7 @@ let commonsState = { tree: null, room: null, coverage: null, coverageFailed: fal
 function commonsCoverageHtml() {
   const f = dp0Faces();
   if (commonsState.coverageFailed) {
-    return `<p class="hint">The directory's coverage could not be read.</p>`;
+    return `<p class="hint fetch-fail">The directory's coverage could not be read.</p>`;
   }
   const c = commonsState.coverage;
   if (!c) return "";
@@ -9160,7 +9220,7 @@ function renderArrangeFace() {
       <p class="hint">${escapeHtml(FacesLib.GROUPING_INTRO)}</p>
       ${arrangeState.groupings
         ? `<div class="item-list">${groupingRows || emptyHintHtml(`No groupings yet — make the first one below.`)}</div>`
-        : `<p class="hint">Your groupings could not be fetched.</p>`}
+        : `<p class="hint fetch-fail">Your groupings could not be fetched.</p>`}
       <div class="item"><div class="item-title"><span>Make a grouping</span></div>
       <label class="module-search"><span>NAME</span><input id="grouping-new-name" type="text" placeholder="Name this grouping" /></label>
       <label class="module-search"><span>WHERE IT LIVES</span><select id="grouping-new-space">
