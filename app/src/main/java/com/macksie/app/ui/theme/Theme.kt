@@ -60,7 +60,7 @@ import com.macksie.app.R
  *   muted #5C6862 · border #D8DED9 (inputs #C6CFC8) ·
  *   accent deep violet #5E2B97 (founder 2026-12-06: purple, not teal; wash #F3EEFA) · brass #9A7B24 for tiny
  *   butterfly/Xu marks only · danger #B3261E · success #1E7B34.
- *   Dark: bg #0F1412 · surface #171E1A · ink #E9EDEA ·
+ *   Dark: bg #0F1412 · surface #171E1A · ink #EFEBF5 ·
  *   muted #9AA79E · border #2A332D · accent #A98BE0 ·
  *   danger #F2837B (the light red is 2.6:1 on the dark ground).
  *
@@ -79,22 +79,22 @@ import com.macksie.app.R
  */
 
 // ---- Fixed values (the same in both themes, or art) ----
-val TextTertiary = Color(0xFF8A958D)   // placeholder / quiet text (reads on both grounds)
+val TextTertiary = Color(0xFF7B7587)   // placeholder / quiet text (reads on both grounds)
 val AccentDeep = Color(0xFF3B1A66)     // deep accent marks
 val Success = Color(0xFF1E7B34)        // verified / healthy / online
 val BrassMark = Color(0xFF9A7B24)
 /** The same fixed brass under its long-standing name (art code). */
 val Brass: Color = BrassMark      // brass: tiny butterfly/Xu marks only
-val DisabledFill = Color(0xFFE9EDEA)   // disabled control fill (pro.css)
-val DisabledText = Color(0xFF7A857E)   // disabled control text (pro.css)
-val DisabledFieldFill = Color(0xFFF1F4F2)
+val DisabledFill = Color(0xFFEFEBF5)   // disabled control fill (pro.css)
+val DisabledText = Color(0xFF7B7587)   // disabled control text (pro.css)
+val DisabledFieldFill = Color(0xFFF7F4FB)
 
 // Dark-theme tokens (the app's dark scheme, below).
-val DarkInk = Color(0xFF0F1412)
-val DarkSurface = Color(0xFF171E1A)
-val DarkText = Color(0xFFE9EDEA)
-val DarkMuted = Color(0xFF9AA79E)
-val DarkLine = Color(0xFF2A332D)
+val DarkInk = Color(0xFF050308)
+val DarkSurface = Color(0xFF120A1F)
+val DarkText = Color(0xFFF4EFFB)
+val DarkMuted = Color(0xFFB4AAC6)
+val DarkLine = Color(0xFF2E2340)
 val DarkAccent = Color(0xFFA98BE0)
 val DarkError = Color(0xFFF2837B)
 
@@ -188,20 +188,20 @@ val GlassLine: Color
 private val MacksieLightColors = lightColorScheme(
     primary = Color(0xFF5E2B97),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFF3EEFA),
+    primaryContainer = Color(0xFFF5F0FC),
     onPrimaryContainer = Color(0xFF3B1A66),
     secondary = Color(0xFF5E2B97),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFF3EEFA),
+    secondaryContainer = Color(0xFFF5F0FC),
     onSecondaryContainer = Color(0xFF3B1A66),
-    background = Color(0xFFFAFAF7),
-    onBackground = Color(0xFF1D2521),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF0A0A10),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1D2521),
-    surfaceVariant = Color(0xFFF1F3F0),
-    onSurfaceVariant = Color(0xFF5C6862),
-    outline = Color(0xFFC6CFC8),
-    outlineVariant = Color(0xFFD8DED9),
+    onSurface = Color(0xFF0A0A10),
+    surfaceVariant = Color(0xFFF5F2FA),
+    onSurfaceVariant = Color(0xFF54505F),
+    outline = Color(0xFFCFC5DF),
+    outlineVariant = Color(0xFFE8E3F0),
     error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF),
 )
@@ -501,7 +501,7 @@ fun MacksieBadge(text: String, modifier: Modifier = Modifier) {
 /**
  * THE primary action (run #17): a flat deep-violet fill with white
  * words, 6dp radius, at least 44dp tall, 18×10 padding, no
- * elevation, and the pro.css disabled dress (#E9EDEA fill,
+ * elevation, and the pro.css disabled dress (#EFEBF5 fill,
  * #7A857E words). Every button in the app wears this (or the
  * secondary / text dress below) so no Material pills remain.
  */

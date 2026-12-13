@@ -1,8 +1,8 @@
 <resources>
     <style name="Theme.Macksie" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#FAFAF7</item>
-        <item name="android:statusBarColor">#FAFAF7</item>
-        <item name="android:navigationBarColor">#FAFAF7</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
