@@ -69,14 +69,23 @@ test('round 2: Forge and Accords headings share the room treatment', () => {
   assert.ok(!/teal|#[0-9a-f]{0,2}9[0-9a-f]{2}\b/i.test(css.replace(/#9A7B24/gi, '')), 'round 2 adds no new accent colour');
 });
 
-test('round 2: phone porch — door first, the grid stands full width; desktop rules untouched', () => {
+test('redesign: one screen, signed out first — no sign-in card leads, two shapes of one butterfly', () => {
+  // Supersedes round 2's "door first" phone porch: the founder's order of
+  // 2026-12-12 says no surface may lead with a form or a sign-in card.
   const html = pub('index.html');
-  const m = html.match(/PHONE PORCH[\s\S]*?@media \(max-width:640px\)\{([\s\S]*?)\n  \}/);
-  assert.ok(m, 'a phone-only porch block exists');
-  assert.ok(/\.login\{order:4/.test(m[1]) && /\.grid-wrap\{order:5/.test(m[1]), 'the sign-in door comes before the butterfly');
-  assert.ok(/svg#grid\{height:auto\}/.test(m[1]), 'the grid is as wide as the screen');
+  assert.ok(html.indexOf('<dialog id="signinSheet"') < html.indexOf('id="loginForm"'), 'the sign-in form lives inside a closed sheet');
+  assert.ok(html.indexOf('id="grid"') < html.indexOf('<dialog id="signinSheet"'), 'the butterfly comes first');
+  assert.ok(!/<dialog[^>]* open/.test(html), 'no sheet is open on arrival');
+  assert.ok(html.includes('var PHONE_COLS') && html.includes('max-width:640px'), 'a phone stands the same 16 a side in tall columns');
   assert.ok(html.includes('Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy — no ads, no tracking, and your data stays yours.'), 'run #12 homepage sentence stands verbatim');
-  assert.ok(html.includes('viewBox="0 0 880 560"'), 'grid geometry untouched');
+  assert.ok(html.includes('viewBox="0 0 880 560"'), 'the authored geometry stays in the markup');
+});
+
+test('redesign: the centre lights the rooms and lists the open ones; app rooms explain themselves', () => {
+  const html = pub('index.html');
+  assert.ok(html.includes('deva.addEventListener("click", touchCentre)'), 'the centre listens');
+  assert.ok(/function touchCentre\(\)\{\s*wake\(\);[\s\S]*?roomsSheet\.showModal\(\)/.test(html), 'it wakes, then lists');
+  assert.ok(/if \(!door\)\{\s*g\.addEventListener\("click", function\(\)\{ openCard\(c\.n\); \}\)/.test(html), 'a room with no page answers a tap in words');
 });
 
 test('round 3: devices — one butterfly rule, no doubled panel padding', () => {

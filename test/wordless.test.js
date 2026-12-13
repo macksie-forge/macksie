@@ -144,7 +144,17 @@ test('the landing speaks plain words — the plan\'s sentences and no others', (
     ...wordsOf('Dù, the Macksie fairy, says hello in signs — tap to see her next sign.'),
     ...wordsOf('The games room: kart racing, fighting, and adventure games you can play right here in your browser.'),
     ...wordsOf('Where software is made and published — Macksie\'s own workshop and shop window.'),
-    ...wordsOf('The Harp: music and podcasts. Members can leave a tip address here, so listeners who enjoyed their work can tip them.')];
+    ...wordsOf('The Harp: music and podcasts. Members can leave a tip address here, so listeners who enjoyed their work can tip them.'),
+    // THE REDESIGN (founder's order, 2026-12-12: one screen, usable
+    // signed out, plain words): one how-to line, the two-colour key,
+    // the footer links, Du's name, and the three sheets.
+    ...wordsOf('Tap a purple room to open it. No account needed. Tap the middle to see the list.'),
+    ...wordsOf('Open now'), ...wordsOf('In the app, for members'),
+    ...wordsOf('Write under a troll name'), ...wordsOf('Read the Charter'),
+    ...wordsOf('You do not need this to look around.'),
+    ...wordsOf('Rooms you can open now'),
+    ...wordsOf('No account needed to look around. The other rooms are in the Macksie app, for members.'),
+    ...wordsOf('Close'), ...wordsOf('Dù, your guide')];
   const html = read('index.html');
   assertWordless('index.html', html, allow);
   // THE WORDS STRUCK (founder's verdict, 2026-12-03 ~11:51 — "too
