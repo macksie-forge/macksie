@@ -105,6 +105,35 @@
     document.body.appendChild(stone);
   }
 
+  /* The room bar (redesign 2026-12-12): every room opens with the same
+     way home, in words, and says that no account is needed to look. */
+  var BAR = {
+    EN: { barHome: "All rooms", barLook: "No account needed to look around", barSign: "Sign in" },
+    ES: { barHome: "Todas las salas", barLook: "No necesitas cuenta para mirar", barSign: "Entrar" },
+    FR: { barHome: "Toutes les salles", barLook: "Aucun compte pour regarder", barSign: "Se connecter" },
+    DE: { barHome: "Alle Räume", barLook: "Zum Umschauen kein Konto nötig", barSign: "Anmelden" },
+    PT: { barHome: "Todas as salas", barLook: "Não precisas de conta para ver", barSign: "Entrar" }
+  };
+  var bar = null;
+  try {
+    var main = document.querySelector("main");
+    if (main && document.body.insertBefore && !document.querySelector(".roombar")) {
+      bar = document.createElement("header");
+      bar.className = "roombar";
+      bar.innerHTML = '<a class="rb-home" href="/">← <b></b></a><span class="rb-look"></span><a class="rb-sign" href="/#signin"></a>';
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+  } catch (e) { bar = null; }
+  function paintBar() {
+    if (!bar || !bar.querySelector) return;
+    var w = BAR[lang] || BAR.EN;
+    var h = bar.querySelector(".rb-home b"), l = bar.querySelector(".rb-look"), s = bar.querySelector(".rb-sign");
+    if (h) h.textContent = w.barHome;
+    if (l) l.textContent = w.barLook;
+    if (s) s.textContent = w.barSign;
+  }
+  paintBar();
+
   var listeners = [];
   function applyLang(next) {
     if (LANGS.indexOf(next) < 0) next = "EN";
@@ -121,6 +150,7 @@
       else if (en[k]) node.setAttribute("placeholder", en[k]);
     });
     stone.textContent = lang;
+    paintBar();
     document.documentElement.lang = lang.toLowerCase();
     try { window.localStorage.setItem(LANG_KEY, lang); } catch (e) {}
     listeners.forEach(function (fn) { try { fn(lang); } catch (e) {} });

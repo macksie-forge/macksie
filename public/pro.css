@@ -431,3 +431,42 @@ body.forge main .article h2 .sigil{color:#5E2B97; font-weight:400; margin-right:
 .charter .foundations span{color:#5E2B97; text-align:left}
 .charter .butterfly-m.small{width:56px; display:block; margin:0 0 14px}
 .charter .k{color:#5E2B97}
+
+/* ═══ REDESIGN ROOMS (founder's order, 2026-12-12) ═════════════════════
+   One face with the porch: a slim bar home, the room's name in Georgia,
+   its one plain sentence, then the things themselves — higher up the
+   screen and wider than the old narrow document column. */
+h1,main > h1,main .titlerow h1{font-family:Georgia,"Times New Roman",serif; letter-spacing:-.01em}
+h1 .grad{color:var(--ink); -webkit-text-fill-color:currentColor}
+.roombar{display:flex; align-items:center; justify-content:space-between; gap:12px; max-width:980px; margin:0 auto; padding:12px 16px 0; font:600 14px/1.3 var(--sans)}
+.roombar a{display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border:1px solid #DCCFF0; border-radius:6px; background:#FFFFFF; color:var(--ink); text-decoration:none; white-space:nowrap}
+.roombar a:hover{background:#EDE5F7; border-color:var(--accent)}
+.roombar b{font-weight:600; margin-left:6px}
+.roombar .rb-look{color:var(--muted); font-weight:500; text-align:center; font-size:13px}
+body:has(.roombar){padding-top:0 !important}
+body:has(.roombar) main{max-width:980px !important; margin-top:12px !important; padding-top:22px !important}
+body:has(.roombar) main > .bfly-title,body:has(.roombar) main > svg.bfly:first-of-type{display:none}
+body:has(.roombar) main > h1,body:has(.roombar) .titlerow h1{font-size:34px}
+body:has(.roombar) main > .sub{max-width:72ch}
+/* a wide room shelves its cards side by side */
+@media (min-width:900px){
+  #stories,#board{display:grid; grid-template-columns:1fr 1fr; gap:0 14px; align-items:start}
+  #stories > p,#stories > .more,#board > p{grid-column:1/-1}
+}
+/* a quiet second button must stay readable: it was violet on violet */
+a.srclink{display:inline-flex; align-items:center; margin-left:8px; background:#FFFFFF; color:var(--accent); border:1px solid #DCCFF0; text-decoration:none; padding:9px 14px; font-size:14px}
+a.srclink:hover{background:#EDE5F7; color:var(--accent)}
+.more{display:block; margin:14px auto 0}
+@media (max-width:640px){
+  .roombar{padding:10px 10px 0}
+  .roombar .rb-look{font-size:11.5px}
+  .roombar a{padding:0 10px}
+  body:has(.roombar) main{padding-top:16px !important; margin-top:8px !important}
+  body:has(.roombar) main > h1,body:has(.roombar) .titlerow h1{font-size:28px}
+}
+/* the older heading rule above forces the sans face; titles take the serif */
+body:has(.roombar) h1{font-family:Georgia,"Times New Roman",serif !important}
+/* the language button says what it is */
+body:has(.roombar) #langStone::before{content:"Language: "; letter-spacing:0}
+/* one way home is enough: the Charter's own old menu steps aside */
+body:has(.roombar) header:has(> .brand):not(.roombar){display:none}

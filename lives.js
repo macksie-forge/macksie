@@ -172,7 +172,7 @@ function pageShell(title, inner) {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>' + esc(title) + ' · MACKSIE</title>' +
-    '<style>:root{color-scheme:dark;--gold:#5E2B97;--gold2:#5E2B97;--ink:#1D2521;--dim:#5C6862;--surface:#FFFFFF;--line:#D8DED9}' +
+    '<style>:root{color-scheme:light;--gold:#5E2B97;--gold2:#5E2B97;--ink:#1D2521;--dim:#5C6862;--surface:#FFFFFF;--line:#D8DED9}' +
     '*{box-sizing:border-box;margin:0}body{min-height:100vh;background:#FAFAF7;background-image:rgba(0,0,0,0),rgba(0,0,0,0);' +
     'color:var(--ink);font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:48px 20px 96px;-webkit-font-smoothing:antialiased}' +
     'main{max-width:680px;margin:0 auto}.bfly{pointer-events:none}.k{font-size:.72rem;font-weight:600;letter-spacing:.14em;color:var(--gold);text-transform:uppercase}' +
@@ -186,9 +186,9 @@ function pageShell(title, inner) {
     'nav{margin-top:44px;display:flex;gap:28px;flex-wrap:wrap}nav a{color:var(--gold);text-decoration:none;font-size:.82rem;letter-spacing:.14em}nav a:hover{color:var(--gold2)}a:focus-visible{outline:2px solid #5E2B97;outline-offset:2px}' +
     '#stage{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:26px}' +
     '#stage .tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}#stage video{width:100%;height:100%;display:block;object-fit:cover}' +
-    '.status{color:var(--dim);margin-top:22px;line-height:1.7}</style></head><body><main>' +
+    '.status{color:var(--dim);margin-top:22px;line-height:1.7}</style><link rel="stylesheet" href="/pro.css"></head><body><main>' +
     '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/><stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/></linearGradient></defs></svg>' +
-    '<svg class="bfly" width="36" height="36" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>' + inner + '</main></body></html>';
+    '<svg class="bfly" width="36" height="36" viewBox="0 0 100 100" aria-hidden="true"><g fill="url(#wingGrad)"><path d="M47 42C33 16 10 10 6 26c-3 13 14 20 41 24Z"/><path d="M47 56C29 54 12 60 14 72c2 11 22 10 33-4Z"/><path d="M53 42c14-26 37-32 41-16 3 13-14 20-41 24Z"/><path d="M53 56c18-2 35 4 33 16-2 11-22 10-33-4Z"/></g><ellipse cx="50" cy="54" rx="3.4" ry="17" fill="#9A7B24"/><path d="M48 38C44 28 38 22 31 19M52 38c4-10 10-16 17-19" stroke="#9A7B24" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>' + inner + '</main><script src="/lang.js"></script></body></html>';
 }
 const PORCH_NAV = '<nav><a href="/" aria-label="The First Tablet">✶ Home</a><a href="/live" aria-label="Live on the porch">◉ Live</a><a href="/commons" aria-label="The Commons">◉ The Commons</a></nav>';
 

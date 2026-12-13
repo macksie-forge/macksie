@@ -1063,6 +1063,7 @@
   if (narrowQuery.addEventListener) narrowQuery.addEventListener("change", relayout);
   var signinSheet = document.getElementById("signinSheet");
   document.getElementById("signinBtn").addEventListener("click", function(){ signinSheet.showModal(); });
+  if (window.location.hash === "#signin") signinSheet.showModal();
 
   /* ---------- Dù: the fairy's introduction ----------
      Dù is the Macksie Fairy — the founder's own corpus holds her:
