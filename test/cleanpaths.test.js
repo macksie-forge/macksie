@@ -46,7 +46,7 @@ test('clean paths: /charter and /enter serve their pages (the 2026-11-30 sweep f
     assert.equal(enter.status, 200, '/enter answers');
     const enterBody = await enter.text();
     assert.ok(enterBody.includes('<title>THE SCROLL · MACKSIE</title>'), '/enter is the Scroll');
-    assert.ok(enterBody.includes('Record my interest in an invitation — a petition, not a promise. It is not membership, and it may never be called. Your address is never sold or shared.'), 'the consent sentence rides the clean road byte-verbatim');
+    assert.ok(enterBody.includes('Joining the list is asking, not joining — we write only if a place opens, and your address is never sold or shared.'), 'the honest line rides the clean road byte-verbatim (the simplified Scroll, live since 2026-12-07)');
   });
 });
 

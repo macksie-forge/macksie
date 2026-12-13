@@ -125,15 +125,15 @@ test('the landing is the porch: the butterfly of doors and the login box, in one
   // name. (Gifts and the Wall are pinned in giftswall.test.js;
   // Photos — space 7 — joined the doors with its public shelf,
   // 2026-12-01.)
-  for (const [n, sigil, word, href] of [[3, '△', 'Play', '/game.html'],
-    [4, '≡', 'Know', '/boards'], [6, '✉', 'Invite', '/enter'],
+  for (const [n, sigil, word, href] of [[3, '△', 'Melee', '/game.html'],
+    [4, '≡', 'Lantern', '/boards'], [6, '✉', 'Invite', '/enter'],
     [7, '◎', 'Photos', '/photos'],
     [8, '✦', 'Herald', '/herald'], [9, '¶', 'Library', '/library'],
     [11, '❧', 'Ivy', '/ivy'], [12, '⬡', 'Plaza', '/plaza'],
     [13, '⚖', 'Table', '/the-keepers'], [14, '◉', 'Commons', '/commons'],
     [15, '▣', 'Shops', '/troll.html'], [16, '▶', 'Meetings', '/live'],
-    [17, '⚒', 'Forge', '/forge.html'], [19, '●', 'Ledger', '/bank'],
-    [20, '♫', 'Strings', '/harp'], [29, '♡', 'Meet', '/meet']]) {
+    [17, '⚒', 'Forge', '/forge.html'], [19, '●', 'Bank', '/bank'],
+    [20, '♫', 'Harp', '/harp'], [29, '♡', 'Meet', '/meet']]) {
     const row = new RegExp('(^|\\n)\\s*' + n + ':\\s*\\{ sigil: "' + sigil + '", word: "' + word + '",\\s+href: "' + href + '"');
     assert.ok(row.test(html), 'door stands in the table: ' + n + ' ' + sigil + ' ' + word + ' ' + href);
   }
@@ -147,12 +147,12 @@ test('the landing is the porch: the butterfly of doors and the login box, in one
   // all 32 canonical names stand in the grid's name table. Charter
   // and Write are not spaces and no longer stand on the porch at
   // all: their own pages carry them (/charter.html, the Troll Gate).
-  for (const name of ['"Talk"', '"Mail"', '"Play"', '"Know"', '"The Gifts"', '"Invite"',
-    '"Photos"', '"The Herald"', '"The Library"', '"Rooms"', '"Ivy"', '"The Plaza"',
-    '"The Table"', '"The Commons"', '"Shops"', '"Meetings"', '"The Forge"',
-    '"The Workbench"', '"The Ledger"', '"The Strings"', '"The Fair"', '"Dù"',
-    '"The Field"', '"The Watchpost"', '"The Beacon"', '"The Wake"', '"Sentry"',
-    '"The Road"', '"Meet"', '"All-Apps"', '"The Wall"', '"Files"'])
+  for (const name of ['"Talk"', '"Mail"', '"Melee"', '"Lantern"', '"Gifts"', '"Invite"',
+    '"Photos"', '"Herald"', '"Library"', '"Rooms"', '"Ivy"', '"Plaza"',
+    '"Table"', '"Commons"', '"Shops"', '"Meetings"', '"Forge"',
+    '"Workbench"', '"Bank"', '"Harp"', '"Fair"', '"Dù"',
+    '"Field"', '"Watchpost"', '"Beacon"', '"Wake"', '"Sentry"',
+    '"Road"', '"Meet"', '"All Apps"', '"Wall"', '"Files"'])
     assert.ok(html.includes(name), 'canonical name stands on the grid: ' + name);
   assert.ok(!html.includes('class="chip"'), 'the door chips are struck from the porch');
   // every sentence has left the face — the last of them, the one

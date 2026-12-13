@@ -8,8 +8,8 @@
    casing, sorts count-desc then place, and carries exactly
    {place, count} per entry — no email, no name, no message, no
    ipHash, no timestamps anywhere in the payload. The Scroll page
-   carries the place field with its word in all five languages, and
-   the consent sentence stands byte-exact, untouched. */
+   itself was simplified in 2026-12 (email only, five tongues, one
+   honest line); the page test below pins that face. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -18,13 +18,13 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { spawn } = require('node:child_process');
 
-const CONSENT = 'Record my interest in an invitation — a petition, not a promise. It is not membership, and it may never be called. Your address is never sold or shared.';
-const PLACE_WORDS = {
-  EN: 'A town or place you hope joins Macksie — optional',
-  ES: 'Un pueblo o lugar que esperas que se una a Macksie — opcional',
-  FR: 'Une ville ou un lieu que vous espérez voir rejoindre Macksie — facultatif',
-  DE: 'Ein Ort, von dem du hoffst, dass er zu Macksie kommt — optional',
-  PT: 'Uma cidade ou lugar que esperas que se junte à Macksie — opcional',
+const HONEST = 'Joining the list is asking, not joining — we write only if a place opens, and your address is never sold or shared.';
+const INTRO_WORDS = {
+  EN: 'The Scroll is the waiting list for an invitation to Macksie.',
+  ES: 'El Pergamino es la lista de espera para una invitación a Macksie.',
+  FR: 'Le Parchemin est la liste d\'attente pour une invitation à Macksie.',
+  DE: 'Die Schriftrolle ist die Warteliste für eine Einladung zu Macksie.',
+  PT: 'O Pergaminho é a lista de espera para um convite para o Macksie.',
 };
 
 async function withServer(t, port, seedApps) {
@@ -118,13 +118,17 @@ test('scroll hands: aggregation, first-seen casing, sorting, anonymity — and n
   assert.equal(signupDoc.body.place, 'string (optional, Fellowship — a place the petitioner hopes wakes)', 'the docs endpoint describes the place');
 });
 
-test('scroll hands: the Scroll page carries the place field, five tongues, and the untouched consent', () => {
+test('scroll hands: the Scroll page is the simplified email-only face, five tongues, and the honest line', () => {
+  // The Scroll page was SIMPLIFIED (live on production 2026-12-07,
+  // reconciled into this tree 2026-12-12): the page asks for an email
+  // only. The place road above still stands in the API — a petitioner
+  // who sends a place with a Fellowship interest is still recorded —
+  // but the page itself no longer carries the place, name or come-as
+  // fields, and the old consent sentence gave way to one honest line.
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'enter.html'), 'utf8');
-  assert.ok(html.includes('<label class="f" for="place"><span class="sign" aria-hidden="true">◉</span> <span data-i18n="enterPlaceLabel">A town or place you hope joins Macksie — optional</span></label>'), 'the place label stands visible in the page idiom, with the Commons sign');
-  assert.ok(html.includes('<input type="text" id="place" name="place" maxlength="80" autocomplete="off" placeholder="For example: Crestview">'), 'the place field stands, with an example in the box (run 12 text-box hint)');
-  assert.ok(html.indexOf('id="place"') > html.indexOf('id="name"'), 'the place field follows the name field');
-  assert.ok(html.includes('var place = document.getElementById("place").value.trim();'), 'the submit script reads the place, trimmed');
-  assert.ok(html.includes('if (place) body.place = place;'), 'the submit script sends the place only when named');
+  assert.ok(html.includes('<input type="email" id="email" name="email" autocomplete="email" required placeholder="you@example.com">'), 'the email field stands');
+  assert.ok(!html.includes('id="place"') && !html.includes('id="name"') && !html.includes('id="identity"'), 'no place, name or come-as field stands on the simplified page');
+  assert.ok(html.includes('var body = { email: email, fellowshipInterest: true, source: "the-scroll" }'), 'the submit script petitions with the email alone');
   const m = html.match(/<script>\s*(window\.MACKSIE_PAGE_I18N[\s\S]*?)<\/script>/);
   assert.ok(m, 'the page carries its dictionary script');
   const sandbox = { window: {} };
@@ -134,9 +138,9 @@ test('scroll hands: the Scroll page carries the place field, five tongues, and t
   const enKeys = Object.keys(dict.EN).sort();
   for (const lang of ['EN', 'ES', 'FR', 'DE', 'PT']) {
     assert.deepEqual(Object.keys(dict[lang]).sort(), enKeys, lang + ' carries the identical key set');
-    assert.equal(dict[lang].enterPlaceLabel, PLACE_WORDS[lang], lang + ' names the place field');
+    assert.equal(dict[lang].enterIntro, INTRO_WORDS[lang], lang + ' speaks the short intro');
   }
-  assert.ok(html.includes(CONSENT), 'the consent sentence stands byte-exact');
-  const line = html.split('\n').find((l) => l.includes(CONSENT));
-  assert.ok(line && !line.includes('data-i18n'), 'the consent sentence carries no key');
+  assert.ok(html.includes(HONEST), 'the honest line stands byte-exact');
+  const line = html.split('\n').find((l) => l.includes(HONEST));
+  assert.ok(line && !line.includes('data-i18n'), 'the honest line carries no key');
 });

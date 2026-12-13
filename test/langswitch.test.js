@@ -48,6 +48,7 @@ const LANGS = ['EN', 'ES', 'FR', 'DE', 'PT'];
 const SHARED_KEYS = ['doorLibrary', 'doorBank', 'doorForge', 'doorGames',
   'doorCharter', 'doorWrite', 'doorLive'];
 const CONSENT = 'Record my interest in an invitation — a petition, not a promise. It is not membership, and it may never be called. Your address is never sold or shared.';
+const HONEST = 'Joining the list is asking, not joining — we write only if a place opens, and your address is never sold or shared.'; // the simplified Scroll line (live since 2026-12-07)
 
 function pageDict(html) {
   const m = html.match(/<script>\s*(window\.MACKSIE_PAGE_I18N[\s\S]*?)<\/script>/);
@@ -106,16 +107,16 @@ test('langswitch: dictionaries are complete in all five languages', () => {
 });
 
 /* ---------- the verbatim lines: never keyed, never altered ---------- */
-test('langswitch: the Charter and the Scroll consent stand verbatim', () => {
+test('langswitch: the Charter and the Scroll honest line stand verbatim', () => {
   const charter = read('charter.html');
   assert.ok(!charter.includes('data-i18n'), 'charter.html carries no language key anywhere');
   assert.ok(charter.includes('The Sovereignty of the Person') && charter.includes('The Right to Own Thy Stuff'),
     'the Charter stands in its own words');
   for (const page of ['enter.html']) {
     const html = read(page);
-    assert.ok(html.includes(CONSENT), page + ': the consent sentence stands byte-exact');
-    const line = html.split('\n').find((l) => l.includes(CONSENT));
-    assert.ok(line && !line.includes('data-i18n'), page + ': the consent sentence carries no key');
+    assert.ok(html.includes(HONEST), page + ': the honest line stands byte-exact');
+    const line = html.split('\n').find((l) => l.includes(HONEST));
+    assert.ok(line && !line.includes('data-i18n'), page + ': the honest line carries no key');
   }
   // The porch carried the consent until the founder's one-viewport
   // order (2026-12-02 ~19:24) struck its Scroll form from the

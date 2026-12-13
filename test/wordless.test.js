@@ -172,34 +172,25 @@ test('the landing speaks plain words — the plan\'s sentences and no others', (
   assert.ok(visibleText(html).includes('New here? Macksie opens by invitation.'), 'the invite line stands on the porch');
 });
 
-test('words: the Scroll speaks plainly — and the consent stands byte-verbatim', () => {
+test('words: the Scroll speaks plainly — and the honest line stands byte-verbatim', () => {
   // The wordless Scroll was retired by the founder's clarity verdict
   // (2026-12-01 ~07:34): a stranger must be able to read what the
-  // Scroll is, what each field asks, and what each choice means. The
-  // page now speaks exactly these plain sentences — and inside them
-  // the consent sentence stands byte-verbatim, as it always has.
-  const consent = 'Record my interest in an invitation — a petition, not a promise. ' +
-    'It is not membership, and it may never be called. Your address is never sold or shared.';
+  // Scroll is and what it asks. The page was then SIMPLIFIED in the
+  // Scroll simplification (live on production 2026-12-07, reconciled
+  // into this tree 2026-12-12): it asks for an email only — no name,
+  // place or come-as fields, no tick boxes — and in place of the old
+  // consent sentence it carries one honest line, byte-verbatim.
+  const honest = 'Joining the list is asking, not joining — we write only if a place opens, and your address is never sold or shared.';
   const devicesLine = 'Already a member? Join this device, or see your devices';
-  const notes = 'Also send me occasional progress notes. A separate choice. We email a confirmation link first, and nothing is confirmed until you click it. Unsubscribe at any time.';
-  const allow = ['MACKSIE', ...wordsOf(consent), ...wordsOf(devicesLine), ...wordsOf(notes),
-    ...wordsOf('The Scroll is the waiting list for an invitation to Macksie. Give your email address below. We will write to you only if a place opens.'),
-    ...wordsOf('The Scroll'), ...wordsOf('Email'), ...wordsOf('Name — optional'),
-    ...wordsOf('You would come as — optional'), ...wordsOf('Choose one'),
-    // The place label stands VISIBLE beside its box since the text box
-    // sweep (run #10, Lane A3): a label a member cannot see is not a
-    // label, so its sentence's words are allowed on the face.
-    ...wordsOf('A town or place you hope joins Macksie — optional'),
-    ...wordsOf('Knight Dame Troll'),
-    // RUN 12, second pass: the come-as choice finally says what each
-    // word means — a stranger cannot pick between three unexplained
-    // titles.
-    ...wordsOf('Knight and Dame are two names for the same thing — a full member account; pick the word you like. A Troll is a lighter account under a made-up name, with no real name needed.'),
+  const allow = ['MACKSIE', ...wordsOf(honest), ...wordsOf(devicesLine),
+    ...wordsOf('The Scroll is the waiting list for an invitation to Macksie.'),
+    ...wordsOf('The Scroll'), ...wordsOf('Email'),
     ...wordsOf('Add my name'),
     ...wordsOf('Home The Gate The Charter The Plaza The Commons The Forge The Ivy The Harp you are here')];
   const html = read('enter.html');
   assertWordless('enter.html', html, allow);
-  assert.ok(visibleText(html).includes('Record my interest in an invitation'), 'the consent line stands verbatim');
+  assert.ok(visibleText(html).includes('Joining the list is asking, not joining'), 'the honest line stands verbatim');
+  assert.ok(!html.includes('id="place"') && !html.includes('id="identity"'), 'the simplified Scroll asks for an email only');
 });
 
 test('words: the media rooms speak — name, one sentence, labelled controls; the signs stay', () => {

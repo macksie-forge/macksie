@@ -143,13 +143,13 @@ test('reimagine: the Forge wears the system — flat ground, quiet title, open t
   assert.ok(!html.includes('#d9b45b'), 'forge: the tile icons are mint now');
 });
 
-test('reimagine: the Scroll wears the system — and its consent sentence is byte-verbatim', () => {
+test('reimagine: the Scroll wears the system — and its honest line is byte-verbatim', () => {
   const html = read('enter.html');
   assert.ok(PRO.includes('background:var(--bg)'), 'enter: the flat ground (pro.css)');
   assert.ok(!html.includes('id="stars"') && !html.includes('backdrop-filter'), 'enter: no starfield, no panel glass');
   assert.ok(!/\.panel\{[^}]*border/.test(html), 'enter: the panel is unboxed');
-  assert.ok(html.includes('Record my interest in an invitation — a petition, not a promise. It is not membership, and it may never be called. Your address is never sold or shared.'), 'enter: the consent sentence, byte-verbatim');
-  for (const hook of ['id="scrollForm"', 'id="email"', 'id="petition"', 'id="notes"', 'id="website"', 'id="submitBtn"', 'id="statusWords"']) {
+  assert.ok(html.includes('Joining the list is asking, not joining — we write only if a place opens, and your address is never sold or shared.'), 'enter: the honest line, byte-verbatim (the simplified Scroll, live since 2026-12-07)');
+  for (const hook of ['id="scrollForm"', 'id="email"', 'id="website"', 'id="submitBtn"', 'id="statusWords"']) {
     assert.ok(html.includes(hook), 'enter: the form hook stands: ' + hook);
   }
   assert.ok(html.includes('<a href="/devices" data-i18n="enterMemberLink">Already a member? Join this device, or see your devices →</a>'), 'enter: the member line stands');
