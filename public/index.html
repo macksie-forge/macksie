@@ -354,35 +354,35 @@
      The centre circle (33) stays a wake-touch, never a door. */
   var SPACE_NAMES = {
     EN: [null,
-      "Talk","Mail","Play","Know","The Gifts","Invite","Photos","The Herald",
-      "The Library","Rooms","Ivy","The Plaza","The Table","The Commons","Shops",
-      "Meetings","The Forge","The Workbench","The Ledger","The Strings","The Fair","Dù",
-      "The Field","The Watchpost","The Beacon","The Wake","Sentry","The Road","Meet",
-      "All-Apps","The Wall","Files"],
+      "Talk","Mail","Melee","Lantern","Gifts","Invite","Photos","Herald",
+      "Library","Rooms","Ivy","Plaza","Table","Commons","Shops",
+      "Meetings","Forge","Workbench","Bank","Harp","Fair","Dù",
+      "Field","Watchpost","Beacon","Wake","Sentry","Road","Meet",
+      "All Apps","Wall","Files"],
     ES: [null,
-      "Hablar","Correo","Jugar","Saber","Los Dones","Invitar","Fotos","El Heraldo",
+      "Hablar","Correo","Melee","Lantern","Los Dones","Invitar","Fotos","El Heraldo",
       "La Biblioteca","Salas","Ivy","La Plaza","La Mesa","La Allmende","Tiendas",
-      "Reuniones","La Fragua","El Taller","El Registro","Las Cuerdas","La Feria","Dù",
+      "Reuniones","La Fragua","El Taller","Bank","Harp","La Feria","Dù",
       "El Campo","El Puesto de Vigía","La Baliza","El Despertar","Centinela","El Camino","Meet",
-      "Todas las Apps","El Muro","Archivos"],
+      "All Apps","El Muro","Archivos"],
     FR: [null,
-      "Parler","Courrier","Jouer","Savoir","Les Dons","Inviter","Photos","Le Héraut",
+      "Parler","Courrier","Melee","Lantern","Les Dons","Inviter","Photos","Le Héraut",
       "La Bibliothèque","Salons","Ivy","La Place","La Table","Les Communs","Boutiques",
-      "Réunions","La Forge","L'Établi","Le Registre","Les Cordes","La Foire","Dù",
+      "Réunions","La Forge","L'Établi","Bank","Harp","La Foire","Dù",
       "Le Terrain","Le Poste de Garde","La Balise","Le Réveil","Sentinelle","La Route","Meet",
-      "Toutes les Apps","Le Mur","Fichiers"],
+      "All Apps","Le Mur","Fichiers"],
     DE: [null,
-      "Sprechen","Post","Spielen","Wissen","Die Gaben","Einladen","Fotos","Der Herold",
+      "Sprechen","Post","Melee","Lantern","Die Gaben","Einladen","Fotos","Der Herold",
       "Die Bibliothek","Räume","Ivy","Der Platz","Der Tisch","Die Allmende","Läden",
-      "Treffen","Die Schmiede","Die Werkbank","Das Hauptbuch","Die Saiten","Der Markt","Dù",
+      "Treffen","Die Schmiede","Die Werkbank","Bank","Harp","Der Markt","Dù",
       "Das Feld","Der Wachposten","Das Leuchtfeuer","Das Wecken","Wache","Der Weg","Meet",
-      "Alle Apps","Die Wand","Dateien"],
+      "All Apps","Die Wand","Dateien"],
     PT: [null,
-      "Falar","Correio","Jogar","Saber","Os Dons","Convidar","Fotos","O Arauto",
+      "Falar","Correio","Melee","Lantern","Os Dons","Convidar","Fotos","O Arauto",
       "A Biblioteca","Salas","Ivy","A Praça","A Mesa","Os Comuns","Lojas",
-      "Reuniões","A Forja","A Bancada","O Registo","As Cordas","A Feira","Dù",
+      "Reuniões","A Forja","A Bancada","Bank","Harp","A Feira","Dù",
       "O Campo","O Posto de Vigia","O Farol","O Despertar","Sentinela","A Estrada","Meet",
-      "Todas as Apps","A Parede","Ficheiros"]
+      "All Apps","A Parede","Ficheiros"]
   };
   /* one plain line per space — THIRTY-THREE.md's own line, plainly
      rendered, with where the space lives said honestly */
@@ -562,8 +562,8 @@
      public shelf at /photos — a member's own photos still live in
      the app, and its line says so. */
   var DOORS = {
-    3:  { sigil: "△", word: "Play",     href: "/game.html" },
-    4:  { sigil: "≡", word: "Know",     href: "/boards" },
+    3:  { sigil: "△", word: "Melee",     href: "/game.html" },
+    4:  { sigil: "≡", word: "Lantern",     href: "/boards" },
     5:  { sigil: "ᛟ", word: "Gifts",    href: "/gifts" },
     6:  { sigil: "✉", word: "Invite",   href: "/enter" },
     7:  { sigil: "◎", word: "Photos",   href: "/photos" },
@@ -576,8 +576,8 @@
     15: { sigil: "▣", word: "Shops",    href: "/troll.html" },
     16: { sigil: "▶", word: "Meetings", href: "/live" },
     17: { sigil: "⚒", word: "Forge",    href: "/forge.html" },
-    19: { sigil: "●", word: "Ledger",   href: "/bank" },
-    20: { sigil: "♫", word: "Strings",  href: "/harp" },
+    19: { sigil: "●", word: "Bank",   href: "/bank" },
+    20: { sigil: "♫", word: "Harp",  href: "/harp" },
     29: { sigil: "♡", word: "Meet",     href: "/meet" },
     31: { sigil: "▦", word: "Wall",     href: "/wall" }
   };
