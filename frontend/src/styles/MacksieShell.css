@@ -525,6 +525,17 @@
   --m-dock-height: 0px;
 }
 .m-embedded .m-shell-content { min-height: 100vh; }
+/* The shell already names the room above the frame, so a framed room's
+   own heading stays small and the room's work starts near the top. */
+.m-embedded :is([class$="-heading"]:not(.card-heading), .launcher-hero, .charter-hero) {
+  min-height: 0;
+  padding-block: 16px;
+}
+.m-embedded :is([class$="-heading"]:not(.card-heading), .launcher-hero, .charter-hero) h1 {
+  font: 700 22px/1.25 var(--m-serif, Georgia, serif);
+  letter-spacing: 0;
+  margin-block: 2px 4px;
+}
 
 /* Topbar profile link + avatar. No portrait yet: initials on a lavender
    wash, or the Xu mark when the Core has no name for us — never a blank box. */
