@@ -1,0 +1,55 @@
+
+/* ————————————————————————————————————————————————————————————————
+   BEAUTY PASS, round 2 (2026-12-13) — appended, appearance only.
+   Purple, black, white. Crisp neutrals, true-black stage for the
+   butterfly, violet-tinted shadows. One motion system: entrance
+   240ms ease-out, micro 160ms, ambient 6-12s. Reduced motion = no
+   ambient. Brass stays on butterfly / Xu artwork. Zero teal.
+   ———————————————————————————————————————————————————————————————— */
+:root{
+  --bg:#FFFFFF; --ink:#0A0A10; --muted:#54505F; --line:#E8E3F0; --input-line:#CFC5DF;
+  --placeholder:#7B7587;
+  --card-shadow:0 1px 2px rgba(40,16,80,.06),0 6px 18px -8px rgba(40,16,80,.12);
+  --dim:#54505F; --faint:#625D6E;
+  --b-enter:240ms; --b-micro:160ms; --b-ease:cubic-bezier(.16,1,.3,1);
+  --stage:#050308; --stage-2:#120A1F;
+}
+button,a,input,select,textarea{transition:background-color var(--b-micro) var(--b-ease),border-color var(--b-micro) var(--b-ease),color var(--b-micro) var(--b-ease),box-shadow var(--b-micro) var(--b-ease),transform var(--b-micro) var(--b-ease)}
+button:active{transform:scale(.97)}
+h1,h2{font-family:Georgia,"Times New Roman",serif; font-weight:400; letter-spacing:-.01em}
+
+/* the home: the butterfly's black stage */
+body:has(svg#grid){background:radial-gradient(ellipse at 50% 46%,var(--stage-2) 0%,var(--stage) 75%) fixed; color:#F4EFFB}
+html:has(svg#grid){background:var(--stage)}
+body:has(svg#grid) .hero-title,body:has(svg#grid) .hero-title .grad{color:#FFFFFF; background:none; -webkit-text-fill-color:#FFFFFF; font-family:Georgia,"Times New Roman",serif; font-weight:400}
+body:has(svg#grid) .caption{color:#CDB4F0}
+body:has(svg#grid) header.top .hint{color:#CFC4E2}
+body:has(svg#grid) .howto{background:rgba(255,255,255,.07); border:1px solid rgba(205,180,240,.3); color:#F4EFFB}
+body:has(svg#grid) header.top button{background:rgba(255,255,255,.08); border:1px solid rgba(205,180,240,.4); color:#FFFFFF}
+body:has(svg#grid) header.top button:hover{background:#5E2B97}
+body svg#grid .hex .shape{fill:#FFFFFF; stroke:#FFFFFF; stroke-width:1; filter:drop-shadow(0 3px 6px rgba(10,0,30,.45))}
+body svg#grid a.hex.door .shape{fill:#FFFFFF; stroke:#FFFFFF; stroke-width:1}
+body svg#grid a.hex.door.lit .shape{fill:#F5F0FC; stroke:#CDB4F0; stroke-width:1.6}
+body svg#grid .hex.space .shape{fill:rgba(255,255,255,.07); stroke:rgba(255,255,255,.34); stroke-dasharray:3 3; filter:none}
+body svg#grid a.hex.door:hover .shape,body svg#grid a.hex.door:focus-visible .shape{fill:#5E2B97; stroke:#E4D3FA; stroke-width:2}
+body svg#grid .hex.space:hover .shape,body svg#grid .hex.space:focus-visible .shape{fill:rgba(255,255,255,.16); stroke:#E4D3FA}
+body svg#grid .hex .spacename{fill:#1B0B33}
+body svg#grid .hex .sigil{fill:#5E2B97}
+body svg#grid .hex .spacenum{fill:#5E2B97}
+body svg#grid .hex.space .spacename{fill:#E4DAF3}
+body svg#grid .hex.space .spacenum{fill:#CDBFE6}
+body svg#grid a.hex.door:hover .spacename,body svg#grid a.hex.door:hover .sigil,body svg#grid a.hex.door:hover .spacenum,
+body svg#grid a.hex.door:focus-visible .spacename,body svg#grid a.hex.door:focus-visible .sigil{fill:#FFFFFF}
+body:has(svg#grid) .legend,body:has(svg#grid) footer,body:has(svg#grid) .foot{color:#CFC4E2}
+body:has(svg#grid) .legend a,body:has(svg#grid) footer a,body:has(svg#grid) .foot a{color:#D9C2FA}
+
+@keyframes b-rise{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:no-preference){
+  body>.page>*,body>main>*,body>.wrap>*{animation:b-rise var(--b-enter) var(--b-ease) backwards}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}button:active{transform:none}}
+body:has(svg#grid) .grid-wrap{position:relative}
+body:has(svg#grid) .grid-wrap::before{content:"";position:absolute;inset:4% 2%;z-index:0;pointer-events:none;border-radius:50%;background:radial-gradient(ellipse at 50% 50%,rgba(122,70,190,.55) 0%,rgba(94,43,151,.28) 45%,rgba(94,43,151,0) 72%)}
+body:has(svg#grid) .wings-behind>svg{filter:saturate(1.8) drop-shadow(0 0 22px rgba(139,92,200,.55))}
+@keyframes b-aura{0%,100%{opacity:.7}50%{opacity:1}}
+@media (prefers-reduced-motion:no-preference){body:has(svg#grid) .grid-wrap::before{animation:b-aura 9s ease-in-out infinite}}
