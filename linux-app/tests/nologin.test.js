@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createSession } = require("../dist/session.js");
+const { parsePass } = require("../dist/passfile.js");
 const app = fs.readFileSync(path.join(__dirname, "..", "dist", "app.js"), "utf8");
 
 const TROLL = {
@@ -75,3 +76,34 @@ const NOW = 1_000_000_000_000;
 const PASS = { v: 1, kind: "member", pass_id: "ps_1", node: "", seat: "bo", secret: "A".repeat(43), issued: 1, expires: NOW / 1000 + 60, issuer: "ann" };
 const link = (p) => "macksie://pass#" + Buffer.from(JSON.stringify(p)).toString("base64url");
 
+test("a pass reads from the file, the app link and the web link alike", () => {
+  const want = { seat: "bo", secret: PASS.secret, expiresAtMs: NOW + 60_000 };
+  assert.deepEqual(parsePass(JSON.stringify(PASS, null, 2), NOW), want);
+  assert.deepEqual(parsePass(link(PASS), NOW), want);
+  assert.deepEqual(parsePass(link(PASS).replace("macksie://pass", "https://macksie.com/pass"), NOW), want);
+});
+
+test("anything else is refused whole, and no refusal repeats the secret", () => {
+  const bad = [
+    "", "hello", "macksie://pass#%%%", "{}", JSON.stringify({ ...PASS, v: 2 }),
+    JSON.stringify({ ...PASS, seat: "<img>" }), JSON.stringify({ ...PASS, secret: "short" }),
+    JSON.stringify({ ...PASS, expires: "soon" }), "x".repeat(20000), "https://evil.example/pass#abc",
+    JSON.stringify({ ...PASS, expires: NOW / 1000 }),
+  ];
+  for (const input of bad) {
+    assert.throws(() => parsePass(input, NOW), (error) => {
+      assert.ok(!error.message.includes(PASS.secret));
+      return true;
+    }, input.slice(0, 40));
+  }
+});
+
+test("the shell walks in at start, asks before spending a pass, and offers the save as name and password only", () => {
+  assert.match(app, /restore\(\)\s*\.then\(\(member\) => member \|\| dp0\.session\.enterTroll\(\)\)/);
+  const save = app.slice(app.indexOf("function dp0SaveDialog("), app.indexOf("function dp0PassDialog("));
+  assert.equal((save.match(/<input /g) || []).length, 2);
+  assert.ok(!/type="email"|consent/i.test(save));
+  const offer = app.slice(app.indexOf("function dp0OfferPass("), app.indexOf("function dp0ListenForPasses("));
+  assert.match(offer, /Open a pass for \$\{escapeHtml\(pass\.seat\)\}\?/);
+  assert.ok(offer.indexOf("#dp0-offer-open\").addEventListener") < offer.indexOf("beginActivation"), "only the button spends it");
+});

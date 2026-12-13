@@ -20,6 +20,7 @@ static CORE_HANDLE: Mutex<Option<macksie_core::CoreHandle>> = Mutex::new(None);
 const CORE_URL: &str = "http://127.0.0.1:7331";
 const CORE_ADDR: &str = "127.0.0.1:7331";
 
+mod opened_pass;
 mod arena;
 mod device_key;
 mod launcher;
@@ -694,6 +695,7 @@ async fn main() {
         device_key::device_sign_join,
         device_key::device_name,
         quit_app,
+        opened_pass::opened_pass,
         toggle_fullscreen,
         minimize_window,
         close_window,

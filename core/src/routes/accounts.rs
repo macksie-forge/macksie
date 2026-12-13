@@ -55,6 +55,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/accounts/pulse-follows", post(set_pulse_follows))
         .route("/api/v1/accounts/invite", post(invite))
         .route("/api/v1/accounts/claim", post(claim))
+        .route("/api/v1/accounts/passes", get(passes_list))
+        .route("/api/v1/accounts/passes/revoke", post(passes_revoke))
+        .route("/api/v1/accounts/passes/reissue", post(passes_reissue))
+        .route("/api/v1/accounts/passes/short", post(passes_short))
         .route("/api/v1/door/device-join", post(device_join_create))
         .route("/api/v1/door/device-join/poll", post(device_join_poll))
         .route("/api/v1/accounts/devices", get(devices_list))
@@ -247,6 +251,74 @@ async fn troll_save(
         .save_troll(&key, &request.name, &request.password, now)
         .map_err(fail)?;
     Ok(Json(json!({ "account_name": key, "display_name": name, "troll": false })))
+}
+
+#[derive(Debug, Deserialize)]
+struct PassRequest {
+    pass_id: String,
+}
+
+/// A pass as the giver's app receives it: the file's contents and
+/// the same thing as a link.
+fn pass_json(pass: &crate::accounts::Pass) -> Value {
+    json!({
+        "file_name": format!("{}.macksie-pass", pass.seat),
+        "pass": pass,
+        "link": pass.link(),
+    })
+}
+
+async fn passes_list(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (member, _family) = session_member(&state, &headers, now)?;
+    Ok(Json(
+        json!({ "passes": state.accounts.passes(Some(&member), now) }),
+    ))
+}
+
+async fn passes_revoke(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PassRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (member, _family) = session_member(&state, &headers, now)?;
+    state
+        .accounts
+        .revoke_pass(&request.pass_id, Some(&member), now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn passes_reissue(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PassRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (member, _family) = session_member(&state, &headers, now)?;
+    let pass = state
+        .accounts
+        .reissue_pass(&request.pass_id, Some(&member), "", now)
+        .map_err(fail)?;
+    Ok(Json(pass_json(&pass)))
+}
+
+async fn passes_short(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<PassRequest>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let (member, _family) = session_member(&state, &headers, now)?;
+    let code = state
+        .accounts
+        .add_short_code(&request.pass_id, Some(&member), now)
+        .map_err(fail)?;
+    Ok(Json(json!({ "short_code": code })))
 }
 
 /// The session shape the app's `SessionTokens` mirrors.
@@ -825,6 +897,10 @@ async fn family_bring_in(
         "child": issued.invitee,
         "code": issued.code,
         "code_expires_at_ms": issued.expires_at.saturating_mul(1000),
+        "pass": state
+            .accounts
+            .pass_for(&issued.invitee, &issued.code, "")
+            .map(|pass| pass_json(&pass)),
     })))
 }
 
@@ -926,6 +1002,10 @@ async fn invite(
         "invitee": issued.invitee,
         "code": issued.code,
         "code_expires_at_ms": issued.expires_at.saturating_mul(1000),
+        "pass": state
+            .accounts
+            .pass_for(&issued.invitee, &issued.code, "")
+            .map(|pass| pass_json(&pass)),
     })))
 }
 

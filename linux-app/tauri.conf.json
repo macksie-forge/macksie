@@ -43,6 +43,14 @@
       "appimage"
     ],
     "category": "SocialNetworking",
+    "fileAssociations": [
+      {
+        "ext": ["macksie-pass"],
+        "mimeType": "application/vnd.macksie.pass+json",
+        "name": "Macksie pass",
+        "description": "A Macksie pass"
+      }
+    ],
     "shortDescription": "Your local-first personal internet backbone",
     "longDescription": "Macksie is one lightweight, user-owned app for identity, trusted relationships, private communication, and modular personal internet services.",
     "linux": {

@@ -63,6 +63,10 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+mod pass;
+pub use pass::{
+    PERSONA_PASS_TTL_SECONDS, Pass, PassRow, SHORT_CODE_MAX_TRIES, SHORT_CODE_TTL_SECONDS,
+};
 mod troll;
 pub use troll::{MAX_NEW_TROLLS_PER_DAY, MAX_UNSAVED_TROLLS};
 
@@ -1099,6 +1103,16 @@ struct ActivationCode {
     issued_at: u64,
     expires_at: u64,
     consumed_at: Option<u64>,
+    /// The public id of the pass carrying this code. Empty on codes
+    /// written before passes existed.
+    #[serde(default)]
+    pass_id: String,
+    #[serde(default)]
+    short_hash: Option<String>,
+    #[serde(default)]
+    short_expires_at: u64,
+    #[serde(default)]
+    short_tries: u32,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -1513,13 +1527,8 @@ impl AccountsStore {
         data.codes
             .retain(|code| code.account != name || code.consumed_at.is_some());
         let code = random_token()?;
-        data.codes.push(ActivationCode {
-            account: name.clone(),
-            code_hash: sha256_hex(code.as_bytes()),
-            issued_at: now,
-            expires_at: now.saturating_add(CODE_TTL_SECONDS),
-            consumed_at: None,
-        });
+        data.codes
+            .push(ActivationCode::new(&name, &code, now, CODE_TTL_SECONDS)?);
         data.audit(now, "activation.code_issued", &name, "founder", "issued");
         self.save(&data)?;
         Ok(code)
@@ -1580,13 +1589,8 @@ impl AccountsStore {
         let code = random_token().map_err(AccountsError::Internal)?;
         data.codes
             .retain(|existing| existing.account != invitee || existing.consumed_at.is_some());
-        data.codes.push(ActivationCode {
-            account: invitee.clone(),
-            code_hash: sha256_hex(code.as_bytes()),
-            issued_at: now,
-            expires_at: now.saturating_add(CODE_TTL_SECONDS),
-            consumed_at: None,
-        });
+        data.codes
+            .push(ActivationCode::new(&invitee, &code, now, CODE_TTL_SECONDS).map_err(AccountsError::from)?);
         data.audit(now, "account.invited", &invitee, &inviter, "invited");
         data.audit(now, "activation.code_issued", &invitee, &inviter, "issued");
         self.save(&data).map_err(AccountsError::Internal)?;
@@ -1997,13 +2001,8 @@ impl AccountsStore {
             });
         data.accounts.push(account);
         let code = random_token().map_err(AccountsError::Internal)?;
-        data.codes.push(ActivationCode {
-            account: child.clone(),
-            code_hash: sha256_hex(code.as_bytes()),
-            issued_at: now,
-            expires_at: now.saturating_add(CODE_TTL_SECONDS),
-            consumed_at: None,
-        });
+        data.codes
+            .push(ActivationCode::new(&child, &code, now, CODE_TTL_SECONDS).map_err(AccountsError::from)?);
         if !data.backup_holders.contains_key(&child) {
             data.backup_holders.insert(child.clone(), parent.clone());
         }
@@ -2439,13 +2438,31 @@ impl AccountsStore {
         account.throttle.check(now)?;
 
         let code_hash = sha256_hex(code.trim().as_bytes());
+        let short = pass::short_form(code);
+        let short_hash = short.as_deref().map(|short| sha256_hex(short.as_bytes()));
         let valid = data.codes.iter().any(|record| {
             record.account == name
                 && record.consumed_at.is_none()
                 && record.expires_at > now
-                && record.code_hash == code_hash
+                && (record.code_hash == code_hash
+                    || (short_hash.is_some()
+                        && record.short_hash == short_hash
+                        && record.short_expires_at > now))
         });
         if !valid {
+            // Too many wrong short codes kill the short code only.
+            if short.is_some() {
+                for record in data.codes.iter_mut().filter(|record| {
+                    record.account == name
+                        && record.consumed_at.is_none()
+                        && record.short_hash.is_some()
+                }) {
+                    record.short_tries = record.short_tries.saturating_add(1);
+                    if record.short_tries >= SHORT_CODE_MAX_TRIES {
+                        record.short_hash = None;
+                    }
+                }
+            }
             if let Some(account) = data.account_mut(&name) {
                 account.throttle.record_failure(now);
             }
