@@ -7,6 +7,7 @@ import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import { usePortraitProfile } from "../hooks/usePortraitProfile";
 import { getMyBackupStatus, backupWords } from "../api/backup";
+import { addCopyPlace, getCopies, libraryWords, removeCopyPlace, verifyCopies } from "../api/copies";
 import { addPhone, fetchPhone, removePhone, verifyPhone } from "../api/phone";
 import { PIC_ALBUM_READ_CAPABILITY, usePortraitGallery } from "../hooks/usePortraitGallery";
 import "../styles/PortraitPage.css";
@@ -171,6 +172,75 @@ function BackupPanel() {
   );
 }
 
+function CopiesPanel() {
+  const [report, setReport] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState({ library: "pictures", name: "", path: "" });
+
+  const load = (action) => {
+    setBusy(true);
+    setNotice("");
+    return action()
+      .then((answer) => { setReport(answer); setFailed(false); })
+      .catch((error) => { if (!report) setFailed(true); setNotice(String(error?.message || error)); })
+      .finally(() => setBusy(false));
+  };
+  useEffect(() => { load(getCopies); }, []);
+
+  const save = (event) => {
+    event.preventDefault();
+    addCopyPlace(form.library, form.name, "backup_drive", form.path)
+      .then(() => { setAdding(false); setForm({ ...form, name: "", path: "" }); return load(verifyCopies); })
+      .catch((error) => setNotice(String(error?.message || error)));
+  };
+
+  const now = report?.now ?? Math.floor(Date.now() / 1000);
+  return (
+    <PortraitPanel icon={FiShield} title="Copies" meta="How many times your things are kept" className="portrait-copies">
+      {failed || report == null ? (
+        <div className="portrait-empty compact"><XuMark /><strong>{failed ? "Copies unavailable" : "Counting your copies…"}</strong><p>Your Core keeps this count; reconnect to read it.</p></div>
+      ) : (
+        <>
+          <ul className="portrait-state-list">
+            {report.libraries.map((library) => {
+              const words = libraryWords(library, now);
+              return (
+                <li key={library.id}>
+                  <span>{words.headline}</span>
+                  <b>{words.last}</b>
+                  {words.caveats.map((line) => <small key={line} role="status">{line}</small>)}
+                  {library.copies.filter((copy) => copy.id).map((copy) => (
+                    <button key={copy.id} type="button" disabled={busy} onClick={() => load(() => removeCopyPlace(copy.id).then(getCopies))}>
+                      Stop counting {copy.where}
+                    </button>
+                  ))}
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" disabled={busy} onClick={() => load(verifyCopies)}>{busy ? "Checking…" : "Check copies now"}</button>
+          <button type="button" onClick={() => setAdding(!adding)}>{adding ? "Cancel" : "Add a backup drive"}</button>
+          {adding && (
+            <form onSubmit={save}>
+              <select aria-label="Which of your things" value={form.library} onChange={(e) => setForm({ ...form, library: e.target.value })}>
+                {report.libraries.map((library) => <option key={library.id} value={library.id}>{library.label}</option>)}
+              </select>
+              <input aria-label="Name of the drive" placeholder="Name, like “backup drive”" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <input aria-label="Folder on the drive" placeholder="Folder on the drive" value={form.path} onChange={(e) => setForm({ ...form, path: e.target.value })} />
+              <button type="submit" disabled={busy}>Save and check</button>
+            </form>
+          )}
+          {notice && <p role="alert">{notice}</p>}
+          <small className="portrait-gallery-boundary"><FiLock />A copy only counts once it has been checked and found complete. Anything behind, unplugged or not checked lately is listed, but not counted.</small>
+        </>
+      )}
+    </PortraitPanel>
+  );
+}
+
 function PhonePanel() {
   const [view, setView] = useState(null);
   const [number, setNumber] = useState("");
@@ -242,6 +312,8 @@ export default function PortraitPage() {
         <GalleryPanel gallery={gallery} />
 
         <BackupPanel />
+
+        <CopiesPanel />
 
         <PhonePanel />
 

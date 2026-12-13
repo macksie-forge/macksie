@@ -47,6 +47,7 @@ pub mod calls;
 pub mod centre;
 pub mod messages;
 pub mod mesh;
+pub mod copies;
 pub mod mrcp;
 pub mod pic;
 pub mod play;

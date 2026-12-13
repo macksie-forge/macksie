@@ -230,6 +230,11 @@ pub(crate) struct AppState {
     /// + labels keepings. Loaded here, beside the other door
     /// stores.
     pub(crate) library: crate::library::LibraryStore,
+    /// The copies ledger (see `crate::copies`) and the folders it
+    /// counts beside the shelves: the games home and the state dir.
+    pub(crate) copies: crate::copies::CopiesStore,
+    pub(crate) copies_games_root: Option<std::path::PathBuf>,
+    pub(crate) copies_state_dir: Option<std::path::PathBuf>,
     /// The Meetings store (see `crate::meetings`): the rooms of
     /// the house's meetings, resting in `meetings.json` beside
     /// the other door stores.
@@ -540,6 +545,13 @@ pub async fn bind(
         .map_err(|error| format!("Could not load shops store: {error}"))?;
     let nav = crate::nav::load_nav_store(state_dir.as_deref(), &config);
     let library = crate::library::load_library_store(state_dir.as_deref(), &config);
+    let copies = crate::copies::load_copies_store(state_dir.as_deref());
+    let copies_games_root = config
+        .play_library_root
+        .as_ref()
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_dir());
+    let copies_state_dir = state_dir.clone();
     let meetings = crate::meetings::load_meeting_store(state_dir.as_deref(), &config)
         .map_err(|error| format!("Could not load meetings store: {error}"))?;
     let chatrooms = crate::chatrooms::load_room_store(state_dir.as_deref())
@@ -815,6 +827,9 @@ pub async fn bind(
         shops,
         nav,
         library,
+        copies,
+        copies_games_root,
+        copies_state_dir,
         meetings,
         chatrooms,
         work,
@@ -1170,6 +1185,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::shops::router(state.clone()))
         .merge(routes::nav::router(state.clone()))
         .merge(routes::library::router(state.clone()))
+        .merge(routes::copies::router(state.clone()))
         .merge(routes::meetings::router(state.clone()))
         .merge(routes::rooms::router(state.clone()))
         .merge(routes::work::router(state.clone()))
@@ -1618,6 +1634,11 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/library/bytes"
             | "/api/v1/library/upload"
             | "/api/v1/library/rescan"
+            | "/api/v1/copies"
+            | "/api/v1/copies/verify"
+            | "/api/v1/copies/places"
+            | "/api/v1/copies/places/remove"
+            | "/api/v1/copies/checkin"
             | "/api/v1/library/albums"
             | "/api/v1/library/label"
             | "/api/v1/library/publish"
@@ -2393,6 +2414,9 @@ mod tests {
                 ),
                 &crate::config::CoreConfig::default(),
             ),
+            copies: crate::copies::load_copies_store(None),
+            copies_games_root: None,
+            copies_state_dir: None,
             library: crate::library::load_library_store(
                 Some(
                     std::env::temp_dir()
