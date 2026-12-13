@@ -2285,12 +2285,12 @@ const TALK_FAMILY_VANISH_WORDS =
  *     Benevolence is where treasure moves, and Standing is
  *     earned there — the Bank (19) keeps records, it does not
  *     host giving) · Portrait -> 7 PHOTOS (its face also carries
- *     the Library shelves and the Files browse) · Herald -> 8
+ *     the member's music shelf) · Herald -> 8
  *   Ivy ward -> 11 (videos members upload and watch), and
  *     Aerial stands beside the spaces as its own app (live TV
  *     with the member's own TV login — split out of Ivy)
- *   File Sync -> 32 FILES (the sync face is how the member's
- *     files stay in step across their machines)
+ *   Files browse -> 32 FILES (#/files; the sync face, how the
+ *     files stay in step across machines, is one click inside)
  *   All Apps -> 30 · Kin -> NO space of its own: canon gives
  *     family and people to the Centre (33) — the member's own
  *     business — so Kin stays exactly as reachable as today
@@ -2305,7 +2305,7 @@ const SPACES = [
   { n: 4, name: "Lantern", line: "The boards and their discussions — what the kingdom has learned, argued in the open.", route: "#/know", face: "Lantern — the boards: read a board, speak on it" },
   { n: 5, name: "Gifts", line: "Benevolence: offers and asks of time, talent, and treasure; Standing is earned here.", route: "#/ward/patronage", face: "Patronage — campaigns and support, the Gifts' treasure side", also: [{ name: "Benevolence", route: "#/ward/benevolence", face: "Benevolence — the boards: offers and asks by place" }] },
   { n: 6, name: "Invite", line: "The member's invites — the door they hold open for their own people.", route: "#/invite", face: "Invite — your invites: make one, see its state" },
-  { n: 7, name: "Photos", line: "Photographs, kept by their owner; a Teddy specimen's pictures stand on its card here.", route: "#/ward/portrait", face: "Portrait — your photos, albums and grants" },
+  { n: 7, name: "Photos", line: "Photographs, kept by their owner; a Teddy specimen's pictures stand on its card here.", route: "#/photos", face: "Photos — your photos, albums and grants" },
   { n: 8, name: "Herald", line: "The news reader and the Soapbox — the kingdom's paper, written by its people.", route: "#/ward/herald", face: "Herald — drafts, publishing and RSS" },
   { n: 9, name: "Library", line: "The shelf of kept works — books, sounds, and films anyone may read and keep. The Museum is this space's public face.", route: "#/library", face: "Library — the public shelf of works anyone may read and keep" },
   { n: 10, name: "Rooms", line: "Chatrooms — many voices in one room, talking as it happens.", route: "#/rooms", face: "Rooms — stand in a room, speak, pin a line to its board" },
@@ -2330,7 +2330,7 @@ const SPACES = [
   { n: 29, name: "Meet", line: "Courting and kindred: the ladder from a blurred card to a name, climbed only by two yeses.", route: null, note: "Meet stands on the website and in the phone app. No desktop face yet." },
   { n: 30, name: "All Apps", line: "The drawer: every app and kit the member keeps, in one place.", route: "#/apps", face: "All Apps — every app on this computer" },
   { n: 31, name: "Wall", line: "The Kit Wall — the Forge's shopfront for kits: take a kit down, hang it in a space, give it back.", route: "#/wall", face: "Wall — your kit shelf: take a kit down, give it back" },
-  { n: 32, name: "Files", line: "The member's files — everything they keep, named and findable.", route: "#/sync", face: "File Sync — Syncthing, backup and the mesh; your files also browse inside Portrait (space 7)" },
+  { n: 32, name: "Files", line: "The member's files — everything they keep, named and findable.", route: "#/files", face: "Files — your files, folder by folder, with Sync one click away" },
   { n: 33, name: "Centre", line: "The member themselves — their mark, their name, their keys and devices. The middle circle represents heaven and hell.", route: "#/", face: "Your own page — identity, devices, and Kin", centre: true },
 ];
 
@@ -2691,7 +2691,7 @@ function unifiedSearch(sources, query) {
   if (Array.isArray(src.files) || (src.errors && src.errors.files)) {
     const items = [];
     if (q) for (const file of src.files || []) {
-      if (searchMatch(file.name, q)) items.push({ label: file.name, detail: file.isFolder ? "A folder in your Files — opens Files" : "A file in your Files — opens Files", route: "#/ward/portrait" });
+      if (searchMatch(file.name, q)) items.push({ label: file.name, detail: file.isFolder ? "A folder in your Files — opens Files" : "A file in your Files — opens Files", route: "#/files" });
     }
     finish("Files", items, src.errors && src.errors.files);
   }

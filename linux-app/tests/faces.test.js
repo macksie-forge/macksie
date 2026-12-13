@@ -525,11 +525,11 @@ test("spaces: the working faces stand on their canonical spaces", () => {
   assert.equal(route(2), "#/mail");
   assert.equal(route(3), "#/games");
   assert.equal(route(5), "#/ward/patronage"); // Patronage is the Gifts' treasure face
-  assert.equal(route(7), "#/ward/portrait");
+  assert.equal(route(7), "#/photos");
   assert.equal(route(8), "#/ward/herald");
   assert.equal(route(11), "#/ward/ivy");
   assert.equal(route(30), "#/apps");
-  assert.equal(route(32), "#/sync");
+  assert.equal(route(32), "#/files");
   assert.equal(route(33), "#/");
 });
 
@@ -549,10 +549,10 @@ test("spaces: a space with no desktop face is honest — no route, and a note th
 });
 
 test("spaces: a member layout re-hangs and quiets — but never renames, and never touches Dù or the Centre", () => {
-  const resolved = Faces.resolveSpaces({ spaces: { 23: { route: "#/ward/portrait", face: "Photos, hung here" }, 4: { quiet: true }, 22: { route: "#/talk" }, 33: { route: "#/talk" }, 99: { route: "#/x" } } });
+  const resolved = Faces.resolveSpaces({ spaces: { 23: { route: "#/photos", face: "Photos, hung here" }, 4: { quiet: true }, 22: { route: "#/talk" }, 33: { route: "#/talk" }, 99: { route: "#/x" } } });
   assert.equal(resolved.length, 33);
   const field = resolved.find((s) => s.n === 23);
-  assert.equal(field.route, "#/ward/portrait");
+  assert.equal(field.route, "#/photos");
   assert.equal(field.name, "Field");
   assert.equal(resolved.find((s) => s.n === 4).quiet, true);
   assert.equal(resolved.find((s) => s.n === 22).route, null);
@@ -1074,7 +1074,7 @@ test("wave 2: one search matches by name across modules, apps, people and files"
     modules: [
       { n: 30, name: "All-Apps", line: "The drawer: every app and kit the member keeps.", route: "#/apps" },
       { n: 3, name: "Play", line: "The games.", route: "#/games", hungKit: { name: "Kart" } },
-      { n: 7, name: "Photos", line: "Photographs.", route: "#/ward/portrait" },
+      { n: 7, name: "Photos", line: "Photographs.", route: "#/photos" },
     ],
     apps: [{ name: "Kart Racer", path: "/apps/kart" }, { name: "Zoo", path: "/apps/zoo" }],
     people: [{ displayName: "Karl", name: "karl" }, { displayName: "Ana", name: "ana" }],

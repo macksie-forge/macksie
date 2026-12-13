@@ -225,6 +225,10 @@ function coverPath(videoId) {
   return `/ivy/videos/${encodeURIComponent(videoId)}/cover`;
 }
 
+function captionsPath(videoId) {
+  return `/ivy/videos/${encodeURIComponent(videoId)}/captions`;
+}
+
 /* Upload shaping, mirroring the Core's own refusals. */
 const MAX_VIDEO_BYTES = 64 * 1024 * 1024;
 
@@ -279,7 +283,7 @@ const IVY_API = {
   parseCursor, isValidCursor, appendPage, shouldLoadMore, shouldAutoLoadFeed,
   optimisticRise, applyLikeResult, noteCommentPosted,
   parseFollows, isFollowing, followProblem,
-  HEAD_BYTES, RANGE_HEADER, preloadWindow, prefetchTarget, streamPath, coverPath,
+  HEAD_BYTES, RANGE_HEADER, preloadWindow, prefetchTarget, streamPath, coverPath, captionsPath,
   MAX_VIDEO_BYTES, formatForDuration, extensionOf, uploadProblem, buildUploadBody,
 };
 

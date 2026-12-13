@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { coreBaseUrl, coreRequest } from "../api/coreClient";
+import { coreBaseUrl, coreBlobRequest, coreRequest } from "../api/coreClient";
 import XuEmpty from "../components/XuEmpty";
 
 /*
@@ -33,6 +33,39 @@ function coverUrl(videoId) {
   return `${coreBaseUrl()}/api/v1/ivy/videos/${encodeURIComponent(videoId)}/cover`;
 }
 
+/* The creator's own captions, off until the viewer turns them on.
+ * A <track> cannot send the Core's auth header, so the file is
+ * fetched with the shared helper and attached as a blob address —
+ * and only once asked for, so no clip waits on it to start. */
+export function CaptionTrack({ videoId, on, onFail }) {
+  const trackRef = useRef(null);
+  const [wanted, setWanted] = useState(on);
+  const [src, setSrc] = useState("");
+
+  useEffect(() => { if (on) setWanted(true); }, [on]);
+
+  useEffect(() => {
+    if (!wanted) return undefined;
+    let live = true;
+    let url = "";
+    coreBlobRequest(`/api/v1/ivy/videos/${encodeURIComponent(videoId)}/captions`)
+      .then((blob) => {
+        if (!live) return;
+        url = URL.createObjectURL(new Blob([blob], { type: "text/vtt" }));
+        setSrc(url);
+      })
+      .catch(() => { if (live) onFail?.("The captions for this video could not be loaded."); });
+    return () => { live = false; if (url) URL.revokeObjectURL(url); };
+  }, [wanted, videoId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const track = trackRef.current?.track;
+    if (track) track.mode = on ? "showing" : "disabled";
+  }, [on, src]);
+
+  return <track ref={trackRef} kind="captions" src={src || undefined} srcLang="und" label="Captions" />;
+}
+
 async function prefetchHead(videoId) {
   if (window.__TAURI_INTERNALS__?.invoke) return;
   try {
@@ -50,6 +83,7 @@ export default function IvyFeed() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(null);
   const [risen, setRisen] = useState(() => new Set());
+  const [captionsOn, setCaptionsOn] = useState(false);
   const [active, setActive] = useState(0);
   const [commentsFor, setCommentsFor] = useState(null);
   const [comments, setComments] = useState(null);
@@ -290,7 +324,11 @@ export default function IvyFeed() {
                     if (video.paused) { video.muted = false; video.play().catch(() => {}); }
                     else video.pause();
                   }}
-                />
+                >
+                  {clip.captions_file_name && (
+                    <CaptionTrack videoId={clip.video_id} on={captionsOn && index === active} onFail={setError} />
+                  )}
+                </video>
                 <div className="ivy-feed-overlay">
                   <button type="button" onClick={() => openCreator(clip.author_identity)}>
                     {clip.author_identity}
@@ -298,6 +336,11 @@ export default function IvyFeed() {
                   <p>{clip.description ? `${clip.title} — ${clip.description}` : clip.title}</p>
                 </div>
                 <div className="ivy-feed-hands">
+                  {clip.captions_file_name && (
+                    <button type="button" aria-pressed={captionsOn} onClick={() => setCaptionsOn((held) => !held)}>
+                      {captionsOn ? "Captions on" : "Captions off"}
+                    </button>
+                  )}
                   <button type="button" onClick={() => toggleRise(clip)}>
                     {risen.has(clip.video_id) ? "👍 Risen" : "👍 Rise"} · {clip.mark_counts?.rise || 0}
                   </button>

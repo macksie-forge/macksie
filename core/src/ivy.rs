@@ -64,6 +64,11 @@ const MAX_COMMENT_BODY_BYTES: usize = 4 * 1024;
 /// A client-supplied cover frame is a picture, not a video: 2 MiB is
 /// generous for a frame and keeps the door narrow.
 pub const MAX_COVER_BYTES: usize = 2 * 1024 * 1024;
+/// A captions file is plain text. It is knowingly left out of the
+/// library's 4 GiB count: 500 videos at this cap is 125 MiB at most.
+pub const MAX_CAPTION_BYTES: usize = 256 * 1024;
+/// The one refusal for a captions file the door will not take.
+pub const CAPTION_REFUSAL: &str = "Captions must be a WebVTT file, up to 256 KB.";
 /// The pulse-follows spirit, widened for creators: a member follows at
 /// most this many creators; the list is deduped and spoken once.
 const MAX_FOLLOWS: usize = 512;
@@ -120,6 +125,11 @@ pub struct SignedVideo {
     /// The stored cover frame's file name, when one was supplied (v3+).
     #[serde(default)]
     pub cover_file_name: Option<String>,
+    /// The creator's WebVTT captions file beside the video, when one
+    /// was added. Not part of the signed proof: captions may be added,
+    /// replaced, or removed after the clip is signed.
+    #[serde(default)]
+    pub captions_file_name: Option<String>,
     /// A demoted member's published clip is born held — kept in the
     /// record, withheld from public reads — until a seated Table member
     /// places it (the Plaza's held-post shape, MODERATION.md §2.5). Not
@@ -496,6 +506,61 @@ impl IvyStore {
         Ok(path)
     }
 
+    /// Where a video's captions rest. Visibility is the caller's to
+    /// judge: a public road asks `get_public_video` first.
+    pub fn captions_file_path(&self, video_id: &str) -> AppResult<PathBuf> {
+        let captions = self
+            .get_video(video_id)?
+            .captions_file_name
+            .ok_or_else(|| "This video has no captions".to_string())?;
+        let path = self.videos_dir.join(&captions);
+        if !path.exists() {
+            return Err("Captions file missing on disk".to_string());
+        }
+        Ok(path)
+    }
+
+    /// Add or replace a video's captions. The bytes are kept exactly
+    /// as sent; the new file takes the old one's place in one rename.
+    pub fn set_captions(&self, video_id: &str, bytes: &[u8]) -> AppResult<SignedVideo> {
+        validate_captions(bytes)?;
+        let mut data = self.lock()?;
+        let pos = data
+            .items
+            .iter()
+            .position(|v| v.video_id == video_id)
+            .ok_or_else(|| "Unknown video".to_string())?;
+        let name = format!("{}_captions.vtt", data.items[pos].video_id);
+        let staged = self.videos_dir.join(format!("{name}.tmp"));
+        let _ = fs::remove_file(&staged);
+        write_new_file(&staged, bytes)?;
+        fs::rename(&staged, self.videos_dir.join(&name))
+            .map_err(|error| format!("Could not keep the captions file: {error}"))?;
+        data.items[pos].captions_file_name = Some(name);
+        self.save(&data)?;
+        Ok(data.items[pos].clone())
+    }
+
+    pub fn remove_captions(&self, video_id: &str) -> AppResult<SignedVideo> {
+        let mut data = self.lock()?;
+        let pos = data
+            .items
+            .iter()
+            .position(|v| v.video_id == video_id)
+            .ok_or_else(|| "Unknown video".to_string())?;
+        let name = data.items[pos]
+            .captions_file_name
+            .take()
+            .ok_or_else(|| "This video has no captions".to_string())?;
+        self.save(&data)?;
+        let path = self.videos_dir.join(name);
+        if path.exists() {
+            fs::remove_file(&path)
+                .map_err(|error| format!("Could not remove the captions file: {error}"))?;
+        }
+        Ok(data.items[pos].clone())
+    }
+
     #[allow(clippy::too_many_arguments)] // deliberate signature; a parameter struct is a design change, not a lint fix
     pub fn create_video(
         &self,
@@ -664,6 +729,7 @@ impl IvyStore {
             width: meta.width,
             height: meta.height,
             cover_file_name,
+            captions_file_name: None,
             held: false,
             placed_by: None,
             refused_by: None,
@@ -821,6 +887,9 @@ impl IvyStore {
             if cover_path.exists() {
                 let _ = fs::remove_file(&cover_path);
             }
+        }
+        if let Some(captions) = &removed.captions_file_name {
+            let _ = fs::remove_file(self.videos_dir.join(captions));
         }
 
         Ok(removed)
@@ -1331,6 +1400,25 @@ pub fn load_ivy_store(base_dir: Option<&Path>) -> AppResult<IvyStore> {
     let dir = state_dir(base_dir)?;
     let videos_dir = dir.join("videos");
     IvyStore::load_from_paths(dir.join("ivy.json"), videos_dir)
+}
+
+/// WebVTT, plainly: within the cap, UTF-8, no NUL bytes, and opening
+/// with the `WEBVTT` line (a byte-order mark before it is allowed).
+fn validate_captions(bytes: &[u8]) -> AppResult<()> {
+    let refuse = || CAPTION_REFUSAL.to_string();
+    if bytes.len() > MAX_CAPTION_BYTES || bytes.contains(&0) {
+        return Err(refuse());
+    }
+    let text = std::str::from_utf8(bytes).map_err(|_| refuse())?;
+    let rest = text
+        .strip_prefix('\u{feff}')
+        .unwrap_or(text)
+        .strip_prefix("WEBVTT")
+        .ok_or_else(refuse)?;
+    if !(rest.is_empty() || rest.starts_with([' ', '\t', '\r', '\n'])) {
+        return Err(refuse());
+    }
+    Ok(())
 }
 
 fn write_new_file(path: &Path, bytes: &[u8]) -> AppResult<()> {
@@ -2553,5 +2641,22 @@ mod tests {
             walk_time < std::time::Duration::from_secs(10),
             "the whole walk stayed sane: {walk_time:?}"
         );
+    }
+
+    #[test]
+    fn a_record_from_before_captions_still_loads() {
+        let keys = keys("older");
+        let (_directory, store) = test_store();
+        let video = clip(&store, &keys, "older", 100, VideoAudience::Private, false);
+        let mut record = serde_json::to_value(&video).expect("record");
+        record
+            .as_object_mut()
+            .expect("object")
+            .remove("captions_file_name");
+        let loaded: SignedVideo = serde_json::from_value(record).expect("older record");
+        assert_eq!(loaded.captions_file_name, None);
+        loaded
+            .verify_signature(&keys.public_key_base64())
+            .expect("signature still stands");
     }
 }

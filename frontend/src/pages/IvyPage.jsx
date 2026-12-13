@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { FiAlertTriangle, FiCheck, FiFilm, FiLock, FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
 import { coreBlobRequest, coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
-import IvyFeed from "./IvyFeed";
+import IvyFeed, { CaptionTrack } from "./IvyFeed";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/IvyPage.css";
 import XuEmpty from "../components/XuEmpty";
 
 const MAX_VIDEO_BYTES = 64 * 1024 * 1024;
+const MAX_CAPTION_BYTES = 256 * 1024;
+const CAPTION_REFUSAL = "Captions must be a WebVTT file, up to 256 KB.";
 
 /** The held comments on one of your own videos (Run #9, Lane C):
  * the owner's release valve. The Core's held road answers only
@@ -81,7 +83,7 @@ function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
-    reader.onerror = () => reject(new Error("The selected video could not be read."));
+    reader.onerror = () => reject(new Error("The selected file could not be read."));
     reader.readAsDataURL(file);
   });
 }
@@ -106,6 +108,8 @@ export default function IvyPage() {
   const [notice, setNotice] = useState(null);
   const [playing, setPlaying] = useState(null);
   const [streamUrl, setStreamUrl] = useState("");
+  const [captionsOn, setCaptionsOn] = useState(false);
+  const [captionsVersion, setCaptionsVersion] = useState(0);
   const streamUrlRef = useRef("");
 
   const refresh = useCallback(async () => {
@@ -159,7 +163,22 @@ export default function IvyPage() {
       const blob = await coreBlobRequest(`/api/v1/ivy/videos/${encodeURIComponent(video.video_id)}/stream`);
       if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current);
       streamUrlRef.current = URL.createObjectURL(blob);
-      setStreamUrl(streamUrlRef.current); setPlaying(video);
+      setStreamUrl(streamUrlRef.current); setPlaying(video); setCaptionsOn(false);
+    } catch (error) { setNotice({ kind: "error", text: error.message }); }
+    finally { setBusy(false); }
+  }
+
+  // The creator's own captions: add, replace or remove the file beside a video.
+  async function changeCaptions(video, file) {
+    if (file && file.size > MAX_CAPTION_BYTES) { setNotice({ kind: "error", text: CAPTION_REFUSAL }); return; }
+    setBusy(true); setNotice(null);
+    try {
+      const path = `/api/v1/ivy/videos/${encodeURIComponent(video.video_id)}/captions`;
+      const changed = file
+        ? await coreRequest(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ file_base64: await fileToBase64(file) }) })
+        : await coreRequest(path, { method: "DELETE" });
+      if (playing?.video_id === video.video_id) { setPlaying(changed); setCaptionsVersion((held) => held + 1); }
+      await refresh(); setNotice({ kind: "ok", text: file ? "Captions saved." : "Captions removed." });
     } catch (error) { setNotice({ kind: "error", text: error.message }); }
     finally { setBusy(false); }
   }
@@ -194,11 +213,11 @@ export default function IvyPage() {
         <footer><span>{audience === "private" ? "Private videos stay off public lists and LAN routes." : "Public videos appear on this computer's LAN feed."}</span><button disabled={busy || !selectedFile}><FiPlus/>{busy ? "Saving…" : "Save video"}</button></footer>
       </form>
     </section>
-    {playing && streamUrl && <section className="ivy-player"><header><div><small>NOW PLAYING</small><h2>{playing.title}</h2></div><button onClick={() => { setPlaying(null); setStreamUrl(""); if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current); streamUrlRef.current = ""; }}>Close</button></header><video controls autoPlay playsInline src={streamUrl} onError={() => setNotice({ kind: "error", text: "This browser could not decode the video. Try an MP4 or WebM export." })}/><p>{playing.description}</p></section>}
+    {playing && streamUrl && <section className="ivy-player"><header><div><small>NOW PLAYING</small><h2>{playing.title}</h2></div><button onClick={() => { setPlaying(null); setStreamUrl(""); if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current); streamUrlRef.current = ""; }}>Close</button></header><video controls autoPlay playsInline src={streamUrl} onError={() => setNotice({ kind: "error", text: "This browser could not decode the video. Try an MP4 or WebM export." })}>{playing.captions_file_name && <CaptionTrack key={`${playing.video_id}-${captionsVersion}`} videoId={playing.video_id} on={captionsOn} onFail={(text) => setNotice({ kind: "error", text })}/>}</video>{playing.captions_file_name && <button type="button" className="ivy-captions-toggle" aria-pressed={captionsOn} onClick={() => setCaptionsOn((held) => !held)}>{captionsOn ? "Captions on" : "Captions off"}</button>}<p>{playing.description}</p></section>}
     <section className="ivy-library"><header><div><span>YOUR CORE</span><h2>Your videos</h2></div><small>{videos?.length ?? "Unknown"} items · newest first</small></header>
       <label className="ivy-adult-filter"><input type="checkbox" checked={showAdult} onChange={event => setShowAdult(event.target.checked)}/><span>Show adult-labeled and unlabeled videos</span></label>
-      {visibleVideos.length ? <div className="ivy-grid">{visibleVideos.map(video => <article key={video.video_id}><button className="ivy-card-play" onClick={() => play(video)} disabled={busy}><span><FiFilm/></span><strong>{video.title}</strong><small>{video.format} · {video.duration_seconds}s · {formatSize(video.file_size_bytes)}{video.adult_content ? " · ADULT" : video.adult_content === false ? "" : " · UNLABELED"}</small></button><div className="ivy-card-footer"><span>{video.audience === "public" && video.rights_attested ? "PUBLIC · LAN" : video.audience === "public" ? "LEGACY · LOCAL ONLY" : "PRIVATE"}</span><button onClick={() => remove(video)} disabled={busy} aria-label={`Delete ${video.title}`}><FiTrash2/></button></div>{video.description && <p>{video.description}</p>}<HeldComments video={video} /></article>)}</div> : <XuEmpty className="ivy-empty" title={videos ? videos.length && !showAdult ? "Adult-labeled and unclassified videos are hidden." : "Your video library is ready." : "Ivy could not reach this Core."} text={videos ? videos.length && !showAdult ? "Use the filter above to reveal them on this device." : "Add a video above. New uploads start private unless you choose LAN sharing." : "Reconnect to load your videos."} />}
+      {visibleVideos.length ? <div className="ivy-grid">{visibleVideos.map(video => <article key={video.video_id}><button className="ivy-card-play" onClick={() => play(video)} disabled={busy}><span><FiFilm/></span><strong>{video.title}</strong><small>{video.format} · {video.duration_seconds}s · {formatSize(video.file_size_bytes)}{video.adult_content ? " · ADULT" : video.adult_content === false ? "" : " · UNLABELED"}</small></button><div className="ivy-card-footer"><span>{video.audience === "public" && video.rights_attested ? "PUBLIC · LAN" : video.audience === "public" ? "LEGACY · LOCAL ONLY" : "PRIVATE"}</span><button onClick={() => remove(video)} disabled={busy} aria-label={`Delete ${video.title}`}><FiTrash2/></button></div><div className="ivy-captions-row"><label>{video.captions_file_name ? "Replace captions (WebVTT file)" : "Add captions (WebVTT file)"}<input type="file" accept=".vtt,text/vtt" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) changeCaptions(video, file); }}/></label>{video.captions_file_name && <button type="button" disabled={busy} onClick={() => changeCaptions(video, null)}>Remove captions</button>}</div>{video.description && <p>{video.description}</p>}<HeldComments video={video} /></article>)}</div> : <XuEmpty className="ivy-empty" title={videos ? videos.length && !showAdult ? "Adult-labeled and unclassified videos are hidden." : "Your video library is ready." : "Ivy could not reach this Core."} text={videos ? videos.length && !showAdult ? "Use the filter above to reveal them on this device." : "Add a video above. New uploads start private unless you choose LAN sharing." : "Reconnect to load your videos."} />}
     </section>
-    <footer className="ivy-boundary">Video files are stored on this computer, with a 64 MiB per-file limit and a 500-video/4 GiB library cap. Ivy does not transcode, caption, or moderate video yet. Public means reachable on this node's LAN, not internet publishing.</footer>
+    <footer className="ivy-boundary">Video files are stored on this computer, with a 64 MiB per-file limit and a 500-video/4 GiB library cap. Ivy does not transcode or moderate video yet, and it does not write captions for you — you can add your own WebVTT file. Public means reachable on this node's LAN, not internet publishing.</footer>
   </MacksieShell>;
 }
