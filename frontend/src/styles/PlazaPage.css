@@ -498,3 +498,7 @@
 @media (max-width: 680px) {
   .plaza-topics .plaza-empty { min-width: calc(100% - 2 * var(--m-s3)); }
 }
+
+/* Plaza's "Check this" — carries a post into Proof (space 35). Purple on white. */
+.plaza-check-this { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 2px solid #5E2B97; border-radius: 10px; color: #5E2B97; background: #FFFFFF; font-weight: 700; text-decoration: none; }
+.plaza-check-this:hover, .plaza-check-this:focus-visible { background: #5E2B97; color: #FFFFFF; }

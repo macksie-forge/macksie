@@ -120,7 +120,7 @@ fn check_attach(state: &AppState, attach: &Attach, member: &str) -> Result<(), A
 /// One poll as the caller may see it. Votes themselves are never
 /// serialized; only counts, the caller's own answer, and (on a
 /// named poll, once results are visible) who voted what.
-fn view(poll: &Poll, caller: &str) -> Value {
+pub(crate) fn view(poll: &Poll, caller: &str) -> Value {
     let mine = poll.votes.get(caller);
     let is_final = poll.is_closed();
     let results_visible =
@@ -228,7 +228,9 @@ async fn vote(
     let now = now()?;
     let member = session_member(&state, &headers, now)?;
     require_member(&state, &member)?;
-    lookup(&state, &id, &member, now)?;
+    let before = lookup(&state, &id, &member, now)?;
+    // A claim's poll (Proof) stays shut until the claim has evidence.
+    super::proof::evidence_gate(&state, &before)?;
     let poll = state
         .tally
         .cast_vote(&id, &member, request.answer, now)
@@ -252,7 +254,13 @@ async fn suggest(
     let now = now()?;
     let member = session_member(&state, &headers, now)?;
     require_member(&state, &member)?;
-    lookup(&state, &id, &member, now)?;
+    let before = lookup(&state, &id, &member, now)?;
+    if before.attach.as_ref().is_some_and(|a| a.surface == "proof") {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "A claim's vote has four fixed answers: True, False, Mixed, Unproven.",
+        ));
+    }
     state
         .tally
         .suggest(&id, &member, &request.label, request.photo, now)
