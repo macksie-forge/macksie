@@ -312,9 +312,9 @@ object Space {
 }
 
 @Composable
-fun MacksieTheme(content: @Composable () -> Unit) {
+fun MacksieTheme(forceDark: Boolean = false, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) MacksieDarkColors else MacksieLightColors,
+        colorScheme = if (forceDark || isSystemInDarkTheme()) MacksieDarkColors else MacksieLightColors,
         typography = MacksieTypography,
         shapes = MacksieShapes,
         content = content,

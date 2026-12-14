@@ -7,6 +7,22 @@
          types for the wake channels. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- The TV face (Lane E2): a Google TV has a remote, not a
+         touchscreen, and often no camera, microphone, GPS or
+         telephony. Every hardware feature this app can use but
+         does not need is declared optional so the TV can install
+         it; the leanback feature itself is optional too, so the
+         one APK still installs on phones. -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
+
     <!-- RECORD_AUDIO: Talk voice notes (v2). Asked for in
          context, at the moment the member first reaches for the
          microphone — never at first launch. -->
@@ -156,6 +172,25 @@
                 <data android:scheme="file" />
                 <data android:mimeType="*/*" />
                 <data android:pathPattern=".*\\.macksie-pass" />
+            </intent-filter>
+        </activity>
+
+        <!-- The TV face: the Android TV (Leanback) launcher door.
+             Same app, same process, same Core client; its own
+             remote-first screens. landscape: a TV has no other
+             way to stand. -->
+        <activity
+            android:name=".tv.TvActivity"
+            android:exported="true"
+            android:banner="@drawable/tv_banner"
+            android:icon="@mipmap/ic_launcher"
+            android:label="Macksie"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
 
