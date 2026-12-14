@@ -126,3 +126,31 @@ button:active, .btn:active { transform: scale(0.97); }
 }
 @keyframes b-flutter { from { transform: scaleX(1); opacity: 1; } to { transform: scaleX(0.4); opacity: 0.65; } }
 @media (prefers-reduced-motion: reduce) { .loader-inline { animation: none !important; } }
+
+/* ---------- Tally (space 34) — voting on sight: purple, black, white, big buttons ---------- */
+.tally-sentence { font-family: Georgia, "Times New Roman", serif; font-size: 1.15rem; color: #1B0B33; }
+.tally-card { display: block; text-decoration: none; color: inherit; border-left: 4px solid #5E2B97; background: #FFFFFF; }
+.tally-card:hover { background: #F3ECFB; }
+.tally-final { background: #0A0A10; color: #FFFFFF; letter-spacing: 0.12em; font-weight: 700; }
+.tally-daily { background: #5E2B97; color: #FFFFFF; }
+.tally-ballot { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.tally-big { min-height: 48px; min-width: 120px; font-size: 1.05rem; border: 2px solid #5E2B97; background: #FFFFFF; color: #1B0B33; border-radius: 12px; padding: 8px 18px; }
+.tally-big:hover, .tally-big:focus-visible, .tally-big.on { background: #5E2B97; color: #FFFFFF; }
+.tally-photo { display: block; max-width: 140px; max-height: 100px; border-radius: 8px; margin: 0 auto 6px; }
+.tally-tick { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.tally-modes { margin: 10px 0; }
+.tally-mode.on { background: #5E2B97; color: #FFFFFF; }
+.tally-row { margin: 10px 0; }
+.tally-row-label { display: flex; justify-content: space-between; font-size: 1.05rem; }
+.tally-bar { height: 16px; background: #EDE4F7; border-radius: 8px; overflow: hidden; }
+.tally-bar > span { display: block; height: 100%; background: #5E2B97; border-radius: 8px; }
+.tally-hidden { background: #F3ECFB; padding: 12px; border-radius: 10px; }
+.tally-rank li { margin: 6px 0; }
+.bfly-tail .bfly-hex.door .shape { stroke: #B38AE6; stroke-width: 2; }
+@media (prefers-reduced-motion: no-preference) {
+  .tally-bar > span { transition: width 600ms cubic-bezier(0.22, 1, 0.36, 1); }
+  .tally-big { transition: background 160ms ease, color 160ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tally-bar > span, .tally-big { transition: none !important; }
+}

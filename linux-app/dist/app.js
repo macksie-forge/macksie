@@ -68,6 +68,7 @@ const WARDS = [
 const FUNCTIONING_NODES = [
   ["talk", "Talk", "Space 1 · Text, Voice Notes & Vanishing", "\u2706", "#/talk", false],
   ["mail", "Mail", "Space 2 · Your Letters, Through Your Home Core", "\u2709", "#/mail", false],
+  ["tally", "Tally", "Space 34 · Ask, Vote, Watch the Count", "\u2630", "#/tally", false],
   ["games", "Melee", "Space 3 · Your Library, Launched Locally", "\u25B6", "#/games", false],
   ["melee", "Melee Arcade", "Space 3 · Your ROMs, Local Browser Play", "\u2694", "#/ward/melee", false],
   ["patronage", "Patronage", "Space 5 · The Gifts — Campaigns & Support", "\u2665", "#/ward/patronage", false],
@@ -689,6 +690,7 @@ function render(opts) {
   else if (route === "files") el.innerHTML = renderFilesFace();
   else if (route === "sync") el.innerHTML = renderSyncFace();
   else if (route === "mail") el.innerHTML = renderMailFace();
+  else if (route === "tally" || route.startsWith("tally/")) el.innerHTML = renderTallyFace();
   else if (route === "mylists") el.innerHTML = renderPlannerFace();
   else if (route === "contacts") el.innerHTML = renderContactsFace();
   else if (route === "inbox") el.innerHTML = renderInboxFace();
@@ -726,6 +728,7 @@ function render(opts) {
   if (["manor", "modules", "kin", "photos", "files", "vault", "com", "plaza", "ivy"].includes(binding)) bindPage(binding);
   if (route === "sync") bindSyncFace();
   if (route === "mail") bindMailFace();
+  if (route === "tally" || route.startsWith("tally/")) { bindTallyFace(); loadTallyFace(); }
   if (route === "mylists") bindPlannerFace();
   if (route === "contacts") bindContactsFace();
   if (route === "inbox") bindInboxFace();
@@ -791,6 +794,7 @@ function setSystemWard(route) {
     : route === "photos" || route === "profile" ? "Photos — Space 7"
     : route === "files" || route === "sync" ? "Files — Space 32"
     : route === "mail" ? "Mail — Space 2"
+    : route === "tally" || route.startsWith("tally/") ? "Tally — Space 34"
     : route === "mylists" ? "My Lists — your own lists and habits"
     : route === "contacts" ? "Contacts — your own address book"
     : route === "inbox" ? "Notifications — your own inbox"
@@ -1254,7 +1258,7 @@ function renderButterflyHome() {
   const half = (left) => lattice.cells.filter((cell) => (cell.x < centre.x) === left).map(butterflyCellHtml).join("");
   const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><path class="bfly-wing" aria-hidden="true" d="${wing}"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}></path>${half(left)}</g>`;
   return `${pinnedRowHtml()}
-  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell. A space with a room is a door; the rest stand their line below. Xu, the butterfly, rests at the centre.">
+  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell, and Tally in the butterfly's tail. A space with a room is a door; the rest stand their line below. Xu, the butterfly, rests at the centre.">
     <defs>
       <linearGradient id="bfly-wing-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CC8"></stop><stop offset="0.55" stop-color="#5E2B97"></stop><stop offset="1" stop-color="#2A1050"></stop></linearGradient>
       <radialGradient id="bfly-glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#B38AE6" stop-opacity="0.55"></stop><stop offset="1" stop-color="#5E2B97" stop-opacity="0"></stop></radialGradient>
@@ -1262,6 +1266,7 @@ function renderButterflyHome() {
     <circle class="bfly-aura" cx="${centre.x}" cy="${centre.y}" r="${r + 120}" fill="url(#bfly-glow)" aria-hidden="true"></circle>
     ${side(true)}
     ${side(false)}
+    <g class="bfly-tail">${butterflyCellHtml(lattice.tail)}</g>
     <g class="bfly-antennae" aria-hidden="true">
       <path d="M${centre.x - 10} ${centre.y - r + 4} Q${centre.x - 40} ${centre.y - 118} ${centre.x - 27} ${centre.y - 160}"></path>
       <path d="M${centre.x + 10} ${centre.y - r + 4} Q${centre.x + 40} ${centre.y - 118} ${centre.x + 27} ${centre.y - 160}"></path>
@@ -5621,6 +5626,268 @@ async function loadMailFace() {
     const el = document.getElementById("page");
     if (el) { el.innerHTML = renderMailFace(); bindMailFace(); dp0AfterRender("mail"); }
   }
+}
+
+/* ------------------------------------------------------------------ *
+ *  Tally — the polling app (space 34, the butterfly's tail).
+ *  "Ask a question, let people vote, watch the count together."
+ *  The heart (request bodies, deadline words, result rows) lives in
+ *  tally.js; this paints it. Counts are counts: the lists below are
+ *  ordered by time alone, never by votes or comments.
+ * ------------------------------------------------------------------ */
+
+const tallyState = {
+  home: null, poll: null, thread: null, failed: false, error: null, loading: false,
+  mode: "bars", view: "home", note: "", noteTone: "", picked: null, timer: null,
+};
+
+const tallyCall = (method, path, body) => {
+  if (!dp0.session || !dp0.session.member()) return Promise.reject(new Error(SIGNED_OUT_SENTENCE));
+  return dp0.session.authedRequest(method, path, body);
+};
+
+function tallyNow() { return Math.floor(Date.now() / 1000); }
+
+function tallyPollCard(poll) {
+  const T = window.TallyLib;
+  const flag = poll.final ? `<span class="badge tally-final">FINAL</span>` : poll.daily ? `<span class="badge tally-daily">Daily Question</span>` : "";
+  return `<a class="item tally-card" href="#/tally/${escapeHtml(poll.poll_id)}">
+    <div class="item-title"><span>${escapeHtml(poll.question)}</span>${flag}</div>
+    <div class="item-meta">${escapeHtml(T.kindWords(poll))} · asked by ${escapeHtml(poll.asker)}</div>
+    <div class="item-meta">${escapeHtml(T.deadlineWords(poll, tallyNow()))}</div>
+  </a>`;
+}
+
+function tallyList(title, polls, empty) {
+  return `<h2 class="section-title">${escapeHtml(title)}</h2>${polls && polls.length
+    ? `<div class="item-list">${polls.map(tallyPollCard).join("")}</div>` : emptyHintHtml(empty)}`;
+}
+
+function tallyResultsHtml(poll) {
+  const T = window.TallyLib;
+  if (!poll.results_visible) return `<p class="hint tally-hidden">The count is hidden until you vote — no bandwagoning.</p>`;
+  const rows = T.resultRows(poll);
+  const modes = T.TALLY_RESULT_MODES.map((m) => `<button class="btn tally-mode${tallyState.mode === m.id ? " on" : ""}" data-tally-mode="${m.id}" aria-pressed="${tallyState.mode === m.id}">${m.name}</button>`).join("");
+  const body = rows.map((r) => {
+    const figure = tallyState.mode === "percent" ? `${r.percent}%` : String(r.votes);
+    return `<div class="tally-row"><div class="tally-row-label"><span>${escapeHtml(r.label)}</span><strong class="tally-figure" data-count="${tallyState.mode === "percent" ? r.percent : r.votes}" data-suffix="${tallyState.mode === "percent" ? "%" : ""}">${figure}</strong></div>${tallyState.mode === "numbers" ? "" : `<div class="tally-bar" aria-hidden="true"><span style="width:${r.width}%"></span></div>`}${r.note ? `<div class="item-meta">${escapeHtml(r.note)}</div>` : ""}</div>`;
+  }).join("");
+  const names = poll.voters ? `<h3 class="section-title">Who voted</h3><ul class="tally-voters">${poll.voters.map((v) => `<li>${escapeHtml(v.member)}</li>`).join("")}</ul>` : "";
+  return `<div class="item-actions tally-modes">${modes}</div><div class="tally-results">${body}</div><p class="hint">${escapeHtml(T.summaryWords(poll))}</p>${names}`;
+}
+
+function tallyBallotHtml(poll) {
+  if (poll.final) return `<p class="hint">This poll is closed. Its count is FINAL.</p>`;
+  if (poll.my_vote && !poll.allow_change) return `<p class="hint">You voted. The asker has locked votes.</p>`;
+  const choices = poll.choices || [];
+  const photo = (c) => c.photo ? `<img class="tally-photo" src="${escapeHtml(c.photo)}" alt="${escapeHtml(c.label)}" />` : "";
+  const mine = poll.my_vote ? poll.my_vote.value : null;
+  let inner = "";
+  if (poll.kind === "pick_one") {
+    inner = choices.map((c) => `<button class="btn tally-big${mine && mine[0] === c.choice_id ? " on" : ""}" data-tally-pick="${escapeHtml(c.choice_id)}">${photo(c)}${escapeHtml(c.label)}</button>`).join("");
+  } else if (poll.kind === "pick_many") {
+    const chosen = tallyState.picked || mine || [];
+    inner = choices.map((c) => `<label class="tally-tick"><input type="checkbox" data-tally-many="${escapeHtml(c.choice_id)}"${chosen.includes(c.choice_id) ? " checked" : ""}/> ${photo(c)}${escapeHtml(c.label)}</label>`).join("")
+      + `<button class="btn tally-big" id="tally-send-many">Send my picks</button>`;
+  } else if (poll.kind === "ranked") {
+    const order = tallyState.picked || mine || choices.map((c) => c.choice_id);
+    const byId = new Map(choices.map((c) => [c.choice_id, c]));
+    inner = `<ol class="tally-rank">${order.filter((id) => byId.has(id)).map((id, i) => `<li>${photo(byId.get(id))}${escapeHtml(byId.get(id).label)} <button class="btn" data-tally-up="${i}" aria-label="Move up">▲</button> <button class="btn" data-tally-down="${i}" aria-label="Move down">▼</button></li>`).join("")}</ol><button class="btn tally-big" id="tally-send-rank">Send my order</button>`;
+  } else if (poll.kind === "rate") {
+    inner = [1, 2, 3, 4, 5].map((n) => `<button class="btn tally-big${mine === n ? " on" : ""}" data-tally-rate="${n}" aria-label="${n} of 5">${n} ★</button>`).join("");
+  } else if (poll.kind === "scale") {
+    inner = `<input type="range" aria-label="Slide between 0 and 100" min="0" max="100" value="${mine == null ? 50 : mine}" id="tally-scale" /><output id="tally-scale-out">${mine == null ? 50 : mine}</output><button class="btn tally-big" id="tally-send-scale">Send</button>`;
+  }
+  const suggest = ["pick_one", "pick_many", "ranked"].includes(poll.kind) && !poll.yes_no
+    ? `<details class="tally-suggest"><summary>Suggest another choice</summary><label class="field"><span>Your choice</span><input type="text" id="tally-suggest-label" maxlength="120" /></label><button class="btn" id="tally-suggest-send">Suggest it — the asker decides</button></details>` : "";
+  const waiting = (poll.waiting_suggestions || []).map((w) => poll.asker === (dp0.session && dp0.session.member && dp0.session.member())
+    ? `<div class="item"><span>${escapeHtml(w.label)} <span class="hint">suggested by ${escapeHtml(w.suggested_by || "")}</span></span> <button class="btn" data-tally-approve="${escapeHtml(w.choice_id)}">Add it</button> <button class="btn" data-tally-decline="${escapeHtml(w.choice_id)}">Not this one</button></div>`
+    : `<div class="item hint">Your suggestion “${escapeHtml(w.label)}” is waiting for the asker.</div>`).join("");
+  return `<div class="tally-ballot">${inner}</div>${suggest}${waiting}`;
+}
+
+function renderTallyFace() {
+  const T = window.TallyLib;
+  const head = `<h1 class="page-title">Tally</h1><p class="page-sub tally-sentence">${escapeHtml(T.TALLY_SENTENCE)}</p>`;
+  const note = tallyState.note ? `<div class="form-note ${escapeHtml(tallyState.noteTone)}" role="status">${escapeHtml(tallyState.note)}</div>` : "";
+  const routeId = currentPage().startsWith("tally/") ? currentPage().slice(6) : "";
+  tallyState.view = routeId === "ask" ? "ask" : routeId ? "poll" : "home";
+  if (tallyState.view === "poll" && tallyState.poll && tallyState.poll.poll_id !== routeId) tallyState.poll = null;
+  if (tallyState.error) return `${head}${roomErrorHtml(tallyState.error)}`;
+  if (tallyState.view === "ask") {
+    const kinds = T.TALLY_KINDS.map((k) => `<option value="${k.id}">${escapeHtml(k.name)} — ${escapeHtml(k.hint)}</option>`).join("");
+    const closes = T.TALLY_CLOSES.map((c) => `<option value="${c.id}"${c.id === "day" ? " selected" : ""}>${c.name}</option>`).join("");
+    const attach = T.TALLY_ATTACH.map((a) => `<option value="${a.id}">${a.name}</option>`).join("");
+    const boxes = [1, 2, 3, 4, 5, 6].map((n) => `<label class="field"><span>Choice ${n}</span><input type="text" class="tally-choice" maxlength="120" /></label>`).join("");
+    return `${head}${note}<h2 class="section-title">Ask a question</h2>
+      <label class="field"><span>Your question</span><input type="text" id="tally-q" maxlength="500" /></label>
+      <label class="field"><span>What kind of poll</span><select id="tally-kind">${kinds}</select></label>
+      <div id="tally-choices">${boxes}</div>
+      <label class="field"><span>Closes</span><select id="tally-closes">${closes}</select></label>
+      <label class="field"><span>Where does it go</span><select id="tally-attach">${attach}</select></label>
+      <label class="field" id="tally-target-wrap" hidden><span>Its id (the post, topic or room)</span><input type="text" id="tally-target" /></label>
+      <label class="tally-tick"><input type="checkbox" id="tally-named" /> Named votes (shown on each voter's Wall). Off means quiet: counts only.</label>
+      <label class="tally-tick"><input type="checkbox" id="tally-hide" /> Hide results until a person has voted</label>
+      <label class="tally-tick"><input type="checkbox" id="tally-lock" /> Lock votes once cast</label>
+      <div class="item-actions"><button class="btn tally-big" id="tally-ask-send">Ask it</button> <button class="btn" id="tally-cancel">Back to Tally</button></div>`;
+  }
+  if (tallyState.view === "poll") {
+    const poll = tallyState.poll;
+    if (!poll) return `${head}<p class="hint">The poll is being fetched&hellip;</p>`;
+    const me = dp0.session && dp0.session.member && dp0.session.member();
+    const owner = me && poll.asker === me ? `<div class="item-actions">${poll.final ? `<button class="btn" id="tally-pin">${poll.pinned ? "Unpin from my Wall" : "Pin this result to my Wall"}</button>` : `<button class="btn" id="tally-close">Close it now</button>`}</div>` : "";
+    const thread = (tallyState.thread || []).map((c) => `<div class="item"><div class="item-title">${escapeHtml(c.author_identity)}</div><p>${escapeHtml(c.body)}</p></div>`).join("");
+    return `${head}${note}<p><a href="#/tally">← Tally</a></p>
+      <h2 class="section-title tally-q">${escapeHtml(poll.question)} ${poll.final ? `<span class="badge tally-final">FINAL</span>` : ""}</h2>
+      <p class="hint">${escapeHtml(T.kindWords(poll))} · asked by ${escapeHtml(poll.asker)} · ${escapeHtml(T.deadlineWords(poll, tallyNow()))}</p>
+      <p class="hint">${escapeHtml(T.votingWords(poll))}</p>
+      ${tallyBallotHtml(poll)}
+      <h2 class="section-title">The count</h2>${tallyResultsHtml(poll)}${owner}
+      <h2 class="section-title">Talk it over</h2>${thread || emptyHintHtml("No one has said anything yet.")}
+      <label class="field" for="tally-say"><span>Add to the talk</span><textarea id="tally-say" rows="2"></textarea></label><button class="btn" id="tally-say-send">Say it</button>`;
+  }
+  const h = tallyState.home;
+  if (!h) return `${head}<p class="hint">${tallyState.failed ? "Tally could not be reached." : "Tally is being fetched&hellip;"}</p>`;
+  const daily = h.daily ? `<h2 class="section-title">The Daily Question</h2><div class="item-list">${tallyPollCard(h.daily)}</div>` : `<h2 class="section-title">The Daily Question</h2>${emptyHintHtml("No Daily Question yet today. A knight or dame posts one each day.")}`;
+  return `${head}${note}<div class="item-actions"><button class="btn tally-big" id="tally-ask">Ask a question</button></div>
+    <p class="hint">${escapeHtml(T.TALLY_ORDER_WORDS)}</p>${daily}
+    ${tallyList("Closing soon", h.closing_soon, "Nothing is closing soon.")}
+    ${tallyList("Polls you made", h.mine, "You have not asked anything yet.")}
+    ${tallyList("Polls you voted in", h.voted, "You have not voted yet.")}
+    ${tallyList("Newest", h.newest, "No polls yet. Be the first to ask.")}`;
+}
+
+function tallyPaint() {
+  if (!currentPage().startsWith("tally")) return;
+  const el = document.getElementById("page");
+  if (!el) return;
+  el.innerHTML = renderTallyFace();
+  bindTallyFace();
+  tallyCountUp();
+  dp0AfterRender("tally");
+}
+
+/* The count climbs to its number as votes land. Reduced motion: it just stands there. */
+function tallyCountUp() {
+  const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelectorAll(".tally-figure[data-count]").forEach((el) => {
+    const to = Number(el.getAttribute("data-count")) || 0;
+    const suffix = el.getAttribute("data-suffix") || "";
+    if (reduce || to === 0) { el.textContent = `${to}${suffix}`; return; }
+    const start = performance.now();
+    const step = (t) => {
+      const k = Math.min(1, (t - start) / 450);
+      el.textContent = `${Math.round(to * k)}${suffix}`;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
+async function loadTallyFace() {
+  if (tallyState.loading) return;
+  tallyState.loading = true;
+  try {
+    const route = currentPage();
+    const id = route.startsWith("tally/") ? route.slice(6) : "";
+    if (id === "ask") { tallyState.loading = false; return; }
+    else if (id) {
+      tallyState.view = "poll";
+      tallyState.poll = await tallyCall("GET", `/api/v1/tally/polls/${encodeURIComponent(id)}`, null);
+      tallyState.thread = await tallyCall("GET", `/api/v1/tally/polls/${encodeURIComponent(id)}/comments`, null).catch(() => []);
+    } else {
+      tallyState.view = "home";
+      tallyState.home = await tallyCall("GET", "/api/v1/tally/home", null);
+    }
+    tallyState.failed = false;
+    tallyState.error = null;
+  } catch (error) {
+    tallyState.failed = true;
+    tallyState.error = playCleanError(error);
+  }
+  tallyState.loading = false;
+  // A refresh pass never wipes what the member is in the middle of typing.
+  const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.closest("#page");
+  const typed = [...document.querySelectorAll("#tally-say, #tally-suggest-label")].some((i) => i.value);
+  if (typing || typed) return;
+  tallyPaint();
+}
+
+async function tallyAct(method, path, body, done) {
+  try {
+    const answer = await tallyCall(method, path, body);
+    tallyState.note = done || "";
+    tallyState.noteTone = "ok";
+    return answer;
+  } catch (error) {
+    tallyState.note = playCleanError(error);
+    tallyState.noteTone = "warn";
+    return null;
+  }
+}
+
+function bindTallyFace() {
+  const T = window.TallyLib;
+  const $ = (id) => document.getElementById(id);
+  const poll = tallyState.poll;
+  const base = poll ? `/api/v1/tally/polls/${encodeURIComponent(poll.poll_id)}` : "";
+  const vote = async (picked) => {
+    const answer = await tallyAct("POST", `${base}/vote`, T.answerBody(poll, picked), "Your vote is in.");
+    if (answer) { tallyState.poll = answer; tallyState.picked = null; }
+    tallyPaint();
+  };
+  $("tally-ask")?.addEventListener("click", () => { window.location.hash = "#/tally/ask"; });
+  $("tally-cancel")?.addEventListener("click", () => { window.location.hash = "#/tally"; });
+  $("tally-attach")?.addEventListener("change", (e) => { $("tally-target-wrap").hidden = !e.target.value; });
+  $("tally-kind")?.addEventListener("change", (e) => { $("tally-choices").hidden = ["yes_no", "rate", "scale"].includes(e.target.value); });
+  $("tally-ask-send")?.addEventListener("click", async () => {
+    const built = T.pollCreateBody({
+      question: $("tally-q").value, kind: $("tally-kind").value, closes_in: $("tally-closes").value,
+      choices: [...document.querySelectorAll(".tally-choice")].map((i) => i.value),
+      named: $("tally-named").checked, hide_until_voted: $("tally-hide").checked, lock_votes: $("tally-lock").checked,
+      attach_surface: $("tally-attach").value, attach_target: $("tally-target").value,
+    });
+    if (built.error) { tallyState.note = built.error; tallyState.noteTone = "warn"; tallyPaint(); return; }
+    const made = await tallyAct("POST", "/api/v1/tally/polls", built.body, "Your poll is up.");
+    if (made) { window.location.hash = `#/tally/${made.poll_id}`; } else { tallyPaint(); }
+  });
+  document.querySelectorAll("[data-tally-mode]").forEach((b) => b.addEventListener("click", () => { tallyState.mode = b.getAttribute("data-tally-mode"); tallyPaint(); }));
+  if (!poll) return;
+  document.querySelectorAll("[data-tally-pick]").forEach((b) => b.addEventListener("click", () => vote([b.getAttribute("data-tally-pick")])));
+  document.querySelectorAll("[data-tally-rate]").forEach((b) => b.addEventListener("click", () => vote(Number(b.getAttribute("data-tally-rate")))));
+  $("tally-scale")?.addEventListener("input", (e) => { $("tally-scale-out").textContent = e.target.value; });
+  $("tally-send-scale")?.addEventListener("click", () => vote(Number($("tally-scale").value)));
+  $("tally-send-many")?.addEventListener("click", () => vote([...document.querySelectorAll("[data-tally-many]:checked")].map((i) => i.getAttribute("data-tally-many"))));
+  const move = (i, d) => {
+    const order = [...(tallyState.picked || (poll.my_vote && poll.my_vote.value) || poll.choices.map((c) => c.choice_id))];
+    const j = i + d;
+    if (j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]];
+    tallyState.picked = order;
+    tallyPaint();
+  };
+  document.querySelectorAll("[data-tally-up]").forEach((b) => b.addEventListener("click", () => move(Number(b.getAttribute("data-tally-up")), -1)));
+  document.querySelectorAll("[data-tally-down]").forEach((b) => b.addEventListener("click", () => move(Number(b.getAttribute("data-tally-down")), 1)));
+  $("tally-send-rank")?.addEventListener("click", () => vote(tallyState.picked || (poll.my_vote && poll.my_vote.value) || poll.choices.map((c) => c.choice_id)));
+  $("tally-suggest-send")?.addEventListener("click", async () => {
+    const answer = await tallyAct("POST", `${base}/suggest`, { label: $("tally-suggest-label").value }, "Suggested. The asker decides.");
+    if (answer) tallyState.poll = answer;
+    tallyPaint();
+  });
+  const decide = (attr, approve) => document.querySelectorAll(`[${attr}]`).forEach((b) => b.addEventListener("click", async () => {
+    const answer = await tallyAct("POST", `${base}/suggestions/${encodeURIComponent(b.getAttribute(attr))}`, { approve }, approve ? "Added." : "Left out.");
+    if (answer) tallyState.poll = answer;
+    tallyPaint();
+  }));
+  decide("data-tally-approve", true);
+  decide("data-tally-decline", false);
+  $("tally-close")?.addEventListener("click", async () => { const a = await tallyAct("POST", `${base}/close`, {}, "Closed. The count is FINAL."); if (a) tallyState.poll = a; tallyPaint(); });
+  $("tally-pin")?.addEventListener("click", async () => { const a = await tallyAct("POST", `${base}/pin`, { pinned: !poll.pinned }, poll.pinned ? "Unpinned." : "Pinned to your Wall."); if (a) tallyState.poll = a; tallyPaint(); });
+  $("tally-say-send")?.addEventListener("click", async () => {
+    const said = await tallyAct("POST", `${base}/comments`, { body: $("tally-say").value }, "Said.");
+    if (said) tallyState.thread = [...(tallyState.thread || []), said];
+    tallyPaint();
+  });
 }
 
 function bindMailFace() {

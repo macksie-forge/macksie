@@ -410,6 +410,16 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/table/carry` | `core/src/routes/table.rs:134` | local | none | no |
 | POST | `/api/v1/table/hunt/record` | `core/src/routes/table.rs:135` | local | none | no |
 | POST | `/api/v1/table/hunt/checklist` | `core/src/routes/table.rs:136` | local | none | no |
+| GET | `/api/v1/tally/home` | `core/src/routes/tally.rs:31` | local | bearer | no |
+| POST | `/api/v1/tally/polls` | `core/src/routes/tally.rs:32` | local | bearer | no |
+| GET | `/api/v1/tally/polls/{id}` | `core/src/routes/tally.rs:33` | local | bearer | no |
+| POST | `/api/v1/tally/polls/{id}/vote` | `core/src/routes/tally.rs:34` | local | bearer | no |
+| POST | `/api/v1/tally/polls/{id}/suggest` | `core/src/routes/tally.rs:35` | local | bearer | no |
+| POST | `/api/v1/tally/polls/{id}/close` | `core/src/routes/tally.rs:40` | local | bearer | no |
+| POST | `/api/v1/tally/polls/{id}/pin` | `core/src/routes/tally.rs:41` | local | bearer | no |
+| GET,POST | `/api/v1/tally/daily` | `core/src/routes/tally.rs:42` | local | bearer | no |
+| GET | `/api/v1/tally/attached/{surface}/{target_id}` | `core/src/routes/tally.rs:43` | local | bearer | no |
+| GET | `/api/v1/tally/wall/{member}` | `core/src/routes/tally.rs:44` | local | bearer | no |
 | GET | `/api/v1/teddy` | `core/src/routes/teddy.rs:86` | local | none | no |
 | POST | `/api/v1/teddy/catalog` | `core/src/routes/teddy.rs:87` | local | none | no |
 | POST | `/api/v1/teddy/edit` | `core/src/routes/teddy.rs:88` | local | none | no |
@@ -452,9 +462,9 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/work/{id}/take` | `core/src/routes/work.rs:44` | local | bearer | no |
 | POST | `/api/v1/work/{id}/close` | `core/src/routes/work.rs:45` | local | bearer | no |
 | POST | `/api/v1/work/{id}/withdraw` | `core/src/routes/work.rs:46` | local | bearer | no |
-| ? | `/api/v1/signup` | `core/src/server.rs:1162` | ? | none | no |
+| ? | `/api/v1/signup` | `core/src/server.rs:1166` | ? | none | no |
 
-_444 route registrations._
+_454 route registrations._
 
 ## Capability Inventory
 
@@ -688,10 +698,10 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/routes/com.rs:297` |
 | `protocol_version` | 1 | `core/src/routes/com.rs:307` |
 | `protocol_version` | 1 | `core/src/routes/harp.rs:1258` |
-| `protocol_version` | 1 | `core/src/server.rs:3846` |
-| `protocol_version` | 1 | `core/src/server.rs:3868` |
-| `protocol_version` | 1 | `core/src/server.rs:3890` |
-| `protocol_version` | 1 | `core/src/server.rs:3913` |
+| `protocol_version` | 1 | `core/src/server.rs:3857` |
+| `protocol_version` | 1 | `core/src/server.rs:3879` |
+| `protocol_version` | 1 | `core/src/server.rs:3901` |
+| `protocol_version` | 1 | `core/src/server.rs:3924` |
 | `protocol_version` | 1 | `core/src/sync.rs:125` |
 | `protocol_version` | 1 | `core/src/sync.rs:487` |
 | `protocol_version` | 1 | `core/src/sync.rs:84` |
@@ -705,7 +715,7 @@ _Source: `cargo test --release`._
 
 | Binary result line | Passed | Failed | Ignored |
 |--------------------|-------:|-------:|--------:|
-| (cargo test line) | 1181 | 0 | 0 |
+| (cargo test line) | 1188 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
@@ -725,6 +735,73 @@ _Source: `cargo test --release`._
 | (cargo test line) | 22 | 0 | 0 |
 | (cargo test line) | 6 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
-| (cargo test line) | 9 | 1 | 0 |
+| (cargo test line) | 10 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 4 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 5 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 8 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 4 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 11 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 5 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 7 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 4 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 6 | 0 | 0 |
+| (cargo test line) | 5 | 0 | 0 |
+| (cargo test line) | 5 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 10 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 5 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 5 | 0 | 0 |
+| (cargo test line) | 2 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 6 | 0 | 0 |
+| (cargo test line) | 7 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 3 | 0 | 0 |
+| (cargo test line) | 1 | 0 | 0 |
+| (cargo test line) | 4 | 0 | 0 |
+| (cargo test line) | 11 | 0 | 0 |
+| (cargo test line) | 6 | 0 | 0 |
+| (cargo test line) | 0 | 0 | 1 |
+| (cargo test line) | 0 | 0 | 0 |
 
-**Totals:** 1266 passed, 1 failed, 0 ignored.
+**Totals:** 1480 passed, 0 failed, 1 ignored.

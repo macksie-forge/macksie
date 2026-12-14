@@ -2901,8 +2901,21 @@ const BUTTERFLY_COLNUMS = [
 const BUTTERFLY_PHASES = [0, 1, 0, 1, 1, 0, 1, 0];
 const BUTTERFLY_SHAPE = [30, 4, 0, 18, 18, 0, 4, 30];
 
-function butterflyHexPoints(cx, cy) {
-  const S = 40; // hex radius, centre to vertex — the porch's own
+/* THE TAIL (space 34, founder-added 2026-12-13): the grid grew by
+ * one, and the Centre stayed the Centre. Tally stands in the
+ * butterfly's body just under the centre circle — the one open place
+ * on the lattice that disturbs no wing, no number, and no pinned
+ * geometry. It is drawn a touch smaller (radius 34) so it clears the
+ * wings' root hexagons even when a narrow window draws the wings in.
+ * It is NOT in `cells` (the 32 wing hexagons) and not in SPACES (the
+ * canonical 33); it is a named extra, so every pin on those stands. */
+const BUTTERFLY_TAIL = { n: 34, x: 440, y: 418, S: 34 };
+const TAIL_SPACES = [
+  { n: 34, name: "Tally", line: "Ask a question, let people vote, watch the count together.", route: "#/tally", face: "Tally — polls, votes and the honest count" },
+];
+
+function butterflyHexPoints(cx, cy, radius) {
+  const S = radius || 40; // hex radius, centre to vertex — the porch's own
   const points = [];
   for (let k = 0; k < 6; k++) {
     const a = (Math.PI / 3) * k;
@@ -2978,8 +2991,17 @@ function butterflyCells(spaces) {
     };
   });
   const centreSpace = byNumber.get(33) || spaceByNumber(33) || { n: 33, name: "", line: "" };
+  const tailSpace = TAIL_SPACES[0];
+  const tailLines = splitSpaceName(tailSpace.name);
+  const tail = {
+    n: tailSpace.n, x: BUTTERFLY_TAIL.x, y: BUTTERFLY_TAIL.y,
+    points: butterflyHexPoints(BUTTERFLY_TAIL.x, BUTTERFLY_TAIL.y, BUTTERFLY_TAIL.S),
+    name: tailSpace.name, nameLines: tailLines, nameSize: spaceNameSize(tailLines),
+    line: tailSpace.line, route: tailSpace.route, door: true, quiet: false, pinned: false, hungKitName: null,
+  };
   return {
     viewBox: layout.viewBox,
+    tail,
     cells,
     centre: { ...layout.centre, name: centreSpace.name, line: centreSpace.line || "" },
   };
@@ -3006,14 +3028,14 @@ function wardFrameSrc(slug) {
 
 if (typeof window !== "undefined" && window.MacksieFaces) {
   Object.assign(window.MacksieFaces, {
-    BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS,
+    BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS, BUTTERFLY_TAIL, TAIL_SPACES,
     butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells,
     INTEGRATED_WARDS, integratedWardSlug, wardFrameSrc,
   });
 }
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(module.exports, {
-    BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS,
+    BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS, BUTTERFLY_TAIL, TAIL_SPACES,
     butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells,
     INTEGRATED_WARDS, integratedWardSlug, wardFrameSrc,
   });
