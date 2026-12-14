@@ -107,6 +107,7 @@ const AUDIT_CAP: usize = 1_000;
 const FREE_FAILURES: u32 = 5;
 const LOCK_FAILURES: u32 = 10;
 const DISABLE_FAILURES: u32 = 20;
+const DISABLE_LOCK_SECONDS: u64 = 60 * 60;
 const LOCK_SECONDS: u64 = 60 * 60;
 const MAX_DELAY_SECONDS: u64 = 60 * 60;
 
@@ -257,7 +258,12 @@ impl Throttle {
     fn record_failure(&mut self, now: u64) {
         self.failures = self.failures.saturating_add(1);
         if self.failures >= DISABLE_FAILURES {
-            self.disabled = true;
+            // The old shape set `disabled = true` here — a permanent
+            // lockout anyone on the internet could inflict on any
+            // member by failing 20 logins. Remote failures now earn
+            // a long, renewing lockout instead; `disabled` is set
+            // only by a deliberate founder action, never by failures.
+            self.locked_until = now.saturating_add(DISABLE_LOCK_SECONDS);
         } else if self.failures >= LOCK_FAILURES {
             self.locked_until = now.saturating_add(LOCK_SECONDS);
         } else if self.failures >= FREE_FAILURES {
@@ -637,6 +643,12 @@ pub struct ShopKeeping {
     pub open: bool,
     #[serde(default)]
     pub listings: Vec<Listing>,
+    /// How the seller likes to be paid, in their own words
+    /// (app-gaps brief 6b): free text the buyer reads on the shop
+    /// page and on their order once the seller has agreed. Never
+    /// a payment path — Macksie holds no till and takes no cut.
+    #[serde(default)]
+    pub pay_words: Option<String>,
 }
 
 /// A formal warning standing on a member (MODERATION.md §2.5):
@@ -817,10 +829,10 @@ fn live_devices(account: &Account) -> Vec<DeviceRecord> {
 /// Called only inside a genuine mutation — never on load,
 /// never on a plain read (accounts.json discipline).
 fn materialize_devices(account: &mut Account) {
-    if account.devices.is_empty() {
-        if let Some(device) = derived_device(account) {
-            account.devices.push(device);
-        }
+    if account.devices.is_empty()
+        && let Some(device) = derived_device(account)
+    {
+        account.devices.push(device);
     }
 }
 
@@ -845,6 +857,13 @@ fn validate_shop(keeping: &ShopKeeping) -> AccountsResult<()> {
     if keeping.listings.len() > 33 {
         return Err(refuse("a shop's shelf holds at most 33 listings"));
     }
+    if let Some(words) = &keeping.pay_words
+        && words.chars().count() > 280
+    {
+        return Err(refuse(
+            "the payment words run to at most 280 letters — a line or two, in your own words",
+        ));
+    }
     let mut seen = std::collections::BTreeSet::new();
     for listing in &keeping.listings {
         if listing.id.is_empty() || chars(&listing.id) > 40 || !seen.insert(listing.id.clone()) {
@@ -858,12 +877,12 @@ fn validate_shop(keeping: &ShopKeeping) -> AccountsResult<()> {
         if chars(&listing.words) > 600 {
             return Err(refuse("a listing's words run to at most 600 letters"));
         }
-        if let Some(note) = &listing.printful {
-            if chars(note) > 120 {
-                return Err(refuse(
-                    "a fulfillment note is spoken in at most 120 letters",
-                ));
-            }
+        if let Some(note) = &listing.printful
+            && chars(note) > 120
+        {
+            return Err(refuse(
+                "a fulfillment note is spoken in at most 120 letters",
+            ));
         }
     }
     Ok(())
@@ -1307,11 +1326,105 @@ impl AccountsData {
     }
 }
 
+/// Failures needed from one (name, source) pair before that pair
+/// is locked out for a quarter hour.
+const PAIR_LOCK_FAILURES: u32 = 5;
+const PAIR_LOCK_SECONDS: u64 = 15 * 60;
+/// Pair failures older than this stop counting toward a lock.
+const PAIR_WINDOW_SECONDS: u64 = 60 * 60;
+/// Attempts across every name and source inside the window before
+/// the whole door slows down.
+const GLOBAL_ATTEMPT_CEILING: usize = 100;
+const GLOBAL_WINDOW_SECONDS: u64 = 10 * 60;
+
+/// In-memory login guard: the per-account `Throttle` is persisted
+/// and patient, but it cannot see sources, and a stranger should
+/// not be able to spend a member's throttle from one address
+/// forever. This guard keys failures by (name, source): after a
+/// few failures the PAIR is locked — the member can still sign in
+/// from anywhere else, and an unknown name draws the identical
+/// refusal, so the lock reveals nothing. A global ceiling slows
+/// the whole door under a flood. Nothing here is persisted: a
+/// restart clears it, which is fine — it is a flood shape, not a
+/// record.
+#[derive(Default)]
+struct LoginGuard {
+    pairs: std::collections::HashMap<(String, String), PairWindow>,
+    attempts: std::collections::VecDeque<u64>,
+}
+
+#[derive(Clone, Copy, Default)]
+struct PairWindow {
+    failures: u32,
+    locked_until: u64,
+    last_failure_unix: u64,
+}
+
+impl LoginGuard {
+    /// Records one attempt and refuses when the pair is locked or
+    /// the global ceiling is tripped. The refusal is the same
+    /// `Throttled` shape whether or not the name exists.
+    fn check(&mut self, name: &str, source: &str, now: u64) -> AccountsResult<()> {
+        self.attempts.push_back(now);
+        while let Some(front) = self.attempts.front() {
+            if now.saturating_sub(*front) >= GLOBAL_WINDOW_SECONDS {
+                self.attempts.pop_front();
+            } else {
+                break;
+            }
+        }
+        if self.attempts.len() > GLOBAL_ATTEMPT_CEILING {
+            return Err(AccountsError::Throttled {
+                retry_after_seconds: 60,
+            });
+        }
+        if let Some(pair) = self.pairs.get(&(name.to_string(), source.to_string()))
+            && now < pair.locked_until
+        {
+            return Err(AccountsError::Throttled {
+                retry_after_seconds: pair.locked_until - now,
+            });
+        }
+        Ok(())
+    }
+
+    fn record_failure(&mut self, name: &str, source: &str, now: u64) {
+        if self.pairs.len() > 4096 {
+            self.pairs
+                .retain(|_, pair| now.saturating_sub(pair.last_failure_unix) < PAIR_WINDOW_SECONDS);
+        }
+        let pair = self
+            .pairs
+            .entry((name.to_string(), source.to_string()))
+            .or_default();
+        if now.saturating_sub(pair.last_failure_unix) >= PAIR_WINDOW_SECONDS {
+            pair.failures = 0;
+        }
+        pair.failures = pair.failures.saturating_add(1);
+        pair.last_failure_unix = now;
+        if pair.failures >= PAIR_LOCK_FAILURES {
+            pair.locked_until = now.saturating_add(PAIR_LOCK_SECONDS);
+        }
+    }
+
+    fn record_success(&mut self, name: &str, source: &str) {
+        self.pairs.remove(&(name.to_string(), source.to_string()));
+    }
+
+    /// The founder's rearm clears this name's pair locks too.
+    fn clear_name(&mut self, name: &str) {
+        self.pairs.retain(|(n, _), _| n != name);
+    }
+}
+
 /// The accounts store: one Mutex-guarded snapshot, written through to
 /// disk on every mutation (the Kin ledger's pattern).
 pub struct AccountsStore {
     path: PathBuf,
     inner: Mutex<AccountsData>,
+    /// The in-memory login guard (per-(name, source) lockouts and
+    /// the global attempt ceiling). Never persisted.
+    login_guard: Mutex<LoginGuard>,
     /// A real Argon2id hash of a throwaway password, verified against
     /// when the named account does not exist (or has no password yet),
     /// so login timing does not leak which accounts are real.
@@ -1336,6 +1449,7 @@ pub fn load_accounts_store(base_dir: Option<&Path>) -> AppResult<AccountsStore> 
     Ok(AccountsStore {
         path,
         inner: Mutex::new(data),
+        login_guard: Mutex::new(LoginGuard::default()),
         dummy_hash,
     })
 }
@@ -1449,6 +1563,21 @@ impl AccountsStore {
         let data = self.inner.lock().expect("accounts store lock");
         data.account(&name)
             .map(|account| account.founding)
+            .unwrap_or(false)
+    }
+
+    /// Whether an account holds a seat in the house: it came in by
+    /// an invitation or a pass, not by saving a troll. Saving a
+    /// troll (a name and a password, open to anyone) never gives
+    /// the seat — an `unseated` account stays a named troll until a
+    /// pass or an invitation seats it. Roundtable-only roads (the
+    /// Table's moderation seats) ask this; it is the one question
+    /// "may this account sit with the roundtable?".
+    pub fn holds_seat(&self, name: &str) -> bool {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .map(|account| !account.unseated && !account.troll)
             .unwrap_or(false)
     }
 
@@ -1682,6 +1811,10 @@ impl AccountsStore {
             .account_mut(&name)
             .ok_or_else(|| format!("No account named '{name}'"))?;
         account.throttle = Throttle::default();
+        self.login_guard
+            .lock()
+            .expect("login guard lock")
+            .clear_name(&name);
         data.audit(now, "account.rearmed", &name, "founder", "throttle cleared");
         self.save(&data)
     }
@@ -2209,7 +2342,7 @@ impl AccountsStore {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
         let mut circle: Vec<String> = Vec::new();
-        let mut push = |who: &str, circle: &mut Vec<String>| {
+        let push = |who: &str, circle: &mut Vec<String>| {
             if who != name && !circle.iter().any(|held| held == who) {
                 circle.push(who.to_string());
             }
@@ -2308,9 +2441,6 @@ impl AccountsStore {
 
     // ---- The door itself ----
 
-    /// Step 1 of activation: present a name + activation code. On success
-    /// the code is burned and a 15-minute activation ticket is returned.
-    /// The ticket — never the code — is what step 2 presents.
     // ---- Phone numbers (Run #14) ----
 
     /// Whether this account stands in troll state: a demotion
@@ -2340,7 +2470,8 @@ impl AccountsStore {
     pub fn phone_record(&self, name: &str) -> Option<PhoneRecord> {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
-        data.account(&name).and_then(|account| account.phone.clone())
+        data.account(&name)
+            .and_then(|account| account.phone.clone())
     }
 
     /// Open (or reopen) the verification check for a number:
@@ -2429,6 +2560,9 @@ impl AccountsStore {
         Ok(())
     }
 
+    /// Step 1 of activation: present a name + activation code. On success
+    /// the code is burned and a 15-minute activation ticket is returned.
+    /// The ticket — never the code — is what step 2 presents.
     pub fn begin_activation(&self, name: &str, code: &str, now: u64) -> AccountsResult<String> {
         let name = normalize_name(name);
         let mut data = self.inner.lock().expect("accounts store lock");
@@ -2919,15 +3053,14 @@ impl AccountsStore {
     /// `other`, if any. An ask is one fact held in two places; it
     /// is only ever cleared whole, from both sides.
     fn clear_ask_with(data: &mut AccountsData, name: &str, other: &str) {
-        if let Some(account) = data.account_mut(name) {
-            if account
+        if let Some(account) = data.account_mut(name)
+            && account
                 .bond_ask
                 .as_ref()
                 .map(|ask| ask.with == other)
                 .unwrap_or(false)
-            {
-                account.bond_ask = None;
-            }
+        {
+            account.bond_ask = None;
         }
     }
 
@@ -3021,12 +3154,12 @@ impl AccountsStore {
             .iter()
             .filter(|refusal| refusal.with == to)
             .max_by_key(|refusal| refusal.at);
-        if let Some(refusal) = refused {
-            if refusal.at.saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS) > now {
-                return Err(AccountsError::Policy(format!(
-                    "'{to}' said not now. Asking again waits 33 days from the refusal, and they have not run yet."
-                )));
-            }
+        if let Some(refusal) = refused
+            && refusal.at.saturating_add(BOND_ASK_REFUSAL_COOLDOWN_SECONDS) > now
+        {
+            return Err(AccountsError::Policy(format!(
+                "'{to}' said not now. Asking again waits 33 days from the refusal, and they have not run yet."
+            )));
         }
         if let Some(account) = data.account_mut(&asker) {
             account.bond_ask = Some(StandingAsk {
@@ -3192,12 +3325,12 @@ impl AccountsStore {
             ));
         }
         let letter = letter.map(str::trim).filter(|letter| !letter.is_empty());
-        if let Some(letter) = letter {
-            if letter.split_whitespace().count() > PROPOSAL_LETTER_MAX_WORDS {
-                return Err(AccountsError::Policy(
-                    "A proposal's letter is at most 333 words.".to_string(),
-                ));
-            }
+        if let Some(letter) = letter
+            && letter.split_whitespace().count() > PROPOSAL_LETTER_MAX_WORDS
+        {
+            return Err(AccountsError::Policy(
+                "A proposal's letter is at most 333 words.".to_string(),
+            ));
         }
         let letter = letter.map(str::to_string);
         let mut data = self.inner.lock().expect("accounts store lock");
@@ -3234,13 +3367,13 @@ impl AccountsStore {
             .filter(|proposal| proposal.from == proposer && proposal.state == ProposalState::No)
             .filter_map(|proposal| proposal.answered_at)
             .max();
-        if let Some(answered_at) = last_no {
-            if answered_at.saturating_add(PROPOSAL_REFUSAL_COOLDOWN_SECONDS) > now {
-                return Err(AccountsError::Policy(
+        if let Some(answered_at) = last_no
+            && answered_at.saturating_add(PROPOSAL_REFUSAL_COOLDOWN_SECONDS) > now
+        {
+            return Err(AccountsError::Policy(
                     "The last answer was no. Proposing again waits 33 days from it, and they have not run yet."
                         .to_string(),
                 ));
-            }
         }
         let partner = bond.with.clone();
         let record = ProposalRecord {
@@ -3327,10 +3460,8 @@ impl AccountsStore {
                     own.state = record.state;
                     own.answered_at = record.answered_at;
                 }
-                if yes {
-                    if let Some(bond) = &mut account.bond {
-                        bond.state = BondState::Betrothed;
-                    }
+                if yes && let Some(bond) = &mut account.bond {
+                    bond.state = BondState::Betrothed;
                 }
             }
         }
@@ -3957,12 +4088,12 @@ impl AccountsStore {
             0
         } else {
             read_note("backup-ledger.json")
-            .filter(|ledger| {
-                ledger.get("day").and_then(|day| day.as_str())
-                    == Some(format!("{}", now_seconds / 86_400).as_str())
-            })
-            .and_then(|ledger| ledger.get("sent_bytes").and_then(|v| v.as_u64()))
-            .unwrap_or(0)
+                .filter(|ledger| {
+                    ledger.get("day").and_then(|day| day.as_str())
+                        == Some(format!("{}", now_seconds / 86_400).as_str())
+                })
+                .and_then(|ledger| ledger.get("sent_bytes").and_then(|v| v.as_u64()))
+                .unwrap_or(0)
         };
         let schedule_field = |key: &str| {
             schedule
@@ -4017,26 +4148,63 @@ impl AccountsStore {
     }
 
     /// Password login. Issues a fresh session family.
-    pub fn login(&self, name: &str, password: &str, now: u64) -> AccountsResult<IssuedSession> {
-        let mut data = self.inner.lock().expect("accounts store lock");
-        let name = data.key_for(&normalize_name(name));
-        let stored_hash = data
-            .account(&name)
-            .filter(|account| account.state == AccountState::Active)
-            .and_then(|account| account.password_hash.clone());
-        if let Some(account) = data.account(&name) {
-            account.throttle.check(now)?;
-        }
+    pub fn login(
+        &self,
+        name: &str,
+        password: &str,
+        source: &str,
+        now: u64,
+    ) -> AccountsResult<IssuedSession> {
+        let name = normalize_name(name);
+        // A saved troll signs in by its spoken name; the name
+        // resolves to the account's permanent key (Lane C-prime).
+        let name = {
+            let data = self.inner.lock().expect("accounts store lock");
+            data.key_for(&name)
+        };
+        // The flood guard answers first, identically for real and
+        // unknown names, so its refusals leak nothing.
+        self.login_guard
+            .lock()
+            .expect("login guard lock")
+            .check(&name, source, now)?;
+        // Read what verification needs, then DROP the store lock:
+        // Argon2 runs with no lock held, so a slow verify can no
+        // longer stall every other account operation behind it.
+        let stored_hash = {
+            let data = self.inner.lock().expect("accounts store lock");
+            if let Some(account) = data.account(&name) {
+                account.throttle.check(now)?;
+            }
+            data.account(&name)
+                .filter(|account| account.state == AccountState::Active)
+                .and_then(|account| account.password_hash.clone())
+        };
         let verified =
             verify_password(password, stored_hash.as_deref().unwrap_or(&self.dummy_hash));
+        let mut data = self.inner.lock().expect("accounts store lock");
         if stored_hash.is_none() || !verified {
-            if let Some(account) = data.account_mut(&name) {
-                account.throttle.record_failure(now);
+            self.login_guard
+                .lock()
+                .expect("login guard lock")
+                .record_failure(&name, source, now);
+            // Only a real account's failure is recorded and saved.
+            // An unknown name's failure writes nothing at all — the
+            // old shape rewrote the whole accounts snapshot for
+            // every guessed name.
+            if data.account(&name).is_some() {
+                if let Some(account) = data.account_mut(&name) {
+                    account.throttle.record_failure(now);
+                }
+                data.audit(now, "login.rejected", &name, "self", "bad credentials");
+                self.save(&data).map_err(AccountsError::from)?;
             }
-            data.audit(now, "login.rejected", &name, "self", "bad credentials");
-            self.save(&data).map_err(AccountsError::from)?;
             return Err(AccountsError::Rejected);
         }
+        self.login_guard
+            .lock()
+            .expect("login guard lock")
+            .record_success(&name, source);
         if let Some(account) = data.account_mut(&name) {
             account.throttle.record_success();
         }
@@ -4164,16 +4332,16 @@ impl AccountsStore {
         }
         // The device was seen, just now: its last_seen moves
         // on refresh, the cheap honest place (LOG IN ONCE).
-        if let Some(device_id) = &family_device_id {
-            if let Some(account) = data.account_mut(&account_name) {
-                materialize_devices(account);
-                if let Some(device) = account
-                    .devices
-                    .iter_mut()
-                    .find(|device| &device.id == device_id)
-                {
-                    device.last_seen_at = now;
-                }
+        if let Some(device_id) = &family_device_id
+            && let Some(account) = data.account_mut(&account_name)
+        {
+            materialize_devices(account);
+            if let Some(device) = account
+                .devices
+                .iter_mut()
+                .find(|device| &device.id == device_id)
+            {
+                device.last_seen_at = now;
             }
         }
         data.audit(now, "refresh.rotated", &account_name, "self", "rotated");
@@ -4193,18 +4361,15 @@ impl AccountsStore {
             .iter()
             .find(|record| record.token_hash == token_hash)
             .cloned()
-        {
-            if let Some(family) = data
+            && let Some(family) = data
                 .families
                 .iter_mut()
                 .find(|family| family.family_id == record.family_id)
-            {
-                if family.revoked_at.is_none() {
-                    family.revoked_at = Some(now);
-                    let account = family.account.clone();
-                    data.audit(now, "logout", &account, "self", "family revoked");
-                }
-            }
+            && family.revoked_at.is_none()
+        {
+            family.revoked_at = Some(now);
+            let account = family.account.clone();
+            data.audit(now, "logout", &account, "self", "family revoked");
         }
         self.save(&data).map_err(AccountsError::from)?;
         Ok(())
@@ -4673,13 +4838,17 @@ mod tests {
         store
             .phone_begin("phonemember", "+15551234567", &good, now)
             .expect("begin again");
-        store.phone_confirm("phonemember", &good, now).expect("confirm");
+        store
+            .phone_confirm("phonemember", &good, now)
+            .expect("confirm");
         assert!(store.phone_record("phonemember").expect("record").verified);
         store.phone_remove("phonemember", now).expect("remove");
         assert!(store.phone_record("phonemember").is_none());
         // The troll gate reads demotion as troll state.
         assert!(!store.is_troll_state("phonemember"));
-        store.set_demotion("phonemember", 7, 6, now).expect("demote");
+        store
+            .set_demotion("phonemember", 7, 6, now)
+            .expect("demote");
         assert!(store.is_troll_state("phonemember"));
     }
 
@@ -4910,7 +5079,7 @@ mod tests {
         ));
         // The code is not a login password, before or after activation.
         assert!(matches!(
-            store.login("dame", &code, now),
+            store.login("dame", &code, "local", now),
             Err(AccountsError::Rejected)
         ));
         let session = store
@@ -5284,21 +5453,105 @@ mod tests {
         for attempt in 0..LOCK_FAILURES {
             last = now + u64::from(attempt) * 4_000;
             assert!(matches!(
-                store.login("dame", "wrong password entirely", last),
+                store.login("dame", "wrong password entirely", "local", last),
                 Err(AccountsError::Rejected)
             ));
         }
         // Locked now: even the right password waits.
         assert!(matches!(
-            store.login("dame", "a long and winding passphrase", last + 100),
+            store.login("dame", "a long and winding passphrase", "local", last + 100),
             Err(AccountsError::Throttled { .. })
         ));
         store.rearm("dame", last + 101).expect("rearm");
         assert!(
             store
-                .login("dame", "a long and winding passphrase", last + 101)
+                .login("dame", "a long and winding passphrase", "local", last + 101)
                 .is_ok()
         );
+    }
+
+    #[test]
+    fn login_failures_never_disable_and_unknown_names_write_nothing() {
+        let (dir, store) = temp_store();
+        let now = 5_000_000;
+        let _ = activate_fully(&store, now);
+        // Twenty failures, spaced past every window: the old shape
+        // disabled the account permanently at the twentieth. The
+        // refusal must be a (long) throttle, never Disabled.
+        let mut last = now;
+        for attempt in 0..20_u32 {
+            last = now + u64::from(attempt) * 4_000;
+            assert!(matches!(
+                store.login("dame", "wrong password entirely", "local", last),
+                Err(AccountsError::Rejected)
+            ));
+        }
+        assert!(matches!(
+            store.login("dame", "a long and winding passphrase", "local", last + 10),
+            Err(AccountsError::Throttled { .. })
+        ));
+        // After the long lock runs out, the right word works again
+        // with no founder rearm — nothing was ever disabled.
+        assert!(
+            store
+                .login(
+                    "dame",
+                    "a long and winding passphrase",
+                    "local",
+                    last + DISABLE_LOCK_SECONDS + 1,
+                )
+                .is_ok()
+        );
+        // An unknown name's failure writes nothing: the accounts
+        // file is byte-identical afterwards.
+        let path = dir.path().join(ACCOUNTS_FILE);
+        let before = std::fs::read(&path).expect("accounts file");
+        let later = last + DISABLE_LOCK_SECONDS + 100;
+        assert!(matches!(
+            store.login("nosuchname", "whatever password", "local", later),
+            Err(AccountsError::Rejected)
+        ));
+        let after = std::fs::read(&path).expect("accounts file");
+        assert_eq!(
+            before, after,
+            "an unknown name's failure must not rewrite the store"
+        );
+    }
+
+    #[test]
+    fn login_pair_lockout_binds_the_source_not_the_member() {
+        let (_dir, store) = temp_store();
+        let now = 6_000_000;
+        let _ = activate_fully(&store, now);
+        // Five rapid failures from one source lock that pair.
+        for _ in 0..PAIR_LOCK_FAILURES {
+            assert!(matches!(
+                store.login("dame", "wrong password entirely", "203.0.113.7", now),
+                Err(AccountsError::Rejected)
+            ));
+        }
+        // Even the right word waits — from that source.
+        assert!(matches!(
+            store.login(
+                "dame",
+                "a long and winding passphrase",
+                "203.0.113.7",
+                now + 2
+            ),
+            Err(AccountsError::Throttled { .. })
+        ));
+        // From anywhere else, the member signs in fine.
+        assert!(
+            store
+                .login("dame", "a long and winding passphrase", "local", now + 2)
+                .is_ok()
+        );
+        // And an unknown name from the locked pair's neighbour
+        // source draws the same Rejected as any bad login.
+        assert!(matches!(
+            store.login("nosuchname", "whatever password", "203.0.113.7", now + 2),
+            Err(AccountsError::Rejected)
+        ));
     }
 
     #[test]
@@ -5914,6 +6167,7 @@ mod tests {
             sign: "Dame's Shelf".to_string(),
             open: true,
             listings: vec![a_listing("mug")],
+            pay_words: None,
         };
         let saved = store
             .set_shop("dame", Some(keeping.clone()), now)
@@ -5934,6 +6188,7 @@ mod tests {
             sign: "Dame's Shelf".to_string(),
             open: true,
             listings: vec![a_listing("mug")],
+            pay_words: None,
         };
         store
             .set_shop("dame", Some(good.clone()), now)
@@ -6615,9 +6870,8 @@ mod tests {
         // And the account never activated: the code-as-password road
         // and a password login both stay shut.
         assert!(matches!(
-            store.login("dame", "a long and winding passphrase", now),
+            store.login("dame", "a long and winding passphrase", "local", now),
             Err(AccountsError::Rejected)
         ));
     }
-
 }

@@ -15,20 +15,15 @@ test("the top of Tally carries the one plain sentence", () => {
   assert.ok(app.includes("T.TALLY_SENTENCE"));
 });
 
-test("the grid grew by one: Tally is space 34 in the tail; the 32 cells and the Centre stand", () => {
-  const { cells, centre, tail } = Faces.butterflyCells(Faces.resolveSpaces(null));
-  assert.equal(cells.length, 32);
-  assert.equal(centre.n, 33);
-  assert.equal(tail.n, 34);
-  assert.equal(tail.route, "#/tally");
-  assert.equal(tail.door, true);
-  assert.equal(Faces.SPACES.length, 33, "the canonical 33 are untouched");
-  // The tail clears the centre circle and both wings' root hexagons.
-  assert.ok(tail.y - 34 * Math.sqrt(3) / 2 > centre.y + centre.r + 8);
-  for (const c of cells) {
-    const dx = Math.abs(c.x - tail.x), dy = Math.abs(c.y - tail.y);
-    assert.ok(dx > 74 || dy > 70, `space ${c.n} does not touch the tail`);
-  }
+test("the grid is 33: Tally is an app attached to the Plaza, not a grid space", () => {
+  const lattice = Faces.butterflyCells(Faces.resolveSpaces(null));
+  assert.equal(lattice.cells.length, 32);
+  assert.equal(lattice.centre.n, 33);
+  assert.equal(lattice.tail, undefined);
+  assert.equal(Faces.SPACES.length, 33);
+  assert.ok(Faces.ATTACHED_APPS.some((a) => a.name === "Tally" && a.route === "#/tally"));
+  assert.ok(app.includes('href="#/tally">Tally'), "the Plaza links to Tally");
+  assert.ok(!app.includes("Space 34"));
 });
 
 test("a Yes/No poll is one tap; kinds build the Core's body", () => {
