@@ -70,6 +70,18 @@ fun OpenGridScreen(
     var atShops by remember { mutableStateOf(false) }
     var replayingDu by remember { mutableStateOf(false) }
     var atApps by remember { mutableStateOf(false) }
+    var keeping by remember { mutableStateOf(false) }
+
+    // The phone's own troll: made on the first open, no login. The
+    // grid is already the troll's grid; this is the standing and
+    // the one small way to keep it.
+    val app = LocalContext.current.applicationContext as com.macksie.app.MacksieApp
+    var standing by remember { mutableStateOf<com.macksie.app.troll.LocalTroll.Standing?>(null) }
+    LaunchedEffect(Unit) {
+        standing = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            runCatching { app.localTroll.standing() }.getOrNull()
+        }
+    }
 
     // Launcher mode (Slice B): a HOME press folds the porch back
     // to the grid, the same law as the member's house.
@@ -107,11 +119,30 @@ fun OpenGridScreen(
             prefs.edit().putBoolean("open-grid-hint-seen", true).apply()
         }
     }
+    // Said once, the first time this phone is a troll.
+    val trollToldBefore = remember { prefs.getBoolean("troll-told", false) }
+    var trollLine by remember { mutableStateOf(!trollToldBefore) }
+    LaunchedEffect(Unit) {
+        if (trollLine) {
+            delay(6000)
+            trollLine = false
+            prefs.edit().putBoolean("troll-told", true).apply()
+        }
+    }
     val dismissHint = {
         if (hintShown) {
             hintShown = false
             prefs.edit().putBoolean("open-grid-hint-seen", true).apply()
         }
+    }
+
+    if (keeping) {
+        com.macksie.app.ui.troll.KeepScreen(
+            troll = app.localTroll,
+            onKept = { kept -> standing = kept; keeping = false },
+            onBack = { keeping = false },
+        )
+        return
     }
 
     if (atApps) {
@@ -206,6 +237,19 @@ fun OpenGridScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("Macksie", style = MaterialTheme.typography.titleMedium, color = GoldPale)
+                // Who this phone is: the mask, with Keep beside it
+                // until the troll is kept. Never covers, never blocks.
+                val who = standing
+                if (who != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(who.displayName, style = MaterialTheme.typography.labelLarge, color = VioletPale)
+                        if (!who.saved) {
+                            com.macksie.app.ui.theme.MacksieTextButton(onClick = { keeping = true }) {
+                                Text("Keep")
+                            }
+                        }
+                    }
+                }
                 Text("✿", style = MaterialTheme.typography.titleMedium, color = GoldBright)
             }
             Spacer(Modifier.height(16.dp))
@@ -391,6 +435,15 @@ fun OpenGridScreen(
                     }
                 }
             }
+        }
+
+        if (trollLine && standing != null) {
+            Text(
+                "You're a troll here: free, private, no sign-in. Keep it any time.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = VioletPale,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 52.dp, start = 24.dp, end = 24.dp),
+            )
         }
 
         // The hint, laid over the night — never a layout block.

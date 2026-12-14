@@ -58,6 +58,11 @@ class MacksieApp : Application() {
     lateinit var authRepository: AuthRepository
         private set
 
+    /** This phone's own troll: made on first open, no login, no
+     *  network; kept (name + password) when the person chooses. */
+    lateinit var localTroll: com.macksie.app.troll.LocalTroll
+        private set
+
     lateinit var messageRepository: MessageRepository
         private set
 
@@ -400,6 +405,13 @@ class MacksieApp : Application() {
         val api = ApiClient(BuildConfig.MACKSIE_API_BASE_URL)
         sessionManager = SessionManagerImpl(tokenStore, HttpRefreshTransport(api, tokenStore))
         authRepository = HttpAuthRepository(api, sessionManager, tokenStore)
+        localTroll = com.macksie.app.troll.LocalTroll(
+            prefs = com.macksie.app.troll.AndroidTrollPrefs(this),
+            devicePublicKey = {
+                com.macksie.app.security.DeviceKeyManager.ensureKeyPair()
+                com.macksie.app.security.DeviceKeyManager.publicKeyBase64()
+            },
+        )
         val httpMessages = HttpMessagesRepository(
             BuildConfig.MACKSIE_API_BASE_URL,
             sessionManager,
