@@ -79,6 +79,7 @@ pub mod signup;
 pub mod split;
 pub mod system;
 pub mod table;
+pub mod proof;
 pub mod tally;
 pub mod teddy;
 pub mod treasury;

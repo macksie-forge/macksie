@@ -87,6 +87,7 @@ pub mod personal_node;
 pub mod phone;
 pub mod photoscreen;
 pub mod pic;
+pub mod proof;
 pub mod places;
 pub mod planner;
 mod platform_secret;
@@ -253,6 +254,7 @@ async fn start_inner(
     let notifications = notification::load_notification_store(base_dir_ref)?;
     let comments = comments::load_comments_store(base_dir_ref)?;
     let tally = tally::load_tally_store(base_dir_ref)?;
+    let proof = proof::load_proof_store(base_dir_ref)?;
     let joining = joining::load_joining_store(base_dir_ref)?;
     let calendar_store = calendar::load_calendar_store(base_dir_ref)?;
     let blocks = governance::load_block_store(base_dir_ref)?;
@@ -345,6 +347,7 @@ async fn start_inner(
         notifications,
         comments,
         tally,
+        proof,
         joining,
         calendar_store,
         blocks,

@@ -2910,8 +2910,14 @@ const BUTTERFLY_SHAPE = [30, 4, 0, 18, 18, 0, 4, 30];
  * It is NOT in `cells` (the 32 wing hexagons) and not in SPACES (the
  * canonical 33); it is a named extra, so every pin on those stands. */
 const BUTTERFLY_TAIL = { n: 34, x: 440, y: 418, S: 34 };
+/* Space 35 (Proof, founder-added 2026-12-13) is the tail's second
+ * hexagon: the tail grows downward, one hexagon under the one above
+ * (a hair of air between). Still in no wing, no number moved, the
+ * Centre still the Centre. */
+const BUTTERFLY_TAIL_2 = { n: 35, x: 440, y: 483, S: 34 };
 const TAIL_SPACES = [
   { n: 34, name: "Tally", line: "Ask a question, let people vote, watch the count together.", route: "#/tally", face: "Tally — polls, votes and the honest count" },
+  { n: 35, name: "Proof", line: "People bring claims here. Together we find the proof and stamp the answer.", route: "#/proof", face: "Proof — claims, evidence, the people's count and the stamp" },
 ];
 
 function butterflyHexPoints(cx, cy, radius) {
@@ -2991,17 +2997,21 @@ function butterflyCells(spaces) {
     };
   });
   const centreSpace = byNumber.get(33) || spaceByNumber(33) || { n: 33, name: "", line: "" };
-  const tailSpace = TAIL_SPACES[0];
-  const tailLines = splitSpaceName(tailSpace.name);
-  const tail = {
-    n: tailSpace.n, x: BUTTERFLY_TAIL.x, y: BUTTERFLY_TAIL.y,
-    points: butterflyHexPoints(BUTTERFLY_TAIL.x, BUTTERFLY_TAIL.y, BUTTERFLY_TAIL.S),
-    name: tailSpace.name, nameLines: tailLines, nameSize: spaceNameSize(tailLines),
-    line: tailSpace.line, route: tailSpace.route, door: true, quiet: false, pinned: false, hungKitName: null,
+  const tailCell = (space, spot) => {
+    const lines = splitSpaceName(space.name);
+    return {
+      n: space.n, x: spot.x, y: spot.y,
+      points: butterflyHexPoints(spot.x, spot.y, spot.S),
+      name: space.name, nameLines: lines, nameSize: spaceNameSize(lines),
+      line: space.line, route: space.route, door: true, quiet: false, pinned: false, hungKitName: null,
+    };
   };
+  const tail = tailCell(TAIL_SPACES[0], BUTTERFLY_TAIL);
+  const tail2 = tailCell(TAIL_SPACES[1], BUTTERFLY_TAIL_2);
   return {
     viewBox: layout.viewBox,
     tail,
+    tail2,
     cells,
     centre: { ...layout.centre, name: centreSpace.name, line: centreSpace.line || "" },
   };
@@ -3028,14 +3038,14 @@ function wardFrameSrc(slug) {
 
 if (typeof window !== "undefined" && window.MacksieFaces) {
   Object.assign(window.MacksieFaces, {
-    BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS, BUTTERFLY_TAIL, TAIL_SPACES,
+    BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS, BUTTERFLY_TAIL, BUTTERFLY_TAIL_2, TAIL_SPACES,
     butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells,
     INTEGRATED_WARDS, integratedWardSlug, wardFrameSrc,
   });
 }
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(module.exports, {
-    BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS, BUTTERFLY_TAIL, TAIL_SPACES,
+    BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS, BUTTERFLY_TAIL, BUTTERFLY_TAIL_2, TAIL_SPACES,
     butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells,
     INTEGRATED_WARDS, integratedWardSlug, wardFrameSrc,
   });

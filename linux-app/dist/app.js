@@ -69,6 +69,7 @@ const FUNCTIONING_NODES = [
   ["talk", "Talk", "Space 1 · Text, Voice Notes & Vanishing", "\u2706", "#/talk", false],
   ["mail", "Mail", "Space 2 · Your Letters, Through Your Home Core", "\u2709", "#/mail", false],
   ["tally", "Tally", "Space 34 · Ask, Vote, Watch the Count", "\u2630", "#/tally", false],
+  ["proof", "Proof", "Space 35 · Bring a Claim, Find the Proof, Stamp the Answer", "\u2713", "#/proof", false],
   ["games", "Melee", "Space 3 · Your Library, Launched Locally", "\u25B6", "#/games", false],
   ["melee", "Melee Arcade", "Space 3 · Your ROMs, Local Browser Play", "\u2694", "#/ward/melee", false],
   ["patronage", "Patronage", "Space 5 · The Gifts — Campaigns & Support", "\u2665", "#/ward/patronage", false],
@@ -691,6 +692,7 @@ function render(opts) {
   else if (route === "sync") el.innerHTML = renderSyncFace();
   else if (route === "mail") el.innerHTML = renderMailFace();
   else if (route === "tally" || route.startsWith("tally/")) el.innerHTML = renderTallyFace();
+  else if (route === "proof" || route === "proof/book" || route.startsWith("proof/")) el.innerHTML = renderProofFace();
   else if (route === "mylists") el.innerHTML = renderPlannerFace();
   else if (route === "contacts") el.innerHTML = renderContactsFace();
   else if (route === "inbox") el.innerHTML = renderInboxFace();
@@ -729,6 +731,7 @@ function render(opts) {
   if (route === "sync") bindSyncFace();
   if (route === "mail") bindMailFace();
   if (route === "tally" || route.startsWith("tally/")) { bindTallyFace(); loadTallyFace(); }
+  if (route === "proof" || route.startsWith("proof/")) { bindProofFace(); loadProofFace(); }
   if (route === "mylists") bindPlannerFace();
   if (route === "contacts") bindContactsFace();
   if (route === "inbox") bindInboxFace();
@@ -795,6 +798,7 @@ function setSystemWard(route) {
     : route === "files" || route === "sync" ? "Files — Space 32"
     : route === "mail" ? "Mail — Space 2"
     : route === "tally" || route.startsWith("tally/") ? "Tally — Space 34"
+    : route === "proof" || route.startsWith("proof/") ? "Proof — Space 35"
     : route === "mylists" ? "My Lists — your own lists and habits"
     : route === "contacts" ? "Contacts — your own address book"
     : route === "inbox" ? "Notifications — your own inbox"
@@ -1253,12 +1257,12 @@ function renderButterflyHome() {
   const narrow = butterflyIsNarrow();
   const pull = narrow ? 60 : 0; // how far each wing is drawn in toward the centre
   const r = narrow ? 36 : centre.r;
-  const viewBox = narrow ? "70 96 740 390" : "8 96 864 390";
+  const viewBox = narrow ? "70 96 740 436" : "8 96 864 436";
   const wing = "M430 268C396 160 250 96 92 106C18 112 6 168 20 238C28 280 52 296 74 304C30 330 14 386 44 434C78 488 178 490 262 468C348 446 406 372 430 308Z";
   const half = (left) => lattice.cells.filter((cell) => (cell.x < centre.x) === left).map(butterflyCellHtml).join("");
   const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><path class="bfly-wing" aria-hidden="true" d="${wing}"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}></path>${half(left)}</g>`;
   return `${pinnedRowHtml()}
-  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell, and Tally in the butterfly's tail. A space with a room is a door; the rest stand their line below. Xu, the butterfly, rests at the centre.">
+  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell, Tally and Proof in the butterfly's tail. A space with a room is a door; the rest stand their line below. Xu, the butterfly, rests at the centre.">
     <defs>
       <linearGradient id="bfly-wing-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CC8"></stop><stop offset="0.55" stop-color="#5E2B97"></stop><stop offset="1" stop-color="#2A1050"></stop></linearGradient>
       <radialGradient id="bfly-glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#B38AE6" stop-opacity="0.55"></stop><stop offset="1" stop-color="#5E2B97" stop-opacity="0"></stop></radialGradient>
@@ -1266,7 +1270,7 @@ function renderButterflyHome() {
     <circle class="bfly-aura" cx="${centre.x}" cy="${centre.y}" r="${r + 120}" fill="url(#bfly-glow)" aria-hidden="true"></circle>
     ${side(true)}
     ${side(false)}
-    <g class="bfly-tail">${butterflyCellHtml(lattice.tail)}</g>
+    <g class="bfly-tail">${butterflyCellHtml(lattice.tail)}${butterflyCellHtml(lattice.tail2)}</g>
     <g class="bfly-antennae" aria-hidden="true">
       <path d="M${centre.x - 10} ${centre.y - r + 4} Q${centre.x - 40} ${centre.y - 118} ${centre.x - 27} ${centre.y - 160}"></path>
       <path d="M${centre.x + 10} ${centre.y - r + 4} Q${centre.x + 40} ${centre.y - 118} ${centre.x + 27} ${centre.y - 160}"></path>
@@ -5887,6 +5891,248 @@ function bindTallyFace() {
     const said = await tallyAct("POST", `${base}/comments`, { body: $("tally-say").value }, "Said.");
     if (said) tallyState.thread = [...(tallyState.thread || []), said];
     tallyPaint();
+  });
+}
+
+/* ------------------------------------------------------------------
+ *  Proof — the fact-checking app (space 35, the butterfly's tail).
+ *  "People bring claims here. Together we find the proof and stamp the answer."
+ *  The heart (request bodies, count words) lives in proof.js; this
+ *  paints it. No source, no stamp. Every list is time order — evidence
+ *  newest-first, and a "solid" mark never moves a piece.
+ * ------------------------------------------------------------------ */
+
+const proofState = {
+  home: null, claim: null, thread: null, book: null, failed: false, error: null, loading: false,
+  view: "home", note: "", noteTone: "", query: "",
+};
+
+const proofCall = (method, path, body) => {
+  if (!dp0.session || !dp0.session.member()) return Promise.reject(new Error(SIGNED_OUT_SENTENCE));
+  return dp0.session.authedRequest(method, path, body);
+};
+
+function proofRoute() {
+  const rest = currentPage().startsWith("proof/") ? currentPage().slice(6) : "";
+  if (rest === "ask" || rest.startsWith("ask/")) return { view: "ask", post: rest.slice(4) };
+  if (rest === "book") return { view: "book" };
+  return rest ? { view: "claim", id: rest } : { view: "home" };
+}
+
+function proofCard(claim) {
+  const P = window.ProofLib;
+  const tag = claim.stamp
+    ? `<span class="badge proof-stamp proof-${escapeHtml(claim.stamp.verdict.toLowerCase())}">${escapeHtml(claim.stamp.verdict)}</span>`
+    : `<span class="badge proof-gathering">${escapeHtml(P.verdictTag(claim))}</span>`;
+  return `<a class="item proof-card" href="#/proof/${escapeHtml(claim.claim_id)}">
+    <div class="item-title">${tag} ${escapeHtml(claim.text)}</div>
+    <div class="item-meta">${escapeHtml(P.statusWords(claim))} · ${claim.evidence_count === 1 ? "1 piece of evidence" : `${claim.evidence_count} pieces of evidence`} · ${escapeHtml(P.peopleWords(claim.people))}</div>
+  </a>`;
+}
+
+function proofList(title, claims, empty) {
+  return `<h2 class="section-title">${escapeHtml(title)}</h2>${claims && claims.length
+    ? `<div class="item-list">${claims.map(proofCard).join("")}</div>` : emptyHintHtml(empty)}`;
+}
+
+function proofCountHtml(claim) {
+  const P = window.ProofLib;
+  const rows = P.peopleRows(claim.people).map((r) => `<div class="tally-row"><div class="tally-row-label"><span>${escapeHtml(r.label)}</span><strong class="tally-figure" data-count="${r.votes}">${r.votes}</strong></div><div class="tally-bar" aria-hidden="true"><span style="width:${r.width}%"></span></div></div>`).join("");
+  return `<div class="proof-count" aria-live="polite">${rows}<p class="hint">${escapeHtml(P.peopleWords(claim.people))}</p></div>`;
+}
+
+function proofStampHtml(claim) {
+  const P = window.ProofLib;
+  const s = claim.stamp;
+  if (!s) return `<div class="proof-stampbox proof-none"><span class="proof-stamp-word">NO STAMP YET</span><p class="hint">${escapeHtml(P.statusWords(claim))}. A knight or dame stamps once the evidence is strong — and never without a source.</p></div>`;
+  const keys = (s.key_evidence || []).map((id) => (claim.evidence || []).find((e) => e.evidence_id === id)).filter(Boolean)
+    .map((e) => `<li>${e.url ? `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(e.kind_label)}</a>` : escapeHtml(e.kind_label)} — ${escapeHtml(e.note || e.url || "")}</li>`).join("");
+  return `<div class="proof-stampbox proof-${escapeHtml(s.verdict.toLowerCase())}">
+    <span class="proof-stamp-word">${escapeHtml(s.verdict)}</span>
+    <p>${escapeHtml(P.stampWords(s))}</p>
+    ${s.note ? `<p>${escapeHtml(s.note)}</p>` : ""}
+    <p class="hint">The people's count when it was stamped: ${escapeHtml(P.peopleWords(s.people_at_stamp))}</p>
+    ${P.disagrees(s, claim.people) ? `<p class="hint">The stamp and the people's count do not agree. Both stay in plain sight.</p>` : ""}
+    ${keys ? `<h3 class="section-title">Key evidence</h3><ul>${keys}</ul>` : ""}
+  </div>`;
+}
+
+function proofEvidenceHtml(claim) {
+  const items = (claim.evidence || []).map((e) => `<div class="item proof-evidence">
+    <div class="item-title"><span class="badge proof-kind">${escapeHtml(e.kind_label)}</span> ${e.url ? `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(e.url)}</a>` : ""}</div>
+    ${e.note ? `<p>${escapeHtml(e.note)}</p>` : ""}
+    <div class="item-meta">brought by ${escapeHtml(e.member)} · ${escapeHtml(window.ProofLib.printedDate(e.added_at_unix))} · <span class="proof-solid-count">${e.solid_count} marked solid</span></div>
+    <button class="btn proof-solid${e.solid_by_me ? " on" : ""}" data-proof-solid="${escapeHtml(e.evidence_id)}" data-on="${e.solid_by_me ? "1" : "0"}" aria-pressed="${e.solid_by_me ? "true" : "false"}">${e.solid_by_me ? "Solid — taken back" : "Mark solid"}</button>
+  </div>`).join("");
+  return items ? `<div class="item-list">${items}</div>` : emptyHintHtml("No evidence yet. Bring the first piece — voting opens when you do.");
+}
+
+function proofEvidenceForm(prefix, button) {
+  const P = window.ProofLib;
+  const kinds = P.PROOF_KINDS.map((k) => `<option value="${k.id}">${escapeHtml(k.name)} — ${escapeHtml(k.hint)}</option>`).join("");
+  return `<label class="field"><span>What kind of evidence</span><select id="${prefix}-kind">${kinds}</select></label>
+    <label class="field"><span>A link (http:// or https://)</span><input type="url" id="${prefix}-url" maxlength="500" /></label>
+    <label class="field"><span>A few words about it</span><textarea id="${prefix}-note" rows="2" maxlength="1000"></textarea></label>
+    <button class="btn tally-big" id="${prefix}-send">${escapeHtml(button)}</button>`;
+}
+
+function renderProofFace() {
+  const P = window.ProofLib;
+  const head = `<h1 class="page-title">Proof</h1><p class="page-sub tally-sentence proof-sentence">${escapeHtml(P.PROOF_SENTENCE)}</p>`;
+  const note = proofState.note ? `<div class="form-note ${escapeHtml(proofState.noteTone)}" role="status">${escapeHtml(proofState.note)}</div>` : "";
+  const route = proofRoute();
+  proofState.view = route.view;
+  if (route.view === "claim" && proofState.claim && proofState.claim.claim_id !== route.id) proofState.claim = null;
+  if (proofState.error) return `${head}${roomErrorHtml(proofState.error)}`;
+  if (route.view === "ask") {
+    return `${head}${note}<p><a href="#/proof">← Proof</a></p><h2 class="section-title">Bring a claim</h2>
+      <label class="field"><span>Is it true that…?</span><input type="text" id="proof-text" maxlength="500" /></label>
+      <label class="field"><span>Paste the post, the headline, or say where you saw it</span><textarea id="proof-context" rows="4" maxlength="2000"></textarea></label>
+      <label class="field"><span>Carrying a Plaza post? Its id (optional)</span><input type="text" id="proof-post" value="${escapeHtml(route.post || "")}" /></label>
+      <p class="hint">${escapeHtml(P.PROOF_CENTRE_WORDS)}</p>
+      <div class="item-actions"><button class="btn tally-big" id="proof-ask-send">Ask it</button> <button class="btn" id="proof-cancel">Back to Proof</button></div>`;
+  }
+  if (route.view === "book") {
+    const b = proofState.book;
+    const found = b ? proofList("Settled claims", b.claims, "Nothing has been stamped yet.") : `<p class="hint">${proofState.failed ? "The Book could not be reached." : "The Book of Proof is being fetched&hellip;"}</p>`;
+    return `${head}${note}<p><a href="#/proof">← Proof</a></p><h2 class="section-title">The Book of Proof</h2>
+      <p class="hint">Every settled claim, kept forever, with every stamp it ever wore.</p>
+      <label class="field" for="proof-q"><span>Search the Book</span><input type="search" id="proof-q" value="${escapeHtml(proofState.query)}" /></label>
+      <button class="btn" id="proof-q-go">Search</button>${found}`;
+  }
+  if (route.view === "claim") {
+    const c = proofState.claim;
+    if (!c) return `${head}<p class="hint">${proofState.failed ? "That claim could not be reached." : "The claim is being fetched&hellip;"}</p>`;
+    const thread = (proofState.thread || []).map((m) => `<div class="item"><div class="item-title">${escapeHtml(m.author_identity)}</div><p>${escapeHtml(m.body)}</p></div>`).join("");
+    const history = (c.history || []).length > 1 || (c.history || []).some((s) => s.reopened_at_unix)
+      ? `<h2 class="section-title">Every stamp it ever wore</h2><ul class="proof-history">${c.history.map((s) => `<li>${escapeHtml(P.historyWords(s))}</li>`).join("")}</ul>` : "";
+    const ballot = c.vote_unlocked
+      ? `<div class="tally-ballot">${P.PROOF_VOTES.map((v) => `<button class="btn tally-big${c.poll && c.poll.my_vote && c.poll.my_vote.value && c.poll.choices.find((x) => x.label === v.name && x.choice_id === c.poll.my_vote.value[0]) ? " on" : ""}" data-proof-vote="${v.id}">${v.name}</button>`).join("")}</div><p class="hint">${escapeHtml(c.vote_note)}</p>`
+      : `<p class="hint proof-locked">${escapeHtml(c.vote_note)}</p>`;
+    const stampForm = c.status === "settled" ? "" : `<details class="tally-suggest"><summary>Stamp it (knights and dames)</summary>
+      <label class="field"><span>The verdict</span><select id="proof-verdict">${P.PROOF_VERDICTS.map((v) => `<option>${v}</option>`).join("")}</select></label>
+      ${(c.evidence || []).map((e) => `<label class="tally-tick"><input type="checkbox" data-proof-key="${escapeHtml(e.evidence_id)}" /> ${escapeHtml(e.kind_label)} — ${escapeHtml((e.note || e.url || "").slice(0, 80))}</label>`).join("") || emptyHintHtml("No source, no stamp. Bring evidence first.")}
+      <label class="field"><span>A line under the stamp (optional)</span><input type="text" id="proof-stamp-note" maxlength="500" /></label>
+      <button class="btn tally-big" id="proof-stamp-send">Stamp it</button></details>`;
+    const reopenForm = c.status === "settled" ? `<details class="tally-suggest"><summary>Reopen it with new evidence</summary><p class="hint">The old stamp stays in the history, dated.</p>${proofEvidenceForm("proof-reopen", "Reopen the claim")}</details>` : "";
+    return `${head}${note}<p><a href="#/proof">← Proof</a> · <a href="#/proof/book">The Book of Proof</a></p>
+      <h2 class="section-title proof-claim">${escapeHtml(c.text)}</h2>
+      ${c.context ? `<blockquote class="proof-context">${escapeHtml(c.context)}</blockquote>` : ""}
+      <p class="hint">Asked by ${escapeHtml(c.asker)} · ${escapeHtml(P.printedDate(c.created_at_unix))}${c.from_plaza ? " · carried from the Plaza" : ""}</p>
+      <div class="proof-stage"><div class="proof-stage-stamp"><h2 class="section-title">The stamp</h2>${proofStampHtml(c)}</div>
+      <div class="proof-stage-count"><h2 class="section-title">The people's count</h2>${proofCountHtml(c)}${ballot}</div></div>
+      ${stampForm}${reopenForm}${history}
+      <h2 class="section-title">The evidence</h2><p class="hint">Newest first. A solid mark never moves a piece.</p>${proofEvidenceHtml(c)}
+      <details class="tally-suggest"><summary>Bring evidence</summary>${proofEvidenceForm("proof-ev", "Add the evidence")}</details>
+      <h2 class="section-title">Talk it over</h2><p class="hint">The long argument lives here, not in the evidence.</p>${thread || emptyHintHtml("No one has said anything yet.")}
+      <label class="field" for="proof-say"><span>Add to the talk</span><textarea id="proof-say" rows="2"></textarea></label><button class="btn" id="proof-say-send">Say it</button>
+      <p class="hint">${escapeHtml(P.PROOF_CENTRE_WORDS)}</p>`;
+  }
+  const h = proofState.home;
+  if (!h) return `${head}<p class="hint">${proofState.failed ? "Proof could not be reached." : "Proof is being fetched&hellip;"}</p>`;
+  return `${head}${note}<div class="item-actions"><button class="btn tally-big" id="proof-ask">Bring a claim</button> <a class="btn" href="#/proof/book">The Book of Proof</a></div>
+    <p class="hint">${escapeHtml(P.PROOF_ORDER_WORDS)}</p>
+    ${proofList("Newest claims", h.newest, "No claims yet. Be the first to bring one.")}
+    ${proofList("Gathering now", h.gathering_now, "Nothing is gathering right now.")}
+    ${proofList("Recently settled", h.recently_settled, "Nothing has been stamped yet.")}`;
+}
+
+function proofPaint() {
+  if (!currentPage().startsWith("proof")) return;
+  const el = document.getElementById("page");
+  if (!el) return;
+  el.innerHTML = renderProofFace();
+  bindProofFace();
+  tallyCountUp();
+  dp0AfterRender("proof");
+}
+
+async function loadProofFace() {
+  if (proofState.loading) return;
+  proofState.loading = true;
+  try {
+    const route = proofRoute();
+    if (route.view === "ask") { proofState.loading = false; return; }
+    if (route.view === "book") {
+      proofState.book = await proofCall("GET", `/api/v1/proof/book${proofState.query ? `?q=${encodeURIComponent(proofState.query)}` : ""}`, null);
+    } else if (route.view === "claim") {
+      proofState.claim = await proofCall("GET", `/api/v1/proof/claims/${encodeURIComponent(route.id)}`, null);
+      proofState.thread = await proofCall("GET", `/api/v1/proof/claims/${encodeURIComponent(route.id)}/comments`, null).catch(() => []);
+    } else {
+      proofState.home = await proofCall("GET", "/api/v1/proof/home", null);
+    }
+    proofState.failed = false;
+    proofState.error = null;
+  } catch (error) {
+    proofState.failed = true;
+    proofState.error = playCleanError(error);
+  }
+  proofState.loading = false;
+  // A refresh pass never wipes what the member is in the middle of typing.
+  const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.closest("#page");
+  const typed = [...document.querySelectorAll("#proof-say, #proof-ev-note, #proof-ev-url, #proof-reopen-note, #proof-reopen-url")].some((i) => i.value);
+  if (typing || typed) return;
+  proofPaint();
+}
+
+async function proofAct(method, path, body, done) {
+  try {
+    const answer = await proofCall(method, path, body);
+    proofState.note = done || "";
+    proofState.noteTone = "ok";
+    return answer;
+  } catch (error) {
+    proofState.note = playCleanError(error);
+    proofState.noteTone = "warn";
+    return null;
+  }
+}
+
+function bindProofFace() {
+  const P = window.ProofLib;
+  const $ = (id) => document.getElementById(id);
+  const claim = proofState.claim;
+  const base = claim ? `/api/v1/proof/claims/${encodeURIComponent(claim.claim_id)}` : "";
+  const warn = (words) => { proofState.note = words; proofState.noteTone = "warn"; proofPaint(); };
+  $("proof-ask")?.addEventListener("click", () => { window.location.hash = "#/proof/ask"; });
+  $("proof-cancel")?.addEventListener("click", () => { window.location.hash = "#/proof"; });
+  $("proof-ask-send")?.addEventListener("click", async () => {
+    const built = P.claimBody({ text: $("proof-text").value, context: $("proof-context").value, plaza_post_id: $("proof-post").value });
+    if (built.error) return warn(built.error);
+    const made = await proofAct("POST", "/api/v1/proof/claims", built.body, "Your claim is in. Bring the first evidence.");
+    if (made) { proofState.claim = made; window.location.hash = `#/proof/${made.claim_id}`; } else { proofPaint(); }
+  });
+  const search = () => { proofState.query = $("proof-q").value.trim(); proofState.book = null; proofPaint(); loadProofFace(); };
+  $("proof-q-go")?.addEventListener("click", search);
+  $("proof-q")?.addEventListener("keydown", (e) => { if (e.key === "Enter") search(); });
+  if (!claim) return;
+  const take = (answer) => { if (answer) proofState.claim = answer; proofPaint(); };
+  document.querySelectorAll("[data-proof-vote]").forEach((b) => b.addEventListener("click", async () => {
+    take(await proofAct("POST", `${base}/vote`, { vote: b.getAttribute("data-proof-vote") }, "Your vote is in."));
+  }));
+  document.querySelectorAll("[data-proof-solid]").forEach((b) => b.addEventListener("click", async () => {
+    const on = b.getAttribute("data-on") === "1";
+    take(await proofAct("POST", `${base}/evidence/${encodeURIComponent(b.getAttribute("data-proof-solid"))}/solid`, { solid: !on }, on ? "Mark taken back." : "Marked solid."));
+  }));
+  $("proof-ev-send")?.addEventListener("click", async () => {
+    const built = P.evidenceBody({ kind: $("proof-ev-kind").value, url: $("proof-ev-url").value, note: $("proof-ev-note").value });
+    if (built.error) return warn(built.error);
+    take(await proofAct("POST", `${base}/evidence`, built.body, "Evidence added."));
+  });
+  $("proof-reopen-send")?.addEventListener("click", async () => {
+    const built = P.reopenBody({ kind: $("proof-reopen-kind").value, url: $("proof-reopen-url").value, note: $("proof-reopen-note").value });
+    if (built.error) return warn(built.error);
+    take(await proofAct("POST", `${base}/reopen`, built.body, "Reopened. The old stamp stays in the history."));
+  });
+  $("proof-stamp-send")?.addEventListener("click", async () => {
+    const built = P.stampBody({ verdict: $("proof-verdict").value, note: $("proof-stamp-note").value, key_evidence: [...document.querySelectorAll("[data-proof-key]:checked")].map((i) => i.getAttribute("data-proof-key")) });
+    if (built.error) return warn(built.error);
+    take(await proofAct("POST", `${base}/stamp`, built.body, "Stamped."));
+  });
+  $("proof-say-send")?.addEventListener("click", async () => {
+    const said = await proofAct("POST", `${base}/comments`, { body: $("proof-say").value }, "Said.");
+    if (said) proofState.thread = [...(proofState.thread || []), said];
+    proofPaint();
   });
 }
 

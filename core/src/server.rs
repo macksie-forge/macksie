@@ -135,6 +135,8 @@ pub(crate) struct AppState {
     pub(crate) comments: crate::comments::CommentsStore,
     /// Tally, the polling app (app #34; see `crate::tally`).
     pub(crate) tally: crate::tally::TallyStore,
+    /// Proof, the fact-checking app (app #35; see `crate::proof`).
+    pub(crate) proof: crate::proof::ProofStore,
     /// The first-comment step of joining (Run #10, Lane C; see
     /// `crate::joining`). Records exist only for members whose
     /// activation completed through the accounts door in this
@@ -480,6 +482,7 @@ pub async fn bind(
     notifications: NotificationStore,
     comments: crate::comments::CommentsStore,
     tally: crate::tally::TallyStore,
+    proof: crate::proof::ProofStore,
     joining: crate::joining::JoiningStore,
     calendar_store: CalendarStore,
     blocks: BlockStore,
@@ -805,6 +808,7 @@ pub async fn bind(
         notifications,
         comments,
         tally,
+        proof,
         joining,
         calendar_store,
         blocks,
@@ -1211,6 +1215,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::boards::router(state.clone()))
         .merge(routes::comments::router(state.clone()))
         .merge(routes::tally::router(state.clone()))
+        .merge(routes::proof::router(state.clone()))
         .merge(routes::joining::router(state.clone()))
         .merge(routes::play::router(state.clone()))
         .merge(routes::messages::router(state.clone()))
@@ -1728,6 +1733,8 @@ fn is_auth_exempt(path: &str) -> bool {
             && path.contains("/comments"))
         // Tally's roads: the member session is resolved in each handler.
         || path.starts_with("/api/v1/tally/")
+        // Proof's roads: the member session is resolved in each handler.
+        || path.starts_with("/api/v1/proof/")
         || path.starts_with("/api/v1/seeds/")
         || path.starts_with("/api/v1/boards/")
         || path.starts_with("/api/v1/play/systems/")
@@ -2340,6 +2347,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-tally-test-{suffix}.json")),
             )
             .expect("test tally store"),
+            proof: crate::proof::ProofStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-proof-test-{suffix}.json")),
+            )
+            .expect("test proof store"),
             joining: crate::joining::JoiningStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-joining-test-{suffix}.json")),
             )

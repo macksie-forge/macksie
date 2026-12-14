@@ -111,6 +111,18 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/api/v1/tally/polls/{id}/comments/{comment_id}/place",
             post(place_held_tally),
         )
+        .route(
+            "/api/v1/proof/claims/{id}/comments",
+            get(list_comments_proof).post(create_comment_proof),
+        )
+        .route(
+            "/api/v1/proof/claims/{id}/comments/held",
+            get(list_held_proof),
+        )
+        .route(
+            "/api/v1/proof/claims/{id}/comments/{comment_id}/place",
+            post(place_held_proof),
+        )
         .with_state(state)
 }
 
@@ -458,6 +470,63 @@ async fn place_held_tally(
     Json(request): Json<PlaceRequest>,
 ) -> ApiResult<crate::comments::ThreadComment> {
     let target = resolve_tally(&state, &headers, &id)?;
+    place_inner(&state, &headers, target, comment_id, request)
+}
+
+// ---- Proof (claims) ----
+//
+// Each claim's long argument is this same substrate — no second
+// chat system. The target is the claim; the owner is the asker.
+
+fn resolve_proof(state: &AppState, id: &str) -> Result<Target, ApiError> {
+    let claim = state
+        .proof
+        .get(id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .ok_or_else(not_found)?;
+    Ok(Target {
+        surface: "proof",
+        target_id: claim.claim_id.clone(),
+        owner: claim.asker.clone(),
+        label: "claim",
+    })
+}
+
+async fn create_comment_proof(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(request): Json<CreateCommentRequest>,
+) -> ApiResult<crate::comments::ThreadComment> {
+    let target = resolve_proof(&state, &id)?;
+    create_inner(&state, &headers, target, request)
+}
+
+async fn list_comments_proof(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<crate::comments::ThreadComment>> {
+    let target = resolve_proof(&state, &id)?;
+    list_inner(&state, &headers, target)
+}
+
+async fn list_held_proof(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<crate::comments::ThreadComment>> {
+    let target = resolve_proof(&state, &id)?;
+    list_held_inner(&state, &headers, target)
+}
+
+async fn place_held_proof(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((id, comment_id)): Path<(String, String)>,
+    Json(request): Json<PlaceRequest>,
+) -> ApiResult<crate::comments::ThreadComment> {
+    let target = resolve_proof(&state, &id)?;
     place_inner(&state, &headers, target, comment_id, request)
 }
 
