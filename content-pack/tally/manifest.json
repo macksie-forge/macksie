@@ -1,0 +1,1442 @@
+{
+ "room": "tally",
+ "built": "2026-12-14",
+ "note": "One Daily Question per date. The road posts only for 'today' and only by a founding account, so each must be posted on its date.",
+ "items": [
+  {
+   "id": "daily-2026-12-15",
+   "date": "2026-12-15",
+   "poll": {
+    "question": "Tea or coffee?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Tea"
+     },
+     {
+      "label": "Coffee"
+     },
+     {
+      "label": "Neither"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-16",
+   "date": "2026-12-16",
+   "poll": {
+    "question": "Morning or night?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Morning"
+     },
+     {
+      "label": "Night"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-17",
+   "date": "2026-12-17",
+   "poll": {
+    "question": "Which season do you like best?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Spring"
+     },
+     {
+      "label": "Summer"
+     },
+     {
+      "label": "Autumn"
+     },
+     {
+      "label": "Winter"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-18",
+   "date": "2026-12-18",
+   "poll": {
+    "question": "Do you read paper books or screens more?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Paper"
+     },
+     {
+      "label": "Screens"
+     },
+     {
+      "label": "About equal"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-19",
+   "date": "2026-12-19",
+   "poll": {
+    "question": "Cook at home or eat out?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Mostly home"
+     },
+     {
+      "label": "Mostly out"
+     },
+     {
+      "label": "Half and half"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-20",
+   "date": "2026-12-20",
+   "poll": {
+    "question": "Walk, cycle, bus, or drive?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Walk"
+     },
+     {
+      "label": "Cycle"
+     },
+     {
+      "label": "Bus or train"
+     },
+     {
+      "label": "Drive"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-21",
+   "date": "2026-12-21",
+   "poll": {
+    "question": "Cats, dogs, or neither?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Cats"
+     },
+     {
+      "label": "Dogs"
+     },
+     {
+      "label": "Both"
+     },
+     {
+      "label": "Neither"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-22",
+   "date": "2026-12-22",
+   "poll": {
+    "question": "Sweet or savoury breakfast?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Sweet"
+     },
+     {
+      "label": "Savoury"
+     },
+     {
+      "label": "I skip it"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-23",
+   "date": "2026-12-23",
+   "poll": {
+    "question": "Do you keep a paper diary or notebook?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Yes"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "No"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-24",
+   "date": "2026-12-24",
+   "poll": {
+    "question": "Mountains, sea, or forest?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Mountains"
+     },
+     {
+      "label": "Sea"
+     },
+     {
+      "label": "Forest"
+     },
+     {
+      "label": "City"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-25",
+   "date": "2026-12-25",
+   "poll": {
+    "question": "Silence or music while you work?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Silence"
+     },
+     {
+      "label": "Music"
+     },
+     {
+      "label": "Depends"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-26",
+   "date": "2026-12-26",
+   "poll": {
+    "question": "Do you fix things before replacing them?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Always try"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "Rarely"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-27",
+   "date": "2026-12-27",
+   "poll": {
+    "question": "Window seat or aisle?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Window"
+     },
+     {
+      "label": "Aisle"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-28",
+   "date": "2026-12-28",
+   "poll": {
+    "question": "Do you plan trips or wing them?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Plan everything"
+     },
+     {
+      "label": "A rough plan"
+     },
+     {
+      "label": "Wing it"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-29",
+   "date": "2026-12-29",
+   "poll": {
+    "question": "Which is the better snack?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Salty"
+     },
+     {
+      "label": "Sweet"
+     },
+     {
+      "label": "Fruit"
+     },
+     {
+      "label": "Cheese"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-30",
+   "date": "2026-12-30",
+   "poll": {
+    "question": "Early bird or night owl?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Early bird"
+     },
+     {
+      "label": "Night owl"
+     },
+     {
+      "label": "Neither"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2026-12-31",
+   "date": "2026-12-31",
+   "poll": {
+    "question": "Do you grow anything to eat?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Yes"
+     },
+     {
+      "label": "A few herbs"
+     },
+     {
+      "label": "No, but I'd like to"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-01",
+   "date": "2027-01-01",
+   "poll": {
+    "question": "Which do you use most for notes?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Pen and paper"
+     },
+     {
+      "label": "Phone"
+     },
+     {
+      "label": "Computer"
+     },
+     {
+      "label": "My head"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-02",
+   "date": "2027-01-02",
+   "poll": {
+    "question": "Hot or cold showers?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Hot"
+     },
+     {
+      "label": "Cold"
+     },
+     {
+      "label": "Lukewarm"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-03",
+   "date": "2027-01-03",
+   "poll": {
+    "question": "How often do you call someone instead of texting?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Often"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "Almost never"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-04",
+   "date": "2027-01-04",
+   "poll": {
+    "question": "Do you read the last page first?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Never"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "Always"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-05",
+   "date": "2027-01-05",
+   "poll": {
+    "question": "Pick a board game night",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Chess or checkers"
+     },
+     {
+      "label": "Cards"
+     },
+     {
+      "label": "A long strategy game"
+     },
+     {
+      "label": "Something silly"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-06",
+   "date": "2027-01-06",
+   "poll": {
+    "question": "Do you use a library card?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Yes, often"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "Not yet"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-07",
+   "date": "2027-01-07",
+   "poll": {
+    "question": "Which sound do you like best?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Rain"
+     },
+     {
+      "label": "Waves"
+     },
+     {
+      "label": "Wind in trees"
+     },
+     {
+      "label": "A crackling fire"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-08",
+   "date": "2027-01-08",
+   "poll": {
+    "question": "Window open or closed at night?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Open"
+     },
+     {
+      "label": "Closed"
+     },
+     {
+      "label": "Cracked"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-09",
+   "date": "2027-01-09",
+   "poll": {
+    "question": "Do you back up your photos?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Yes, regularly"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "No"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-10",
+   "date": "2027-01-10",
+   "poll": {
+    "question": "Favourite way to learn something new?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "A book"
+     },
+     {
+      "label": "A video"
+     },
+     {
+      "label": "Someone showing me"
+     },
+     {
+      "label": "Trial and error"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-11",
+   "date": "2027-01-11",
+   "poll": {
+    "question": "Pen, pencil, or keyboard?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Pen"
+     },
+     {
+      "label": "Pencil"
+     },
+     {
+      "label": "Keyboard"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-12",
+   "date": "2027-01-12",
+   "poll": {
+    "question": "How do you like your eggs?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Fried"
+     },
+     {
+      "label": "Scrambled"
+     },
+     {
+      "label": "Boiled"
+     },
+     {
+      "label": "Poached"
+     },
+     {
+      "label": "Not at all"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-13",
+   "date": "2027-01-13",
+   "poll": {
+    "question": "Do you say hello to strangers on a walk?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Always"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "Rarely"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-14",
+   "date": "2027-01-14",
+   "poll": {
+    "question": "Do you have a favourite old film?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Silent"
+     },
+     {
+      "label": "Black and white talkie"
+     },
+     {
+      "label": "Colour classic"
+     },
+     {
+      "label": "I don't watch old films"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-15",
+   "date": "2027-01-15",
+   "poll": {
+    "question": "Which do you prefer?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "A long phone call"
+     },
+     {
+      "label": "A short text"
+     },
+     {
+      "label": "A letter"
+     },
+     {
+      "label": "Seeing them in person"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-16",
+   "date": "2027-01-16",
+   "poll": {
+    "question": "Do you sing when nobody is listening?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Yes"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "No"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-17",
+   "date": "2027-01-17",
+   "poll": {
+    "question": "What do you do first on a day off?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Sleep in"
+     },
+     {
+      "label": "Go outside"
+     },
+     {
+      "label": "Tidy up"
+     },
+     {
+      "label": "Make something"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-18",
+   "date": "2027-01-18",
+   "poll": {
+    "question": "City, town, or countryside?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "City"
+     },
+     {
+      "label": "Town"
+     },
+     {
+      "label": "Countryside"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-19",
+   "date": "2027-01-19",
+   "poll": {
+    "question": "Do you read the instructions?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "First"
+     },
+     {
+      "label": "When stuck"
+     },
+     {
+      "label": "Never"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-20",
+   "date": "2027-01-20",
+   "poll": {
+    "question": "Which is harder to start?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Exercise"
+     },
+     {
+      "label": "Cleaning"
+     },
+     {
+      "label": "Writing"
+     },
+     {
+      "label": "Calling someone back"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-21",
+   "date": "2027-01-21",
+   "poll": {
+    "question": "Bread: baked or bought?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Baked"
+     },
+     {
+      "label": "Bought"
+     },
+     {
+      "label": "Both"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-22",
+   "date": "2027-01-22",
+   "poll": {
+    "question": "Which do you collect, if any?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Books"
+     },
+     {
+      "label": "Records or music"
+     },
+     {
+      "label": "Plants"
+     },
+     {
+      "label": "Nothing"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-23",
+   "date": "2027-01-23",
+   "poll": {
+    "question": "Is a hobby better alone or with others?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Alone"
+     },
+     {
+      "label": "With others"
+     },
+     {
+      "label": "Both"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-24",
+   "date": "2027-01-24",
+   "poll": {
+    "question": "How do you get your news?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Radio"
+     },
+     {
+      "label": "Websites"
+     },
+     {
+      "label": "Friends"
+     },
+     {
+      "label": "I mostly don't"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-25",
+   "date": "2027-01-25",
+   "poll": {
+    "question": "Do you like surprises?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Love them"
+     },
+     {
+      "label": "Small ones"
+     },
+     {
+      "label": "Prefer to know"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-26",
+   "date": "2027-01-26",
+   "poll": {
+    "question": "Favourite time to be outside?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Dawn"
+     },
+     {
+      "label": "Midday"
+     },
+     {
+      "label": "Dusk"
+     },
+     {
+      "label": "After dark"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-27",
+   "date": "2027-01-27",
+   "poll": {
+    "question": "Which would you learn first?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "An instrument"
+     },
+     {
+      "label": "A language"
+     },
+     {
+      "label": "A craft"
+     },
+     {
+      "label": "A sport"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-28",
+   "date": "2027-01-28",
+   "poll": {
+    "question": "Do you know your neighbours' names?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "All of them"
+     },
+     {
+      "label": "Some"
+     },
+     {
+      "label": "None"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-29",
+   "date": "2027-01-29",
+   "poll": {
+    "question": "Spicy food?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Bring it on"
+     },
+     {
+      "label": "Mild please"
+     },
+     {
+      "label": "A little"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-30",
+   "date": "2027-01-30",
+   "poll": {
+    "question": "Do you use a shopping list?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Always"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "Never"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-01-31",
+   "date": "2027-01-31",
+   "poll": {
+    "question": "Where do you do your best thinking?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Walking"
+     },
+     {
+      "label": "In the shower"
+     },
+     {
+      "label": "At a desk"
+     },
+     {
+      "label": "In bed"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-02-01",
+   "date": "2027-02-01",
+   "poll": {
+    "question": "Fiction or non-fiction?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Fiction"
+     },
+     {
+      "label": "Non-fiction"
+     },
+     {
+      "label": "Both equally"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-02-02",
+   "date": "2027-02-02",
+   "poll": {
+    "question": "Do you repair or mend clothes?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Yes"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "No"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-02-03",
+   "date": "2027-02-03",
+   "poll": {
+    "question": "What matters most in a good meal?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "The food"
+     },
+     {
+      "label": "The company"
+     },
+     {
+      "label": "The place"
+     },
+     {
+      "label": "The leftovers"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-02-04",
+   "date": "2027-02-04",
+   "poll": {
+    "question": "Handwritten thank-you notes?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Yes"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "Never"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-02-05",
+   "date": "2027-02-05",
+   "poll": {
+    "question": "Do you stretch in the morning?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Yes"
+     },
+     {
+      "label": "Sometimes"
+     },
+     {
+      "label": "No"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-02-06",
+   "date": "2027-02-06",
+   "poll": {
+    "question": "Which would you give up for a week?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Coffee or tea"
+     },
+     {
+      "label": "Sweets"
+     },
+     {
+      "label": "Screens"
+     },
+     {
+      "label": "Music"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-02-07",
+   "date": "2027-02-07",
+   "poll": {
+    "question": "Which do you trust for directions?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "A paper map"
+     },
+     {
+      "label": "A phone"
+     },
+     {
+      "label": "Asking someone"
+     },
+     {
+      "label": "My sense of direction"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-02-08",
+   "date": "2027-02-08",
+   "poll": {
+    "question": "What is the best day of the week?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Friday"
+     },
+     {
+      "label": "Saturday"
+     },
+     {
+      "label": "Sunday"
+     },
+     {
+      "label": "Monday"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "daily-2027-02-09",
+   "date": "2027-02-09",
+   "poll": {
+    "question": "Do you like to be told a spoiler?",
+    "kind": "pick_one",
+    "choices": [
+     {
+      "label": "Never"
+     },
+     {
+      "label": "Don't mind"
+     },
+     {
+      "label": "Yes, tell me"
+     }
+    ]
+   },
+   "license": "Original seed copy, released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  }
+ ],
+ "left_out": []
+}

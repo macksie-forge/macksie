@@ -725,10 +725,10 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/routes/com.rs:297` |
 | `protocol_version` | 1 | `core/src/routes/com.rs:307` |
 | `protocol_version` | 1 | `core/src/routes/harp.rs:1258` |
-| `protocol_version` | 1 | `core/src/server.rs:3913` |
-| `protocol_version` | 1 | `core/src/server.rs:3935` |
-| `protocol_version` | 1 | `core/src/server.rs:3957` |
-| `protocol_version` | 1 | `core/src/server.rs:3980` |
+| `protocol_version` | 1 | `core/src/server.rs:3963` |
+| `protocol_version` | 1 | `core/src/server.rs:3985` |
+| `protocol_version` | 1 | `core/src/server.rs:4007` |
+| `protocol_version` | 1 | `core/src/server.rs:4030` |
 | `protocol_version` | 1 | `core/src/sync.rs:125` |
 | `protocol_version` | 1 | `core/src/sync.rs:487` |
 | `protocol_version` | 1 | `core/src/sync.rs:84` |

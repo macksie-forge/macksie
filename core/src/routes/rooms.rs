@@ -218,24 +218,58 @@ fn room_json(state: &AppState, room: &ChatRoom, with_messages: bool) -> Value {
 }
 
 /// Whether a room stands open to this member's reading: the
-/// host always; anyone the door admits under their own name;
-/// and no one else — an invited room the member cannot enter
-/// does not show them its talk.
+/// host always; anyone at all for a public door (reading is open
+/// to every troll, saved or not, and to a reader with no session
+/// — speaking is another road); otherwise anyone the door admits
+/// under their own name — an invited room the member cannot
+/// enter does not show them its talk.
 fn may_read(room: &ChatRoom, member: &str) -> bool {
-    member == room.host || admit(room, member, member).is_ok()
+    room.door == RoomDoor::Public || member == room.host || admit(room, member, member).is_ok()
+}
+
+/// Who is reading: `None` for a reader who brought no session at
+/// all (public rooms only, no account named in the answer), the
+/// member for a good session, a 401 for a session that is not
+/// good. A family-class reader is still refused whole.
+fn reader(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Option<String>, ApiError> {
+    if !headers.contains_key(header::AUTHORIZATION) {
+        return Ok(None);
+    }
+    let member = session_member(state, headers, now)?;
+    require_not_family(state, &member)?;
+    Ok(Some(member))
+}
+
+/// A room's public face for a reader with no session: the same
+/// room, with who is standing in it reduced to the names worn.
+fn room_json_open(state: &AppState, room: &ChatRoom, with_messages: bool) -> Value {
+    let mut view = room_json(state, room, with_messages);
+    view["presence"] = json!(
+        state
+            .chatrooms
+            .presence(&room.topic_id)
+            .iter()
+            .map(|held| json!({ "worn_name": held.worn_name }))
+            .collect::<Vec<_>>()
+    );
+    view["link"] = json!(format!("/rooms/{}", room.topic_id));
+    view
 }
 
 async fn list_rooms(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now()?;
-    let member = session_member(&state, &headers, now)?;
-    require_not_family(&state, &member)?;
+    let reader = reader(&state, &headers, now)?;
     let rooms = state.chatrooms.open_rooms().map_err(internal)?;
+    let seen = |room: &&ChatRoom| match &reader {
+        Some(member) => may_read(room, member),
+        None => room.door == RoomDoor::Public,
+    };
     let views: Vec<Value> = rooms
         .iter()
-        .filter(|room| may_read(room, &member))
-        .map(|room| room_json(&state, room, false))
+        .filter(seen)
+        .map(|room| room_json_open(&state, room, false))
         .collect();
-    Ok(Json(json!({ "member": member, "rooms": views })))
+    Ok(Json(json!({ "member": reader, "rooms": views })))
 }
 
 async fn read_room(
@@ -244,16 +278,19 @@ async fn read_room(
     Path(topic_id): Path<String>,
 ) -> ApiResult<Value> {
     let now = now()?;
-    let member = session_member(&state, &headers, now)?;
-    require_not_family(&state, &member)?;
+    let reader = reader(&state, &headers, now)?;
     let room = room_of(&state, &topic_id)?;
-    if !may_read(&room, &member) {
+    let allowed = match &reader {
+        Some(member) => may_read(&room, member),
+        None => room.door == RoomDoor::Public,
+    };
+    if !allowed {
         return Err(api_error(
             StatusCode::FORBIDDEN,
             "This room is for the invited only, and your name is not on its list.",
         ));
     }
-    Ok(Json(room_json(&state, &room, true)))
+    Ok(Json(room_json_open(&state, &room, true)))
 }
 
 #[derive(Deserialize)]
@@ -392,8 +429,11 @@ async fn join_room(
         .as_deref()
         .map(str::trim)
         .filter(|worn| !worn.is_empty())
-        .unwrap_or(&member)
-        .to_string();
+        .map(str::to_string)
+        // A saved troll keeps its `troll:` key but is a named
+        // member now: it stands under the name it saved, not the
+        // mask, unless it asks for the mask by name.
+        .unwrap_or_else(|| state.accounts.display_name(&member));
     state
         .chatrooms
         .join(&topic_id, &member, &worn, now)

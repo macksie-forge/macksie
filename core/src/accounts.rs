@@ -1566,6 +1566,21 @@ impl AccountsStore {
             .unwrap_or(false)
     }
 
+    /// Whether an account holds a seat in the house: it came in by
+    /// an invitation or a pass, not by saving a troll. Saving a
+    /// troll (a name and a password, open to anyone) never gives
+    /// the seat — an `unseated` account stays a named troll until a
+    /// pass or an invitation seats it. Roundtable-only roads (the
+    /// Table's moderation seats) ask this; it is the one question
+    /// "may this account sit with the roundtable?".
+    pub fn holds_seat(&self, name: &str) -> bool {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        data.account(&name)
+            .map(|account| !account.unseated && !account.troll)
+            .unwrap_or(false)
+    }
+
     /// Every founding account's name, in the order the
     /// accounts were made — the founders the Hunt notifies.
     pub fn founding_members(&self) -> Vec<String> {
@@ -1703,8 +1718,10 @@ impl AccountsStore {
         let code = random_token().map_err(AccountsError::Internal)?;
         data.codes
             .retain(|existing| existing.account != invitee || existing.consumed_at.is_some());
-        data.codes
-            .push(ActivationCode::new(&invitee, &code, now, CODE_TTL_SECONDS).map_err(AccountsError::from)?);
+        data.codes.push(
+            ActivationCode::new(&invitee, &code, now, CODE_TTL_SECONDS)
+                .map_err(AccountsError::from)?,
+        );
         data.audit(now, "account.invited", &invitee, &inviter, "invited");
         data.audit(now, "activation.code_issued", &invitee, &inviter, "issued");
         self.save(&data).map_err(AccountsError::Internal)?;
@@ -2108,19 +2125,21 @@ impl AccountsStore {
         let mut account = Account::blank(&child, now);
         account.family = true;
         account.family_link = Some(FamilyLink {
-                linked_parents: vec![ParentLink {
-                    parent: parent.clone(),
-                    attested_at: now,
-                }],
-                birth_year,
-                shop_parent: parent.clone(),
-                created_at: now,
-                graduation_pending_by: None,
-            });
+            linked_parents: vec![ParentLink {
+                parent: parent.clone(),
+                attested_at: now,
+            }],
+            birth_year,
+            shop_parent: parent.clone(),
+            created_at: now,
+            graduation_pending_by: None,
+        });
         data.accounts.push(account);
         let code = random_token().map_err(AccountsError::Internal)?;
-        data.codes
-            .push(ActivationCode::new(&child, &code, now, CODE_TTL_SECONDS).map_err(AccountsError::from)?);
+        data.codes.push(
+            ActivationCode::new(&child, &code, now, CODE_TTL_SECONDS)
+                .map_err(AccountsError::from)?,
+        );
         if !data.backup_holders.contains_key(&child) {
             data.backup_holders.insert(child.clone(), parent.clone());
         }
@@ -4534,7 +4553,10 @@ fn issue_session(
         .account(account_name)
         .map(|account| {
             (
-                account.saved_name.clone().unwrap_or_else(|| account_name.to_string()),
+                account
+                    .saved_name
+                    .clone()
+                    .unwrap_or_else(|| account_name.to_string()),
                 account.troll,
             )
         })

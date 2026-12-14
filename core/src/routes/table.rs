@@ -475,6 +475,16 @@ async fn set_seat(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
+    // The Round Table is invite-only, and a seat at it is a
+    // moderation seat. Saving an account (a name and a password)
+    // never earns one: only an account an invitation or a pass has
+    // seated may sit. Leaving is always free.
+    if request.sit && !state.accounts.holds_seat(&member) {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "The Round Table is by invitation. Saving your account does not seat you there.",
+        ));
+    }
     let seats = state
         .table
         .set_seat(&member, request.sit)

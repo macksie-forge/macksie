@@ -68,8 +68,8 @@ const WARDS = [
 const FUNCTIONING_NODES = [
   ["talk", "Talk", "Space 1 · Text, Voice Notes & Vanishing", "\u2706", "#/talk", false],
   ["mail", "Mail", "Space 2 · Your Letters, Through Your Home Core", "\u2709", "#/mail", false],
-  ["tally", "Tally", "Space 34 · Ask, Vote, Watch the Count", "\u2630", "#/tally", false],
-  ["proof", "Proof", "Space 35 · Bring a Claim, Find the Proof, Stamp the Answer", "\u2713", "#/proof", false],
+  ["tally", "Tally", "On the Plaza · Ask, Vote, Watch the Count", "\u2630", "#/tally", false],
+  ["proof", "Proof", "On the Plaza · Bring a Claim, Find the Proof, Stamp the Answer", "\u2713", "#/proof", false],
   ["games", "Melee", "Space 3 · Your Library, Launched Locally", "\u25B6", "#/games", false],
   ["melee", "Melee Arcade", "Space 3 · Your ROMs, Local Browser Play", "\u2694", "#/ward/melee", false],
   ["patronage", "Patronage", "Space 5 · The Gifts — Campaigns & Support", "\u2665", "#/ward/patronage", false],
@@ -799,8 +799,8 @@ function setSystemWard(route) {
     : route === "photos" || route === "profile" ? "Photos — Space 7"
     : route === "files" || route === "sync" ? "Files — Space 32"
     : route === "mail" ? "Mail — Space 2"
-    : route === "tally" || route.startsWith("tally/") ? "Tally — Space 34"
-    : route === "proof" || route.startsWith("proof/") ? "Proof — Space 35"
+    : route === "tally" || route.startsWith("tally/") ? "Tally — on the Plaza"
+    : route === "proof" || route.startsWith("proof/") ? "Proof — on the Plaza"
     : route === "sentry" || route.startsWith("sentry/") ? "Sentry — Space 27"
     : route === "mylists" ? "My Lists — your own lists and habits"
     : route === "contacts" ? "Contacts — your own address book"
@@ -1265,7 +1265,7 @@ function renderButterflyHome() {
   const half = (left) => lattice.cells.filter((cell) => (cell.x < centre.x) === left).map(butterflyCellHtml).join("");
   const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><path class="bfly-wing" aria-hidden="true" d="${wing}"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}></path>${half(left)}</g>`;
   return `${pinnedRowHtml()}
-  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly — thirty-two named spaces around the centre circle, Heaven and Hell, Tally and Proof in the butterfly's tail. A space with a room is a door; the rest stand their line below. Xu, the butterfly, rests at the centre.">
+  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly — thirty-three spaces: thirty-two named around the centre circle, Heaven and Hell, which is the thirty-third. A space with a room is a door; the rest stand their line below. Xu, the butterfly, rests at the centre.">
     <defs>
       <linearGradient id="bfly-wing-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CC8"></stop><stop offset="0.55" stop-color="#5E2B97"></stop><stop offset="1" stop-color="#2A1050"></stop></linearGradient>
       <radialGradient id="bfly-glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#B38AE6" stop-opacity="0.55"></stop><stop offset="1" stop-color="#5E2B97" stop-opacity="0"></stop></radialGradient>
@@ -1273,7 +1273,6 @@ function renderButterflyHome() {
     <circle class="bfly-aura" cx="${centre.x}" cy="${centre.y}" r="${r + 120}" fill="url(#bfly-glow)" aria-hidden="true"></circle>
     ${side(true)}
     ${side(false)}
-    <g class="bfly-tail">${butterflyCellHtml(lattice.tail)}${butterflyCellHtml(lattice.tail2)}</g>
     <g class="bfly-antennae" aria-hidden="true">
       <path d="M${centre.x - 10} ${centre.y - r + 4} Q${centre.x - 40} ${centre.y - 118} ${centre.x - 27} ${centre.y - 160}"></path>
       <path d="M${centre.x + 10} ${centre.y - r + 4} Q${centre.x + 40} ${centre.y - 118} ${centre.x + 27} ${centre.y - 160}"></path>
@@ -2493,7 +2492,7 @@ function renderPlaza() {
       </div>
     </div>`;
 
-  return `${head}${renderPlazaWallSection()}${composePanel}<nav class="plaza-crumbs">${plazaCrumbs()}</nav>${body}`;
+  return `${head}${renderPlazaWallSection()}${composePanel}<nav class="plaza-crumbs">${plazaCrumbs()}</nav><p class="hint plaza-apps">Also on the Plaza: <a href="#/tally">Tally — polls</a> · <a href="#/proof">Proof — fact-checking</a></p>${body}`;
 }
 
 function plazaCrumbs() {
@@ -4815,7 +4814,7 @@ async function dp0SessionRawRequest(method, path, { bodyBase64, headers }) {
 
 function roomErrorHtml(message) {
   if (String(message).includes(TROLL_ROOM_SENTENCE)) {
-    return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Save your account to open this room.</strong> Pick a name and a password. Everything you made stays.</p><button type="button" class="btn primary" data-signin="1">Save your account</button></div>`;
+    return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Save your account to open this room.</strong> Pick a name and a password. You stay a troll — now a named one — and everything you made stays.</p><button type="button" class="btn primary" data-signin="1">Save your account</button></div>`;
   }
   if (String(message).includes(SIGNED_OUT_SENTENCE)) {
     return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Sign in to open this room.</strong> What is kept here is yours.</p><button type="button" class="btn primary" data-signin="1">Sign in</button></div>`;
@@ -5636,7 +5635,7 @@ async function loadMailFace() {
 }
 
 /* ------------------------------------------------------------------ *
- *  Tally — the polling app (space 34, the butterfly's tail).
+ *  Tally — the polling app, attached to the Plaza (not a grid space).
  *  "Ask a question, let people vote, watch the count together."
  *  The heart (request bodies, deadline words, result rows) lives in
  *  tally.js; this paints it. Counts are counts: the lists below are
@@ -5898,7 +5897,7 @@ function bindTallyFace() {
 }
 
 /* ------------------------------------------------------------------
- *  Proof — the fact-checking app (space 35, the butterfly's tail).
+ *  Proof — the fact-checking app, attached to the Plaza (not a grid space).
  *  "People bring claims here. Together we find the proof and stamp the answer."
  *  The heart (request bodies, count words) lives in proof.js; this
  *  paints it. No source, no stamp. Every list is time order — evidence
@@ -7717,7 +7716,7 @@ function dp0UpdateCrown(member) {
     chip.dataset.state = "out";
     name.textContent = "SAVE";
     sub.textContent = "your account";
-    chip.title = "You are a troll here. Save your account with a name and a password.";
+    chip.title = "Everybody here is a troll unless they sit at the Round Table. Save your account with a name and a password to keep your things under your name.";
   } else if (member) {
     chip.dataset.state = "in";
     name.textContent = (member.displayName || member.accountName).toUpperCase();
@@ -8030,7 +8029,7 @@ function dp0SaveDialog() {
   overlay.className = "bp-dialog-overlay";
   overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Save your account">
     <h2>Save your account</h2>
-    <p>You are a troll here: free, private, no sign-in. Pick a name and a password to keep your account. Everything you made stays.</p>
+    <p>Everybody here is a troll unless they sit at the Round Table. Saving gives you a name and keeps your things under it. It does not change your rank, and nothing else is needed — no invite, no pass file. Everything you made stays.</p>
     <label for="dp0-save-name">NAME</label>
     <input id="dp0-save-name" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="24" />
     <small class="bp-field-hint">2 to 24 letters or numbers, no spaces.</small>
@@ -8041,7 +8040,7 @@ function dp0SaveDialog() {
     <div class="bp-dialog-actions">
       <button type="button" class="bp-primary" id="dp0-save-go">SAVE MY ACCOUNT</button>
       <button type="button" id="dp0-save-signin">I HAVE AN ACCOUNT</button>
-      <button type="button" id="dp0-save-pass-open">OPEN A PASS</button>
+      <button type="button" id="dp0-save-pass-open">I HAVE A PASS FILE</button>
       <button type="button" id="dp0-save-later">NOT NOW</button>
     </div>
   </section>`;
@@ -8175,7 +8174,7 @@ function dp0TellTroll(member) {
     if (window.localStorage.getItem("macksie-troll-told")) return;
     window.localStorage.setItem("macksie-troll-told", "1");
   } catch { return; }
-  toast("You are a troll here", "Free, private, no sign-in. Save your account any time.", "");
+  toast("You are a troll here", "Everybody is, unless they sit at the Round Table. Save a name and a password any time to keep your things.", "");
 }
 
 /* ---------------- engine boot ---------------- */
@@ -8988,6 +8987,7 @@ function renderRoomsFace() {
       <p class="hint">Host: ${escapeHtml(r.host)} · Door: ${escapeHtml(r.door)} · This room keeps its last ${r.keptStretch} lines.</p>
       <p class="hint">${escapeHtml(r.slowWords)} ${escapeHtml(r.trollWords)}</p>
       <p class="hint">Standing here: ${r.presence.map((p) => escapeHtml(p.wornName)).join(", ") || "no one yet"}</p>
+      ${r.isPublic ? `<p class="hint">${escapeHtml(FacesLib.ROOMS_PUBLIC_WORDS)}</p><div class="item-actions"><button class="btn small" id="room-copy-link">Copy link to this room</button></div>` : ""}
       <div class="item-list">${(r.messages || []).map((m) => `
         <div class="item">
           <div class="item-title"><span>${escapeHtml(m.wornName)}</span>${m.pinned ? `<span class="badge neutral">Pinned to the board</span>` : ""}</div>
@@ -8997,7 +8997,13 @@ function renderRoomsFace() {
             <button class="btn small" data-room-pin="${m.id}">Pin to the board</button>
           </div>
         </div>`).join("") || emptyHintHtml(`No lines stand in the kept stretch yet.`)}</div>
-      ${roomsState.joined ? `
+      ${dp0IsTroll() && !roomsState.joined ? `
+      <h2 class="section-title">Speak in this room</h2>
+      <p class="hint">You can read here as you are. To speak, save your account — a name and a password. You stay a troll, now a named one.</p>
+      <div class="item-actions" style="margin-top:10px">
+        <button class="btn primary" id="room-save-first">Save your account</button>
+        <button class="btn" id="room-back">The rooms</button>
+      </div>` : roomsState.joined ? `
       <h2 class="section-title">Speak in this room</h2>
       <label class="field"><span>Your line</span><textarea id="room-body" rows="3">${escapeHtml(roomsState.draftBody)}</textarea></label>
       <div class="item-actions" style="margin-top:10px">
@@ -9033,7 +9039,22 @@ async function loadRoomsFace() {
   roomsState.loading = false;
   bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
 }
+function dp0IsTroll() {
+  const member = dp0.session && dp0.session.member ? dp0.session.member() : null;
+  return !!(member && member.troll);
+}
+/** The shareable address of a public room: this house's own /rooms/<id>. */
+function roomShareUrl(link) {
+  return "https://macksie.com" + link;
+}
 function bindRoomsFace() {
+  document.getElementById("room-save-first")?.addEventListener("click", () => dp0SaveDialog());
+  document.getElementById("room-copy-link")?.addEventListener("click", async () => {
+    const link = roomsState.room && roomsState.room.link;
+    if (!link) return;
+    try { await navigator.clipboard.writeText(roomShareUrl(link)); toast("Copied", "Anyone can open this link and read the room.", ""); }
+    catch { toast("Could not copy", roomShareUrl(link), ""); }
+  });
   document.querySelectorAll("[data-room-open]").forEach((item) => {
     item.addEventListener("click", async () => {
       try { roomsState.room = await dp0Faces().roomRead(item.getAttribute("data-room-open")); roomsState.joined = false; roomsState.error = null; }

@@ -1975,7 +1975,10 @@ async fn require_local_auth(
 
     // An unsaved troll's token opens only the troll's own roads,
     // checked before any road judges the token for itself.
-    if !troll_may_walk(request.uri().path()) && bears_troll_token(&state, request.headers()) {
+    if !troll_may_walk(request.uri().path())
+        && !(request.method() == axum::http::Method::GET && troll_may_read(request.uri().path()))
+        && bears_troll_token(&state, request.headers())
+    {
         return json_error(
             StatusCode::FORBIDDEN,
             "Save your account to open this room.",
@@ -2083,6 +2086,53 @@ fn troll_may_walk(path: &str) -> bool {
             path.strip_prefix(room)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
         })
+}
+
+/// Public content is readable by an unsaved troll — reading only.
+/// Every road here is a GET (the caller checks), and each handler
+/// still applies its own visibility: a troll reads what any
+/// reader of the public sees (the Herald, the Plaza's boards,
+/// public chatrooms, Tally polls, Proof claims, the shelf wall,
+/// public Forge repos, and the comments under public things)
+/// and never a member's own files, Talk, the Table, or the
+/// vault, which stay shut above. Posting, voting and saving on
+/// any of these are other methods and stay shut until saved.
+fn troll_may_read(path: &str) -> bool {
+    const EXACT: [&str; 8] = [
+        "/api/v1/boards",
+        "/api/v1/seeds/boards",
+        "/api/v1/rooms",
+        "/api/v1/library/plaza",
+        "/api/v1/library/plaza/bytes",
+        "/api/v1/tally/home",
+        "/api/v1/tally/daily",
+        "/api/v1/proof/home",
+    ];
+    const PREFIXES: [&str; 12] = [
+        "/api/v1/boards/",
+        "/api/v1/rooms/",
+        "/api/v1/tally/polls/",
+        "/api/v1/tally/attached/",
+        "/api/v1/tally/wall/",
+        "/api/v1/proof/claims/",
+        "/api/v1/proof/by-post/",
+        "/api/v1/proof/wall/",
+        "/api/v1/herald/publications",
+        "/api/v1/herald/feed",
+        "/api/v1/forge/repos",
+        "/api/v1/ivy/public/",
+    ];
+    const COMMENTED: [&str; 4] = [
+        "/api/v1/herald/publications/",
+        "/api/v1/harp/shows/",
+        "/api/v1/library/plaza/",
+        "/api/v1/ivy/videos/",
+    ];
+    EXACT.contains(&path)
+        || path == "/api/v1/proof/book"
+        || path == "/api/v1/proof/checked-today"
+        || PREFIXES.iter().any(|prefix| path.starts_with(prefix))
+        || (path.ends_with("/comments") && COMMENTED.iter().any(|p| path.starts_with(p)))
 }
 
 fn bears_troll_token(state: &AppState, headers: &axum::http::HeaderMap) -> bool {

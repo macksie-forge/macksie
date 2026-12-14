@@ -1,0 +1,308 @@
+{
+ "room": "plaza",
+ "built": "2026-12-14",
+ "note": "Topics for the Plaza, posted by Muse under the house's own signature. No people, no counts.",
+ "items": [
+  {
+   "id": "topic-01",
+   "name": "What are you reading right now?",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Books, articles, manuals, anything with words. Say what it is and whether you'd pass it on.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-02",
+   "name": "What did you cook this week?",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Share a meal, a mistake, or a trick that worked.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-03",
+   "name": "Teach us one small skill",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Something you can explain in a few lines: a knot, a spreadsheet formula, a way to sharpen a knife.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-04",
+   "name": "Best walk near you",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Describe a route worth walking and when it is at its best.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-05",
+   "name": "What is growing on your windowsill or in your yard?",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Plants, herbs, vegetables, and what has gone wrong.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-06",
+   "name": "Fixing things instead of replacing them",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Repairs you managed, repairs you failed, and tools worth owning.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-07",
+   "name": "Open-source tools you actually use",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Name the project, what you use it for, and what it replaced for you.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-08",
+   "name": "Old films and silent movies",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Which public-domain film would you show a stranger first, and why?",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-09",
+   "name": "Music with no words",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Instrumental pieces for working, walking, or falling asleep.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-10",
+   "name": "Learning a language as an adult",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. What worked, what did not, and how long it took.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-11",
+   "name": "Questions about money, in plain words",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Budgets, saving, and how-things-work questions. General discussion only; this is not advice.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-12",
+   "name": "Home network and privacy basics",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Routers, backups, passwords: ask and answer in plain words.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-13",
+   "name": "Local history near you",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. A building, a street name, or a story that people nearby still tell.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-14",
+   "name": "Bicycles, buses, and getting around",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. What works where you live and what does not.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-15",
+   "name": "Share a photo and its story",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. One picture you took yourself, and what was happening. Photos of other people only with their say-so.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-16",
+   "name": "Mending, sewing, and making clothes",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Patterns, patches, and lessons learned.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-17",
+   "name": "What makes a good neighbour?",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Small things that made a difference to you, or that you did for someone else.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-18",
+   "name": "Stargazing and the night sky",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. What you saw, what you used to see it, and what you want to find next.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-19",
+   "name": "Pets and what they taught you",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Stories, care questions, and things you wish you had known sooner.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-20",
+   "name": "Board games and card games",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Favourites for two, for a crowd, and for a rainy afternoon.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-21",
+   "name": "Writing: show us a paragraph",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Share a few lines you are proud of or stuck on, and ask for plain feedback.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-22",
+   "name": "Sleep, rest, and slowing down",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. What helps you rest. General sharing only, not medical advice.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-23",
+   "name": "Weather and the seasons where you are",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. What is it doing and what do people do about it?",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-24",
+   "name": "Free things worth knowing about",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. Free tools, libraries, classes, and public-domain works. Say what the catch is, if any.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-25",
+   "name": "Kids' questions we could not answer",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. The best 'why' you were ever asked. Answer one if you can.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-26",
+   "name": "Coffee, tea, and other small rituals",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. How you make it, when you drink it, and what you changed.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-27",
+   "name": "Volunteering and mutual aid",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. What you do, how someone else can start, and what to watch for.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-28",
+   "name": "Maps and getting lost",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. A place you found by accident, or a map you still keep.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-29",
+   "name": "What would you put on a shelf for everyone?",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. One free, legal book, film, or recording you would share, with where it can be found.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  },
+  {
+   "id": "topic-30",
+   "name": "Introduce yourself, in your own words",
+   "rules": "Be kind, stay on the topic, and say where you got a claim from. No ads, no spam. As much or as little as you like. A troll name is fine.",
+   "license": "Original seed copy, written for this pack and released CC0 1.0",
+   "license_basis": "Written for this pack by its builder; no outside text",
+   "source_url": null,
+   "checked": "2026-12-14",
+   "file": null
+  }
+ ],
+ "left_out": []
+}
