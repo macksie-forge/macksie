@@ -155,6 +155,30 @@ button:active, .btn:active { transform: scale(0.97); }
   .tally-bar > span, .tally-big { transition: none !important; }
 }
 
+/* ---- Sentry (space 27): the purple law; state is told in words, not colour alone ---- */
+.sentry-sentence { font-family: Georgia, "Times New Roman", serif; }
+.sentry-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin: 12px 0; }
+.sentry-tile { border-left: 4px solid #B38AE6; background: #FFFFFF; padding: 10px; }
+.sentry-tile.on { border-left-color: #5E2B97; }
+.sentry-tile-link { display: block; text-decoration: none; color: inherit; }
+.sentry-pic { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #120A1F; border-radius: 8px; }
+.sentry-off { display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; color: #EDE4F7; background: #120A1F; font-size: 0.95rem; }
+.sentry-big { max-width: 880px; }
+.sentry-state { letter-spacing: 0.06em; font-weight: 700; }
+.sentry-off.sentry-state, .badge.sentry-off { background: #EDE4F7; color: #3B1A66; }
+.badge.sentry-watching { background: #5E2B97; color: #FFFFFF; }
+.sentry-rec { background: #0A0A10; color: #FFFFFF; }
+.sentry-switch.on { background: #5E2B97; color: #FFFFFF; }
+.sentry-found { display: block; width: 100%; text-align: left; border-left: 4px solid #B38AE6; background: #FFFFFF; cursor: pointer; }
+.sentry-found:hover, .sentry-found:focus-visible { background: #F3ECFB; }
+.sentry-poster { width: 160px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: #120A1F; float: left; margin-right: 12px; }
+.sentry-clip { overflow: hidden; border-left: 4px solid #B38AE6; background: #FFFFFF; }
+.sentry-player { display: block; width: 100%; max-width: 880px; margin: 10px 0; background: #050308; border-radius: 8px; }
+.sentry-remove { border: 3px solid #5E2B97; background: #F3ECFB; }
+.sentry-pip { position: fixed; right: 18px; bottom: 18px; z-index: 40; background: #5E2B97; color: #FFFFFF; font-weight: 700; padding: 8px 16px; border-radius: 999px; text-decoration: none; box-shadow: 0 6px 18px -6px rgba(40, 16, 80, 0.5); }
+.sentry-pip[hidden] { display: none; }
+.sentry-pip:hover, .sentry-pip:focus-visible { background: #3B1A66; }
+
 /* ---------- Proof (space 35) — a claim, a count, and a stamp: purple, black, white ---------- */
 .proof-sentence { font-family: Georgia, "Times New Roman", serif; }
 .proof-card { display: block; text-decoration: none; color: inherit; border-left: 4px solid #5E2B97; background: #FFFFFF; }
@@ -182,3 +206,4 @@ button:active, .btn:active { transform: scale(0.97); }
 @media (prefers-reduced-motion: reduce) {
   .proof-stamp-word, .proof-card { animation: none !important; transition: none !important; }
 }
+

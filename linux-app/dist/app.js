@@ -693,6 +693,7 @@ function render(opts) {
   else if (route === "mail") el.innerHTML = renderMailFace();
   else if (route === "tally" || route.startsWith("tally/")) el.innerHTML = renderTallyFace();
   else if (route === "proof" || route === "proof/book" || route.startsWith("proof/")) el.innerHTML = renderProofFace();
+  else if (route === "sentry" || route === "sentry/add" || route === "sentry/removed" || route.startsWith("sentry/")) el.innerHTML = renderSentryFace();
   else if (route === "mylists") el.innerHTML = renderPlannerFace();
   else if (route === "contacts") el.innerHTML = renderContactsFace();
   else if (route === "inbox") el.innerHTML = renderInboxFace();
@@ -732,6 +733,7 @@ function render(opts) {
   if (route === "mail") bindMailFace();
   if (route === "tally" || route.startsWith("tally/")) { bindTallyFace(); loadTallyFace(); }
   if (route === "proof" || route.startsWith("proof/")) { bindProofFace(); loadProofFace(); }
+  if (route === "sentry" || route.startsWith("sentry/")) { bindSentryFace(); loadSentryFace(); } else { sentryLeave(); }
   if (route === "mylists") bindPlannerFace();
   if (route === "contacts") bindContactsFace();
   if (route === "inbox") bindInboxFace();
@@ -799,6 +801,7 @@ function setSystemWard(route) {
     : route === "mail" ? "Mail — Space 2"
     : route === "tally" || route.startsWith("tally/") ? "Tally — Space 34"
     : route === "proof" || route.startsWith("proof/") ? "Proof — Space 35"
+    : route === "sentry" || route.startsWith("sentry/") ? "Sentry — Space 27"
     : route === "mylists" ? "My Lists — your own lists and habits"
     : route === "contacts" ? "Contacts — your own address book"
     : route === "inbox" ? "Notifications — your own inbox"
@@ -8297,6 +8300,360 @@ function dp0Init() {
   };
 }
 
+/* SENTRY-FACE-BEGIN */
+/* ------------------------------------------------------------------ *
+ *  Sentry — your cameras (space 27). Off until you turn them on.
+ *  The decisions live in sentry.js (SentryLib), pinned by
+ *  tests/sentry.test.js; this section paints them. Every road is a
+ *  relative /api/v1/sentry path on this computer's own Core: there is
+ *  no outside address anywhere in the face.
+ * ------------------------------------------------------------------ */
+
+const sentryUi = {
+  note: "", noteTone: "", error: null, loaded: false, cameras: [], removing: null,
+  add: { step: "pick", found: null, searching: false, form: { name: "", address: "", username: "", password: "", rtsp_url: "", sub_url: "" }, tested: null, busy: false },
+  clips: null, archives: [], viewing: null, playUrl: null, liveUrl: null, liveNote: "", picTimer: null, posterUrls: {},
+};
+
+const sentry = window.SentryLib ? window.SentryLib.createSentry({
+  call: (method, path, body) => {
+    if (!dp0.session || !dp0.session.member()) return Promise.reject(new Error(SIGNED_OUT_SENTENCE));
+    return dp0.session.authedRequest(method, path, body);
+  },
+  blob: async (path) => {
+    if (!dp0.session || !dp0.session.member()) throw new Error(SIGNED_OUT_SENTENCE);
+    await dp0.session.ensureFresh();
+    const response = await fetch(`${CORE_BASE}${path}`, { headers: { Authorization: `Bearer ${dp0.session.accessToken()}` } });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.blob();
+  },
+  objectUrl: (b) => URL.createObjectURL(b),
+  revoke: (url) => { if (url) URL.revokeObjectURL(url); },
+}) : null;
+
+function sentryRoute() {
+  const rest = currentPage().startsWith("sentry/") ? currentPage().slice(7) : "";
+  if (rest === "add") return { view: "add" };
+  if (rest === "removed") return { view: "removed" };
+  if (rest.startsWith("removed/")) return { view: "archive", id: rest.slice(8) };
+  return rest ? { view: "camera", id: rest } : { view: "home" };
+}
+
+/** The pip: in the page chrome, on every route. Shown only while some
+ *  camera's watching is on. */
+async function sentryPipTick() {
+  const pip = document.getElementById("sentry-pip");
+  if (!pip || !sentry || !dp0.session || !dp0.session.member()) { if (pip) pip.hidden = true; return; }
+  try {
+    const model = await sentry.loadStatus();
+    pip.hidden = !model.visible;
+    pip.textContent = model.text;
+    pip.setAttribute("href", model.href);
+    pip.setAttribute("aria-label", `${model.text}. Open Sentry.`);
+  } catch (error) { pip.hidden = true; }
+}
+
+function sentryLeave() {
+  if (sentryUi.picTimer) { clearInterval(sentryUi.picTimer); sentryUi.picTimer = null; }
+}
+
+function sentryPaint() {
+  if (!(currentPage() === "sentry" || currentPage().startsWith("sentry/"))) return;
+  const el = document.getElementById("page");
+  if (!el) return;
+  el.innerHTML = renderSentryFace();
+  bindSentryFace();
+  dp0AfterRender("sentry");
+}
+
+function sentryWarn(error) {
+  sentryUi.note = window.SentryLib.cleanError(error);
+  sentryUi.noteTone = "warn";
+}
+
+async function loadSentryFace() {
+  if (!sentry) return;
+  const route = sentryRoute();
+  try {
+    await sentry.loadCameras();
+    sentryUi.cameras = sentry.state.cameras;
+    if (route.view === "removed") sentryUi.archives = (await dp0.session.authedRequest("GET", window.SentryLib.SENTRY_ROADS.archives, null)).archives || [];
+    if (route.view === "camera" || route.view === "archive") sentryUi.clips = await sentry.loadClips(route.id).catch(() => null);
+    sentryUi.error = null;
+  } catch (error) {
+    sentryUi.error = playCleanError(error);
+  }
+  sentryUi.loaded = true;
+  const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && document.activeElement.closest("#page");
+  if (!typing) sentryPaint();
+  sentryStartPictures();
+}
+
+/** Pictures only for live cameras, only while this face is on screen. */
+function sentryStartPictures() {
+  sentryLeave();
+  const tick = async () => {
+    if (!(currentPage() === "sentry" || currentPage().startsWith("sentry/"))) return sentryLeave();
+    await sentry.refreshPictures(!document.hidden);
+    document.querySelectorAll("img[data-sentry-pic]").forEach((img) => {
+      const url = sentry.state.pictures[img.getAttribute("data-sentry-pic")];
+      if (url && img.getAttribute("src") !== url) img.setAttribute("src", url);
+    });
+  };
+  tick();
+  sentryUi.picTimer = setInterval(tick, 1500);
+}
+
+function sentryTileHtml(camera) {
+  const S = window.SentryLib;
+  const t = S.tileModel(camera);
+  const picture = t.wantsPicture
+    ? `<img class="sentry-pic" data-sentry-pic="${escapeHtml(t.id)}" alt="Live picture from ${escapeHtml(t.name)}" />`
+    : `<div class="sentry-pic sentry-off" aria-hidden="true">${t.on ? escapeHtml(t.word) : "Off — nothing is being watched"}</div>`;
+  return `<div class="item sentry-tile${t.on ? " on" : ""}">
+    <a href="#/sentry/${escapeHtml(t.id)}" class="sentry-tile-link">${picture}</a>
+    <div class="item-title">${escapeHtml(t.name)} <span class="badge sentry-state sentry-${t.on ? "watching" : "off"}">${escapeHtml(t.word)}</span>${t.recording ? ` <span class="badge sentry-rec">Saving a clip</span>` : ""}</div>
+    ${t.problem ? `<div class="item-meta">${escapeHtml(t.problem)}</div>` : ""}
+    <div class="item-actions"><button class="btn tally-big sentry-switch${t.on ? " on" : ""}" data-sentry-watch="${escapeHtml(t.id)}" data-on="${t.on ? "1" : "0"}" aria-pressed="${t.on ? "true" : "false"}">${escapeHtml(t.switchWords)}</button> <a class="btn" href="#/sentry/${escapeHtml(t.id)}">Open</a></div>
+  </div>`;
+}
+
+function sentryAddHtml() {
+  const S = window.SentryLib;
+  const a = sentryUi.add;
+  const f = a.form;
+  const field = (id, label, value, type, hint) => `<label class="field"><span>${label}</span><input type="${type || "text"}" id="${id}" value="${escapeHtml(value)}" autocomplete="off" />${hint ? `<small class="hint">${hint}</small>` : ""}</label>`;
+  const found = a.found
+    ? (a.found.length
+      ? `<div class="item-list">${a.found.map((c, i) => `<button class="item sentry-found" data-sentry-found="${i}"><span class="item-title">${escapeHtml(c.name || "A camera")}</span> <span class="item-meta">${escapeHtml(c.hardware || "")} ${escapeHtml(c.address)}</span></button>`).join("")}</div>`
+      : emptyHintHtml("No cameras answered. Some networks hide them — type its address below instead."))
+    : "";
+  const tested = a.tested
+    ? `<div class="item sentry-tested"><img class="sentry-pic" alt="What the camera shows" src="data:image/jpeg;base64,${a.tested.snapshot_jpeg_base64}" />
+        <div class="item-meta">Found it${a.tested.via === "onvif" ? " (it told us its own stream addresses)" : ""}${a.tested.ptz ? " · it can turn and tilt (not controlled yet)" : ""}.</div></div>` : "";
+  return `<p><a href="#/sentry">← Sentry</a></p><h2 class="section-title">Add a camera</h2>
+    <p class="hint">Adding a camera does not start watching. It will appear switched off, and only you can turn it on.</p>
+    <div class="item"><div class="item-actions"><button class="btn tally-big" id="sentry-find">${a.searching ? "Looking…" : "Find cameras on my network"}</button></div>${found}</div>
+    ${field("sentry-address", "Or type its address", f.address, "text", "For example 192.168.1.60 — a camera must be on your own network.")}
+    ${field("sentry-user", "The camera's own name", f.username, "text", "The one you set in the camera's own app.")}
+    ${field("sentry-pass", "The camera's own word (password)", f.password, "password")}
+    <div class="item-actions"><button class="btn" id="sentry-test">${a.busy ? "Checking…" : "Test it — show me what it sees"}</button></div>
+    ${tested}
+    <details><summary>Advanced: the stream addresses</summary>
+      ${field("sentry-rtsp", "Main picture address", f.rtsp_url || (a.tested ? a.tested.rtsp_url : ""), "text")}
+      ${field("sentry-sub", "Small picture address (optional)", f.sub_url || (a.tested && a.tested.sub_url ? a.tested.sub_url : ""), "text")}
+    </details>
+    ${field("sentry-name", "Name it", f.name, "text", "For example Hall, or Kitchen.")}
+    <div class="item-actions"><button class="btn tally-big" id="sentry-add-send">Add this camera (it will be off)</button> <a class="btn" href="#/sentry">Cancel</a></div>`;
+}
+
+function sentryRemoveHtml(camera) {
+  const S = window.SentryLib;
+  return `<div class="item sentry-remove" role="alertdialog" aria-label="Remove ${escapeHtml(camera.name)}">
+    <h2 class="section-title">Remove ${escapeHtml(camera.name)}</h2>
+    <p>${escapeHtml(S.REMOVE_QUESTION)}</p>
+    ${S.REMOVE_CHOICES.map((c) => `<div class="item-actions"><button class="btn tally-big" data-sentry-remove-choice="${c.id}">${escapeHtml(c.words)}</button> <span class="item-meta">${escapeHtml(c.detail)}</span></div>`).join("")}
+    <div class="item-actions"><button class="btn" id="sentry-remove-cancel">Cancel — keep the camera</button></div>
+  </div>`;
+}
+
+function sentryClipsHtml(camera) {
+  const S = window.SentryLib;
+  const clips = sentryUi.clips;
+  if (!clips) return emptyHintHtml("No clips yet.");
+  const disk = clips.disk && clips.disk.warning ? `<div class="form-note warn" role="status">${escapeHtml(clips.disk.warning)}</div>` : "";
+  const rows = (clips.clips || []).map((c) => {
+    const w = S.clipWords(c);
+    return `<div class="item sentry-clip">
+      ${c.has_poster ? `<img class="sentry-poster" data-sentry-poster="${escapeHtml(c.id)}" alt="" />` : ""}
+      <div class="item-title">${escapeHtml(w.title)}</div><div class="item-meta">${escapeHtml(w.meta)}</div>
+      <div class="item-actions"><button class="btn" data-sentry-play="${escapeHtml(c.id)}">Play</button>
+        <button class="btn${c.pinned ? " on" : ""}" data-sentry-pin="${escapeHtml(c.id)}" data-on="${c.pinned ? "1" : "0"}" aria-pressed="${c.pinned ? "true" : "false"}">${c.pinned ? "★ Pinned" : "☆ Pin"}</button>
+        <button class="btn" data-sentry-delclip="${escapeHtml(c.id)}">Delete</button></div></div>`;
+  });
+  return `${disk}${rows.length ? `<div class="item-list">${rows.join("")}</div>` : emptyHintHtml("No clips yet. Sentry saves one only when something moves.")}
+    ${sentryUi.playUrl ? `<video class="sentry-player" controls autoplay src="${escapeHtml(sentryUi.playUrl)}"></video>` : ""}`;
+}
+
+function sentrySingleHtml(camera) {
+  const S = window.SentryLib;
+  const t = S.tileModel(camera);
+  const live = t.wantsPicture
+    ? `<img class="sentry-pic sentry-big" data-sentry-pic="${escapeHtml(t.id)}" alt="Live picture from ${escapeHtml(t.name)}" />
+       <div class="item-actions"><button class="btn" id="sentry-livevideo">Watch live video</button> <button class="btn" id="sentry-savelast">Save the last 30 seconds</button></div>
+       ${sentryUi.liveUrl ? `<video class="sentry-player" controls autoplay muted src="${escapeHtml(sentryUi.liveUrl)}"></video>` : ""}
+       ${sentryUi.liveNote ? `<p class="hint">${escapeHtml(sentryUi.liveNote)}</p>` : ""}`
+    : `<div class="sentry-pic sentry-off sentry-big">${t.on ? escapeHtml(t.word) : "Off — nothing is being watched. Turning it on is your choice alone."}</div>`;
+  const sens = S.SENSITIVITY_WORDS.map(([n, words]) => `<option value="${n}"${camera.sensitivity === n ? " selected" : ""}>${escapeHtml(words)}</option>`).join("");
+  const chosen = S.retentionChoiceFor(camera.retention);
+  const ret = S.RETENTION_CHOICES.map((c) => `<option value="${c.id}"${c.id === chosen ? " selected" : ""}>${escapeHtml(c.words)}</option>`).join("");
+  return `<p><a href="#/sentry">← Sentry</a></p>
+    <h2 class="section-title">${escapeHtml(t.name)} <span class="badge sentry-state sentry-${t.on ? "watching" : "off"}">${escapeHtml(t.word)}</span></h2>
+    ${t.problem ? `<div class="form-note warn" role="status">${escapeHtml(t.problem)}</div>` : ""}
+    ${live}
+    <div class="item-actions"><button class="btn tally-big sentry-switch${t.on ? " on" : ""}" data-sentry-watch="${escapeHtml(t.id)}" data-on="${t.on ? "1" : "0"}" aria-pressed="${t.on ? "true" : "false"}">${escapeHtml(t.switchWords)}</button></div>
+    <h2 class="section-title">Saved clips</h2>${sentryClipsHtml(camera)}
+    <details><summary>This camera's settings</summary>
+      <label class="tally-tick"><input type="checkbox" id="sentry-audio"${camera.audio ? " checked" : ""} /> Record sound too (off unless you turn it on)</label>
+      <label class="field"><span>How easily movement counts</span><select id="sentry-sens">${sens}</select></label>
+      <label class="field"><span>Old clips</span><select id="sentry-ret">${ret}</select><small class="hint">${escapeHtml(S.RETENTION_PINNED_WORDS)}</small></label>
+      <div class="item-actions"><button class="btn" id="sentry-remove">Remove this camera…</button></div>
+    </details>
+    ${sentryUi.removing === camera.id ? sentryRemoveHtml(camera) : ""}`;
+}
+
+function renderSentryFace() {
+  const S = window.SentryLib;
+  const head = `<h1 class="page-title">Sentry</h1><p class="page-sub sentry-sentence">${escapeHtml(S.SENTRY_SENTENCE)}</p>`;
+  const note = sentryUi.note ? `<div class="form-note ${escapeHtml(sentryUi.noteTone)}" role="status">${escapeHtml(sentryUi.note)}</div>` : "";
+  if (sentryUi.error) return `${head}${roomErrorHtml(sentryUi.error)}`;
+  const route = sentryRoute();
+  if (route.view === "add") return `${head}${note}${sentryAddHtml()}`;
+  if (route.view === "removed") {
+    const rows = sentryUi.archives.map((a) => `<a class="item" href="#/sentry/removed/${escapeHtml(a.camera_id)}"><span class="item-title">${escapeHtml(a.name)}</span> <span class="item-meta">${a.clips} clips kept</span></a>`).join("");
+    return `${head}${note}<p><a href="#/sentry">← Sentry</a></p><h2 class="section-title">Removed cameras — clips you kept</h2>${rows || emptyHintHtml("No clips are being kept for removed cameras.")}`;
+  }
+  if (route.view === "archive") {
+    return `${head}${note}<p><a href="#/sentry/removed">← Removed cameras</a></p><h2 class="section-title">Kept clips</h2>${sentryClipsHtml({ id: route.id })}
+      <div class="item-actions"><button class="btn" data-sentry-delarchive="${escapeHtml(route.id)}">Delete all of these clips for good</button></div>`;
+  }
+  if (route.view === "camera") {
+    const camera = sentryUi.cameras.find((c) => c.id === route.id);
+    if (!sentryUi.loaded) return `${head}<p class="hint">Sentry is being fetched&hellip;</p>`;
+    if (!camera) return `${head}${note}<p><a href="#/sentry">← Sentry</a></p>${emptyHintHtml("No camera by that name stands here.")}`;
+    return `${head}${note}${sentrySingleHtml(camera)}`;
+  }
+  if (!sentryUi.loaded) return `${head}<p class="hint">Sentry is being fetched&hellip;</p>`;
+  const tiles = sentryUi.cameras.map(sentryTileHtml).join("");
+  return `${head}${note}<p class="hint">${escapeHtml(S.SENTRY_PRIVACY_WORDS)}</p>
+    <div class="item-actions"><a class="btn tally-big" href="#/sentry/add">Add a camera</a> <a class="btn" href="#/sentry/removed">Removed cameras</a></div>
+    ${tiles ? `<div class="sentry-grid">${tiles}</div>` : emptyHintHtml("No cameras yet. Add one — it will be off until you turn it on.")}`;
+}
+
+function bindSentryFace() {
+  if (!sentry) return;
+  const S = window.SentryLib;
+  const $ = (id) => document.getElementById(id);
+  const refresh = async (words) => {
+    if (words) { sentryUi.note = words; sentryUi.noteTone = "ok"; }
+    await sentry.loadCameras().catch(() => {});
+    sentryUi.cameras = sentry.state.cameras;
+    const route = sentryRoute();
+    if (route.view === "camera") sentryUi.clips = await sentry.loadClips(route.id).catch(() => null);
+    sentryPaint();
+    sentryStartPictures();
+    sentryPipTick();
+  };
+  document.querySelectorAll("[data-sentry-watch]").forEach((b) => b.addEventListener("click", async () => {
+    const turningOn = b.getAttribute("data-on") !== "1";
+    try {
+      await sentry.setWatching(b.getAttribute("data-sentry-watch"), turningOn);
+      sentryUi.liveUrl = null;
+      await refresh(turningOn ? "Watching is on." : "Watching is off. Nothing is being watched.");
+    } catch (error) { sentryWarn(error); sentryPaint(); }
+  }));
+  // — the add flow
+  const readForm = () => {
+    const f = sentryUi.add.form;
+    const take = (id, key) => { const el = $(id); if (el) f[key] = el.value; };
+    take("sentry-address", "address"); take("sentry-user", "username"); take("sentry-pass", "password");
+    take("sentry-rtsp", "rtsp_url"); take("sentry-sub", "sub_url"); take("sentry-name", "name");
+    return f;
+  };
+  $("sentry-find")?.addEventListener("click", async () => {
+    readForm(); sentryUi.add.searching = true; sentryPaint();
+    try { sentryUi.add.found = (await sentry.discover()).found || []; } catch (error) { sentryWarn(error); sentryUi.add.found = []; }
+    sentryUi.add.searching = false; sentryPaint();
+  });
+  document.querySelectorAll("[data-sentry-found]").forEach((b) => b.addEventListener("click", () => {
+    const f = readForm(); const c = sentryUi.add.found[Number(b.getAttribute("data-sentry-found"))];
+    if (c) { f.address = c.address; if (!f.name) f.name = c.name || ""; }
+    sentryPaint();
+  }));
+  $("sentry-test")?.addEventListener("click", async () => {
+    const f = readForm(); sentryUi.add.busy = true; sentryUi.note = ""; sentryPaint();
+    try { sentryUi.add.tested = await sentry.testCamera(f); sentryUi.note = "That is the camera. Name it and add it."; sentryUi.noteTone = "ok"; }
+    catch (error) { sentryUi.add.tested = null; sentryWarn(error); }
+    sentryUi.add.busy = false; sentryPaint();
+  });
+  $("sentry-add-send")?.addEventListener("click", async () => {
+    const f = readForm();
+    try {
+      const form = { ...f };
+      if (sentryUi.add.tested) { form.rtsp_url = form.rtsp_url || sentryUi.add.tested.rtsp_url; form.sub_url = form.sub_url || sentryUi.add.tested.sub_url || ""; form.address = ""; }
+      await sentry.addCamera(form);
+      sentryUi.add = { step: "pick", found: null, searching: false, form: { name: "", address: "", username: "", password: "", rtsp_url: "", sub_url: "" }, tested: null, busy: false };
+      sentryUi.note = S.SENTRY_ADD_OFF_WORDS; sentryUi.noteTone = "ok";
+      window.location.hash = "#/sentry"; // ends on an OFF tile
+    } catch (error) { sentryWarn(error); sentryPaint(); }
+  });
+  // — a camera's own page
+  $("sentry-audio")?.addEventListener("change", async (e) => {
+    const route = sentryRoute();
+    try { await sentry.setAudio(route.id, e.target.checked); await refresh(e.target.checked ? "Sound will be recorded." : "Sound is off."); } catch (error) { sentryWarn(error); sentryPaint(); }
+  });
+  $("sentry-sens")?.addEventListener("change", async (e) => {
+    try { await sentry.setMotion(sentryRoute().id, e.target.value, []); await refresh("Saved."); } catch (error) { sentryWarn(error); sentryPaint(); }
+  });
+  $("sentry-ret")?.addEventListener("change", async (e) => {
+    try { await sentry.setRetention(sentryRoute().id, e.target.value); await refresh(e.target.value === "forever" ? "Clips are kept until you delete them." : "Saved. Pinned clips are never deleted."); } catch (error) { sentryWarn(error); sentryPaint(); }
+  });
+  $("sentry-savelast")?.addEventListener("click", async () => {
+    try { await sentry.saveLast(sentryRoute().id); await refresh("Saved the last 30 seconds."); } catch (error) { sentryWarn(error); sentryPaint(); }
+  });
+  $("sentry-livevideo")?.addEventListener("click", async () => {
+    const camera = sentryUi.cameras.find((c) => c.id === sentryRoute().id);
+    try {
+      const parts = await sentry.liveVideo(camera);
+      if (!parts || !parts.length) throw new Error("The camera has not shown a picture yet.");
+      if (sentryUi.liveUrl) URL.revokeObjectURL(sentryUi.liveUrl);
+      sentryUi.liveUrl = URL.createObjectURL(new Blob(parts, { type: "video/mp2t" }));
+      sentryUi.liveNote = "";
+    } catch (error) { sentryUi.liveNote = S.SENTRY_NO_VIDEO_WORDS; }
+    sentryPaint();
+  });
+  document.querySelectorAll(".sentry-player").forEach((v) => v.addEventListener("error", () => { sentryUi.liveNote = S.SENTRY_NO_VIDEO_WORDS; sentryUi.liveUrl = null; sentryUi.playUrl = null; sentryPaint(); }, { once: true }));
+  // — clips
+  const camId = () => { const r = sentryRoute(); return r.id; };
+  document.querySelectorAll("[data-sentry-poster]").forEach(async (img) => {
+    try {
+      const b = await (await fetch(`${CORE_BASE}${S.roadFor.poster(camId(), img.getAttribute("data-sentry-poster"))}`, { headers: { Authorization: `Bearer ${dp0.session.accessToken()}` } })).blob();
+      img.setAttribute("src", URL.createObjectURL(b));
+    } catch (e) { /* no poster is fine */ }
+  });
+  document.querySelectorAll("[data-sentry-play]").forEach((b) => b.addEventListener("click", async () => {
+    try {
+      const clip = await fetch(`${CORE_BASE}${S.roadFor.clip(camId(), b.getAttribute("data-sentry-play"))}`, { headers: { Authorization: `Bearer ${dp0.session.accessToken()}` } });
+      if (!clip.ok) throw new Error(`HTTP ${clip.status}`);
+      if (sentryUi.playUrl) URL.revokeObjectURL(sentryUi.playUrl);
+      sentryUi.playUrl = URL.createObjectURL(await clip.blob());
+    } catch (error) { sentryWarn(error); }
+    sentryPaint();
+  }));
+  document.querySelectorAll("[data-sentry-pin]").forEach((b) => b.addEventListener("click", async () => {
+    try { await sentry.markClip(camId(), b.getAttribute("data-sentry-pin"), { pinned: b.getAttribute("data-on") !== "1" }); await refresh(); } catch (error) { sentryWarn(error); sentryPaint(); }
+  }));
+  document.querySelectorAll("[data-sentry-delclip]").forEach((b) => b.addEventListener("click", async () => {
+    if (!window.confirm("Delete this clip for good? It cannot be brought back.")) return;
+    try { await sentry.deleteClip(camId(), b.getAttribute("data-sentry-delclip")); await refresh("Deleted."); } catch (error) { sentryWarn(error); sentryPaint(); }
+  }));
+  document.querySelectorAll("[data-sentry-delarchive]").forEach((b) => b.addEventListener("click", async () => {
+    if (!window.confirm("Delete every kept clip of this removed camera for good?")) return;
+    try { await dp0.session.authedRequest("DELETE", S.roadFor.archive(b.getAttribute("data-sentry-delarchive")), null); window.location.hash = "#/sentry/removed"; } catch (error) { sentryWarn(error); sentryPaint(); }
+  }));
+  // — remove: the member must choose keep or delete; there is no default
+  $("sentry-remove")?.addEventListener("click", () => { sentryUi.removing = sentryRoute().id; sentryPaint(); });
+  $("sentry-remove-cancel")?.addEventListener("click", () => { sentryUi.removing = null; sentryPaint(); });
+  document.querySelectorAll("[data-sentry-remove-choice]").forEach((b) => b.addEventListener("click", async () => {
+    try {
+      await sentry.removeCamera(sentryUi.removing, b.getAttribute("data-sentry-remove-choice"));
+      sentryUi.removing = null; sentryUi.note = "The camera is removed."; sentryUi.noteTone = "ok";
+      window.location.hash = "#/sentry"; sentryPipTick();
+    } catch (error) { sentryWarn(error); sentryPaint(); }
+  }));
+}
+/* SENTRY-FACE-END */
+
 /* ------------------------------------------------------------------ *
  *  boot
  * ------------------------------------------------------------------ */
@@ -8316,6 +8673,10 @@ bindShell();
 dp0Init();
 refreshAll();
 setInterval(refreshAll, 10000);
+// The "Watching" pip lives outside every face: it is on the page on every
+// route, and it asks the Core (never a camera) who is being watched.
+sentryPipTick();
+setInterval(sentryPipTick, 8000);
 
 if (location.hostname === "localhost" || location.protocol === "file:") {
   console.log('%c🧠 The brain is the node.', 'color: #5E2B97; font-size: 16px;');

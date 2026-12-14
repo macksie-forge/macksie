@@ -61,10 +61,12 @@ test("doors on the lattice are exactly the SPACES table's routes; non-doors are 
   const byN = new Map(cells.map((c) => [c.n, c]));
   assert.equal(byN.get(1).route, "#/talk");
   assert.equal(byN.get(5).route, "#/ward/patronage", "a framed ward is still a door — it opens inside the shell now");
-  for (const n of [22, 23, 24, 25, 26, 27, 28, 29]) {
+  for (const n of [22, 23, 24, 25, 26, 28, 29]) {
     assert.equal(byN.get(n).door, false, `space ${n} is not a door`);
     assert.equal(byN.get(n).route, null);
   }
+  assert.equal(byN.get(27).door, true, "Sentry (space 27) is a door now");
+  assert.equal(byN.get(27).route, "#/sentry");
   assert.match(centre.name, /Centre/);
   assert.match(centre.line, /heaven and hell/i, "the centre circle is Heaven and Hell, in words");
 });

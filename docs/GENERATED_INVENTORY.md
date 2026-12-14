@@ -379,10 +379,21 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | GET | `/api/v1/seeds/pending` | `core/src/routes/seeds.rs:41` | local | bearer | no |
 | GET | `/api/v1/seeds/boards` | `core/src/routes/seeds.rs:42` | local | bearer | no |
 | POST | `/api/v1/seeds/{seed_id}/answer` | `core/src/routes/seeds.rs:43` | local | bearer | no |
-| GET,POST | `/api/v1/sentry/cameras` | `core/src/routes/sentry.rs:26` | local | none | no |
-| POST | `/api/v1/sentry/cameras/{id}/watch` | `core/src/routes/sentry.rs:27` | local | bearer | no |
-| DELETE | `/api/v1/sentry/cameras/{id}` | `core/src/routes/sentry.rs:28` | local | bearer | no |
-| GET | `/api/v1/sentry/status` | `core/src/routes/sentry.rs:29` | local | none | no |
+| POST | `/api/v1/sentry/discover` | `core/src/routes/sentry.rs:28` | local | none | no |
+| POST | `/api/v1/sentry/cameras/test` | `core/src/routes/sentry.rs:29` | local | bearer | no |
+| GET,POST | `/api/v1/sentry/cameras` | `core/src/routes/sentry.rs:30` | local | none | no |
+| POST | `/api/v1/sentry/cameras/{id}/watch` | `core/src/routes/sentry.rs:31` | local | bearer | no |
+| POST | `/api/v1/sentry/cameras/{id}/audio` | `core/src/routes/sentry.rs:32` | local | bearer | no |
+| POST | `/api/v1/sentry/cameras/{id}/motion` | `core/src/routes/sentry.rs:33` | local | bearer | no |
+| DELETE | `/api/v1/sentry/cameras/{id}` | `core/src/routes/sentry.rs:34` | local | bearer | no |
+| GET | `/api/v1/sentry/cameras/{id}/snapshot.jpg` | `core/src/routes/sentry.rs:35` | local | bearer | no |
+| GET | `/api/v1/sentry/cameras/{id}/live.m3u8` | `core/src/routes/sentry.rs:36` | local | bearer | no |
+| GET | `/api/v1/sentry/cameras/{id}/live/{name}` | `core/src/routes/sentry.rs:37` | local | bearer | no |
+| GET | `/api/v1/sentry/cameras/{id}/clips` | `core/src/routes/sentry.rs:38` | local | bearer | no |
+| POST | `/api/v1/sentry/cameras/{id}/retention` | `core/src/routes/sentry.rs:51` | local | bearer | no |
+| GET | `/api/v1/sentry/archives` | `core/src/routes/sentry.rs:52` | local | none | no |
+| DELETE | `/api/v1/sentry/archives/{id}` | `core/src/routes/sentry.rs:53` | local | bearer | no |
+| GET | `/api/v1/sentry/status` | `core/src/routes/sentry.rs:54` | local | none | no |
 | GET | `/api/v1/shops` | `core/src/routes/shops.rs:45` | local | none | no |
 | POST | `/api/v1/shops/order` | `core/src/routes/shops.rs:46` | local | none | no |
 | POST | `/api/v1/shops/order/answer` | `core/src/routes/shops.rs:47` | local | none | no |
@@ -473,9 +484,9 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/work/{id}/take` | `core/src/routes/work.rs:44` | local | bearer | no |
 | POST | `/api/v1/work/{id}/close` | `core/src/routes/work.rs:45` | local | bearer | no |
 | POST | `/api/v1/work/{id}/withdraw` | `core/src/routes/work.rs:46` | local | bearer | no |
-| ? | `/api/v1/signup` | `core/src/server.rs:1170` | ? | none | no |
+| ? | `/api/v1/signup` | `core/src/server.rs:1209` | ? | none | no |
 
-_465 route registrations._
+_476 route registrations._
 
 ## Capability Inventory
 
@@ -539,6 +550,7 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 
 | Path | Mode | Source |
 |------|------|--------|
+| `archive.json` | 0600 | `core/src/camera_clips.rs:378` |
 | `{backup_json}\n` | 0600 | `core/src/backup.rs:103` |
 | `device.json` | 0600 | `core/src/backup.rs:156` |
 | `identity.json` | 0600 | `core/src/backup.rs:155` |
@@ -557,6 +569,8 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `(runtime)` | 0600 | `core/src/backup.rs:4` |
 | `(runtime)` | 0600 | `core/src/bank.rs:56` |
 | `(runtime)` | 0600 | `core/src/benevolence.rs:83` |
+| `(runtime)` | 0600 | `core/src/camera_clips.rs:258` |
+| `(runtime)` | 0600 | `core/src/camera.rs:282` |
 | `(runtime)` | 0600 | `core/src/chapters.rs:63` |
 | `(runtime)` | 0600 | `core/src/chatrooms.rs:46` |
 | `(runtime)` | 0600 | `core/src/chronicle.rs:14` |
@@ -620,6 +634,8 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `(runtime)` | 0600 | `core/src/value.rs:405` |
 | `(runtime)` | 0600 | `core/src/wall.rs:36` |
 | `(runtime)` | 0600 | `core/src/work.rs:28` |
+| `(runtime)` | 0700 | `core/src/camera_clips.rs:133` |
+| `(runtime)` | 0700 | `core/src/camera_ingest.rs:108` |
 | `(runtime)` | 0700 | `core/src/paths.rs:91` |
 | `(runtime)` | 0700 | `core/src/platform_secret.rs:217` |
 | `(runtime)` | 0700 | `core/src/routes/signup.rs:139` |
@@ -709,10 +725,10 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/routes/com.rs:297` |
 | `protocol_version` | 1 | `core/src/routes/com.rs:307` |
 | `protocol_version` | 1 | `core/src/routes/harp.rs:1258` |
-| `protocol_version` | 1 | `core/src/server.rs:3868` |
-| `protocol_version` | 1 | `core/src/server.rs:3890` |
-| `protocol_version` | 1 | `core/src/server.rs:3912` |
+| `protocol_version` | 1 | `core/src/server.rs:3913` |
 | `protocol_version` | 1 | `core/src/server.rs:3935` |
+| `protocol_version` | 1 | `core/src/server.rs:3957` |
+| `protocol_version` | 1 | `core/src/server.rs:3980` |
 | `protocol_version` | 1 | `core/src/sync.rs:125` |
 | `protocol_version` | 1 | `core/src/sync.rs:487` |
 | `protocol_version` | 1 | `core/src/sync.rs:84` |
@@ -726,7 +742,7 @@ _Source: `cargo test --release`._
 
 | Binary result line | Passed | Failed | Ignored |
 |--------------------|-------:|-------:|--------:|
-| (cargo test line) | 1193 | 0 | 0 |
+| (cargo test line) | 1237 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
@@ -737,4 +753,4 @@ _Source: `cargo test --release`._
 | (cargo test line) | 6 | 0 | 0 |
 | (cargo test line) | 1 | 1 | 0 |
 
-**Totals:** 1208 passed, 1 failed, 0 ignored.
+**Totals:** 1252 passed, 1 failed, 0 ignored.

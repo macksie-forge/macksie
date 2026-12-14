@@ -19,6 +19,7 @@ fn now_unix() -> u64 {
 
 struct RunningCore {
     url: String,
+    lan_url: Option<String>,
     _handle: macksie_core::CoreHandle,
 }
 
@@ -32,11 +33,18 @@ async fn free_port() -> u16 {
 }
 
 async fn spawn_core(dir: &Path) -> RunningCore {
+    spawn_core_lan(dir, false).await
+}
+
+async fn spawn_core_lan(dir: &Path, lan_enabled: bool) -> RunningCore {
     let port = free_port().await;
+    let lan_port = free_port().await;
     let config = json!({
         "listen_address": "127.0.0.1",
         "listen_port": port,
-        "lan_enabled": false,
+        "lan_enabled": lan_enabled,
+        "lan_address": "127.0.0.1",
+        "lan_port": lan_port,
         "mesh_enabled": false,
     });
     std::fs::write(dir.join("core.json"), config.to_string()).expect("write core.json");
@@ -45,6 +53,7 @@ async fn spawn_core(dir: &Path) -> RunningCore {
         .expect("start Core");
     let core = RunningCore {
         url: format!("http://127.0.0.1:{port}"),
+        lan_url: lan_enabled.then(|| format!("http://127.0.0.1:{lan_port}")),
         _handle: handle,
     };
     let client = reqwest::Client::new();
@@ -208,4 +217,196 @@ async fn the_camera_bench_is_owner_only() {
     assert_eq!(status, 200);
     assert!(status_answer["live"].is_array());
     drop(core);
+}
+
+#[tokio::test]
+async fn every_sentry_road_wants_a_session_and_the_circle_gets_nothing() {
+    let now = now_unix();
+    let dir = TempDir::new().expect("tempdir");
+    let knight = seed_founder(dir.path(), "knight", now);
+    let dame = seed_invitee(dir.path(), "knight", "dame", now);
+    let core = spawn_core(dir.path()).await;
+    let base = core.url.as_str();
+    let client = reqwest::Client::new();
+
+    // No anonymous road anywhere: the vague 401 on every one.
+    for (method, path) in [
+        ("GET", "/api/v1/sentry/cameras"),
+        ("POST", "/api/v1/sentry/cameras"),
+        ("GET", "/api/v1/sentry/status"),
+        ("POST", "/api/v1/sentry/cameras/cam-x/watch"),
+        ("DELETE", "/api/v1/sentry/cameras/cam-x"),
+    ] {
+        let (status, _) = call(&client, base, method, path, None, Some(json!({}))).await;
+        assert_eq!(status, 401, "{method} {path} must want a session");
+        let (status, _) = call(
+            &client,
+            base,
+            method,
+            path,
+            Some("not-a-token"),
+            Some(json!({})),
+        )
+        .await;
+        assert_eq!(status, 401, "{method} {path} must refuse a bad token");
+    }
+
+    // The owner adds a camera with the password typed into the
+    // address; no road ever shows it back.
+    let (status, added) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/sentry/cameras",
+        Some(&knight),
+        Some(json!({"name": "Hall", "rtsp_url": "rtsp://admin:s3cret@10.0.0.9/ch0"})),
+    )
+    .await;
+    assert_eq!(status, 200, "{added}");
+    assert_eq!(added["camera"]["rtsp_url"], "rtsp://10.0.0.9/ch0");
+    assert_eq!(added["camera"]["has_password"], true);
+    let id = added["camera"]["id"].as_str().expect("id").to_string();
+    for path in ["/api/v1/sentry/cameras", "/api/v1/sentry/status"] {
+        let (_, answer) = call(&client, base, "GET", path, Some(&knight), None).await;
+        assert!(!answer.to_string().contains("s3cret"), "{path}: {answer}");
+    }
+
+    // The invite circle is not an audience: the member's invitee
+    // sees an empty bench, an empty status, and 404 on every
+    // camera road — read, switch and remove alike.
+    let (_, list) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/sentry/cameras",
+        Some(&dame),
+        None,
+    )
+    .await;
+    assert_eq!(list["cameras"].as_array().expect("cameras").len(), 0);
+    let (_, status_answer) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/sentry/status",
+        Some(&dame),
+        None,
+    )
+    .await;
+    assert_eq!(status_answer["live"].as_array().expect("live").len(), 0);
+    let (status, _) = call(
+        &client,
+        base,
+        "DELETE",
+        &format!("/api/v1/sentry/cameras/{id}"),
+        Some(&dame),
+        Some(json!({"keep_clips": false})),
+    )
+    .await;
+    assert_eq!(status, 404);
+    let (_, list) = call(
+        &client,
+        base,
+        "GET",
+        "/api/v1/sentry/cameras",
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(
+        list["cameras"].as_array().expect("cameras").len(),
+        1,
+        "her delete did nothing"
+    );
+
+    // The password sits in the 0600 file and nowhere else.
+    let file = dir.path().join("cameras.json");
+    let text = std::fs::read_to_string(&file).expect("cameras.json");
+    assert!(text.contains("s3cret"));
+    use std::os::unix::fs::PermissionsExt;
+    let mode = std::fs::metadata(&file).expect("meta").permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    drop(core);
+}
+
+#[tokio::test]
+async fn the_sentry_roads_are_not_on_the_lan_router() {
+    let now = now_unix();
+    let dir = TempDir::new().expect("tempdir");
+    let knight = seed_founder(dir.path(), "knight", now);
+    let core = spawn_core_lan(dir.path(), true).await;
+    let lan = core.lan_url.clone().expect("lan url");
+    let client = reqwest::Client::new();
+    // Sanity: the LAN listener is up and answers its own roads.
+    let health = client
+        .get(format!("{lan}/health"))
+        .send()
+        .await
+        .expect("lan health");
+    assert!(health.status().as_u16() < 500);
+    for (method, path) in [
+        ("GET", "/api/v1/sentry/cameras"),
+        ("GET", "/api/v1/sentry/status"),
+        ("POST", "/api/v1/sentry/cameras/cam-x/watch"),
+        ("GET", "/api/v1/sentry/cameras/cam-x/snapshot.jpg"),
+        ("GET", "/api/v1/sentry/cameras/cam-x/live.m3u8"),
+        ("GET", "/api/v1/sentry/cameras/cam-x/clips"),
+        ("POST", "/api/v1/sentry/discover"),
+    ] {
+        // Even holding the owner's own valid token, the LAN
+        // listener does not carry these roads: door traffic only.
+        let (status, _) = call(&client, &lan, method, path, Some(&knight), Some(json!({}))).await;
+        assert!(
+            status == 404 || status == 401,
+            "{method} {path} answered {status} on the LAN"
+        );
+        assert_ne!(status, 200);
+    }
+    // And the owner's token DOES work on the local router.
+    let (status, _) = call(
+        &client,
+        &core.url,
+        "GET",
+        "/api/v1/sentry/cameras",
+        Some(&knight),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200);
+    drop(core);
+}
+
+/// The review gate from the plan's §7, kept as a test: Sentry code
+/// never reaches for the invite circle, and no public/circle surface
+/// ever names a camera.
+#[test]
+fn grep_gate_no_circle_and_no_public_surface_names_a_camera() {
+    let sentry_sources = [
+        include_str!("../src/camera.rs"),
+        include_str!("../src/routes/sentry.rs"),
+        include_str!("../src/camera_ingest.rs"),
+        include_str!("../src/camera_onvif.rs"),
+        include_str!("../src/camera_motion.rs"),
+        include_str!("../src/camera_clips.rs"),
+    ];
+    for source in sentry_sources {
+        assert!(
+            !source.contains("invite_circle"),
+            "Sentry must never call invite_circle"
+        );
+    }
+    for (name, source) in [
+        ("plaza", include_str!("../src/routes/plaza.rs")),
+        ("herald", include_str!("../src/routes/herald.rs")),
+        ("pic", include_str!("../src/routes/pic.rs")),
+        ("library", include_str!("../src/routes/library.rs")),
+    ] {
+        for needle in ["CameraStore", "crate::camera", "sentry"] {
+            assert!(!source.contains(needle), "{name}.rs names {needle}");
+        }
+    }
+    assert!(
+        !include_str!("../src/routes/wall.rs").contains("crate::camera"),
+        "the Wall shows no camera data"
+    );
 }

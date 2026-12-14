@@ -112,7 +112,7 @@ test("benevolence: space 5 still opens Patronage and also reaches the boards fac
   assert.equal(five.route, "#/ward/patronage");
   assert.deepEqual(five.also.map((a) => a.route), ["#/ward/benevolence"]);
   assert.match(app, /It has another room: /);
-  assert.equal(Faces.SPACES.filter((s) => s.route).length, 25, "no new space; the door count is unchanged");
+  assert.equal(Faces.SPACES.filter((s) => s.route).length, 26, "no new space; the door count is unchanged since Sentry became a door (space 27)");
 });
 
 test("benevolence: the boards list names itself, shows the Core's counts, and has labelled buttons", async () => {

@@ -379,6 +379,7 @@ pub(crate) struct AppState {
     pub(crate) library_shelf: crate::library_public::PublicShelf,
     pub(crate) aerial: crate::aerial::AerialHouse,
     pub(crate) cameras: crate::camera::CameraStore,
+    pub(crate) sentry: crate::camera_ingest::SentryRuntime,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -524,6 +525,7 @@ pub async fn bind(
         .map_err(|error| format!("Could not load accounts store: {error}"))?;
     let device_joins = crate::device_join::load_device_join_store(state_dir.as_deref());
     let cameras = crate::camera::load_camera_store(state_dir.as_deref());
+    let sentry = crate::camera_ingest::SentryRuntime::with_ffmpeg(state_dir.as_deref());
     let seeds = crate::seeds::load_seeds_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load seeds store: {error}"))?;
     let talk_messages = crate::messages::load_message_store(state_dir.as_deref())
@@ -860,6 +862,7 @@ pub async fn bind(
         library_shelf: crate::library_public::PublicShelf::new(),
         aerial: crate::aerial::AerialHouse::new(),
         cameras,
+        sentry,
         market,
         wall,
         arrangement,
@@ -931,6 +934,36 @@ pub async fn bind(
         });
     }
 
+    // Sentry resumes only the cameras their owner left switched ON
+    // (a restart is not a revoke); every other camera stays dark.
+    {
+        let state = state.clone();
+        tokio::task::spawn_blocking(move || {
+            state.sentry.resume_all(&state.cameras);
+        });
+    }
+
+    // Sentry's auto-age rule (OFF unless a member turned it on) is
+    // re-applied hourly; with no rule set it deletes nothing.
+    {
+        let state = state.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+                let state2 = state.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    let now = crate::server::util::now_unix().unwrap_or(0);
+                    for (id, policy) in state2.cameras.retention_targets() {
+                        if policy != crate::camera::Retention::default() {
+                            state2.sentry.clips.store.apply_retention(&id, &policy, now);
+                        }
+                    }
+                })
+                .await;
+            }
+        });
+    }
+
     // Another brain comes online. The network grows. Dame is pleased.
     println!("Macksie Core {}", util::VERSION);
     println!("Private dashboard: http://{local_address}");
@@ -983,6 +1016,8 @@ impl BoundCore {
     }
 
     pub async fn serve(self, shutdown: watch::Receiver<bool>) -> AppResult<()> {
+        // Sentry's ffmpeg children and tmpfs ring die with the Core.
+        let sentry_state = self.state.clone();
         #[cfg(target_os = "linux")]
         let socket_server = serve_socket(self.uds, self.state.clone(), shutdown.clone());
         #[cfg(not(target_os = "linux"))]
@@ -993,9 +1028,11 @@ impl BoundCore {
                 axum::serve(self.local_listener, build_local_router(self.state.clone()))
                     .with_graceful_shutdown(wait_for_shutdown(shutdown));
 
-            return tokio::try_join!(local_server, socket_server)
+            let outcome = tokio::try_join!(local_server, socket_server)
                 .map(|_| ())
                 .map_err(|error| format!("Macksie Core failed: {error}"));
+            sentry_state.sentry.shutdown();
+            return outcome;
         };
 
         let local_server = axum::serve(self.local_listener, build_local_router(self.state.clone()))
@@ -1008,9 +1045,11 @@ impl BoundCore {
             shutdown,
         );
 
-        tokio::try_join!(local_server, lan_server, socket_server)
+        let outcome = tokio::try_join!(local_server, lan_server, socket_server)
             .map(|_| ())
-            .map_err(|error| format!("Macksie Core server failed: {error}"))
+            .map_err(|error| format!("Macksie Core server failed: {error}"));
+        sentry_state.sentry.shutdown();
+        outcome
     }
 }
 
@@ -1475,6 +1514,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/aerial/channels"
             | "/api/v1/sentry/cameras"
             | "/api/v1/sentry/status"
+            | "/api/v1/sentry/discover"
+            | "/api/v1/sentry/archives"
             | "/api/v1/aerial/play"
             | "/api/v1/accounts/me/backup"
             | "/api/v1/accounts/tongue"
@@ -1715,6 +1756,7 @@ fn is_auth_exempt(path: &str) -> bool {
         // node's own token, so the exemption names the member
         // suffixes exactly.
         || path.starts_with("/api/v1/sentry/cameras/")
+        || path.starts_with("/api/v1/sentry/archives/")
         || path.starts_with("/api/v1/aerial/guide/")
         || path.starts_with("/api/v1/aerial/stream/")
         || (path.starts_with("/api/v1/ivy/videos/")
@@ -2522,6 +2564,9 @@ mod tests {
             library_shelf: crate::library_public::PublicShelf::new(),
             aerial: crate::aerial::AerialHouse::new(),
             cameras: crate::camera::load_camera_store(Some(
+                &std::env::temp_dir().join(format!("macksie-cameras-test-{suffix}")),
+            )),
+            sentry: crate::camera_ingest::SentryRuntime::with_ffmpeg(Some(
                 &std::env::temp_dir().join(format!("macksie-cameras-test-{suffix}")),
             )),
             wall: crate::wall::WallStore::load_from_path(
