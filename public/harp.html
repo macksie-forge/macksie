@@ -160,7 +160,7 @@ fetch('/api/v1/trolls/harp').then((r) => r.json()).then((body) => {
   document.getElementById('heartrow').hidden = false;
   el.innerHTML = '';
   queue.forEach((p, i) => {
-    const div = document.createElement('div'); div.className = 'post';
+    const div = document.createElement('div'); div.className = 'post'; div.setAttribute('data-share', 'p-' + p.id);
     div.innerHTML = `<span class="who">${esc(p.name)}</span>` +
       (p.promoted ? '<span class="badge">ᛟ Promoted</span>' : '') + (p.granted ? '<span class="badge">⚜ Granted</span>' : '') +
       `<span class="when">✶ Reputation${tally(p.authorRep) ? ' ' + tally(p.authorRep) : ''}</span>` +
@@ -250,6 +250,7 @@ fetch('/api/v1/trolls/harp').then((r) => r.json()).then((body) => {
     harpMeet: "Conhecer", harpHome: "Início"
   }
 };</script>
+<script src="/share.js"></script>
 <script src="/lang.js"></script>
 <script src="/tip.js"></script>
 </body>

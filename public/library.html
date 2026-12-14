@@ -86,7 +86,7 @@ fetch('/api/v1/library').then((r) => r.json()).then((body) => {
     const head = document.createElement('p'); head.className = 'kind'; head.textContent = sign;
     el.appendChild(head);
     for (const w of works) {
-      const div = document.createElement('div'); div.className = 'post';
+      const div = document.createElement('div'); div.className = 'post'; div.setAttribute('data-share', 'w-' + String(w.title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''));
       div.innerHTML =
         `<p class="who"><a href="${esc(w.source)}" rel="noopener">${esc(w.title)}</a></p>` +
         `<p class="by">${esc(w.author)} · ${esc(w.year)}</p>` +
@@ -110,6 +110,7 @@ FR: { tipFreeFrom: "Gratuit, de", tipWords: "Si cela a égayé votre journée, l
 DE: { tipFreeFrom: "Frei, von", tipWords: "Wenn es deinen Tag schöner gemacht hat, gib dem Haus ein Trinkgeld in Bitcoin", donateLink: "Spenden — Macksie unterstützen", donateWords: "Macksie ist für alle frei. Spenden gehen auf die Bank-Seite, die in einfachen Worten erklärt, wie das Geld geteilt wird.", libraryKicker: "Die Bibliothek · Macksie", libraryTitle: "Die Bibliothek", libraryText: "Die Bibliothek bewahrt B\u00fccher, Musik und Filme, die f\u00fcr alle frei sind. Du kannst hier lesen, h\u00f6ren und schauen. Kein Konto ist n\u00f6tig.", libraryShelf: "Das Regal des Ritters", libraryShelfNote: "Dies ist das eigene Regal des Ritters. Jedes Werk hier ist frei, weil es gemeinfrei ist oder frei lizenziert wurde.", libraryEmpty: "Noch steht nichts im Regal.", libraryUnreadable: "Das Regal konnte nicht gelesen werden. Bitte versuche es in einer Weile noch einmal.", libraryMuseum: "Das Museum" },
 PT: { tipFreeFrom: "Grátis, de", tipWords: "Se te alegrou o dia, deixa uma gorjeta à casa em Bitcoin", donateLink: "Doar — apoiar a Macksie", donateWords: "A Macksie é gratuita para todos. As doações vão para a página do Banco, que explica em palavras simples como o dinheiro é partilhado.", libraryKicker: "A Biblioteca · Macksie", libraryTitle: "A Biblioteca", libraryText: "A Biblioteca guarda livros, m\u00fasica e filmes que s\u00e3o gratuitos para todos. Podes ler, ouvir e ver aqui. N\u00e3o \u00e9 preciso uma conta.", libraryShelf: "A estante do Cavaleiro", libraryShelfNote: "Esta \u00e9 a estante pr\u00f3pria do Cavaleiro. Cada obra aqui \u00e9 gratuita porque est\u00e1 no dom\u00ednio p\u00fablico ou tem uma licen\u00e7a livre.", libraryEmpty: "Nada est\u00e1 na estante ainda.", libraryUnreadable: "A estante n\u00e3o p\u00f4de ser lida. Tenta de novo daqui a um pouco.", libraryMuseum: "O Museu" }
 };</script>
+<script src="/share.js"></script>
 <script src="/lang.js"></script>
 <script src="/tip.js"></script>
 </body>
