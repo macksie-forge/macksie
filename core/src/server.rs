@@ -133,6 +133,8 @@ pub(crate) struct AppState {
     /// Plaza and the Directory do not already cover (Run #10,
     /// Lane C; see `crate::comments`).
     pub(crate) comments: crate::comments::CommentsStore,
+    /// Tally, the polling app (app #34; see `crate::tally`).
+    pub(crate) tally: crate::tally::TallyStore,
     /// The first-comment step of joining (Run #10, Lane C; see
     /// `crate::joining`). Records exist only for members whose
     /// activation completed through the accounts door in this
@@ -474,6 +476,7 @@ pub async fn bind(
     pic_profile: PortraitProfileStore,
     notifications: NotificationStore,
     comments: crate::comments::CommentsStore,
+    tally: crate::tally::TallyStore,
     joining: crate::joining::JoiningStore,
     calendar_store: CalendarStore,
     blocks: BlockStore,
@@ -799,6 +802,7 @@ pub async fn bind(
         pic_profile,
         notifications,
         comments,
+        tally,
         joining,
         calendar_store,
         blocks,
@@ -1214,6 +1218,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::seeds::router(state.clone()))
         .merge(routes::boards::router(state.clone()))
         .merge(routes::comments::router(state.clone()))
+        .merge(routes::tally::router(state.clone()))
         .merge(routes::joining::router(state.clone()))
         .merge(routes::play::router(state.clone()))
         .merge(routes::messages::router(state.clone()))
@@ -1720,6 +1725,8 @@ fn is_auth_exempt(path: &str) -> bool {
             || path.starts_with("/api/v1/harp/shows/")
             || path.starts_with("/api/v1/library/plaza/"))
             && path.contains("/comments"))
+        // Tally's roads: the member session is resolved in each handler.
+        || path.starts_with("/api/v1/tally/")
         || path.starts_with("/api/v1/seeds/")
         || path.starts_with("/api/v1/boards/")
         || path.starts_with("/api/v1/play/systems/")
@@ -2325,6 +2332,10 @@ mod tests {
                 std::env::temp_dir().join(format!("macksie-thread-comments-test-{suffix}.json")),
             )
             .expect("test comments store"),
+            tally: crate::tally::TallyStore::load_from_path(
+                std::env::temp_dir().join(format!("macksie-tally-test-{suffix}.json")),
+            )
+            .expect("test tally store"),
             joining: crate::joining::JoiningStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-joining-test-{suffix}.json")),
             )

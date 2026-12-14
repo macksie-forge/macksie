@@ -60,6 +60,7 @@ pub mod treasury;
 pub mod signup;
 pub mod system;
 pub mod table;
+pub mod tally;
 pub mod shops;
 pub mod library;
 pub mod meetings;
