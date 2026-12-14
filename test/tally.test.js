@@ -176,10 +176,10 @@ test('page: the plain sentence, the purple law, the language switch, and no enga
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.ok(server.includes("'/tally.html'") && server.includes("'/tally': '/tally.html'"));
 });
-test('porch: Tally stands in the butterfly tail as space 34 and the Centre stays the Centre', () => {
+test('porch: the grid is 33 spaces; Tally is an app on the Plaza, not a grid space', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.ok(html.includes('34: { sigil: "✓", word: "Tally",    href: "/tally" }'));
-  assert.ok(html.includes('centres.push({ n: 34'));
-  assert.ok(/Thirty-two named spaces around the centre circle, Heaven and Hell, and Tally/.test(html));
+  assert.ok(!html.includes('word: "Tally"') && !html.includes('centres.push({ n: 34'));
+  assert.ok(/Thirty-three spaces: thirty-two named around the centre circle/.test(html));
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'public', 'plaza.html'), 'utf8').includes('href="/tally"'), 'the Plaza links to Tally');
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'public', 'melee.html'))).digest('hex').startsWith('e19fd811'), true, 'melee byte-lock');
 });

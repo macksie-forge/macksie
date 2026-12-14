@@ -241,7 +241,7 @@
           <ellipse cx="660" cy="426" rx="10" ry="58" fill="#9A7B24" opacity=".45"/>
         </svg>
         </div>
-        <svg id="grid" viewBox="0 0 880 560" role="group" aria-label="Via Lactea — Macksie's butterfly-shaped map of its rooms. Thirty-two named spaces around the centre circle, Heaven and Hell, and Tally and Proof in the butterfly's tail. Twenty spaces are links to rooms you can open; the rest live in the app, for members."></svg>
+        <svg id="grid" viewBox="0 0 880 560" role="group" aria-label="Via Lactea — Macksie's butterfly-shaped map of its rooms. Thirty-three spaces: thirty-two named around the centre circle, Heaven and Hell, which is the thirty-third. Eighteen spaces are links to rooms you can open; the rest live in the app, for members."></svg>
         <div class="du-line" id="duLine" hidden aria-live="polite">
           <span class="du-who" data-i18n="duWho">Dù, your guide</span>
           <span class="du-text" id="duText" role="button" tabindex="0" aria-label="Dù, the Macksie fairy, says hello in signs — tap to see her next sign."></span>
@@ -555,27 +555,6 @@
       "Os teus ficheiros: tudo o que guardas, com nome e fácil de encontrar. Só para membros: Ficheiros vive na aplicação."]
   };
 
-  /* SPACE 34 — TALLY, the butterfly's tail (founder-added 2026-12-13).
-     The grid grew by one and the Centre stayed the Centre: Tally stands
-     just under the centre circle, a little smaller so it clears the
-     wings, and it is a door. */
-  [["EN", "Tally", "Polls: ask a question, let people vote, watch the count together. Saved trolls and members vote; anyone can read."],
-   ["ES", "Tally", "Encuestas: haz una pregunta, deja que la gente vote, mira el recuento juntos. Votan los trolls guardados y los miembros; cualquiera puede leer."],
-   ["FR", "Tally", "Sondages : posez une question, laissez les gens voter, regardez le décompte ensemble. Les trolls enregistrés et les membres votent ; tout le monde peut lire."],
-   ["DE", "Tally", "Umfragen: Stelle eine Frage, lass die Leute abstimmen, sieh die Zählung gemeinsam. Gespeicherte Trolle und Mitglieder stimmen ab; jeder kann lesen."],
-   ["PT", "Tally", "Votações: faça uma pergunta, deixe as pessoas votarem, veja a contagem juntos. Trolls guardados e membros votam; qualquer pessoa pode ler."]
-  ].forEach(function(t){ SPACE_NAMES[t[0]][34] = t[1]; SPACE_LINES[t[0]][34] = t[2]; });
-
-  /* SPACE 35 — PROOF, the butterfly's tail grown by one (founder-added
-     2026-12-13): the second hexagon of the tail, directly under Tally.
-     The Centre is still the Centre and no wing moved. */
-  [["EN", "Proof", "Fact-checking: people bring claims, we find the proof together, and a knight or dame stamps the answer. Saved trolls and members bring evidence and vote; anyone can read."],
-   ["ES", "Proof", "Verificación: la gente trae afirmaciones, buscamos la prueba juntos y un caballero o una dama sella la respuesta. Los trolls guardados y los miembros traen pruebas y votan; cualquiera puede leer."],
-   ["FR", "Proof", "Vérification : les gens apportent des affirmations, nous cherchons la preuve ensemble, et un chevalier ou une dame tamponne la réponse. Les trolls enregistrés et les membres apportent des preuves et votent ; tout le monde peut lire."],
-   ["DE", "Proof", "Faktencheck: Die Leute bringen Behauptungen, wir finden gemeinsam den Beweis, und ein Ritter oder eine Dame stempelt die Antwort. Gespeicherte Trolle und Mitglieder bringen Belege und stimmen ab; jeder kann lesen."],
-   ["PT", "Proof", "Verificação: as pessoas trazem afirmações, encontramos a prova juntos, e um cavaleiro ou uma dama carimba a resposta. Trolls guardados e membros trazem provas e votam; qualquer pessoa pode ler."]
-  ].forEach(function(t){ SPACE_NAMES[t[0]][35] = t[1]; SPACE_LINES[t[0]][35] = t[2]; });
-
   /* the eighteen doors: canonical space → sigil, word, href. Each one
      verified live before wiring (2026-12-01). The Ledger's door is
      its face, the Bank; Meetings' public face is Live; Shops' public
@@ -601,18 +580,16 @@
     19: { sigil: "●", word: "Bank",   href: "/bank" },
     20: { sigil: "♫", word: "Harp",  href: "/harp" },
     29: { sigil: "♡", word: "Meet",     href: "/meet" },
-    31: { sigil: "▦", word: "Wall",     href: "/wall" },
-    34: { sigil: "✓", word: "Tally",    href: "/tally" },
-    35: { sigil: "§", word: "Proof",    href: "/proof" }
+    31: { sigil: "▦", word: "Wall",     href: "/wall" }
   };
 
   function colCX(i){ return MX + i * COLSTEP + HW / 2 + (i >= 4 ? GAP : 0); }
   function hexCY(i, r){ return TY + PHASES[i] * PHASE + SHAPE[i] + r * ROWSTEP + HH / 2; }
-  function hexPoints(cx, cy, radius){
-    var p = [], R = radius || S;
+  function hexPoints(cx, cy){
+    var p = [];
     for (var k = 0; k < 6; k++){
       var a = Math.PI / 3 * k;
-      p.push((cx + R * Math.cos(a)).toFixed(1) + "," + (cy + R * Math.sin(a)).toFixed(1));
+      p.push((cx + S * Math.cos(a)).toFixed(1) + "," + (cy + S * Math.sin(a)).toFixed(1));
     }
     return p.join(" ");
   }
@@ -663,10 +640,6 @@
       centres.push({ n: COLNUMS[i][r], x: cx, y: cy });
     }
   }
-  /* the tail: space 34, Tally, radius 34 (a touch smaller than the wings' 40) */
-  centres.push({ n: 34, x: 0, y: 0, r: 34 });
-  /* space 35, Proof: the tail's second hexagon, directly under Tally */
-  centres.push({ n: 35, x: 0, y: 0, r: 34 });
   var centreByNum = {};
   centres.forEach(function(c){ centreByNum[c.n] = c; });
 
@@ -688,17 +661,13 @@
         col.nums.forEach(function(n, r){ centreByNum[n].x = col.x; centreByNum[n].y = col.y + r * HH + HH / 2; });
       });
       CENTRE = { x: 196, y: 4.25 * HH, s: .8 };
-      centreByNum[34].x = 196; centreByNum[34].y = 4.25 * HH + 98;
-      centreByNum[35].x = 196; centreByNum[35].y = 4.25 * HH + 98 + 63;
       VIEW = { x: -3, y: -4, w: 398, h: 8.5 * HH + 8 };
     } else {
       for (var i = 0; i < 8; i++) for (var r = 0; r < 4; r++){
         var c = centreByNum[COLNUMS[i][r]]; c.x = colCX(i); c.y = hexCY(i, r);
       }
       CENTRE = { x: (colCX(3) + colCX(4)) / 2, y: 294, s: 1 };
-      centreByNum[34].x = CENTRE.x; centreByNum[34].y = 418;
-      centreByNum[35].x = CENTRE.x; centreByNum[35].y = 483;
-      VIEW = { x: 22, y: 118, w: colCX(7) - colCX(0) + HW + 16, h: 400 };
+      VIEW = { x: 22, y: 118, w: colCX(7) - colCX(0) + HW + 16, h: 350 };
     }
   }
 
@@ -801,8 +770,6 @@
   function refreshSpaceText(langCode){
     if (SPACE_NAMES[langCode]) spaceLang = langCode;
     for (var n = 1; n <= 32; n++) setNameText(n);
-    setNameText(34);
-    setNameText(35);
     restHowto();
     fillRooms();
   }
@@ -849,7 +816,7 @@
     computeLayout();
     centres.forEach(function(c){
       var w = cellWraps[c.n];
-      w.poly.setAttribute("points", hexPoints(c.x, c.y, c.r));
+      w.poly.setAttribute("points", hexPoints(c.x, c.y));
       w.top.setAttribute("x", c.x); w.top.setAttribute("y", c.y - 13);
       w.names.forEach(function(t, k){ t.setAttribute("x", c.x); t.setAttribute("y", c.y + 4 + k * 13); });
       setNameText(c.n);

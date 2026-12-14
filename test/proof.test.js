@@ -198,13 +198,10 @@ test('page: the plain sentence, the purple law, the language switch, no engageme
   assert.ok(server.includes("'/proof.html'") && server.includes("'/proof': '/proof.html'"));
   assert.ok(!/\.sort\(/.test(html.slice(html.indexOf('function claimPage'), html.indexOf('function askForm'))), 'the claim page sorts nothing');
 });
-test('porch: Proof is space 35, the tail\'s second hexagon; Tally, the Centre and Melee stand', () => {
+test('porch: Proof is an app on the Plaza, not grid space 35; the grid stays 33, the Centre and Melee stand', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.ok(html.includes('35: { sigil: "§", word: "Proof",    href: "/proof" }'));
-  assert.ok(html.includes('34: { sigil: "✓", word: "Tally",    href: "/tally" }'));
-  assert.ok(html.includes('centres.push({ n: 35'));
-  assert.ok(html.includes('centreByNum[35].y = 483') && html.includes('centreByNum[34].y = 418'));
-  assert.ok(html.includes('Thirty-two named spaces around the centre circle, Heaven and Hell, and Tally and Proof in the butterfly'));
-  for (const lang of ['EN', 'ES', 'FR', 'DE', 'PT']) assert.ok(new RegExp('\\["' + lang + '", "Proof"').test(html), lang + ' names space 35');
+  assert.ok(!html.includes('word: "Proof"') && !html.includes('centres.push({ n: 35'));
+  assert.ok(html.includes('Thirty-three spaces: thirty-two named around the centre circle, Heaven and Hell, which is the thirty-third'));
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', 'public', 'plaza.html'), 'utf8').includes('href="/proof"'), 'the Plaza links to Proof');
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'public', 'melee.html'))).digest('hex').startsWith('e19fd811'), true, 'melee byte-lock');
 });
