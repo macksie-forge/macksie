@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>PROOF · MACKSIE</title>
+<style>
+@font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;padding:48px 20px 96px}
+main{max-width:760px;margin:0 auto}
+.k{font-size:.72rem;font-weight:600;text-transform:uppercase;text-align:left;letter-spacing:.12em}
+h1{text-align:left;margin:.25em 0 .15em}
+.sub{line-height:1.65;font-size:1.15rem;font-family:Georgia,"Times New Roman",serif;color:#1B0B33}
+h2{font-size:1.2rem;margin:30px 0 10px}
+.card{display:block;text-decoration:none;color:inherit;padding:14px 16px;margin:10px 0;border:1px solid #D9C9EE;border-left:4px solid #5E2B97;border-radius:12px;background:#fff}
+a.card:hover,a.card:focus-visible{background:#F3ECFB}
+.card.ev{border-left-color:#B38AE6}
+.meta{font-size:.9rem;color:#4B3A66;margin-top:4px}
+.tag{display:inline-block;font-size:.72rem;letter-spacing:.14em;font-weight:700;padding:2px 8px;border-radius:6px;margin-right:8px;color:#fff;background:#5E2B97}
+.tag.v{background:#0A0A10}
+.tag.g{background:#EDE4F7;color:#3B1A66}
+.claim{font-size:1.5rem;line-height:1.3;color:#1B0B33;margin:14px 0 6px}
+blockquote{border-left:4px solid #B38AE6;margin:8px 0;padding:8px 14px;background:#F3ECFB;color:#1B0B33}
+.stage{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;margin:10px 0}
+.stampbox{border:3px solid #0A0A10;border-radius:12px;padding:14px 18px;background:#fff;color:#1B0B33}
+.stampbox.none{border-style:dashed;border-color:#B38AE6}
+.sw{display:inline-block;font-size:2rem;font-weight:800;letter-spacing:.14em;color:#5E2B97;border:3px solid #5E2B97;border-radius:8px;padding:2px 14px;transform:rotate(-3deg)}
+.stampbox.none .sw{color:#6B5A85;border-color:#B38AE6;font-size:1.1rem}
+.big{min-height:48px;min-width:120px;font:inherit;font-size:1.05rem;border:2px solid #5E2B97;background:#fff;color:#1B0B33;border-radius:12px;padding:8px 18px;cursor:pointer;margin:4px 6px 4px 0;text-decoration:none;display:inline-flex;align-items:center}
+.big:hover,.big:focus-visible,.big.on{background:#5E2B97;color:#fff}
+.row{margin:12px 0}
+.rl{display:flex;justify-content:space-between;font-size:1.05rem}
+.bar{height:16px;background:#EDE4F7;border-radius:8px;overflow:hidden}
+.bar>span{display:block;height:100%;background:#5E2B97;border-radius:8px;width:0}
+.locked{background:#F3ECFB;padding:12px;border-radius:10px}
+label.f{display:block;margin:10px 0}
+label.f span{display:block;font-size:.9rem;margin-bottom:4px}
+input[type=text],input[type=search],input[type=url],select,textarea{width:100%;font:inherit;padding:8px 10px;border:1px solid #BBA6D8;border-radius:8px}
+.tick{display:flex;gap:8px;align-items:center;min-height:40px}
+.note{margin:10px 0;padding:10px 12px;border-radius:8px;background:#F3ECFB}
+.note.warn{background:#fff;border:2px solid #5E2B97}
+details{margin:12px 0}
+nav{margin-top:36px;display:flex;gap:28px;flex-wrap:wrap}
+nav a{color:inherit;text-decoration:none;letter-spacing:.1em}
+@media (prefers-reduced-motion:no-preference){.bar>span{transition:width .6s cubic-bezier(.22,1,.36,1)}.big{transition:background .16s,color .16s}.sw{animation:thud .42s cubic-bezier(.22,1,.36,1) backwards}@keyframes thud{from{transform:rotate(-3deg) scale(1.4);opacity:0}to{transform:rotate(-3deg) scale(1);opacity:1}}}
+@media (prefers-reduced-motion:reduce){.bar>span,.big,.sw{transition:none!important;animation:none!important}}
+</style>
+<link rel="stylesheet" href="/pro.css">
+<link rel="stylesheet" href="/beauty.css">
+</head><body>
+<main>
+<p class="k" data-i18n="proofKicker">Proof · Macksie</p>
+<h1 aria-label="PROOF"><span data-i18n="proofTitle">Proof</span></h1>
+<p class="sub" id="sentence" data-i18n="proofSentence">People bring claims here. Together we find the proof and stamp the answer.</p>
+<div id="app" aria-live="polite"><p>Proof is being fetched…</p></div>
+<nav><a href="/plaza">⬡ <span data-i18n="proofNavPlaza">Plaza</span></a><a href="/commons">◉ <span data-i18n="proofNavCommons">Commons</span></a><a href="/tally"><span data-i18n="proofNavTally">Tally</span></a><a href="/troll"><span data-i18n="proofNavTroll">Troll Gate</span></a><a href="/"><span data-i18n="proofNavHome">Home</span></a></nav>
+</main>
+<script>
+window.MACKSIE_PAGE_I18N = {
+  EN: { proofKicker: "Proof · Macksie", proofTitle: "Proof", proofSentence: "People bring claims here. Together we find the proof and stamp the answer.", proofNavPlaza: "Plaza", proofNavCommons: "Commons", proofNavTally: "Tally", proofNavTroll: "Troll Gate", proofNavHome: "Home" },
+  ES: { proofKicker: "Proof · Macksie", proofTitle: "Proof", proofSentence: "La gente trae afirmaciones aquí. Juntos buscamos la prueba y sellamos la respuesta.", proofNavPlaza: "Plaza", proofNavCommons: "Commons", proofNavTally: "Tally", proofNavTroll: "Puerta del Troll", proofNavHome: "Inicio" },
+  FR: { proofKicker: "Proof · Macksie", proofTitle: "Proof", proofSentence: "Les gens apportent ici des affirmations. Ensemble, nous cherchons la preuve et tamponnons la réponse.", proofNavPlaza: "Plaza", proofNavCommons: "Commons", proofNavTally: "Tally", proofNavTroll: "Porte du Troll", proofNavHome: "Accueil" },
+  DE: { proofKicker: "Proof · Macksie", proofTitle: "Proof", proofSentence: "Die Leute bringen hier Behauptungen. Gemeinsam finden wir den Beweis und stempeln die Antwort.", proofNavPlaza: "Plaza", proofNavCommons: "Commons", proofNavTally: "Tally", proofNavTroll: "Trolltor", proofNavHome: "Start" },
+  PT: { proofKicker: "Proof · Macksie", proofTitle: "Proof", proofSentence: "As pessoas trazem afirmações aqui. Juntos encontramos a prova e carimbamos a resposta.", proofNavPlaza: "Plaza", proofNavCommons: "Commons", proofNavTally: "Tally", proofNavTroll: "Portão do Troll", proofNavHome: "Início" }
+};
+</script>
+<script src="/lang.js"></script>
+<script>
+(function () {
+  'use strict';
+  var app = document.getElementById('app');
+  var state = { home: null, claim: null, book: null, q: '', note: '', warn: false, canStamp: false };
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var KINDS = [['original_source', 'Original source', 'Where it first came from.'], ['news_report', 'News report', 'A newspaper or broadcast report.'], ['document', 'Document', 'A record, a study, a filing.'], ['photo', 'Photo', 'A picture, or where one first appeared.'], ['someones_post', "Someone's post", 'What a person said online.']];
+  var VERDICTS = ['TRUE', 'FALSE', 'MIXED', 'UNPROVEN', 'OUTDATED'], VOTES = [['true', 'True'], ['false', 'False'], ['mixed', 'Mixed'], ['unproven', 'Unproven']];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function date(ms) { var d = new Date(ms); return d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); }
+  function pct(a, b) { return b > 0 ? Math.round(a / b * 100) : 0; }
+  function api(method, path, body) {
+    return fetch(path, { method: method, credentials: 'same-origin', headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || j.ok === false) throw new Error(j.error || 'Something went wrong.'); return j; }); });
+  }
+  function say(t, warn) { state.note = t; state.warn = !!warn; }
+  function peopleWords(p) {
+    if (!p || !p.voters) return 'No votes yet.';
+    return (p.voters === 1 ? '1 person has voted' : p.voters + ' people have voted') + ' · ' + VOTES.map(function (v) { return v[1] + ' ' + (p[v[0]] || 0); }).join(' · ');
+  }
+  function statusWords(c) { return c.status === 'settled' ? 'Settled' : (c.everStamped ? 'Reopened — gathering again' : 'Gathering evidence'); }
+  function card(c) {
+    var tag = c.stamp ? '<span class="tag v">' + esc(c.stamp.verdict) + '</span>' : '<span class="tag g">GATHERING</span>';
+    return '<a class="card" href="#' + esc(c.id) + '"><strong>' + tag + esc(c.text) + '</strong><div class="meta">' + esc(statusWords(c)) + ' · ' + (c.evidenceCount === 1 ? '1 piece of evidence' : c.evidenceCount + ' pieces of evidence') + ' · ' + esc(peopleWords(c.people)) + '</div></a>';
+  }
+  function list(title, claims, empty) { return '<h2>' + esc(title) + '</h2>' + (claims && claims.length ? claims.map(card).join('') : '<p class="meta">' + esc(empty) + '</p>'); }
+  function disagrees(stamp, p) {
+    if (!stamp || !p || !p.voters) return false;
+    var w = stamp.verdict.toLowerCase(); if (!VOTES.some(function (v) { return v[0] === w; })) return false;
+    return VOTES.some(function (v) { return v[0] !== w && (p[v[0]] || 0) > (p[w] || 0); });
+  }
+  function kindForm(prefix, label) {
+    return '<label class="f"><span>What kind of evidence</span><select id="' + prefix + '-kind">' + KINDS.map(function (k) { return '<option value="' + k[0] + '">' + esc(k[1]) + ' — ' + esc(k[2]) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span>A link (http:// or https://)</span><input type="url" id="' + prefix + '-url" maxlength="500"></label>' +
+      '<label class="f"><span>A few words about it</span><textarea id="' + prefix + '-note" rows="2" maxlength="1000"></textarea></label><button class="big" id="' + prefix + '-send">' + esc(label) + '</button>';
+  }
+  function stampBox(c) {
+    var s = c.stamp;
+    if (!s) return '<div class="stampbox none"><span class="sw">NO STAMP YET</span><p class="meta">' + esc(statusWords(c)) + '. A knight or dame stamps once the evidence is strong — and never without a source.</p></div>';
+    var keys = (s.keyEvidence || []).map(function (id) { return c.evidence.filter(function (e) { return e.id === id; })[0]; }).filter(Boolean).map(function (e) {
+      return '<li>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(e.kindLabel) + '</a>' : esc(e.kindLabel)) + ' — ' + esc(e.note || e.url || '') + '</li>'; }).join('');
+    return '<div class="stampbox"><span class="sw">' + esc(s.verdict) + '</span><p>' + esc(s.verdict) + ' · stamped by ' + esc(s.stampedBy) + ' on ' + date(s.at) + '</p>' + (s.note ? '<p>' + esc(s.note) + '</p>' : '') +
+      '<p class="meta">The people’s count when it was stamped: ' + esc(peopleWords(s.peopleAtStamp)) + '</p>' + (disagrees(s, c.people) ? '<p class="meta">The stamp and the people’s count do not agree. Both stay in plain sight.</p>' : '') +
+      (keys ? '<h2>Key evidence</h2><ul>' + keys + '</ul>' : '') + '</div>';
+  }
+  function count(c) {
+    var p = c.people || { voters: 0 };
+    return '<div>' + VOTES.map(function (v) { var n = p[v[0]] || 0, w = pct(n, p.voters || 0); return '<div class="row"><div class="rl"><span>' + v[1] + '</span><strong class="fig" data-n="' + n + '">' + n + '</strong></div><div class="bar" aria-hidden="true"><span data-w="' + w + '"></span></div></div>'; }).join('') + '</div><p class="meta">' + esc(peopleWords(c.people)) + '</p>';
+  }
+  function claimPage() {
+    var c = state.claim; if (!c) return '<p>The claim is being fetched…</p>';
+    var mine = c.myVote && c.myVote.value ? c.myVote.value[0] : null;
+    var ballot = c.voteUnlocked ? '<div>' + c.choices.map(function (x) { return '<button class="big' + (mine === x.choiceId ? ' on' : '') + '" data-vote="' + esc(x.label.toLowerCase()) + '">' + esc(x.label) + '</button>'; }).join('') + '</div><p class="meta">' + esc(c.voteNote) + '</p>' : '<p class="locked">' + esc(c.voteNote) + '</p>';
+    var ev = c.evidence.length ? c.evidence.map(function (e) {
+      return '<div class="card ev"><span class="tag">' + esc(e.kindLabel) + '</span>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(e.url) + '</a>' : '') + (e.note ? '<p>' + esc(e.note) + '</p>' : '') +
+        '<div class="meta">brought by ' + esc(e.name) + ' · ' + date(e.at) + ' · ' + e.solidCount + ' marked solid</div><button class="big' + (e.solidByMe ? ' on' : '') + '" data-solid="' + esc(e.id) + '" data-on="' + (e.solidByMe ? '1' : '0') + '" aria-pressed="' + (e.solidByMe ? 'true' : 'false') + '">' + (e.solidByMe ? 'Solid — taken back' : 'Mark solid') + '</button></div>'; }).join('') : '<p class="meta">No evidence yet. Bring the first piece — voting opens when you do.</p>';
+    var stampForm = c.status === 'settled' || !state.canStamp ? '' : '<details><summary>Stamp it (knights and dames)</summary><label class="f"><span>The verdict</span><select id="verdict">' + VERDICTS.map(function (v) { return '<option>' + v + '</option>'; }).join('') + '</select></label>' +
+      (c.evidence.map(function (e) { return '<label class="tick"><input type="checkbox" data-key="' + esc(e.id) + '"> ' + esc(e.kindLabel) + ' — ' + esc((e.note || e.url || '').slice(0, 80)) + '</label>'; }).join('') || '<p class="meta">No source, no stamp. Bring evidence first.</p>') +
+      '<label class="f"><span>A line under the stamp (optional)</span><input type="text" id="stamp-note" maxlength="500"></label><button class="big" id="stamp-send">Stamp it</button></details>';
+    var reopen = c.status === 'settled' ? '<details><summary>Reopen it with new evidence</summary><p class="meta">The old stamp stays in the history, dated.</p>' + kindForm('re', 'Reopen the claim') + '</details>' : '';
+    var hist = c.history.length > 1 || c.history.some(function (s) { return s.reopenedAt; }) ? '<h2>Every stamp it ever wore</h2><ul>' + c.history.map(function (s) { return '<li>' + esc(s.verdict) + ' — ' + esc(s.stampedBy) + ', ' + date(s.at) + (s.reopenedAt ? ' · reopened ' + date(s.reopenedAt) + ' by ' + esc(s.reopenedBy) : ' · standing') + '</li>'; }).join('') + '</ul>' : '';
+    return (state.note ? '<div class="note' + (state.warn ? ' warn' : '') + '" role="status">' + esc(state.note) + '</div>' : '') + '<p><a href="#">← Proof</a> · <a href="#book">The Book of Proof</a></p>' +
+      '<h2 class="claim">' + esc(c.text) + '</h2>' + (c.context ? '<blockquote>' + esc(c.context) + '</blockquote>' : '') + '<p class="meta">Asked by ' + esc(c.asker) + ' · ' + date(c.createdAt) + (c.fromPlaza ? ' · carried from the Plaza' : '') + '</p>' +
+      '<div class="stage"><div><h2>The stamp</h2>' + stampBox(c) + '</div><div><h2>The people’s count</h2>' + count(c) + ballot + '</div></div>' + stampForm + reopen + hist +
+      '<h2>The evidence</h2><p class="meta">Newest first. A solid mark never moves a piece.</p>' + ev + '<details><summary>Bring evidence</summary>' + kindForm('ev', 'Add the evidence') + '</details>' +
+      '<h2>Talk it over</h2><p class="meta">The long argument lives here, not in the evidence.</p>' + (c.comments.length ? c.comments.map(function (m) { return '<div class="card"><strong>' + esc(m.name) + '</strong><p>' + esc(m.body) + '</p></div>'; }).join('') : '<p class="meta">No one has said anything yet.</p>') +
+      '<label class="f"><span>Add to the talk</span><textarea id="say" rows="2"></textarea></label><button class="big" id="say-send">Say it</button>' +
+      '<p class="meta">' + esc(c.centreNote) + '</p>';
+  }
+  function askForm() {
+    var post = (location.hash.split('=')[1] || '');
+    return (state.note ? '<div class="note' + (state.warn ? ' warn' : '') + '" role="status">' + esc(state.note) + '</div>' : '') + '<p><a href="#">← Proof</a></p><h2>Bring a claim</h2>' +
+      '<label class="f"><span>Is it true that…?</span><input type="text" id="text" maxlength="500"></label>' +
+      '<label class="f"><span>Paste the post, the headline, or say where you saw it</span><textarea id="context" rows="4" maxlength="2000"></textarea></label>' +
+      '<label class="f"><span>Carrying a Plaza post? Its id (optional)</span><input type="text" id="post" value="' + esc(decodeURIComponent(post)) + '"></label>' +
+      '<p class="meta">Proof checks claims about the world. Claims about members, and anything that is really a moderation case, belong to the Centre.</p>' +
+      '<div class="row"><button class="big" id="ask-send">Ask it</button><button class="big" id="cancel">Back to Proof</button></div>';
+  }
+  function paint() {
+    var h = location.hash, out;
+    if (h.indexOf('#ask') === 0) out = askForm();
+    else if (h === '#book') {
+      var b = state.book;
+      out = (b ? list('Settled claims', b.claims, 'Nothing has been stamped yet.') : '<p>The Book of Proof is being fetched…</p>');
+      out = '<p><a href="#">← Proof</a></p><h2>The Book of Proof</h2><p class="meta">Every settled claim, kept forever, with every stamp it ever wore.</p><label class="f"><span>Search the Book</span><input type="search" id="q" value="' + esc(state.q) + '"></label><button class="big" id="q-go">Search</button>' + out;
+    } else if (h.length > 1) out = claimPage();
+    else {
+      var x = state.home; if (!x) { app.innerHTML = '<p>Proof is being fetched…</p>'; return; }
+      out = (state.note ? '<div class="note' + (state.warn ? ' warn' : '') + '" role="status">' + esc(state.note) + '</div>' : '') + '<div class="row"><button class="big" id="ask">Bring a claim</button><a class="big" href="#book">The Book of Proof</a></div><p class="meta">' + esc(x.order) + '</p>' +
+        list('Newest claims', x.newest, 'No claims yet. Be the first to bring one.') + list('Gathering now', x.gatheringNow, 'Nothing is gathering right now.') + list('Recently settled', x.recentlySettled, 'Nothing has been stamped yet.') +
+        (x.canTakePart ? '' : '<p class="note">You can read every claim. To bring a claim, evidence or a vote, save a troll name and a password at the <a href="/troll">Troll Gate</a>.</p>');
+    }
+    app.innerHTML = out; bind(); fill();
+  }
+  function fill() {
+    document.querySelectorAll('.bar>span').forEach(function (el) { var w = el.getAttribute('data-w'); if (reduce) { el.style.width = w + '%'; return; } requestAnimationFrame(function () { requestAnimationFrame(function () { el.style.width = w + '%'; }); }); });
+    document.querySelectorAll('.fig').forEach(function (el) {
+      var to = Number(el.getAttribute('data-n')) || 0;
+      if (reduce || !to) { el.textContent = to; return; }
+      var t0 = performance.now(); (function step(t) { var k = Math.min(1, (t - t0) / 450); el.textContent = Math.round(to * k); if (k < 1) requestAnimationFrame(step); })(t0);
+    });
+  }
+  function act(method, path, body, ok) { return api(method, path, body).then(function (j) { say(ok || '', false); return j; }, function (e) { say(e.message, true); return null; }); }
+  function evBody(p) {
+    var kind = document.getElementById(p + '-kind').value, url = document.getElementById(p + '-url').value.trim(), note = document.getElementById(p + '-note').value.trim();
+    if (!url && !note) return { error: 'Add a link, or a few words about where it is from.' };
+    if (url && !/^https?:\/\/\S+$/.test(url)) return { error: 'A link starts with http:// or https:// and has no spaces.' };
+    return { body: { kind: kind, url: url, note: note } };
+  }
+  function bind() {
+    var $ = function (id) { return document.getElementById(id); }, go = function (h) { location.hash = h; }, c = state.claim;
+    if ($('ask')) $('ask').onclick = function () { go('#ask'); };
+    if ($('cancel')) $('cancel').onclick = function () { go('#'); };
+    if ($('ask-send')) $('ask-send').onclick = function () {
+      var text = $('text').value.trim(), post = $('post').value.trim();
+      if (!text && !post) { say('Write the claim first: “Is it true that…?”', true); return paint(); }
+      act('POST', '/api/v1/proof/claims', { text: text, context: $('context').value.trim(), plaza_post_id: post }, 'Your claim is in. Bring the first evidence.').then(function (j) { if (j) { state.claim = j.claim; go('#' + j.claim.id); } else paint(); });
+    };
+    var search = function () { state.q = $('q').value.trim(); state.book = null; load(); };
+    if ($('q-go')) $('q-go').onclick = search;
+    if ($('q')) $('q').onkeydown = function (e) { if (e.key === 'Enter') search(); };
+    if (!c || location.hash.length < 2 || location.hash === '#book' || location.hash.indexOf('#ask') === 0) return;
+    var base = '/api/v1/proof/claims/' + encodeURIComponent(c.id), take = function (j) { if (j) { state.claim = j.claim; } paint(); };
+    document.querySelectorAll('[data-vote]').forEach(function (b) { b.onclick = function () { act('POST', base + '/vote', { vote: b.getAttribute('data-vote') }, 'Your vote is in.').then(take); }; });
+    document.querySelectorAll('[data-solid]').forEach(function (b) { b.onclick = function () { var on = b.getAttribute('data-on') === '1'; act('POST', base + '/evidence/' + encodeURIComponent(b.getAttribute('data-solid')) + '/solid', { solid: !on }, on ? 'Mark taken back.' : 'Marked solid.').then(take); }; });
+    if ($('ev-send')) $('ev-send').onclick = function () { var m = evBody('ev'); if (m.error) { say(m.error, true); return paint(); } act('POST', base + '/evidence', m.body, 'Evidence added.').then(take); };
+    if ($('re-send')) $('re-send').onclick = function () { var m = evBody('re'); if (m.error) { say(m.error, true); return paint(); } act('POST', base + '/reopen', { evidence: m.body }, 'Reopened. The old stamp stays in the history.').then(take); };
+    if ($('stamp-send')) $('stamp-send').onclick = function () {
+      var keys = Array.prototype.map.call(document.querySelectorAll('[data-key]:checked'), function (i) { return i.getAttribute('data-key'); });
+      if (!keys.length) { say('No source, no stamp. Tick the key evidence the stamp stands on.', true); return paint(); }
+      act('POST', base + '/stamp', { verdict: $('verdict').value, key_evidence: keys, note: $('stamp-note').value.trim() }, 'Stamped.').then(take);
+    };
+    /* the claim's talk is its Tally poll's talk — one discussion substrate */
+    if ($('say-send')) $('say-send').onclick = function () { act('POST', '/api/v1/tally/polls/' + encodeURIComponent(c.pollId) + '/comments', { body: $('say').value }, 'Said.').then(function () { load(); }); };
+  }
+  function load() {
+    var h = location.hash;
+    if (h.indexOf('#ask') === 0) { paint(); return Promise.resolve(); }
+    if (h === '#book') return api('GET', '/api/v1/proof/book' + (state.q ? '?q=' + encodeURIComponent(state.q) : '')).then(function (j) { state.book = j; }).catch(function (e) { say(e.message, true); }).then(idle);
+    if (h.length > 1) return api('GET', '/api/v1/proof/claims/' + encodeURIComponent(h.slice(1))).then(function (j) { state.claim = j.claim; state.canStamp = j.canStamp; }).catch(function (e) { say(e.message, true); }).then(idle);
+    return api('GET', '/api/v1/proof/home').then(function (j) { state.home = j; }).catch(function (e) { say(e.message, true); }).then(idle);
+  }
+  /* A refresh never wipes what the visitor is typing. */
+  function idle() {
+    var a = document.activeElement, typing = a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && app.contains(a);
+    var typed = Array.prototype.some.call(document.querySelectorAll('#say,#ev-url,#ev-note,#re-url,#re-note,#q'), function (i) { return i.value; });
+    if (!typing && !typed) paint();
+  }
+  window.addEventListener('hashchange', function () { state.note = ''; state.claim = null; load(); });
+  load();
+  setInterval(function () { if (location.hash.indexOf('#ask') !== 0 && !document.hidden) load(); }, 5000);
+})();
+</script>
+<script src="/tip.js"></script>
+</body></html>

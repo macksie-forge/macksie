@@ -124,6 +124,20 @@ function badAnswer(poll, a) {
   return '';
 }
 
+/* Cast or change one vote on a poll: the ONE place a vote is written.
+   The key is the voter's stable identity, so a second vote replaces the
+   first and never adds. Returns an error string, or '' when it stood.
+   Proof's claim polls vote through here too — no second voting system. */
+function applyVote(p, who, answer, at) {
+  if (p.closedAt) return 'This poll is closed. Its count is final.';
+  const bad = badAnswer(p, answer);
+  if (bad) return bad;
+  const had = Boolean(p.votes[who.key]);
+  if (had && !p.allowChange) return 'You already voted, and the asker has locked votes.';
+  p.votes[who.key] = { name: who.name, answer, at, changed: had };
+  return '';
+}
+
 /* The honest count — plain numbers, no weighting. */
 function count(poll) {
   const votes = Object.values(poll.votes);
@@ -242,12 +256,10 @@ function createHandlers(ctx) {
     const data = await body(req, res); if (!data) return true;
     const db = open(); const p = find(db, id);
     if (!p) return json(res, 404, { ok: false, error: 'No such poll.' });
-    if (p.closedAt) return json(res, 400, { ok: false, error: 'This poll is closed. Its count is final.' });
-    const bad = badAnswer(p, data.answer);
+    // A claim's poll (Proof) stays shut until the claim has evidence.
+    if (p.attach && p.attach.surface === 'proof' && ctx.proofGate && !ctx.proofGate(p.attach.targetId)) return json(res, 400, { ok: false, error: 'Voting opens once someone brings evidence.' });
+    const bad = applyVote(p, who, data.answer, now());
     if (bad) return json(res, 400, { ok: false, error: bad });
-    const had = Boolean(p.votes[who.key]);
-    if (had && !p.allowChange) return json(res, 400, { ok: false, error: 'You already voted, and the asker has locked votes.' });
-    p.votes[who.key] = { name: who.name, answer: data.answer, at: now(), changed: had };
     save(ctx.dataDir, db);
     return json(res, 200, { ok: true, poll: view(p, who) });
   }
@@ -258,7 +270,7 @@ function createHandlers(ctx) {
     const db = open(); const p = find(db, id);
     if (!p) return json(res, 404, { ok: false, error: 'No such poll.' });
     if (p.closedAt) return json(res, 400, { ok: false, error: 'This poll is closed.' });
-    if (p.yesNo || !['pick_one', 'pick_many', 'ranked'].includes(p.kind)) return json(res, 400, { ok: false, error: 'This poll takes no extra choices.' });
+    if (p.yesNo || !['pick_one', 'pick_many', 'ranked'].includes(p.kind) || (p.attach && p.attach.surface === 'proof')) return json(res, 400, { ok: false, error: 'This poll takes no extra choices.' });
     const made = newChoice(data.label, data.photo, who.name, false);
     if (made.error) return json(res, 400, { ok: false, error: made.error });
     if (p.choices.some((c) => c.label.toLowerCase() === made.choice.label.toLowerCase())) return json(res, 400, { ok: false, error: 'That choice is already there.' });
@@ -349,4 +361,33 @@ function createHandlers(ctx) {
   return { route, home };
 }
 
-module.exports = { createHandlers, buildPoll, badAnswer, count, view, sweep, SENTENCE };
+/* ---- the house door, for Proof (proof.js) ----
+   A claim's vote is a poll in THIS store, asked by the house, so no
+   member can close, pin, or reshape it. These three are the only ways
+   Proof touches polls; every vote still goes through applyVote. */
+const HOUSE = { key: 'house:proof', name: 'Proof', kind: 'house' };
+const PROOF_WORDS = ['True', 'False', 'Mixed', 'Unproven'];
+
+function houseAsk(dataDir, claimId, question, at) {
+  const built = buildPoll({ question, kind: 'pick_one', choices: PROOF_WORDS.map((label) => ({ label })) }, HOUSE, at, { closesIn: 'never' });
+  if (built.error) return built;
+  built.poll.attach = { surface: 'proof', targetId: claimId };
+  const db = load(dataDir);
+  if (db.polls.length >= MAX_POLLS) return { error: 'Tally is full for now. Try again later.' };
+  db.polls.push(built.poll); save(dataDir, db);
+  return { poll: built.poll };
+}
+function housePoll(dataDir, pollId) { return load(dataDir).polls.find((p) => p.id === pollId) || null; }
+function houseVote(dataDir, pollId, who, word, at) {
+  const db = load(dataDir);
+  const p = db.polls.find((x) => x.id === pollId);
+  if (!p) return 'No such poll.';
+  const choice = p.choices.find((c) => c.approved && c.label.toLowerCase() === String(word || '').trim().toLowerCase());
+  if (!choice) return 'Vote True, False, Mixed, or Unproven.';
+  const bad = applyVote(p, who, { type: 'choices', value: [choice.id] }, at);
+  if (bad) return bad;
+  save(dataDir, db);
+  return '';
+}
+
+module.exports = { createHandlers, buildPoll, badAnswer, applyVote, count, view, sweep, houseAsk, housePoll, houseVote, HOUSE, PROOF_WORDS, SENTENCE };

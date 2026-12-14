@@ -1888,6 +1888,14 @@ function createHandlers(ctx) {
     return store.posts.some((p) => p.id === id && p.status === 'visible' && p.placements && p.placements[surface]);
   }
 
+  /* The words of a placed post, for Proof's "Check this" intake. */
+  function placedPostText(surface, id) {
+    if (surface !== 'plaza' && surface !== 'commons') return '';
+    const store = loadStore(ctx);
+    const p = store.posts.find((x) => x.id === id && x.status === 'visible' && x.placements && x.placements[surface]);
+    return p ? String((p.title ? p.title + '. ' : '') + (p.body || '')).trim() : '';
+  }
+
   /* The Table takes a claim back before it is spent. Enforcement
      is honest about its shape: the Core cannot hear this house, so
      a revoked claim dies here (no reveal; the troll sees ✕) and at
@@ -1929,7 +1937,7 @@ function createHandlers(ctx) {
     proposeBoard, myBoards, boardsList, boardPosts, keeperDecideBoardProposal,
     keeperAuth, keeperQueue, keeperDecide, keeperDecideApplication, keeperDecideMeet, keeperDecideShop, keeperDecidePulse,
     keeperClaimsRevoke, keeperClaimsResolve,
-    identify, placedPostExists,
+    identify, placedPostExists, placedPostText,
   };
 }
 
