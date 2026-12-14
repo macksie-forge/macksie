@@ -77,6 +77,7 @@ pub mod message;
 pub mod calls;
 pub mod messages;
 pub mod table;
+pub mod tally;
 pub mod wake;
 pub mod mrcp;
 pub mod mrcp_resolver;
@@ -248,6 +249,7 @@ async fn start_inner(
     let pic_profile = pic::load_portrait_profile_store(base_dir_ref)?;
     let notifications = notification::load_notification_store(base_dir_ref)?;
     let comments = comments::load_comments_store(base_dir_ref)?;
+    let tally = tally::load_tally_store(base_dir_ref)?;
     let joining = joining::load_joining_store(base_dir_ref)?;
     let calendar_store = calendar::load_calendar_store(base_dir_ref)?;
     let blocks = governance::load_block_store(base_dir_ref)?;
@@ -343,6 +345,7 @@ async fn start_inner(
         pic_profile,
         notifications,
         comments,
+        tally,
         joining,
         calendar_store,
         blocks,

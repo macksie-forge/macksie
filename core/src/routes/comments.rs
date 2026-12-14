@@ -96,13 +96,25 @@ pub fn router(state: Arc<AppState>) -> Router {
             "/api/v1/forge/repos/{owner}/{name}/comments/{comment_id}/place",
             post(place_held_forge),
         )
+        .route(
+            "/api/v1/tally/polls/{id}/comments",
+            get(list_comments_tally).post(create_comment_tally),
+        )
+        .route(
+            "/api/v1/tally/polls/{id}/comments/held",
+            get(list_held_tally),
+        )
+        .route(
+            "/api/v1/tally/polls/{id}/comments/{comment_id}/place",
+            post(place_held_tally),
+        )
         .with_state(state)
 }
 
 /// The member behind the presented access token — the same
 /// resolution the boards and Ivy roads perform. One vague 401
 /// for every failure.
-fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
+pub(super) fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
@@ -116,7 +128,7 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
 }
 
 /// The Hunt's freeze, enforced on every speaking road.
-fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
+pub(super) fn require_unfrozen(state: &AppState, member: &str) -> Result<(), ApiError> {
     if state.accounts.is_frozen(member) {
         return Err(api_error(
             StatusCode::FORBIDDEN,
@@ -370,6 +382,74 @@ fn place_inner(
                 api_error(StatusCode::BAD_REQUEST, error)
             }
         })
+}
+
+// ---- Tally (polls) ----
+//
+// Each poll's discussion is this same substrate — no second chat
+// system. The target is the poll; the owner is the asker. A poll
+// the caller may not see (a Room poll for a room they cannot
+// enter) answers 404 like a poll that does not exist.
+
+fn resolve_tally(state: &AppState, headers: &HeaderMap, id: &str) -> Result<Target, ApiError> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let viewer = session_member(state, headers, now).ok();
+    let poll = state
+        .tally
+        .get(id, now)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .ok_or_else(not_found)?;
+    let allowed = viewer
+        .as_deref()
+        .map(|member| super::tally::may_see(state, &poll, member))
+        .unwrap_or(false);
+    if !allowed {
+        return Err(not_found());
+    }
+    Ok(Target {
+        surface: "tally",
+        target_id: poll.poll_id.clone(),
+        owner: poll.asker.clone(),
+        label: "poll",
+    })
+}
+
+async fn create_comment_tally(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(request): Json<CreateCommentRequest>,
+) -> ApiResult<crate::comments::ThreadComment> {
+    let target = resolve_tally(&state, &headers, &id)?;
+    create_inner(&state, &headers, target, request)
+}
+
+async fn list_comments_tally(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<crate::comments::ThreadComment>> {
+    let target = resolve_tally(&state, &headers, &id)?;
+    list_inner(&state, &headers, target)
+}
+
+async fn list_held_tally(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Vec<crate::comments::ThreadComment>> {
+    let target = resolve_tally(&state, &headers, &id)?;
+    list_held_inner(&state, &headers, target)
+}
+
+async fn place_held_tally(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path((id, comment_id)): Path<(String, String)>,
+    Json(request): Json<PlaceRequest>,
+) -> ApiResult<crate::comments::ThreadComment> {
+    let target = resolve_tally(&state, &headers, &id)?;
+    place_inner(&state, &headers, target, comment_id, request)
 }
 
 // ---- Herald ----
