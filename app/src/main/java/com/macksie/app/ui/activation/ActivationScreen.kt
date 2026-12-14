@@ -31,6 +31,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.macksie.app.MacksieApp
 import com.macksie.app.ui.theme.GardenPrimaryButton
+import com.macksie.app.ui.theme.MacksieTextButton
 import com.macksie.app.ui.theme.GoldBright
 import com.macksie.app.ui.theme.GoldPale
 import com.macksie.app.ui.theme.TabletPanel
@@ -53,58 +54,52 @@ fun ActivationScreen(openedTicket: com.macksie.app.auth.ActivationTicket? = null
     )
     val state by vm.state.collectAsState()
 
+    // THE FIT LAW (Galaxy S6 find): this door stands on one 360x640dp
+    // screen with NO scrolling, on every step. Nothing here scrolls;
+    // the budget (a 568dp usable height, the panel never over ~400dp)
+    // is pinned by DoorFitTest. One title, one plain sentence, the
+    // fields the step needs, one button.
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         TabletPanel(modifier = Modifier.fillMaxWidth()) {
-            Text("Macksie", style = MaterialTheme.typography.headlineMedium, color = GoldPale)
-            Spacer(Modifier.height(8.dp))
-            // The clarity law: each step first names itself in
-            // words and says in one plain sentence what happens
-            // here; the door's own poetic line rides under it,
-            // smaller, never instead of it.
-            Text(
-                when (state.step) {
-                    ActivationViewModel.Step.SECRET -> "Activate this device"
-                    ActivationViewModel.Step.PASSWORD -> "Choose your password"
-                    ActivationViewModel.Step.EMAIL -> "Add a backup email"
-                    ActivationViewModel.Step.DONE -> "You are in"
-                },
-                style = MaterialTheme.typography.titleLarge,
-                color = GoldPale,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    when (state.step) {
+                        ActivationViewModel.Step.SECRET -> "Activate this device"
+                        ActivationViewModel.Step.PASSWORD -> "Choose your password"
+                        ActivationViewModel.Step.EMAIL -> "Add a backup email"
+                        ActivationViewModel.Step.DONE -> "You are in"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    color = GoldPale,
+                    modifier = Modifier.weight(1f),
+                )
+                StepMarks(step = state.step)
+            }
             Spacer(Modifier.height(4.dp))
             Text(
                 when (state.step) {
                     ActivationViewModel.Step.SECRET ->
-                        "Type your name and the activation code you were given. Already a member on another device? Use \"Add this phone\" below."
+                        "Type your name and the code you were given. Have a pass file? Open it and skip this."
                     ActivationViewModel.Step.PASSWORD ->
-                        "Pick a password of twelve characters or more, and type it twice so we know you have it right."
+                        "Pick a password of twelve characters or more, and type it twice."
                     ActivationViewModel.Step.EMAIL ->
-                        "Give an email address we can use to help you get back in if you are ever locked out."
+                        "An email we can use to help you back in if you are ever locked out."
                     ActivationViewModel.Step.DONE ->
                         "This device is activated and signed in as you."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextPrimary,
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                when (state.step) {
-                    ActivationViewModel.Step.SECRET -> "The door."
-                    ActivationViewModel.Step.PASSWORD -> "A secret of your own."
-                    ActivationViewModel.Step.EMAIL -> "A way back in."
-                    ActivationViewModel.Step.DONE -> "The butterfly is ready."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = VioletPale,
-            )
-            Spacer(Modifier.height(24.dp))
-            StepMarks(step = state.step)
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(12.dp))
 
             when (state.step) {
                 ActivationViewModel.Step.SECRET -> SecretStep(
@@ -122,21 +117,21 @@ fun ActivationScreen(openedTicket: com.macksie.app.auth.ActivationTicket? = null
                     onSubmit = vm::submitEmail,
                 )
                 ActivationViewModel.Step.DONE -> Text(
-                    "Activation is complete. This device now speaks for you, and your butterfly is ready — your pictures, music and files can move through your own house from here.",
+                    "Your butterfly is ready.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextPrimary,
                 )
             }
 
             state.error?.let {
-                Spacer(Modifier.height(16.dp))
-                Text(it, color = MaterialTheme.colorScheme.error)
+                Spacer(Modifier.height(8.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         }
     }
 }
 
-/** Three marks — I · II · III — gold as each step of the door is passed. */
+/** Three small marks, lit as each step of the door is passed. */
 @Composable
 private fun StepMarks(step: ActivationViewModel.Step) {
     val current = when (step) {
@@ -145,11 +140,11 @@ private fun StepMarks(step: ActivationViewModel.Step) {
         ActivationViewModel.Step.EMAIL -> 2
         ActivationViewModel.Step.DONE -> 3
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        listOf("I", "Ii", "Iii").forEachIndexed { index, numeral ->
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("I", "II", "III").forEachIndexed { index, numeral ->
             Text(
                 numeral,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = when {
                     index < current -> GoldBright
                     index == current -> GoldPale
@@ -169,61 +164,53 @@ private fun SecretStep(
 ) {
     var name by remember { mutableStateOf("") }
     var word by remember { mutableStateOf("") }
+    // The Granted Bridge's sealed note is optional and rare: it
+    // stays one quiet link until the person has one (or asks).
+    var noteOpen by remember { mutableStateOf(claim.isNotBlank()) }
     Column {
         MacksieTextField(
             value = name,
             onValueChange = { name = it },
             label = "Your name",
-            placeholder = "e.g. dame.macksie",
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
         MacksieTextField(
             value = word,
             onValueChange = { word = it },
-            label = "Activation code",
+            label = "Code",
             singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "The code a Macksie member gave you. No code? Ask a member to send you an invite.",
-            style = MaterialTheme.typography.bodySmall,
-            color = VioletPale,
-        )
-        Spacer(Modifier.height(16.dp))
-        // The Granted Bridge (Slice 4): a granted troll carries a
-        // sealed note across. It is optional — most entrants carry
-        // none — and it is spent at the completion, never stored.
-        MacksieTextField(
-            value = claim,
-            onValueChange = onClaimChange,
-            label = "Sealed note (optional) — only if you were given one",
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Most people leave this empty.",
-            style = MaterialTheme.typography.bodySmall,
-            color = VioletPale,
-        )
-        if (claim.isNotBlank()) {
+        if (noteOpen) {
             Spacer(Modifier.height(8.dp))
-            Text(
-                "A sealed note rides with you. Your mask and its standing will stand at your centre.",
-                style = MaterialTheme.typography.bodySmall,
-                color = VioletPale,
+            MacksieTextField(
+                value = claim,
+                onValueChange = onClaimChange,
+                label = "Sealed note",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
-        Spacer(Modifier.height(24.dp))
-        GardenPrimaryButton(
-            onClick = { onSubmit(name, word) },
-            enabled = !busy,
+        Spacer(Modifier.height(12.dp))
+        Row(
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Continue") }
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GardenPrimaryButton(
+                onClick = { onSubmit(name, word) },
+                enabled = !busy,
+                modifier = Modifier.weight(1f),
+            ) { Text("Continue") }
+            if (!noteOpen) {
+                MacksieTextButton(onClick = { noteOpen = true }) {
+                    Text("Sealed note", color = VioletPale)
+                }
+            }
+        }
     }
 }
 
@@ -241,7 +228,7 @@ private fun PasswordStep(busy: Boolean, onSubmit: (String, String) -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(8.dp))
         MacksieTextField(
             value = again,
             onValueChange = { again = it },
@@ -251,13 +238,7 @@ private fun PasswordStep(busy: Boolean, onSubmit: (String, String) -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Twelve characters or more. A phrase you can hold is best.",
-            style = MaterialTheme.typography.bodySmall,
-            color = VioletPale,
-        )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
         GardenPrimaryButton(
             onClick = { onSubmit(secret, again) },
             enabled = !busy,
@@ -278,13 +259,7 @@ private fun EmailStep(busy: Boolean, onSubmit: (String) -> Unit) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Only for finding your way back. Nothing else is ever sent.",
-            style = MaterialTheme.typography.bodySmall,
-            color = VioletPale,
-        )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
         GardenPrimaryButton(
             onClick = { onSubmit(email) },
             enabled = !busy,

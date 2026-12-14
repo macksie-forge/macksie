@@ -265,20 +265,21 @@ private fun OpenWorldRoot(app: MacksieApp) {
         return
     }
     if (doorOpen) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            ActivationScreen()
+        // One screen, no scrolling (the fit law): the way back on
+        // top, the door in the middle, the join road beneath it.
+        Column(modifier = Modifier.fillMaxSize().padding(vertical = 8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                MacksieTextButton(onClick = { doorOpen = false }) { Text("\u2190 Back") }
+            }
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                ActivationScreen()
+            }
+            // LOG IN ONCE (item (g)): beside the activation door
+            // stands the join road — this device asks, a device
+            // already inside says YES to its code.
             MacksieTextButton(
-                onClick = { doorOpen = false },
-                modifier = Modifier.padding(8.dp),
-            ) { Text("\u2190") }
-            // LOG IN ONCE (item (g)): beside the activation/login
-            // door stands the join road — this device asks, a
-            // device already inside says YES to its code.
-            MacksieButton(
                 onClick = { joinOpen = true },
-                modifier = Modifier
-                    .align(androidx.compose.ui.Alignment.BottomCenter)
-                    .padding(24.dp),
+                modifier = Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally),
             ) { Text("Already a member? Add this phone") }
         }
         return
