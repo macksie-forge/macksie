@@ -63,6 +63,14 @@ class MacksieApp : Application() {
     lateinit var localTroll: com.macksie.app.troll.LocalTroll
         private set
 
+    /** A pass the phone was opened with (a `.macksie-pass` file or a
+     *  `macksie://pass#` link), waiting to be offered. The root asks
+     *  the person before it is used, and clears it. */
+    val pendingPass = kotlinx.coroutines.flow.MutableStateFlow<com.macksie.app.auth.Pass?>(null)
+
+    /** Said in plain words when an opened pass could not be read. */
+    val passNotice = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
     lateinit var messageRepository: MessageRepository
         private set
 

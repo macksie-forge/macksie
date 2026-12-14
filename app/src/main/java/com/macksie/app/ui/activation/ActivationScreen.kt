@@ -44,11 +44,11 @@ import com.macksie.app.ui.theme.VioletPale
  * I · II · III above the threshold — the same numerals the antechamber uses.
  */
 @Composable
-fun ActivationScreen() {
+fun ActivationScreen(openedTicket: com.macksie.app.auth.ActivationTicket? = null) {
     val app = LocalContext.current.applicationContext as MacksieApp
     val vm: ActivationViewModel = viewModel(
         factory = viewModelFactory {
-            initializer { ActivationViewModel(app.authRepository) }
+            initializer { ActivationViewModel(app.authRepository, openedTicket) }
         }
     )
     val state by vm.state.collectAsState()

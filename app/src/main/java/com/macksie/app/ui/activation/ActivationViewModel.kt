@@ -23,6 +23,9 @@ import kotlinx.coroutines.launch
  */
 class ActivationViewModel(
     private val auth: AuthRepository,
+    /** A pass already opened (a file or link): the door starts at the
+     *  password, the secret step is behind it. */
+    openedTicket: ActivationTicket? = null,
 ) : ViewModel() {
 
     enum class Step { SECRET, PASSWORD, EMAIL, DONE }
@@ -40,11 +43,15 @@ class ActivationViewModel(
     )
 
     private val _state = MutableStateFlow(
-        UiState(claim = com.macksie.app.troll.ClaimHand.take() ?: "")
+        UiState(
+            step = if (openedTicket != null) Step.PASSWORD else Step.SECRET,
+            accountName = openedTicket?.accountName ?: "",
+            claim = com.macksie.app.troll.ClaimHand.take() ?: "",
+        )
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    private var ticket: ActivationTicket? = null
+    private var ticket: ActivationTicket? = openedTicket
     private var pendingPassword: String? = null
 
     /** The entrant edits the sealed note they carry, if any. */

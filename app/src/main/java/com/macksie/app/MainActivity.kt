@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = application as MacksieApp
         noteOpenRequest(intent, app)
+        notePass(intent, app)
         val manager = com.macksie.app.launcher.WidgetHostManager(this)
         widgetHostManager = manager
         app.widgetHostManager = manager
@@ -97,6 +98,42 @@ class MainActivity : ComponentActivity() {
             app.homePulse.value += 1
         }
         noteOpenRequest(intent, application as MacksieApp)
+        notePass(intent, application as MacksieApp)
+    }
+
+    /**
+     * A pass handed to the phone: a `.macksie-pass` file opened with
+     * Macksie, or a `macksie://pass#…` link. Read here, offered by
+     * the root; nothing is spent until the person says Open.
+     */
+    private fun notePass(intent: android.content.Intent?, app: MacksieApp) {
+        val uri = intent?.takeIf { it.action == android.content.Intent.ACTION_VIEW }?.data ?: return
+        val text = try {
+            if (uri.scheme == "content" || uri.scheme == "file") {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    val buffer = java.io.ByteArrayOutputStream()
+                    val chunk = ByteArray(1024)
+                    while (buffer.size() <= com.macksie.app.auth.Pass.MAX_BYTES) {
+                        val n = stream.read(chunk)
+                        if (n < 0) break
+                        buffer.write(chunk, 0, n)
+                    }
+                    // Too big to be a pass: not read at all.
+                    if (buffer.size() > com.macksie.app.auth.Pass.MAX_BYTES) "" else buffer.toString(Charsets.UTF_8.name())
+                }
+            } else {
+                uri.toString()
+            }
+        } catch (e: Exception) {
+            null
+        }
+        // Handled once: a rotated or re-created activity must not offer it again.
+        intent.data = null
+        try {
+            app.pendingPass.value = com.macksie.app.auth.Pass.parse(text)
+        } catch (e: com.macksie.app.auth.Pass.NotRead) {
+            app.passNotice.value = e.message
+        }
     }
 
     private fun noteOpenRequest(intent: android.content.Intent?, app: MacksieApp) {
@@ -131,6 +168,24 @@ private fun MacksieRoot(app: MacksieApp) {
         runCatching { app.sessionManager.current() }
     }
     val current = session
+    // A pass opened while signed in cannot be used: say so, once.
+    val pending by app.pendingPass.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(current != null, pending != null) {
+        if (current != null && pending != null) {
+            app.pendingPass.value = null
+            android.widget.Toast.makeText(
+                context, "You are signed in. Sign out first to open a pass.", android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+    val notice by app.passNotice.collectAsState()
+    LaunchedEffect(notice) {
+        notice?.let {
+            android.widget.Toast.makeText(context, it, android.widget.Toast.LENGTH_LONG).show()
+            app.passNotice.value = null
+        }
+    }
     Box(modifier = Modifier.fillMaxSize()) {
         if (current == null) {
             OpenWorldRoot(app)
@@ -182,6 +237,29 @@ private fun OpenWorldRoot(app: MacksieApp) {
     var ceremonyDone by remember { mutableStateOf(false) }
     var doorOpen by remember { mutableStateOf(false) }
     var joinOpen by remember { mutableStateOf(false) }
+    // An opened pass (file or link): offered first, then the door
+    // starts at the password with the seat already named.
+    val pass by app.pendingPass.collectAsState()
+    var openedTicket by remember { mutableStateOf<com.macksie.app.auth.ActivationTicket?>(null) }
+    val offered = pass
+    if (openedTicket != null) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            ActivationScreen(openedTicket = openedTicket)
+        }
+        return
+    }
+    if (offered != null) {
+        com.macksie.app.ui.activation.OfferPassScreen(
+            pass = offered,
+            auth = app.authRepository,
+            onOpened = { ticket ->
+                app.pendingPass.value = null
+                openedTicket = ticket
+            },
+            onCancel = { app.pendingPass.value = null },
+        )
+        return
+    }
     if (doorOpen && joinOpen) {
         com.macksie.app.ui.devices.DeviceJoinScreen(onBack = { joinOpen = false })
         return
