@@ -15,25 +15,16 @@ test("the top of Proof carries the one plain sentence", () => {
   assert.ok(app.includes("P.PROOF_SENTENCE"));
 });
 
-test("the grid grew by one more: Proof is space 35, the tail's second hexagon; Tally, the 32 cells and the Centre stand", () => {
-  const { cells, centre, tail, tail2 } = Faces.butterflyCells(Faces.resolveSpaces(null));
-  assert.equal(cells.length, 32);
-  assert.equal(centre.n, 33);
-  assert.equal(tail.n, 34);
-  assert.equal(tail.route, "#/tally");
-  assert.equal(tail2.n, 35);
-  assert.equal(tail2.route, "#/proof");
-  assert.equal(tail2.door, true);
-  assert.equal(Faces.SPACES.length, 33, "the canonical 33 are untouched");
-  // Proof stands under Tally without touching it, and clears the wings.
-  assert.ok(tail2.y - 34 * Math.sqrt(3) / 2 > tail.y + 34 * Math.sqrt(3) / 2, "no overlap with Tally's hexagon");
-  for (const c of cells) {
-    const dx = Math.abs(c.x - tail2.x), dy = Math.abs(c.y - tail2.y);
-    assert.ok(dx > 74 || dy > 70, `space ${c.n} does not touch the tail's second hexagon`);
-  }
-  // It sits inside the drawn picture (the viewBox grew to hold it).
-  assert.ok(tail2.y + 34 <= 96 + 436, "the tail's end is inside the viewBox");
-  assert.ok(app.includes('"8 96 864 436"') && app.includes("lattice.tail2"));
+test("the grid is 33: Proof is an app attached to the Plaza, not grid space 35", () => {
+  const lattice = Faces.butterflyCells(Faces.resolveSpaces(null));
+  assert.equal(lattice.cells.length, 32);
+  assert.equal(lattice.centre.n, 33);
+  assert.equal(lattice.tail, undefined);
+  assert.equal(lattice.tail2, undefined);
+  assert.ok(Faces.ATTACHED_APPS.some((a) => a.name === "Proof" && a.route === "#/proof"));
+  assert.ok(app.includes('href="#/proof">Proof'), "the Plaza links to Proof");
+  assert.ok(!app.includes("Space 35") && !app.includes("lattice.tail2"));
+  assert.match(app, /thirty-three spaces: thirty-two named around the centre circle/);
 });
 
 test("a claim needs words; a Plaza post carries itself in", () => {
@@ -113,7 +104,7 @@ test("purple law: no teal and no brass in Proof's styles; reduced motion respect
 test("the face is routed, railed, titled, and the script is loaded", () => {
   assert.ok(app.includes('route === "proof" || route === "proof/book" || route.startsWith("proof/")'));
   assert.ok(app.includes('"#/proof"'));
-  assert.ok(app.includes('"Proof — Space 35"'));
+  assert.ok(app.includes('"Proof — on the Plaza"'));
   assert.ok(read("../dist/index.html").includes('src="proof.js"'));
 });
 

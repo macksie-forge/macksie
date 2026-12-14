@@ -152,7 +152,7 @@ async fn a_troll_uses_the_rooms_saves_by_name_and_loses_nothing() {
     assert!(lists_before.to_string().contains("Chores"));
 
     // What a troll may not do is shut, in plain words.
-    for path in ["/api/v1/talk", "/api/v1/table", "/api/v1/library", "/api/v1/seeds/boards", "/api/v1/accounts/family", "/api/v1/play/systems", "/api/v1/vault/shared-with-me", "/api/v1/wallet"] {
+    for path in ["/api/v1/talk", "/api/v1/table", "/api/v1/library", "/api/v1/mail", "/api/v1/accounts/family", "/api/v1/play/systems", "/api/v1/vault/shared-with-me", "/api/v1/wallet"] {
         let (status, answer) = get(&core, path, &token).await;
         assert_eq!(status, 403, "{path}: {answer}");
         assert_eq!(answer["error"], "Save your account to open this room.", "{path}");

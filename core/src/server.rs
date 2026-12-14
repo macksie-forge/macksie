@@ -2,6 +2,7 @@ use crate::{
     auth::AuthState,
     bridge::BridgeSessionStore,
     calendar::CalendarStore,
+    chronicle::ChronicleStore,
     com::KeyExchangeStore,
     config::CoreConfig,
     crypto::DeviceKeys,
@@ -11,9 +12,8 @@ use crate::{
     files::FileStore,
     governance::{AppealStore, BlockStore, CharterStore, GovernanceStore, ModerationStore},
     guild::GuildStore,
-    chronicle::ChronicleStore,
-    herald::HeraldStore,
     harp::HarpStore,
+    herald::HeraldStore,
     identity::Identity,
     kin::KinStore,
     melee::MeleeStore,
@@ -25,8 +25,8 @@ use crate::{
     pairing::PairingManager,
     pic::{PortraitProfileStore, PrivateAlbumStore},
     plaza::PlazaStore,
-    seeds::SeedStore,
     rate_limit::{LanRateLimiter, classify_path},
+    seeds::SeedStore,
     sentinel::SentinelStore,
     sync::SiblingCache,
     tls::LanTls,
@@ -230,8 +230,8 @@ pub(crate) struct AppState {
     /// beside the other door stores.
     pub(crate) nav: crate::nav::NavStore,
     /// The Library (see `crate::library`): the node's pictures
-    /// and files shelves, their in-memory index, and the albums
-    /// + labels keepings. Loaded here, beside the other door
+    ///  and files shelves, their in-memory index, and the albums
+    /// and labels keepings. Loaded here, beside the other door
     /// stores.
     pub(crate) library: crate::library::LibraryStore,
     /// The copies ledger (see `crate::copies`) and the folders it
@@ -376,6 +376,10 @@ pub(crate) struct AppState {
     /// says is waiting, read by the joining road for the
     /// founder's Invite queue.
     pub(crate) scroll_waiting: crate::places::ScrollWaiting,
+    pub(crate) library_shelf: crate::library_public::PublicShelf,
+    pub(crate) aerial: crate::aerial::AerialHouse,
+    pub(crate) cameras: crate::camera::CameraStore,
+    pub(crate) sentry: crate::camera_ingest::SentryRuntime,
     /// The Core's hand on the LiveKit pipe (see
     /// `crate::meetings::LiveKit`): coordinates and the signing
     /// key pair. `None` when the house's LiveKit keys are not
@@ -520,6 +524,8 @@ pub async fn bind(
     let accounts = crate::accounts::load_accounts_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load accounts store: {error}"))?;
     let device_joins = crate::device_join::load_device_join_store(state_dir.as_deref());
+    let cameras = crate::camera::load_camera_store(state_dir.as_deref());
+    let sentry = crate::camera_ingest::SentryRuntime::with_ffmpeg(state_dir.as_deref());
     let seeds = crate::seeds::load_seeds_store(state_dir.as_deref())
         .map_err(|error| format!("Could not load seeds store: {error}"))?;
     let talk_messages = crate::messages::load_message_store(state_dir.as_deref())
@@ -702,22 +708,20 @@ pub async fn bind(
     // house without one — logged plainly, never fatal: signaling
     // and direct candidates still carry calls on the LAN.
     let turn = match (&config.turn_host, &config.turn_secret_file) {
-        (Some(host), Some(secret_path)) => {
-            match std::fs::read_to_string(secret_path) {
-                Ok(secret) => Some(crate::calls::TurnServer::new(
-                    host.clone(),
-                    config.turn_port,
-                    config.turn_tls_port,
-                    secret.trim().to_string(),
-                )),
-                Err(error) => {
-                    eprintln!(
-                        "calls: could not read TURN secret file {secret_path} ({error}); calls will travel direct"
-                    );
-                    None
-                }
+        (Some(host), Some(secret_path)) => match std::fs::read_to_string(secret_path) {
+            Ok(secret) => Some(crate::calls::TurnServer::new(
+                host.clone(),
+                config.turn_port,
+                config.turn_tls_port,
+                secret.trim().to_string(),
+            )),
+            Err(error) => {
+                eprintln!(
+                    "calls: could not read TURN secret file {secret_path} ({error}); calls will travel direct"
+                );
+                None
             }
-        }
+        },
         _ => None,
     };
     let patronage = crate::patronage::load_patronage_store(state_dir.as_deref())?;
@@ -855,6 +859,10 @@ pub async fn bind(
         chapters,
         scroll_hands: crate::places::ScrollHands::new(),
         scroll_waiting: crate::places::ScrollWaiting::new(),
+        library_shelf: crate::library_public::PublicShelf::new(),
+        aerial: crate::aerial::AerialHouse::new(),
+        cameras,
+        sentry,
         market,
         wall,
         arrangement,
@@ -926,6 +934,36 @@ pub async fn bind(
         });
     }
 
+    // Sentry resumes only the cameras their owner left switched ON
+    // (a restart is not a revoke); every other camera stays dark.
+    {
+        let state = state.clone();
+        tokio::task::spawn_blocking(move || {
+            state.sentry.resume_all(&state.cameras);
+        });
+    }
+
+    // Sentry's auto-age rule (OFF unless a member turned it on) is
+    // re-applied hourly; with no rule set it deletes nothing.
+    {
+        let state = state.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+                let state2 = state.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    let now = crate::server::util::now_unix().unwrap_or(0);
+                    for (id, policy) in state2.cameras.retention_targets() {
+                        if policy != crate::camera::Retention::default() {
+                            state2.sentry.clips.store.apply_retention(&id, &policy, now);
+                        }
+                    }
+                })
+                .await;
+            }
+        });
+    }
+
     // Another brain comes online. The network grows. Dame is pleased.
     println!("Macksie Core {}", util::VERSION);
     println!("Private dashboard: http://{local_address}");
@@ -978,6 +1016,8 @@ impl BoundCore {
     }
 
     pub async fn serve(self, shutdown: watch::Receiver<bool>) -> AppResult<()> {
+        // Sentry's ffmpeg children and tmpfs ring die with the Core.
+        let sentry_state = self.state.clone();
         #[cfg(target_os = "linux")]
         let socket_server = serve_socket(self.uds, self.state.clone(), shutdown.clone());
         #[cfg(not(target_os = "linux"))]
@@ -988,9 +1028,11 @@ impl BoundCore {
                 axum::serve(self.local_listener, build_local_router(self.state.clone()))
                     .with_graceful_shutdown(wait_for_shutdown(shutdown));
 
-            return tokio::try_join!(local_server, socket_server)
+            let outcome = tokio::try_join!(local_server, socket_server)
                 .map(|_| ())
                 .map_err(|error| format!("Macksie Core failed: {error}"));
+            sentry_state.sentry.shutdown();
+            return outcome;
         };
 
         let local_server = axum::serve(self.local_listener, build_local_router(self.state.clone()))
@@ -1003,9 +1045,11 @@ impl BoundCore {
             shutdown,
         );
 
-        tokio::try_join!(local_server, lan_server, socket_server)
+        let outcome = tokio::try_join!(local_server, lan_server, socket_server)
             .map(|_| ())
-            .map_err(|error| format!("Macksie Core server failed: {error}"))
+            .map_err(|error| format!("Macksie Core server failed: {error}"));
+        sentry_state.sentry.shutdown();
+        outcome
     }
 }
 
@@ -1041,24 +1085,8 @@ impl AppState {
     }
 
     /// Return the base64-encoded Ed25519 public verifying key.
-    pub(crate) async fn signing_public_key(
-        &self,
-    ) -> Result<String, macksie_node_api::SignError> {
+    pub(crate) async fn signing_public_key(&self) -> Result<String, macksie_node_api::SignError> {
         self.identity_signer.signing_public_key_base64().await
-    }
-
-    /// Return the node's stable identity string.
-    pub(crate) async fn identity_string(
-        &self,
-    ) -> Result<String, macksie_node_api::SignError> {
-        self.identity_signer.identity().await
-    }
-
-    /// Return the node's stable device id as a string.
-    pub(crate) async fn device_id_string(
-        &self,
-    ) -> Result<String, macksie_node_api::SignError> {
-        self.identity_signer.device_id().await
     }
 }
 
@@ -1176,8 +1204,9 @@ fn build_local_router(state: Arc<AppState>) -> Router {
     // queue file is 0600 and the Keep already rate-limits at the
     // connection layer, so abuse is bounded without requiring
     // authentication or per-IP accounting.
+    let signup_route = post(routes::signup::post_signup).layer(DefaultBodyLimit::max(4096));
     let public_routes = Router::new()
-        .route("/api/v1/signup", post(routes::signup::post_signup))
+        .route("/api/v1/signup", signup_route)
         .with_state(state.clone());
 
     public_routes
@@ -1194,6 +1223,8 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::nav::router(state.clone()))
         .merge(routes::library::router(state.clone()))
         .merge(routes::copies::router(state.clone()))
+        .merge(routes::aerial::router(state.clone()))
+        .merge(routes::sentry::router(state.clone()))
         .merge(routes::meetings::router(state.clone()))
         .merge(routes::rooms::router(state.clone()))
         .merge(routes::work::router(state.clone()))
@@ -1479,6 +1510,13 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/accounts/refresh"
             | "/api/v1/accounts/logout"
             | "/api/v1/accounts/me"
+            | "/api/v1/wake/status"
+            | "/api/v1/aerial/channels"
+            | "/api/v1/sentry/cameras"
+            | "/api/v1/sentry/status"
+            | "/api/v1/sentry/discover"
+            | "/api/v1/sentry/archives"
+            | "/api/v1/aerial/play"
             | "/api/v1/accounts/me/backup"
             | "/api/v1/accounts/tongue"
             | "/api/v1/accounts/layout"
@@ -1638,6 +1676,7 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/shops/announce"
             | "/api/v1/pulse"
             | "/api/v1/library"
+            | "/api/v1/library/shelf"
             | "/api/v1/library/photos"
             | "/api/v1/library/files"
             | "/api/v1/library/music"
@@ -1716,6 +1755,10 @@ fn is_auth_exempt(path: &str) -> bool {
         // themselves (read, stream, delete, cover) stay on the
         // node's own token, so the exemption names the member
         // suffixes exactly.
+        || path.starts_with("/api/v1/sentry/cameras/")
+        || path.starts_with("/api/v1/sentry/archives/")
+        || path.starts_with("/api/v1/aerial/guide/")
+        || path.starts_with("/api/v1/aerial/stream/")
         || (path.starts_with("/api/v1/ivy/videos/")
             && ["/comments", "/comments/held", "/mark", "/like", "/publish", "/place"]
                 .iter()
@@ -1832,17 +1875,18 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   `/api/v1/benevolence/patterns`,
 ///   `/api/v1/benevolence/gifts`, and
 ///   `/api/v1/benevolence/hearths`
+///
 ///   - the Benevolence roads (BENEVOLENCE.md B1): every handler
-///   resolves the member from the accounts access token and acts
-///   only as that member (see `routes::benevolence`), so these
-///   routes carry their own credential too. The list/create/read
-///   paths are exact; the id roads ride the
-///   `/api/v1/benevolence/boards/`, `/api/v1/benevolence/cards/`,
-///   `/api/v1/benevolence/acts/`,
-///   `/api/v1/benevolence/gifts/`, and
-///   `/api/v1/benevolence/hearths/` prefixes because the ids are
-///   part of them - everything under those prefixes still lands
-///   in the same handlers and still needs a member session.
+///     resolves the member from the accounts access token and acts
+///     only as that member (see `routes::benevolence`), so these
+///     routes carry their own credential too. The list/create/read
+///     paths are exact; the id roads ride the
+///     `/api/v1/benevolence/boards/`, `/api/v1/benevolence/cards/`,
+///     `/api/v1/benevolence/acts/`,
+///     `/api/v1/benevolence/gifts/`, and
+///     `/api/v1/benevolence/hearths/` prefixes because the ids are
+///     part of them - everything under those prefixes still lands
+///     in the same handlers and still needs a member session.
 /// - `/api/v1/places/tree`, `/api/v1/places/mine`, and
 ///   `/api/v1/places/declare` — the Commons places roads
 ///   (COMMONS-WORLD.md Slice 1): every handler resolves the
@@ -1909,9 +1953,9 @@ fn is_auth_exempt(path: &str) -> bool {
 ///   file id (and, on revoke, the share id) is part of them —
 ///   everything under those prefixes still lands in the vault
 ///   handlers and still needs a member session.
-/// token, except the auth-exempt page/health routes. Fail closed: a missing
-/// or wrong token is a 401, never a pass-through. A short sliding window of
-/// failures also trips a 429 to slow down any local brute-forcer.
+///   token, except the auth-exempt page/health routes. Fail closed: a missing
+///   or wrong token is a 401, never a pass-through. A short sliding window of
+///   failures also trips a 429 to slow down any local brute-forcer.
 async fn require_local_auth(
     State(state): State<Arc<AppState>>,
     request: AxumRequest,
@@ -1931,7 +1975,11 @@ async fn require_local_auth(
 
     // An unsaved troll's token opens only the troll's own roads,
     // checked before any road judges the token for itself.
-    if !troll_may_walk(request.uri().path()) && bears_troll_token(&state, request.headers()) {
+    if !troll_may_walk(request.uri().path())
+        && !(request.method() == axum::http::Method::GET
+            && troll_may_read(request.uri().path()))
+        && bears_troll_token(&state, request.headers())
+    {
         return json_error(
             StatusCode::FORBIDDEN,
             "Save your account to open this room.",
@@ -1973,9 +2021,9 @@ async fn require_local_auth(
             .get(header::COOKIE)
             .and_then(|value| value.to_str().ok())
             .and_then(|cookies| {
-                cookies.split(';').find_map(|cookie| {
-                    cookie.trim().strip_prefix("macksie_iptv_session=")
-                })
+                cookies
+                    .split(';')
+                    .find_map(|cookie| cookie.trim().strip_prefix("macksie_iptv_session="))
             })
             .is_some_and(|token| state.auth.verify_iptv_session(token));
 
@@ -2039,6 +2087,53 @@ fn troll_may_walk(path: &str) -> bool {
             path.strip_prefix(room)
                 .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
         })
+}
+
+/// Public content is readable by an unsaved troll — reading only.
+/// Every road here is a GET (the caller checks), and each handler
+/// still applies its own visibility: a troll reads what any
+/// reader of the public sees (the Herald, the Plaza's boards,
+/// public chatrooms, Tally polls, Proof claims, the shelf wall,
+/// public Forge repos, and the comments under public things)
+/// and never a member's own files, Talk, the Table, or the
+/// vault, which stay shut above. Posting, voting and saving on
+/// any of these are other methods and stay shut until saved.
+fn troll_may_read(path: &str) -> bool {
+    const EXACT: [&str; 8] = [
+        "/api/v1/boards",
+        "/api/v1/seeds/boards",
+        "/api/v1/rooms",
+        "/api/v1/library/plaza",
+        "/api/v1/library/plaza/bytes",
+        "/api/v1/tally/home",
+        "/api/v1/tally/daily",
+        "/api/v1/proof/home",
+    ];
+    const PREFIXES: [&str; 12] = [
+        "/api/v1/boards/",
+        "/api/v1/rooms/",
+        "/api/v1/tally/polls/",
+        "/api/v1/tally/attached/",
+        "/api/v1/tally/wall/",
+        "/api/v1/proof/claims/",
+        "/api/v1/proof/by-post/",
+        "/api/v1/proof/wall/",
+        "/api/v1/herald/publications",
+        "/api/v1/herald/feed",
+        "/api/v1/forge/repos",
+        "/api/v1/ivy/public/",
+    ];
+    const COMMENTED: [&str; 4] = [
+        "/api/v1/herald/publications/",
+        "/api/v1/harp/shows/",
+        "/api/v1/library/plaza/",
+        "/api/v1/ivy/videos/",
+    ];
+    EXACT.contains(&path)
+        || path == "/api/v1/proof/book"
+        || path == "/api/v1/proof/checked-today"
+        || PREFIXES.iter().any(|prefix| path.starts_with(prefix))
+        || (path.ends_with("/comments") && COMMENTED.iter().any(|p| path.starts_with(p)))
 }
 
 fn bears_troll_token(state: &AppState, headers: &axum::http::HeaderMap) -> bool {
@@ -2298,10 +2393,12 @@ mod tests {
             lantern_proxy_allow_loopback: false,
             patronage: crate::patronage::PatronageStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-patronage-test-{suffix}.json")),
-            ).expect("test Patronage store"),
+            )
+            .expect("test Patronage store"),
             treasury: crate::value::ValueStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-value-blocks-test-{suffix}.json")),
-            ).expect("test Treasury store"),
+            )
+            .expect("test Treasury store"),
             herald: crate::herald::HeraldStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-herald-test-{suffix}.json")),
             )
@@ -2402,9 +2499,7 @@ mod tests {
             )
             .expect("test bank store"),
             phone_provider: std::sync::Arc::new(crate::phone::LabPhoneProvider::new(
-                std::env::temp_dir().join(format!(
-                    "macksie-phone-lab-outbox-test-{suffix}.jsonl"
-                )),
+                std::env::temp_dir().join(format!("macksie-phone-lab-outbox-test-{suffix}.jsonl")),
             )),
             split: crate::split::load_split_store(Some(
                 std::env::temp_dir()
@@ -2436,9 +2531,6 @@ mod tests {
                 ),
                 &crate::config::CoreConfig::default(),
             ),
-            copies: crate::copies::load_copies_store(None),
-            copies_games_root: None,
-            copies_state_dir: None,
             library: crate::library::load_library_store(
                 Some(
                     std::env::temp_dir()
@@ -2447,6 +2539,9 @@ mod tests {
                 ),
                 &crate::config::CoreConfig::default(),
             ),
+            copies: crate::copies::load_copies_store(None),
+            copies_games_root: None,
+            copies_state_dir: None,
             meetings: crate::meetings::MeetingStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-meetings-test-{suffix}.json")),
                 crate::meetings::DEFAULT_HEARTH_CAP,
@@ -2500,8 +2595,7 @@ mod tests {
             },
             benevolence: crate::benevolence::BenevolenceStore::load_from_paths(
                 std::env::temp_dir().join(format!("macksie-benevolence-test-{suffix}.json")),
-                std::env::temp_dir()
-                    .join(format!("macksie-standing-test-{suffix}.jsonl")),
+                std::env::temp_dir().join(format!("macksie-standing-test-{suffix}.jsonl")),
             )
             .expect("test benevolence store"),
             places: crate::places::PlacesStore::load_from_path(
@@ -2509,8 +2603,7 @@ mod tests {
             )
             .expect("test places store"),
             place_petitions: crate::places::PlacePetitionsStore::load_from_path(
-                std::env::temp_dir()
-                    .join(format!("macksie-place-petitions-test-{suffix}.json")),
+                std::env::temp_dir().join(format!("macksie-place-petitions-test-{suffix}.json")),
             )
             .expect("test place petitions store"),
             chapters: crate::chapters::ChaptersStore::load_from_path(
@@ -2519,6 +2612,14 @@ mod tests {
             .expect("test chapters store"),
             scroll_hands: crate::places::ScrollHands::new(),
             scroll_waiting: crate::places::ScrollWaiting::new(),
+            library_shelf: crate::library_public::PublicShelf::new(),
+            aerial: crate::aerial::AerialHouse::new(),
+            cameras: crate::camera::load_camera_store(Some(
+                &std::env::temp_dir().join(format!("macksie-cameras-test-{suffix}")),
+            )),
+            sentry: crate::camera_ingest::SentryRuntime::with_ffmpeg(Some(
+                &std::env::temp_dir().join(format!("macksie-cameras-test-{suffix}")),
+            )),
             wall: crate::wall::WallStore::load_from_path(
                 std::env::temp_dir().join(format!("macksie-wall-test-{suffix}.json")),
             )
@@ -2638,10 +2739,7 @@ mod tests {
                 .accounts
                 .seed_account(name, now)
                 .expect("seed account");
-            let code = state
-                .accounts
-                .issue_code(name, now)
-                .expect("issue code");
+            let code = state.accounts.issue_code(name, now).expect("issue code");
             let ticket = state
                 .accounts
                 .begin_activation(name, &code, now)
@@ -2772,8 +2870,7 @@ mod tests {
                     .await
                     .expect("answer request");
                 let status = response.status();
-                let value: serde_json::Value =
-                    response.json().await.expect("answer JSON");
+                let value: serde_json::Value = response.json().await.expect("answer JSON");
                 (status, value)
             }
         };
@@ -2802,8 +2899,12 @@ mod tests {
         assert_eq!(topics.as_array().expect("topics array").len(), 0);
 
         // The third answer opens the door and founds the boards.
-        let (status, third) =
-            answer(&dame, &seed_ids[2], "My treasure is my grandmother's songs.").await;
+        let (status, third) = answer(
+            &dame,
+            &seed_ids[2],
+            "My treasure is my grandmother's songs.",
+        )
+        .await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(third["state"], "entered");
         assert_eq!(third["boards"].as_array().expect("boards array").len(), 3);
@@ -2858,10 +2959,12 @@ mod tests {
             .expect("posts JSON");
         let posts = posts.as_array().expect("posts array");
         assert_eq!(posts.len(), 2);
-        assert!(posts[0]["body"]
-            .as_str()
-            .expect("seed post body")
-            .contains("Where will your hours go?"));
+        assert!(
+            posts[0]["body"]
+                .as_str()
+                .expect("seed post body")
+                .contains("Where will your hours go?")
+        );
         assert_eq!(posts[1]["body"], "My hours go to the garden.");
 
         handle.abort();
@@ -3326,7 +3429,10 @@ mod tests {
             "/health",
             "/",
         ] {
-            assert!(!is_website_face_path(path), "unexpected face road for {path}");
+            assert!(
+                !is_website_face_path(path),
+                "unexpected face road for {path}"
+            );
         }
     }
 
@@ -3415,10 +3521,12 @@ mod tests {
             .await
             .unwrap();
         assert_ne!(response.status(), StatusCode::NO_CONTENT);
-        assert!(response
-            .headers()
-            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-            .is_none());
+        assert!(
+            response
+                .headers()
+                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+                .is_none()
+        );
 
         // A preflight from another origin is NOT intercepted
         // either, even to a face road.
@@ -3437,10 +3545,12 @@ mod tests {
             .await
             .unwrap();
         assert_ne!(response.status(), StatusCode::NO_CONTENT);
-        assert!(response
-            .headers()
-            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-            .is_none());
+        assert!(
+            response
+                .headers()
+                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+                .is_none()
+        );
 
         // An actual face-road request from the face origin
         // carries the grant on ANY status — here the handler's
@@ -3482,10 +3592,12 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
-        assert!(response
-            .headers()
-            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
-            .is_none());
+        assert!(
+            response
+                .headers()
+                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+                .is_none()
+        );
     }
 
     #[test]
@@ -3519,7 +3631,10 @@ mod tests {
 
     #[tokio::test]
     async fn public_profile_ivy_routes_hide_private_metadata_and_bytes() {
-        use axum::{body::{Body, to_bytes}, http::Request};
+        use axum::{
+            body::{Body, to_bytes},
+            http::Request,
+        };
         use tower::ServiceExt;
         let state = test_state();
         // Lab clips are whole MP4s now that the Ivy door strips
@@ -3540,62 +3655,170 @@ mod tests {
         };
         let private_bytes = mp4("private film");
         let public_bytes = mp4("public film");
-        let private = state.ivy.create_video(
-            "Private".into(), "Secret".into(), "short".into(), 1,
-            crate::ivy::VideoAudience::Private, false, false, private_bytes,
-            "private.mp4", &state.identity.identity, 1, &state.device_keys,
-        ).unwrap();
-        let public = state.ivy.create_video(
-            "Public".into(), "Published".into(), "short".into(), 1,
-            crate::ivy::VideoAudience::Public, true, false, public_bytes.clone(),
-            "public.mp4", &state.identity.identity, 2, &state.device_keys,
-        ).unwrap();
+        let private = state
+            .ivy
+            .create_video(
+                "Private".into(),
+                "Secret".into(),
+                "short".into(),
+                1,
+                crate::ivy::VideoAudience::Private,
+                false,
+                false,
+                private_bytes,
+                "private.mp4",
+                &state.identity.identity,
+                1,
+                &state.device_keys,
+            )
+            .unwrap();
+        let public = state
+            .ivy
+            .create_video(
+                "Public".into(),
+                "Published".into(),
+                "short".into(),
+                1,
+                crate::ivy::VideoAudience::Public,
+                true,
+                false,
+                public_bytes.clone(),
+                "public.mp4",
+                &state.identity.identity,
+                2,
+                &state.device_keys,
+            )
+            .unwrap();
         let router = routes::ivy::router(state);
         for suffix in ["", "/stream"] {
-            let response = router.clone().oneshot(Request::builder()
-                .uri(format!("/api/v1/ivy/public/videos/{}{suffix}", private.video_id))
-                .body(Body::empty()).unwrap()).await.unwrap();
+            let response = router
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .uri(format!(
+                            "/api/v1/ivy/public/videos/{}{suffix}",
+                            private.video_id
+                        ))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
             assert_eq!(response.status(), StatusCode::NOT_FOUND);
         }
-        let list = router.clone().oneshot(Request::builder().uri("/api/v1/ivy/public/videos")
-            .body(Body::empty()).unwrap()).await.unwrap();
-        let videos: Vec<crate::ivy::SignedVideo> = serde_json::from_slice(&to_bytes(list.into_body(), 65536).await.unwrap()).unwrap();
+        let list = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri("/api/v1/ivy/public/videos")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let videos: Vec<crate::ivy::SignedVideo> =
+            serde_json::from_slice(&to_bytes(list.into_body(), 65536).await.unwrap()).unwrap();
         assert_eq!(videos.len(), 1);
         assert_eq!(videos[0].video_id, public.video_id);
-        let stream = router.oneshot(Request::builder()
-            .uri(format!("/api/v1/ivy/public/videos/{}/stream", public.video_id))
-            .body(Body::empty()).unwrap()).await.unwrap();
+        let stream = router
+            .oneshot(
+                Request::builder()
+                    .uri(format!(
+                        "/api/v1/ivy/public/videos/{}/stream",
+                        public.video_id
+                    ))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(stream.status(), StatusCode::OK);
-        assert_eq!(&to_bytes(stream.into_body(), 65536).await.unwrap()[..], &public_bytes[..]);
+        assert_eq!(
+            &to_bytes(stream.into_body(), 65536).await.unwrap()[..],
+            &public_bytes[..]
+        );
     }
 
     #[tokio::test]
     async fn patronage_campaign_lifecycle_preserves_lan_privacy() {
-        use axum::{body::{Body, to_bytes}, http::Request};
+        use axum::{
+            body::{Body, to_bytes},
+            http::Request,
+        };
         use tower::ServiceExt;
         let state = test_state();
         let owner = routes::patronage::router(state.clone());
         let lan = routes::patronage::lan_router(state.clone());
         let draft = serde_json::json!({"title":"Build a garden", "description":"Community garden", "refund_terms":"No funds collected", "goal_sats":1000});
-        let response = owner.clone().oneshot(Request::builder().method("POST").uri("/api/v1/patronage/campaigns")
-            .header("Content-Type", "application/json").body(Body::from(draft.to_string())).unwrap()).await.unwrap();
+        let response = owner
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/patronage/campaigns")
+                    .header("Content-Type", "application/json")
+                    .body(Body::from(draft.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let campaign: crate::patronage::Campaign = serde_json::from_slice(&to_bytes(response.into_body(), 65536).await.unwrap()).unwrap();
+        let campaign: crate::patronage::Campaign =
+            serde_json::from_slice(&to_bytes(response.into_body(), 65536).await.unwrap()).unwrap();
         campaign.verify().unwrap();
         let path = format!("/api/v1/patronage/campaigns/{}", campaign.campaign_id);
-        let response = lan.clone().oneshot(Request::builder().uri(&path).body(Body::empty()).unwrap()).await.unwrap();
+        let response = lan
+            .clone()
+            .oneshot(Request::builder().uri(&path).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         for status in ["open", "paused", "open", "closed"] {
-            let response = owner.clone().oneshot(Request::builder().method("POST").uri(format!("{path}/status"))
-                .header("Content-Type", "application/json").body(Body::from(serde_json::json!({"status":status}).to_string())).unwrap()).await.unwrap();
+            let response = owner
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method("POST")
+                        .uri(format!("{path}/status"))
+                        .header("Content-Type", "application/json")
+                        .body(Body::from(serde_json::json!({"status":status}).to_string()))
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
             assert_eq!(response.status(), StatusCode::OK);
-            let response = lan.clone().oneshot(Request::builder().uri(&path).body(Body::empty()).unwrap()).await.unwrap();
-            assert_eq!(response.status(), if status == "open" { StatusCode::OK } else { StatusCode::NOT_FOUND });
+            let response = lan
+                .clone()
+                .oneshot(Request::builder().uri(&path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(
+                response.status(),
+                if status == "open" {
+                    StatusCode::OK
+                } else {
+                    StatusCode::NOT_FOUND
+                }
+            );
         }
-        let response = lan.oneshot(Request::builder().method("POST").uri("/api/v1/patronage/campaigns")
-            .header("Content-Type", "application/json").body(Body::from(draft.to_string())).unwrap()).await.unwrap();
+        let response = lan
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/v1/patronage/campaigns")
+                    .header("Content-Type", "application/json")
+                    .body(Body::from(draft.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
-        state.patronage.get(&campaign.campaign_id).unwrap().verify().unwrap();
+        state
+            .patronage
+            .get(&campaign.campaign_id)
+            .unwrap()
+            .verify()
+            .unwrap();
     }
 
     #[tokio::test]
@@ -3616,7 +3839,10 @@ mod tests {
                 "image/jpeg".into(),
                 // Run #9: the Vault sniffs claimed types, so the
                 // fixtures are real (tiny) JPEGs.
-                &vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9],
+                &vec![
+                    0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA,
+                    0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
+                ],
                 None,
                 Visibility::Private,
                 state.device.device_id.to_string(),
@@ -3627,7 +3853,10 @@ mod tests {
             .save(
                 "published.jpg".into(),
                 "image/jpeg".into(),
-                &vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA, 0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9],
+                &vec![
+                    0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x07, b'J', b'F', b'I', b'F', 0x00, 0xFF, 0xDA,
+                    0x00, 0x08, 1, 2, 3, 0xFF, 0x00, 9, 0xFF, 0xD9,
+                ],
                 None,
                 Visibility::Public,
                 state.device.device_id.to_string(),
@@ -4126,10 +4355,6 @@ mod tests {
         url
     }
 
-    /// Serves a Core's full local router on an ephemeral loopback port and
-    /// returns the node's base URL plus the server task handle, so tests can
-    /// take the node offline by aborting the task.
-
     /// The Forge face + REAL git transport, end to end over
     /// HTTP with the system git client (Run #3 lane 2): a lab
     /// member founds a repo through the API, clones it from the
@@ -4146,7 +4371,10 @@ mod tests {
         const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
         let now = crate::accounts::now_seconds();
         let activate = |name: &str| -> String {
-            state.accounts.seed_account(name, now).expect("seed account");
+            state
+                .accounts
+                .seed_account(name, now)
+                .expect("seed account");
             let code = state.accounts.issue_code(name, now).expect("issue code");
             let ticket = state
                 .accounts
@@ -4187,7 +4415,10 @@ mod tests {
         assert_eq!(created.status(), StatusCode::OK);
         let created: serde_json::Value = created.json().await.expect("create JSON");
         assert_eq!(created["owner"], "forgeknight");
-        assert_eq!(created["clone_path"], "/api/v1/forge/git/forgeknight/demo.git");
+        assert_eq!(
+            created["clone_path"],
+            "/api/v1/forge/git/forgeknight/demo.git"
+        );
 
         // Dame cannot see it — the no-oracle 404.
         let hidden = http
@@ -4232,16 +4463,31 @@ mod tests {
         };
         let work1 = scratch.path().join("work1");
         let (ok, out) = git(
-            &["clone", "--quiet", &clone_url("forgeknight", &knight), work1.to_str().unwrap()],
+            &[
+                "clone",
+                "--quiet",
+                &clone_url("forgeknight", &knight),
+                work1.to_str().unwrap(),
+            ],
             scratch.path(),
         );
         assert!(ok, "owner clone failed: {out}");
-        std::fs::write(work1.join("README.md"), "# Forge Demo\n\n- real git\n").expect("write readme");
+        std::fs::write(work1.join("README.md"), "# Forge Demo\n\n- real git\n")
+            .expect("write readme");
         std::fs::write(work1.join("hello.txt"), "hello forge\n").expect("write file");
         let (ok, out) = git(&["add", "."], &work1);
         assert!(ok, "add failed: {out}");
         let (ok, out) = git(
-            &["-c", "user.email=lab@macksie.test", "-c", "user.name=Lab Knight", "commit", "--quiet", "-m", "first"],
+            &[
+                "-c",
+                "user.email=lab@macksie.test",
+                "-c",
+                "user.name=Lab Knight",
+                "commit",
+                "--quiet",
+                "-m",
+                "first",
+            ],
             &work1,
         );
         assert!(ok, "commit failed: {out}");
@@ -4251,7 +4497,12 @@ mod tests {
         // Second clone pulls the very same commit.
         let work2 = scratch.path().join("work2");
         let (ok, out) = git(
-            &["clone", "--quiet", &clone_url("forgeknight", &knight), work2.to_str().unwrap()],
+            &[
+                "clone",
+                "--quiet",
+                &clone_url("forgeknight", &knight),
+                work2.to_str().unwrap(),
+            ],
             scratch.path(),
         );
         assert!(ok, "second clone failed: {out}");
@@ -4262,7 +4513,9 @@ mod tests {
 
         // The face browses what git pushed.
         let tree: serde_json::Value = http
-            .get(format!("{address}/api/v1/forge/repos/forgeknight/demo/tree"))
+            .get(format!(
+                "{address}/api/v1/forge/repos/forgeknight/demo/tree"
+            ))
             .bearer_auth(knight.clone())
             .send()
             .await
@@ -4278,7 +4531,9 @@ mod tests {
             .collect();
         assert!(names.contains(&"README.md") && names.contains(&"hello.txt"));
         let readme: serde_json::Value = http
-            .get(format!("{address}/api/v1/forge/repos/forgeknight/demo/readme"))
+            .get(format!(
+                "{address}/api/v1/forge/repos/forgeknight/demo/readme"
+            ))
             .bearer_auth(knight.clone())
             .send()
             .await
@@ -4286,11 +4541,21 @@ mod tests {
             .json()
             .await
             .expect("readme JSON");
-        assert!(readme["html"].as_str().expect("html").contains("<h1>Forge Demo</h1>"));
+        assert!(
+            readme["html"]
+                .as_str()
+                .expect("html")
+                .contains("<h1>Forge Demo</h1>")
+        );
 
         // Dame still cannot clone the private repo.
         let (ok, out) = git(
-            &["clone", "--quiet", &clone_url("forgedame", &dame), scratch.path().join("stolen").to_str().unwrap()],
+            &[
+                "clone",
+                "--quiet",
+                &clone_url("forgedame", &dame),
+                scratch.path().join("stolen").to_str().unwrap(),
+            ],
             scratch.path(),
         );
         assert!(!ok, "dame cloned a private repo: {out}");
@@ -4311,7 +4576,12 @@ mod tests {
         // Knight seeds the public repo from work1's remote shape.
         let seed = scratch.path().join("seed");
         let (ok, out) = git(
-            &["clone", "--quiet", &open_url("forgeknight", &knight), seed.to_str().unwrap()],
+            &[
+                "clone",
+                "--quiet",
+                &open_url("forgeknight", &knight),
+                seed.to_str().unwrap(),
+            ],
             scratch.path(),
         );
         assert!(ok, "public seed clone failed: {out}");
@@ -4319,7 +4589,16 @@ mod tests {
         let (ok, _) = git(&["add", "."], &seed);
         assert!(ok);
         let (ok, out) = git(
-            &["-c", "user.email=lab@macksie.test", "-c", "user.name=Lab Knight", "commit", "--quiet", "-m", "seed"],
+            &[
+                "-c",
+                "user.email=lab@macksie.test",
+                "-c",
+                "user.name=Lab Knight",
+                "commit",
+                "--quiet",
+                "-m",
+                "seed",
+            ],
             &seed,
         );
         assert!(ok, "public seed commit failed: {out}");
@@ -4328,7 +4607,12 @@ mod tests {
         // Dame clones it fine…
         let dame_clone = scratch.path().join("dameclone");
         let (ok, out) = git(
-            &["clone", "--quiet", &open_url("forgedame", &dame), dame_clone.to_str().unwrap()],
+            &[
+                "clone",
+                "--quiet",
+                &open_url("forgedame", &dame),
+                dame_clone.to_str().unwrap(),
+            ],
             scratch.path(),
         );
         assert!(ok, "dame public clone failed: {out}");
@@ -4337,7 +4621,16 @@ mod tests {
         let (ok, _) = git(&["add", "."], &dame_clone);
         assert!(ok);
         let (ok, _) = git(
-            &["-c", "user.email=lab@macksie.test", "-c", "user.name=Lab Dame", "commit", "--quiet", "-m", "intrude"],
+            &[
+                "-c",
+                "user.email=lab@macksie.test",
+                "-c",
+                "user.name=Lab Dame",
+                "commit",
+                "--quiet",
+                "-m",
+                "intrude",
+            ],
             &dame_clone,
         );
         assert!(ok);
@@ -4347,6 +4640,9 @@ mod tests {
         handle.abort();
     }
 
+    /// Serves a Core's full local router on an ephemeral loopback port and
+    /// returns the node's base URL plus the server task handle, so tests can
+    /// take the node offline by aborting the task.
     async fn spawn_node(
         state: Arc<AppState>,
     ) -> (String, tokio::task::JoinHandle<Result<(), std::io::Error>>) {
@@ -4923,10 +5219,7 @@ mod tests {
                 .accounts
                 .seed_account(name, now)
                 .expect("seed account");
-            let code = state
-                .accounts
-                .issue_code(name, now)
-                .expect("issue code");
+            let code = state.accounts.issue_code(name, now).expect("issue code");
             let ticket = state
                 .accounts
                 .begin_activation(name, &code, now)
@@ -5151,7 +5444,10 @@ mod tests {
         .expect("payload parses");
         assert_eq!(payload["member"], "lab-knight");
         assert!(payload["bond"].is_null());
-        assert_eq!(payload["exp"].as_u64().expect("exp") - payload["iat"].as_u64().expect("iat"), 900);
+        assert_eq!(
+            payload["exp"].as_u64().expect("exp") - payload["iat"].as_u64().expect("iat"),
+            900
+        );
 
         // A family-class member is refused at the ask and at the
         // pass, in plain words, with 403.
@@ -5197,10 +5493,8 @@ mod tests {
         // it here the same way before anything is saved.
         let key_index = Arc::new(
             crate::vault_key_index::VaultKeyIndex::load_or_create(
-                std::env::temp_dir().join(format!(
-                    "macksie-vault-keys-test-{}.json",
-                    Uuid::new_v4()
-                )),
+                std::env::temp_dir()
+                    .join(format!("macksie-vault-keys-test-{}.json", Uuid::new_v4())),
             )
             .expect("vault key index"),
         );
@@ -5213,10 +5507,7 @@ mod tests {
                 .accounts
                 .seed_account(name, now)
                 .expect("seed account");
-            let code = state
-                .accounts
-                .issue_code(name, now)
-                .expect("issue code");
+            let code = state.accounts.issue_code(name, now).expect("issue code");
             let ticket = state
                 .accounts
                 .begin_activation(name, &code, now)
@@ -5322,10 +5613,7 @@ mod tests {
         let share: serde_json::Value = shared.json().await.expect("share JSON");
         assert_eq!(share["file_id"], file_id);
         assert_eq!(share["recipient"], "dame");
-        let share_id = share["share_id"]
-            .as_str()
-            .expect("share id")
-            .to_string();
+        let share_id = share["share_id"].as_str().expect("share id").to_string();
 
         // The owner sees the share on the item.
         let listed = http
@@ -5384,10 +5672,9 @@ mod tests {
         assert_eq!(opened.status(), StatusCode::OK);
         let opened: serde_json::Value = opened.json().await.expect("open JSON");
         assert_eq!(opened["file_name"], "field-notes.txt");
-        let decoded = crate::files::decode_base64(
-            opened["content_base64"].as_str().expect("content base64"),
-        )
-        .expect("decode opened content");
+        let decoded =
+            crate::files::decode_base64(opened["content_base64"].as_str().expect("content base64"))
+                .expect("decode opened content");
         assert_eq!(decoded, plaintext);
 
         // Scarlett, with no share, gets exactly the
@@ -5482,8 +5769,7 @@ mod tests {
             .send()
             .await
             .expect("shared with me after revoke request");
-        let mine_after: serde_json::Value =
-            mine_after.json().await.expect("mine after JSON");
+        let mine_after: serde_json::Value = mine_after.json().await.expect("mine after JSON");
         assert_eq!(mine_after["items"].as_array().map(Vec::len), Some(0));
 
         let shares_after = http
@@ -5492,8 +5778,7 @@ mod tests {
             .send()
             .await
             .expect("shares after revoke request");
-        let shares_after: serde_json::Value =
-            shares_after.json().await.expect("shares after JSON");
+        let shares_after: serde_json::Value = shares_after.json().await.expect("shares after JSON");
         assert_eq!(shares_after["shares"].as_array().map(Vec::len), Some(0));
 
         handle.abort();
@@ -5515,7 +5800,10 @@ mod tests {
         const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
         let now = crate::accounts::now_seconds();
         let activate = |name: &str| -> String {
-            state.accounts.seed_account(name, now).expect("seed account");
+            state
+                .accounts
+                .seed_account(name, now)
+                .expect("seed account");
             let code = state.accounts.issue_code(name, now).expect("issue code");
             let ticket = state
                 .accounts
@@ -5612,7 +5900,10 @@ mod tests {
             .expect("forge list");
         let forge: serde_json::Value = forge.json().await.expect("forge JSON");
         assert_eq!(forge["tip"]["bitcoin_address"], TEST_ADDRESS);
-        assert_eq!(forge["tip"]["bitcoin_uri"], format!("bitcoin:{TEST_ADDRESS}"));
+        assert_eq!(
+            forge["tip"]["bitcoin_uri"],
+            format!("bitcoin:{TEST_ADDRESS}")
+        );
 
         let ivy = http
             .get(format!("{address}/api/v1/ivy/feed/latest"))
@@ -5633,7 +5924,10 @@ mod tests {
             .await
             .expect("harp queue");
         let harp: serde_json::Value = harp.json().await.expect("harp JSON");
-        assert_eq!(harp["tip"]["bitcoin_address"], TEST_ADDRESS, "harp payload: {harp}");
+        assert_eq!(
+            harp["tip"]["bitcoin_address"], TEST_ADDRESS,
+            "harp payload: {harp}"
+        );
 
         let herald = http
             .get(format!("{address}/api/v1/herald/publications"))
@@ -5691,7 +5985,10 @@ mod tests {
         const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
         let now = crate::accounts::now_seconds();
         let activate = |name: &str| -> String {
-            state.accounts.seed_account(name, now).expect("seed account");
+            state
+                .accounts
+                .seed_account(name, now)
+                .expect("seed account");
             let code = state.accounts.issue_code(name, now).expect("issue code");
             let ticket = state
                 .accounts
@@ -5754,7 +6051,11 @@ mod tests {
         // The lab code is deterministic: the same function the
         // provider used is the one the test answers with.
         let lab_code = crate::phone::LabPhoneProvider::code_for(NUMBER_CLEAN);
-        let wrong_code = if lab_code == "000000" { "111111" } else { "000000" };
+        let wrong_code = if lab_code == "000000" {
+            "111111"
+        } else {
+            "000000"
+        };
 
         // A wrong code is refused in plain words.
         let wrong = http
@@ -5790,8 +6091,14 @@ mod tests {
             .await
             .expect("talk list");
         let talk_text = talk.text().await.expect("talk text");
-        assert!(talk_text.contains("\"state\":\"verified\""), "talk phone: {talk_text}");
-        assert!(talk_text.contains("\"last4\":\"4567\""), "talk phone: {talk_text}");
+        assert!(
+            talk_text.contains("\"state\":\"verified\""),
+            "talk phone: {talk_text}"
+        );
+        assert!(
+            talk_text.contains("\"last4\":\"4567\""),
+            "talk phone: {talk_text}"
+        );
         assert!(
             !talk_text.contains("5551234567"),
             "the full number must never ride Talk's payload: {talk_text}"
@@ -5865,7 +6172,10 @@ mod tests {
 
         const DEVICE_SPKI: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpCmClZQCisNDkdcKQbJYAEqJ/iYrxaLqaS6o39CFQCY6hWo7nnxsNLqy5D8yUF6cQojm5jLhM+5yiPxehaXWiw==";
         let now = crate::accounts::now_seconds();
-        state.accounts.seed_account("phonecarol", now).expect("seed");
+        state
+            .accounts
+            .seed_account("phonecarol", now)
+            .expect("seed");
         let code = state.accounts.issue_code("phonecarol", now).expect("code");
         let ticket = state
             .accounts
@@ -5908,6 +6218,4 @@ mod tests {
 
         handle.abort();
     }
-
 }
-
