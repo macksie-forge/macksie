@@ -705,7 +705,7 @@ test("batch B spaces: the nine new faces are doors in the SPACES table", () => {
   }
   assert.equal(Faces.spaceByNumber(22).route, null, "Du is never a door");
   const doorCount = Faces.SPACES.filter((s) => s.route).length;
-  assert.equal(doorCount, 25, "25 spaces carry a route (16 route entries before Batch B, +9)");
+  assert.equal(doorCount, 26, "26 spaces carry a route (16 before Batch B, +9, +1 for Sentry at space 27)");
 });
 
 test("know: board list, a board read with held posts marked, and the post road", async () => {
