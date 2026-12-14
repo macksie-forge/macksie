@@ -55,6 +55,7 @@ pub mod plaza;
 pub mod protocol;
 pub mod sanctuary;
 pub mod seeds;
+pub mod sentry;
 pub mod sentinel;
 pub mod treasury;
 pub mod signup;
