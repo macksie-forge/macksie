@@ -1,34 +1,23 @@
 /* The designed empty state every room shares: Xu, the room's own
  * sentence, one calm line under it, and (optionally) one action.
- * Xu is the same drawing as the shell's #xu-symbol — brass only on
- * the butterfly — redrawn here because each framed room is its own
+ * Xu is the same mark as the shell's #xu-symbol, redrawn here because each framed room is its own
  * document and cannot reach the shell's symbol sheet. */
 export function XuMark({ size = 56 }) {
+  // UI v2 (2026-12-16): the same sleek mark as the shell's #xu-symbol.
+  const upper = "M47 47 L44 24 Q42 12 30 13 L14 16 Q6 18 8 27 L14 41 Q17 47 25 48 Z";
+  const lower = "M47 53 L28 56 Q20 57.5 19 65 L18.5 76 Q19 84 27 82.5 L35 79 Q42 75.5 44 67 Z";
   return (
     <svg className="xu-mark" width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
-      <g fill="#9A7B24" stroke="#6F560F" strokeWidth="1.3" strokeLinejoin="round">
-        <ellipse cx="29" cy="36" rx="21" ry="13" transform="rotate(-28 29 36)" />
-        <ellipse cx="71" cy="36" rx="21" ry="13" transform="rotate(28 71 36)" />
-        <ellipse cx="33" cy="65" rx="14" ry="9" transform="rotate(24 33 65)" />
-        <ellipse cx="67" cy="65" rx="14" ry="9" transform="rotate(-24 67 65)" />
+      <defs>
+        <linearGradient id="xu-empty-up" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#C9A8FF" /><stop offset="1" stopColor="#7B3FD0" /></linearGradient>
+        <linearGradient id="xu-empty-low" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#8C55DD" /><stop offset="1" stopColor="#4A1E86" /></linearGradient>
+      </defs>
+      <path fill="url(#xu-empty-up)" d={upper} />
+      <path fill="url(#xu-empty-low)" d={lower} />
+      <g transform="matrix(-1 0 0 1 100 0)">
+        <path fill="url(#xu-empty-up)" d={upper} />
+        <path fill="url(#xu-empty-low)" d={lower} />
       </g>
-      <g fill="#F1E3AE" opacity="0.8">
-        <ellipse cx="27" cy="34" rx="11" ry="6.2" transform="rotate(-28 27 34)" />
-        <ellipse cx="73" cy="34" rx="11" ry="6.2" transform="rotate(28 73 34)" />
-        <ellipse cx="33" cy="65" rx="6.5" ry="3.8" transform="rotate(24 33 65)" />
-        <ellipse cx="67" cy="65" rx="6.5" ry="3.8" transform="rotate(-24 67 65)" />
-      </g>
-      <g fill="#FFFFFF" opacity="0.95"><circle cx="21" cy="30" r="2.4" /><circle cx="79" cy="30" r="2.4" /></g>
-      <g stroke="#1D2521" strokeWidth="2.4" fill="none" strokeLinecap="round">
-        <path d="M44 37 Q38 22 30 16" /><path d="M56 37 Q62 22 70 16" />
-      </g>
-      <circle cx="30" cy="16" r="3.4" fill="#9A7B24" /><circle cx="70" cy="16" r="3.4" fill="#9A7B24" />
-      <ellipse cx="50" cy="55" rx="10.5" ry="20" fill="#1D2521" />
-      <circle cx="45.5" cy="49" r="3.2" fill="#FFFFFF" /><circle cx="54.5" cy="49" r="3.2" fill="#FFFFFF" />
-      <circle cx="45.9" cy="49.4" r="1.7" fill="#1D2521" /><circle cx="54.9" cy="49.4" r="1.7" fill="#1D2521" />
-      <circle cx="45.3" cy="48.6" r="0.7" fill="#FFFFFF" /><circle cx="54.3" cy="48.6" r="0.7" fill="#FFFFFF" />
-      <circle cx="41.8" cy="54.5" r="2.2" fill="#9A7B24" opacity="0.85" /><circle cx="58.2" cy="54.5" r="2.2" fill="#9A7B24" opacity="0.85" />
-      <path d="M45.5 57 Q50 61.5 54.5 57" stroke="#FFFFFF" strokeWidth="1.8" fill="none" strokeLinecap="round" />
     </svg>
   );
 }

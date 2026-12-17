@@ -24,7 +24,7 @@ test("the grid is 33: Proof is an app attached to the Plaza, not grid space 35",
   assert.ok(Faces.ATTACHED_APPS.some((a) => a.name === "Proof" && a.route === "#/proof"));
   assert.ok(app.includes('href="#/proof">Proof'), "the Plaza links to Proof");
   assert.ok(!app.includes("Space 35") && !app.includes("lattice.tail2"));
-  assert.match(app, /thirty-three spaces: thirty-two named around the centre circle/);
+  assert.match(app, /thirty-three spaces, thirty-two around the centre circle/);
 });
 
 test("a claim needs words; a Plaza post carries itself in", () => {

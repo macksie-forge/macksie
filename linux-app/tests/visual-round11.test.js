@@ -143,5 +143,5 @@ test("round 11: render() asks for quiet only on a routine pass, and navigation/f
   assert.match(app, /dp0AfterRender\(route, \{ quiet: quietFocus \}\)/);
   assert.ok(!/dp0AfterRender\([^)]*quiet/.test(app.replace(/dp0AfterRender\(route, \{ quiet: quietFocus \}\)/, "")), "no other caller passes quiet");
   // the quiet check is taken BEFORE the page is rebuilt (the rebuild would reset activeElement to body)
-  assert.ok(app.indexOf("dp0QuietFocus(el)") < app.indexOf('if (route === "home") el.innerHTML = renderManor();'));
+  assert.ok(app.indexOf("dp0QuietFocus(el)") < app.indexOf('if (route === "home") pageChanged = setPageHtml(el, routine, renderManor());'));
 });

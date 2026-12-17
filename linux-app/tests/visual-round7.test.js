@@ -14,7 +14,7 @@ const faces = require(path.join(dist, "faces.js"));
 test("round 7: Vault stays the shell's own face (the React room is sharing-only, not the fuller surface)", () => {
   assert.ok(!faces.INTEGRATED_WARDS.includes("vault"));
   assert.equal(faces.integratedWardSlug("ward/vault"), null);
-  assert.match(app, /route === "ward\/vault"\) el\.innerHTML = renderVault\(\)/);
+  assert.match(app, /route === "ward\/vault"\) pageChanged = setPageHtml\(el, routine, renderVault\(\)/);
   assert.match(app, /id="vault-upload"/, "the shell face is where uploading lives");
 });
 

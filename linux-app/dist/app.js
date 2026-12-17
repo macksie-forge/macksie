@@ -650,6 +650,20 @@ function restoreFocus(el, snap) {
   return hit;
 }
 
+/* UI v2 (2026-12-16): the 10-second routine refresh used to rebuild the
+ * whole page even when nothing had changed, which made the window
+ * flicker. A routine pass now swaps the page only when its HTML differs. */
+let lastPageHtml = null;
+let lastPageRoute = null;
+function setPageHtml(el, routine, html) {
+  const route = currentPage();
+  if (routine && html === lastPageHtml && route === lastPageRoute && el.childElementCount > 0) return false;
+  el.innerHTML = html;
+  lastPageHtml = html;
+  lastPageRoute = route;
+  return true;
+}
+
 function render(opts) {
   const routine = !!(opts && opts.routine);
   // The old combined face's address: saved links and pinned layouts
@@ -682,46 +696,48 @@ function render(opts) {
   // Round 11 — a routine pass over a member who had focused nothing in the page
   // (body focus, or a control outside #page that survives) must not move focus.
   const quietFocus = routine && dp0QuietFocus(el);
-  if (route === "home") el.innerHTML = renderManor();
-  else if (route === "modules") el.innerHTML = renderModules();
-  else if (route === "house") el.innerHTML = renderHouse();
-  else if (route === "kin") el.innerHTML = renderKin();
-  else if (route === "games" || route.startsWith("games/")) el.innerHTML = renderPlay(route);
-  else if (route === "profile" || route === "photos") el.innerHTML = renderPhotosFace();
-  else if (route === "files") el.innerHTML = renderFilesFace();
-  else if (route === "sync") el.innerHTML = renderSyncFace();
-  else if (route === "mail") el.innerHTML = renderMailFace();
-  else if (route === "tally" || route.startsWith("tally/")) el.innerHTML = renderTallyFace();
-  else if (route === "proof" || route === "proof/book" || route.startsWith("proof/")) el.innerHTML = renderProofFace();
-  else if (route === "sentry" || route === "sentry/add" || route === "sentry/removed" || route.startsWith("sentry/")) el.innerHTML = renderSentryFace();
-  else if (route === "mylists") el.innerHTML = renderPlannerFace();
-  else if (route === "contacts") el.innerHTML = renderContactsFace();
-  else if (route === "inbox") el.innerHTML = renderInboxFace();
-  else if (route === "talk") el.innerHTML = renderTalkFace();
-  else if (route === "know") el.innerHTML = renderKnowFace();
-  else if (route === "invite") el.innerHTML = renderInviteFace();
-  else if (route === "rooms") el.innerHTML = renderRoomsFace();
-  else if (route === "commons") el.innerHTML = renderCommonsFace();
-  else if (route === "library") el.innerHTML = renderLibraryFace();
-  else if (route === "aerial") el.innerHTML = renderAerialFace();
-  else if (route === "centre") el.innerHTML = renderCentreFace();
-  else if (route === "shops") el.innerHTML = renderShopsFace();
-  else if (route === "meetings") el.innerHTML = renderMeetingsFace();
-  else if (route === "workbench") el.innerHTML = renderWorkbenchFace();
-  else if (route === "fair") el.innerHTML = renderFairFace();
-  else if (route === "wall") el.innerHTML = renderWallFace();
-  else if (route === "arrange") el.innerHTML = renderArrangeFace();
-  else if (route === "search") el.innerHTML = renderSearchFace();
-  else if (route === "lantern") el.innerHTML = renderLanternFace();
-  else if (route === "picker") el.innerHTML = renderPickerFace();
-  else if (route === "apps") el.innerHTML = renderAllApps();
-  else if (route === "ward/vault") el.innerHTML = renderVault();
-  else if (route === "ward/benevolence") el.innerHTML = renderBenevolenceFace();
+  let pageChanged = true;
+  if (route === "home") pageChanged = setPageHtml(el, routine, renderManor());
+  else if (route === "modules") pageChanged = setPageHtml(el, routine, renderModules());
+  else if (route === "house") pageChanged = setPageHtml(el, routine, renderHouse());
+  else if (route === "kin") pageChanged = setPageHtml(el, routine, renderKin());
+  else if (route === "games" || route.startsWith("games/")) pageChanged = setPageHtml(el, routine, renderPlay(route));
+  else if (route === "profile" || route === "photos") pageChanged = setPageHtml(el, routine, renderPhotosFace());
+  else if (route === "files") pageChanged = setPageHtml(el, routine, renderFilesFace());
+  else if (route === "sync") pageChanged = setPageHtml(el, routine, renderSyncFace());
+  else if (route === "mail") pageChanged = setPageHtml(el, routine, renderMailFace());
+  else if (route === "tally" || route.startsWith("tally/")) pageChanged = setPageHtml(el, routine, renderTallyFace());
+  else if (route === "proof" || route === "proof/book" || route.startsWith("proof/")) pageChanged = setPageHtml(el, routine, renderProofFace());
+  else if (route === "sentry" || route === "sentry/add" || route === "sentry/removed" || route.startsWith("sentry/")) pageChanged = setPageHtml(el, routine, renderSentryFace());
+  else if (route === "mylists") pageChanged = setPageHtml(el, routine, renderPlannerFace());
+  else if (route === "contacts") pageChanged = setPageHtml(el, routine, renderContactsFace());
+  else if (route === "inbox") pageChanged = setPageHtml(el, routine, renderInboxFace());
+  else if (route === "talk") pageChanged = setPageHtml(el, routine, renderTalkFace());
+  else if (route === "know") pageChanged = setPageHtml(el, routine, renderKnowFace());
+  else if (route === "invite") pageChanged = setPageHtml(el, routine, renderInviteFace());
+  else if (route === "rooms") pageChanged = setPageHtml(el, routine, renderRoomsFace());
+  else if (route === "commons") pageChanged = setPageHtml(el, routine, renderCommonsFace());
+  else if (route === "library") pageChanged = setPageHtml(el, routine, renderLibraryFace());
+  else if (route === "aerial") pageChanged = setPageHtml(el, routine, renderAerialFace());
+  else if (route === "centre") pageChanged = setPageHtml(el, routine, renderCentreFace());
+  else if (route === "shops") pageChanged = setPageHtml(el, routine, renderShopsFace());
+  else if (route === "meetings") pageChanged = setPageHtml(el, routine, renderMeetingsFace());
+  else if (route === "workbench") pageChanged = setPageHtml(el, routine, renderWorkbenchFace());
+  else if (route === "fair") pageChanged = setPageHtml(el, routine, renderFairFace());
+  else if (route === "wall") pageChanged = setPageHtml(el, routine, renderWallFace());
+  else if (route === "arrange") pageChanged = setPageHtml(el, routine, renderArrangeFace());
+  else if (route === "search") pageChanged = setPageHtml(el, routine, renderSearchFace());
+  else if (route === "lantern") pageChanged = setPageHtml(el, routine, renderLanternFace());
+  else if (route === "picker") pageChanged = setPageHtml(el, routine, renderPickerFace());
+  else if (route === "apps") pageChanged = setPageHtml(el, routine, renderAllApps());
+  else if (route === "ward/vault") pageChanged = setPageHtml(el, routine, renderVault());
+  else if (route === "ward/benevolence") pageChanged = setPageHtml(el, routine, renderBenevolenceFace());
   else if (FacesLib.integratedWardSlug(route)) mountWardFrame(el, renderWardFrame(FacesLib.integratedWardSlug(route)));
-  else if (route === "ward/ivy") el.innerHTML = renderIvy();
-  else if (route === "messages") el.innerHTML = renderCom();
-  else if (route.startsWith("ward/")) el.innerHTML = renderWard(route.slice(5));
-  else el.innerHTML = renderManor();
+  else if (route === "ward/ivy") pageChanged = setPageHtml(el, routine, renderIvy());
+  else if (route === "messages") pageChanged = setPageHtml(el, routine, renderCom());
+  else if (route.startsWith("ward/")) pageChanged = setPageHtml(el, routine, renderWard(route.slice(5)));
+  else pageChanged = setPageHtml(el, routine, renderManor());
+  if (routine && !pageChanged) return; // nothing changed: no rebuild, no flicker
   const binding = route === "home" || route === "house" ? "manor"
     : route === "profile" || route === "photos" ? "photos"
     : route === "ward/vault" ? "vault"
@@ -1199,6 +1215,12 @@ function spaceDetailHtml() {
   }
   if (space.pinned) standing += `<p class="hint">Pinned — this space wears your accent and stands in your pinned row.</p>`;
   if (space.quiet) standing += `<p class="hint">Quiet — this space sits quieter on your butterfly. It still opens.</p>`;
+  // UI v2: the home speaks one plain sentence; the stack flip stays reachable.
+  const blurb = window.MacksieIcons && window.MacksieIcons.SPACE_BLURBS && window.MacksieIcons.SPACE_BLURBS[space.n];
+  if (blurb && currentPage() === "home") {
+    const flip = space.stackCards && space.stackCards.length > 1 ? ` <button type="button" class="btn small" data-space-flip="1">Next card</button>` : "";
+    return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(space.name)}</h2><p>${escapeHtml(blurb)}</p>${flip}</section>`;
+  }
   return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}</h2>${standing}</section>`;
 }
 
@@ -1232,17 +1254,19 @@ function renderSpaceGrid() {
  * ------------------------------------------------------------------ */
 
 function butterflyCellHtml(cell) {
-  const num = String(cell.n).padStart(2, "0");
+  // UI v2 (2026-12-16): a line icon over the space's name, no number.
   const classes = `bfly-hex${cell.door ? " door" : " space"}${cell.quiet ? " quiet" : ""}${cell.pinned ? " pinned" : ""}`;
+  const icon = (window.MacksieIcons && window.MacksieIcons.SPACE_ICONS[cell.n]) || "";
+  const label = String(cell.name || "");
+  const size = label.length > 8 ? 9.4 : 10.6;
   const kitLine = cell.hungKitName
-    ? `<text class="bfly-kit" x="${cell.x}" y="${cell.y + 27}" text-anchor="middle">${escapeHtml(cell.hungKitName)}</text>`
+    ? `<text class="bfly-kit" x="${cell.x}" y="${cell.y + 25}" text-anchor="middle">${escapeHtml(cell.hungKitName)}</text>`
     : "";
   const inner = `<polygon class="shape" points="${cell.points}"></polygon>
-    <text class="bfly-num" x="${cell.x}" y="${cell.y - 13}" text-anchor="middle">${num}</text>
-    <text class="bfly-name" x="${cell.x}" y="${cell.y + 4}" text-anchor="middle" font-size="${cell.nameSize}">${escapeHtml(cell.nameLines[0])}</text>
-    <text class="bfly-name" x="${cell.x}" y="${cell.y + 16}" text-anchor="middle" font-size="${cell.nameSize}">${escapeHtml(cell.nameLines[1])}</text>${kitLine}`;
+    <svg class="bfly-icon" x="${cell.x - 10}" y="${cell.y - 21}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>
+    <text class="bfly-name" x="${cell.x}" y="${cell.y + 13}" text-anchor="middle" font-size="${size}">${escapeHtml(label)}</text>${kitLine}`;
   if (cell.door) {
-    return `<a class="${classes}" href="${escapeHtml(cell.route)}" aria-label="${escapeHtml(cell.name)} — ${escapeHtml(cell.line)}">${inner}</a>`;
+    return `<a class="${classes}" href="${escapeHtml(cell.route)}" data-space-n="${cell.n}" aria-label="${escapeHtml(cell.name)} — ${escapeHtml(cell.line)}">${inner}</a>`;
   }
   return `<g class="${classes}" tabindex="0" role="button" data-space-detail="${cell.n}" aria-pressed="${spaceDetailN === cell.n}" aria-label="${escapeHtml(cell.name)} — ${escapeHtml(cell.line)}">${inner}</g>`;
 }
@@ -1265,25 +1289,23 @@ function renderButterflyHome() {
   const half = (left) => lattice.cells.filter((cell) => (cell.x < centre.x) === left).map(butterflyCellHtml).join("");
   const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><path class="bfly-wing" aria-hidden="true" d="${wing}"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}></path>${half(left)}</g>`;
   return `${pinnedRowHtml()}
-  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly — thirty-three spaces: thirty-two named around the centre circle, Heaven and Hell, which is the thirty-third. A space with a room is a door; the rest stand their line below. Xu, the butterfly, rests at the centre.">
+  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly: thirty-three spaces, thirty-two around the centre circle, which is the thirty-third. Xu, the butterfly, rests at the centre.">
     <defs>
-      <linearGradient id="bfly-wing-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8B5CC8"></stop><stop offset="0.55" stop-color="#5E2B97"></stop><stop offset="1" stop-color="#2A1050"></stop></linearGradient>
-      <radialGradient id="bfly-glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#B38AE6" stop-opacity="0.55"></stop><stop offset="1" stop-color="#5E2B97" stop-opacity="0"></stop></radialGradient>
+      <linearGradient id="bfly-wing-grad" x1="0" y1="0" x2="1" y2="1"><stop class="wing-stop-a" offset="0"></stop><stop class="wing-stop-b" offset="1"></stop></linearGradient>
+      <radialGradient id="bfly-glow" cx="0.5" cy="0.5" r="0.5"><stop class="glow-stop-a" offset="0"></stop><stop class="glow-stop-b" offset="1"></stop></radialGradient>
     </defs>
-    <circle class="bfly-aura" cx="${centre.x}" cy="${centre.y}" r="${r + 120}" fill="url(#bfly-glow)" aria-hidden="true"></circle>
+    <circle class="bfly-aura" cx="${centre.x}" cy="${centre.y}" r="${r + 150}" fill="url(#bfly-glow)" aria-hidden="true"></circle>
     ${side(true)}
     ${side(false)}
     <g class="bfly-antennae" aria-hidden="true">
-      <path d="M${centre.x - 10} ${centre.y - r + 4} Q${centre.x - 40} ${centre.y - 118} ${centre.x - 27} ${centre.y - 160}"></path>
-      <path d="M${centre.x + 10} ${centre.y - r + 4} Q${centre.x + 40} ${centre.y - 118} ${centre.x + 27} ${centre.y - 160}"></path>
-      <circle cx="${centre.x - 27}" cy="${centre.y - 160}" r="4.5"></circle>
-      <circle cx="${centre.x + 27}" cy="${centre.y - 160}" r="4.5"></circle>
+      <path d="M${centre.x - 8} ${centre.y - r - 2} Q${centre.x - 30} ${centre.y - 112} ${centre.x - 22} ${centre.y - 150}"></path>
+      <path d="M${centre.x + 8} ${centre.y - r - 2} Q${centre.x + 30} ${centre.y - 112} ${centre.x + 22} ${centre.y - 150}"></path>
     </g>
-    <g class="bfly-centre" tabindex="0" role="button" data-space-detail="33" aria-pressed="${spaceDetailN === 33}" aria-label="The centre — Heaven and Hell. The member themselves.">
-      <circle class="bfly-centre-halo" cx="${centre.x}" cy="${centre.y}" r="${r + 8}"></circle>
+    <g class="bfly-centre" tabindex="0" role="button" data-space-detail="33" aria-pressed="${spaceDetailN === 33}" aria-label="The Centre: you, your page, your people.">
+      <circle class="bfly-centre-halo" cx="${centre.x}" cy="${centre.y}" r="${r + 10}"></circle>
       <circle class="bfly-centre-ring" cx="${centre.x}" cy="${centre.y}" r="${r}"></circle>
     </g>
-    <g transform="translate(${centre.x} ${centre.y + 2}) scale(${narrow ? 0.66 : 1.02}) translate(-50 -48)" aria-hidden="true"><g class="bfly-xu"><use href="#xu-symbol" width="100" height="100"></use></g></g>
+    <g transform="translate(${centre.x} ${centre.y}) scale(${narrow ? 0.5 : 0.7}) translate(-50 -50)" aria-hidden="true"><g class="bfly-xu"><use href="#xu-symbol" width="100" height="100"></use></g></g>
   </svg>
   ${spaceDetailHtml()}`;
 }
@@ -3501,11 +3523,18 @@ function renderWards() {
     .join("");
 }
 
+function homeGreeting() {
+  const h = new Date().getHours();
+  const part = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+  const who = (state.identity && state.identity.display_name) || "";
+  return who ? `${part}, ${who}` : part;
+}
+
 function renderManor() {
   return `<div class="home">
     <header class="home-head">
-      <h1 class="page-title">Via Lactea</h1>
-      <p class="page-sub">Tap a room to open it. Dotted ones are coming.</p>
+      <h1 class="page-title home-greet">${escapeHtml(homeGreeting())}</h1>
+      <p class="page-sub">Pick a space to open it.</p>
     </header>
     ${state.errors.health ? renderCoreBanner() : ""}
     ${pickerInviteHtml()}
@@ -7724,7 +7753,7 @@ function dp0UpdateCrown(member) {
     chip.title = "Your account";
   } else {
     chip.dataset.state = "out";
-    name.textContent = "SIGN IN";
+    name.textContent = "Sign in";
     sub.textContent = "as a member";
   }
 }

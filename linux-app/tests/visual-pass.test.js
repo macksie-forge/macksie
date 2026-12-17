@@ -30,9 +30,9 @@ test("Search is hidden until it works, and its '/' shortcut is gone", () => {
   assert.ok(!/event\.key === "\/"/.test(read("app.js")), "no dead '/' key");
 });
 
-test("Xu is the one mark in the Crown, drawn once with a face", () => {
+test("Xu is the one mark in the Crown, drawn once (sleek mark, 2026-12-16)", () => {
   const html = read("index.html");
   assert.ok(!html.includes("sigil-smiley"), "the pixel smiley no longer competes with Xu");
   assert.equal((html.match(/id="xu-symbol"/g) || []).length, 1);
-  assert.equal((html.match(/class="xu-pupil"/g) || []).length, 2);
+  assert.match(html, /<symbol id="xu-symbol"[\s\S]*?xu-half/);
 });

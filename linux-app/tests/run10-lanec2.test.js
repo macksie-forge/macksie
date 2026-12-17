@@ -225,7 +225,7 @@ const app = fs.readFileSync(path.join(__dirname, "../dist/app.js"), "utf8");
 
 test("the Centre room renders and is wired to its door", () => {
   assert.ok(app.includes("function renderCentreFace()"));
-  assert.ok(app.includes('route === "centre") el.innerHTML = renderCentreFace()'));
+  assert.ok(app.includes('route === "centre") pageChanged = setPageHtml(el, routine, renderCentreFace()'));
   assert.ok(app.includes('if (route === "centre") bindCentreFace()'));
   assert.ok(app.includes('href="#/centre"'), "the Centre's detail panel names the room");
   assert.ok(app.includes("Take your seat") && app.includes("Leave the table"));

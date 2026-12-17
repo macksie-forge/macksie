@@ -113,9 +113,10 @@ test("the home renders the lattice, not only the card grid", () => {
   assert.match(app, /renderButterflyHome\(\)\}/, "the home (renderManor) opens on the lattice");
   assert.match(app, /bfly-centre/, "the centre circle stands on the home");
   assert.match(app, /Heaven and Hell/, "the centre is named in words on the home");
-  assert.match(app, /<h1 class="page-title">Via Lactea<\/h1>/, "the home heading is Via Lactea (founder wording order 2026-12-01)");
+  // Founder 2026-12-16 (UI v2): the home greets the member in one quiet line; no "Via Lactea" title clutter.
+  assert.match(app, /<h1 class="page-title home-greet">\$\{escapeHtml\(homeGreeting\(\)\)\}<\/h1>/, "the home heading is the greeting");
+  assert.match(app, /Pick a space to open it\./, "one plain sentence under it");
   assert.ok(!app.includes("Your butterfly</h1>"), "the old heading is gone");
-  assert.match(app, /Tap a room to open it/, "the plain explaining sentence under the heading stays");
 });
 
 test("the Crown's window controls stand in the shell's page, in words", () => {
@@ -127,14 +128,13 @@ test("the Crown's window controls stand in the shell's page, in words", () => {
   assert.match(html, /id="sys-fullscreen-word">FULLSCREEN</, "the fullscreen word names what the click does");
 });
 
-test("Xu stands in the Crown and at the home's centre — one character, wing-gradient wings, a friendly face", () => {
+test("Xu stands in the Crown and at the home's centre — one sleek mark (founder 2026-12-16)", () => {
   const html = read("../dist/index.html");
   assert.ok(html.includes('id="xu-symbol"'), "Xu is drawn once, in the shell's own defs");
-  assert.equal((html.match(/class="xu-eye"/g) || []).length, 2, "Xu has two eyes");
-  assert.ok(html.includes('class="xu-smile"'), "Xu smiles");
-  assert.equal((html.match(/class="xu-cheek"/g) || []).length, 2, "Xu has two cheeks");
   const symbol = html.slice(html.indexOf('id="xu-symbol"'), html.indexOf("</symbol>"));
-  assert.match(symbol, /url\(#wingGrad\)/, "Xu's wings wear the wing gradient");
+  assert.match(symbol, /url\(#xu-up\)/, "Xu's upper wings wear the light violet");
+  assert.match(symbol, /url\(#xu-low\)/, "Xu's lower wings wear the deep violet");
+  assert.ok(!/xu-eye|xu-smile|xu-cheek/.test(html), "no cartoon face: Xu is a mark now");
   const crown = html.slice(html.indexOf('id="crown-butterfly"'), html.indexOf('id="crown-butterfly"') + 2600);
   assert.ok(crown.includes('href="#xu-symbol"'), "the Crown's standing anchor is Xu himself");
   assert.match(crown, /Xu, your butterfly/, "the anchor names Xu in words");
@@ -143,7 +143,7 @@ test("Xu stands in the Crown and at the home's centre — one character, wing-gr
     app.includes('href="#xu-symbol" width="100" height="100"'),
     "Xu rests at the home lattice's centre, at his own size — a <use> of a <symbol> defaults to 100% of the viewport, which threw him huge into the corner on his first night (seen live 2026-12-01)",
   );
-  assert.match(app, /Xu, the butterfly, rests at the centre/, "the home says who Xu is, in words");
+  assert.match(app, /Xu, the butterfly, rests at the centre/, "the home says who Xu is, in words (aria label)");
 });
 
 test("wave 2 faces stand in the shell — the hand flip, the grouping manager, search, the picker", () => {

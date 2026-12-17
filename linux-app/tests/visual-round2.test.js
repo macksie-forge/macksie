@@ -43,9 +43,10 @@ test("Herald, Harp, Plaza and Ivy empty states are designed (Xu + the room's sen
 
 test("Xu in the React rooms is the shell's drawing, brass only on him", () => {
   const xu = read(frontend, "components", "XuEmpty.jsx");
-  for (const n of ['cx="29" cy="36" rx="21" ry="13"', 'cx="45.5" cy="49" r="3.2"', "M45.5 57 Q50 61.5 54.5 57"]) assert.ok(xu.includes(n), n);
+  const XU_UPPER = "M47 47 L44 24 Q42 12 30 13 L14 16 Q6 18 8 27 L14 41 Q17 47 25 48 Z";
+  assert.ok(xu.includes(XU_UPPER), "the React rooms draw the same Xu mark");
   const shell = read(dist, "index.html");
-  for (const n of ['cx="29" cy="36" rx="21" ry="13"', 'cx="45.5" cy="49" r="3.2"', "M45.5 57 Q50 61.5 54.5 57"]) assert.ok(shell.includes(n), n);
+  assert.ok(shell.includes(XU_UPPER), "the shell draws the same Xu mark");
 });
 
 test("the shell's Library, Plaza wall and Play boards use designed empty states with the sentences unchanged", () => {

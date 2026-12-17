@@ -79,8 +79,8 @@ test("Files says so while fetching, and when the shelves cannot be read", () => 
 });
 
 test("both routes are in the route chain, the title map and the rail", () => {
-  assert.match(appJs, /route === "profile" \|\| route === "photos"\) el\.innerHTML = renderPhotosFace\(\)/);
-  assert.match(appJs, /route === "files"\) el\.innerHTML = renderFilesFace\(\)/);
+  assert.match(appJs, /route === "profile" \|\| route === "photos"\) pageChanged = setPageHtml\(el, routine, renderPhotosFace\(\)/);
+  assert.match(appJs, /route === "files"\) pageChanged = setPageHtml\(el, routine, renderFilesFace\(\)/);
   assert.match(appJs, /"Photos — Space 7"/);
   assert.match(appJs, /"Files — Space 32"/);
   assert.match(appJs, /\["portrait", "Photos",[^\]]*"#\/photos"/);
