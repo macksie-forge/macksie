@@ -3537,10 +3537,16 @@ function renderWards() {
     .join("");
 }
 
+function titleWord(word) {
+  const w = String(word || "");
+  return w ? w.charAt(0).toUpperCase() + w.slice(1) : w;
+}
+
 function homeGreeting() {
   const h = new Date().getHours();
   const part = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-  const who = (state.identity && state.identity.display_name) || "";
+  const member = typeof dp0 !== "undefined" && dp0.session && typeof dp0.session.member === "function" ? dp0.session.member() : null;
+  const who = titleWord((member && !member.troll && (member.displayName || member.accountName)) || (state.identity && state.identity.display_name) || "");
   return who ? `${part}, ${who}` : part;
 }
 
@@ -7804,18 +7810,18 @@ function dp0UpdateCrown(member) {
   if (!chip || !name || !sub) return;
   if (member && member.troll) {
     chip.dataset.state = "out";
-    name.textContent = "SAVE";
+    name.textContent = "Save";
     sub.textContent = "your account";
     chip.title = "Everybody here is a troll unless they sit at the Round Table. Save your account with a name and a password to keep your things under your name.";
   } else if (member) {
     chip.dataset.state = "in";
-    name.textContent = (member.displayName || member.accountName).toUpperCase();
-    sub.textContent = "member of this house";
+    name.textContent = titleWord(member.displayName || member.accountName);
+    sub.textContent = "";
     chip.title = "Your account";
   } else {
     chip.dataset.state = "out";
     name.textContent = "Sign in";
-    sub.textContent = "as a member";
+    sub.textContent = "";
   }
 }
 
