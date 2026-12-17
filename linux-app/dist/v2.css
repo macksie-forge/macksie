@@ -479,3 +479,7 @@ body.kbd .bfly-hex.bp-focused .shape, body.pad-seen .bfly-hex.bp-focused .shape 
 .side-ward.active { background: var(--wash) !important; }
 .side-ward.active .side-glyph, .side-ward.active b { color: var(--accent) !important; }
 .side-user { border-top: 1px solid var(--line) !important; background: transparent !important; }
+
+/* framed rooms fill the page: no second title, no frame border */
+.page:has(> iframe.ward-frame--full) { padding: 0 !important; display: flex; flex-direction: column; }
+iframe.ward-frame--full { flex: 1 1 auto; width: 100%; min-height: calc(100vh - 64px); border: 0 !important; border-radius: 0 !important; background: var(--bg); box-shadow: none !important; }

@@ -8,7 +8,7 @@
 .com-conversations,
 .com-details {
   min-width: 0;
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .com-conversations {
@@ -62,7 +62,7 @@
   gap: 7px;
   border: 1px solid var(--m-line);
   color: var(--m-muted);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .com-search input {
@@ -158,7 +158,7 @@
 }
 
 .com-conversations nav time {
-  color: #5C6862;
+  color: var(--m-muted);
   font-size: 0.8125rem;
 }
 
@@ -170,7 +170,7 @@
   flex: none;
   border: 1px solid var(--m-gold);
   border-radius: 4px;
-  color: #FAFAF7;
+  color: var(--m-paper);
   background: var(--m-gold);
   font: 900 1rem var(--m-serif);
 }
@@ -204,7 +204,7 @@
   min-width: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .com-thread > header {
@@ -328,7 +328,7 @@
   padding: 11px 13px;
   border: 1px solid var(--m-line);
   border-radius: 4px 4px 4px 0;
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .com-message small {
@@ -359,7 +359,7 @@
 .com-composer {
   padding: 10px 16px 14px;
   border-top: 1px solid var(--m-line);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .com-recipient {
@@ -369,7 +369,7 @@
   padding: 0 10px;
   border: 1px solid var(--m-line);
   color: var(--m-cream);
-  background: #FAFAF7;
+  background: var(--m-paper);
   font: 0.8125rem var(--m-sans);
 }
 
@@ -378,7 +378,7 @@
   grid-template-columns: 38px 1fr 44px;
   align-items: stretch;
   border: 1px solid var(--m-line);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .com-composer textarea {
@@ -401,7 +401,7 @@
 
 .com-composer > div button:last-child {
   margin: 6px;
-  color: #FAFAF7;
+  color: var(--m-paper);
   background: var(--m-gold);
 }
 

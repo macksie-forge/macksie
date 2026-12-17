@@ -8,7 +8,7 @@
   align-items: end;
   gap: 22px;
   border-bottom: 1px solid var(--m-line);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .plaza-heading span {
@@ -40,7 +40,7 @@
   justify-content: center;
   gap: 7px;
   border: 1px solid var(--m-gold);
-  color: #FAFAF7;
+  color: var(--m-paper);
   background: var(--m-gold);
   font: 800 0.8125rem var(--m-sans);
   text-transform: none;
@@ -70,7 +70,7 @@
   display: grid;
   gap: 12px;
   border: 1px solid var(--plaza-accent);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .plaza-composer > header,
@@ -111,7 +111,7 @@
 .plaza-adult-choice span { display: grid; gap: 4px; }
 .plaza-adult-choice small { color: var(--m-muted); font-size: 0.8125rem; line-height: 1.5; text-transform: none; }
 .plaza-content-warning { padding: 14px; display: grid; justify-items: start; gap: 7px; border: 1px solid rgba(179, 38, 30, .4); background: rgba(179, 38, 30, .06); }
-.plaza-content-warning strong, .plaza-adult-badge { color: #B3261E; }
+.plaza-content-warning strong, .plaza-adult-badge { color: var(--m-red); }
 .plaza-content-warning span { color: var(--m-muted); font-size: 0.8125rem; }
 .plaza-content-warning button { padding: 7px 10px; border: 1px solid rgba(179, 38, 30, .5); color: var(--m-cream); background: transparent; cursor: pointer; }
 .plaza-adult-badge { display: inline-block; margin: -7px 0 10px; }
@@ -121,7 +121,7 @@
   padding: 10px;
   border: 1px solid var(--m-line);
   color: var(--m-cream);
-  background: #FAFAF7;
+  background: var(--m-paper);
   font: 0.8125rem/1.5 var(--m-sans);
 }
 
@@ -149,7 +149,7 @@
   min-width: 0;
   overflow-y: auto;
   border: 1px solid var(--m-line);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .plaza-topics > header,
@@ -163,7 +163,7 @@
   align-items: center;
   border-bottom: 1px solid var(--m-line);
   color: var(--m-gold);
-  background: #FAFAF7;
+  background: var(--m-paper);
   font: 700 0.8125rem var(--m-sans);
   text-transform: none;
 }
@@ -265,7 +265,7 @@
   margin: 12px;
   padding: 15px;
   border: 1px solid rgba(94, 43, 151, 0.14);
-  background: #FAFAF7;
+  background: var(--m-paper);
   cursor: pointer;
 }
 
@@ -286,7 +286,7 @@
   display: grid;
   place-items: center;
   border: 1px solid var(--plaza-accent);
-  color: #FAFAF7;
+  color: var(--m-paper);
   background: var(--plaza-accent);
   font: 900 0.9rem var(--m-serif);
 }
@@ -321,7 +321,7 @@
 
 .plaza-feed article > p {
   margin: 14px 0;
-  color: #1D2521;
+  color: var(--m-ink);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: 0.8125rem/1.6 var(--m-sans);
@@ -342,7 +342,7 @@
 
 .plaza-feed article > footer b {
   margin-left: auto;
-  color: #FFFFFF;
+  color: var(--m-paper-ink);
   font-weight: 400;
 }
 
@@ -382,7 +382,7 @@
   margin: 10px;
   padding: 11px;
   border-left: 2px solid var(--plaza-accent);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .plaza-thread > article strong {
@@ -500,5 +500,5 @@
 }
 
 /* Plaza's "Check this" — carries a post into Proof (an app on the Plaza). Purple on white. */
-.plaza-check-this { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 2px solid #5E2B97; border-radius: 10px; color: #5E2B97; background: #FFFFFF; font-weight: 700; text-decoration: none; }
-.plaza-check-this:hover, .plaza-check-this:focus-visible { background: #5E2B97; color: #FFFFFF; }
+.plaza-check-this { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border: 2px solid var(--m-gold); border-radius: 10px; color: var(--m-gold); background: var(--m-panel); font-weight: 700; text-decoration: none; }
+.plaza-check-this:hover, .plaza-check-this:focus-visible { background: var(--m-gold); color: var(--m-paper-ink); }

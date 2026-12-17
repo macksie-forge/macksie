@@ -547,12 +547,34 @@ async fn quit_app(app: tauri::AppHandle) {
 
 /// Escape hatch out of fullscreen — Macksie fills the screen, but it is still
 /// a desktop app and the window has to be able to give the screen back.
+///
+/// UI v2 (founder 2026-12-16: out of fullscreen "it doesn't move around and is
+/// klunky"): fullscreen is frameless, a window is an ordinary window with the
+/// desktop's own title bar, so it can be dragged, snapped and resized like
+/// every other app. Leaving fullscreen also gives it a sensible size, centred.
+fn set_window_mode(window: &tauri::WebviewWindow, fullscreen: bool) -> Result<(), String> {
+    if fullscreen {
+        window.set_decorations(false).map_err(|e| e.to_string())?;
+        window.set_fullscreen(true).map_err(|e| e.to_string())?;
+    } else {
+        window.set_fullscreen(false).map_err(|e| e.to_string())?;
+        window.set_decorations(true).map_err(|e| e.to_string())?;
+        if let Ok(Some(monitor)) = window.current_monitor() {
+            let scale = monitor.scale_factor();
+            let size = monitor.size().to_logical::<f64>(scale);
+            let w = (size.width * 0.78).clamp(900.0, 1600.0);
+            let h = (size.height * 0.82).clamp(680.0, 1000.0);
+            let _ = window.set_size(tauri::LogicalSize::new(w, h));
+        }
+        let _ = window.center();
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn toggle_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
     let fullscreen = window.is_fullscreen().map_err(|error| error.to_string())?;
-    window
-        .set_fullscreen(!fullscreen)
-        .map_err(|error| error.to_string())?;
+    set_window_mode(&window, !fullscreen)?;
     Ok(!fullscreen)
 }
 
@@ -844,7 +866,7 @@ async fn main() {
                             if let Some(w) = window.as_ref() {
                                 show(w);
                                 let full = w.is_fullscreen().unwrap_or(false);
-                                let _ = w.set_fullscreen(!full);
+                                let _ = set_window_mode(w, !full);
                             }
                         }
                         "quit" => stop_core_and_exit(app),

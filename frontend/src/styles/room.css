@@ -4,7 +4,7 @@
    Loads after controls.css, so it wins over per-room chrome.
 
    The system, in one place:
-   - purple #5E2B97 is the accent; lavender washes mark what is
+   - purple var(--m-gold) is the accent; lavender washes mark what is
      lit, chosen or empty; brass appears only on Xu;
    - spacing runs on the 4 / 8 / 12 / 16 / 24 scale (--m-s1..s5);
    - tiles are white, hairline-bordered, softly shadowed, and
@@ -115,34 +115,34 @@
 .herald-library > button:hover { background: var(--m-wash); box-shadow: none; }
 .herald-library > button.active { background: var(--m-wash); box-shadow: inset 3px 0 var(--m-gold); }
 .herald-state { padding: 2px var(--m-s2); border-color: var(--m-wash-line); background: var(--m-wash); border-radius: 999px; }
-.herald-state--published { background: #EAF5EC; border-color: #1E7B34; }
-.herald-heading { padding: var(--m-s5) clamp(16px, 4vw, 48px); gap: var(--m-s5); background: linear-gradient(180deg, var(--m-wash), #FAFAF7); border-bottom-color: var(--m-wash-line); }
+.herald-state--published { background: var(--m-green-wash); border-color: var(--m-green); }
+.herald-heading { padding: var(--m-s5) clamp(16px, 4vw, 48px); gap: var(--m-s5); background: linear-gradient(180deg, var(--m-wash), var(--m-paper)); border-bottom-color: var(--m-wash-line); }
 .herald-heading > div:first-child > span,
 .harp-heading > div > span,
 .ivy-heading > div > span { letter-spacing: 0.12em; }
-.herald-editor input, .herald-editor select, .herald-editor textarea { border-color: var(--m-input-line); border-radius: 6px; background: #fff; }
+.herald-editor input, .herald-editor select, .herald-editor textarea { border-color: var(--m-input-line); border-radius: 6px; background: var(--m-panel); }
 .herald-welcome { padding: var(--m-s5) 48px; }
 .herald-notice { margin: var(--m-s3) var(--m-s4) 0; border-radius: 8px; }
-.herald-notice.ok { background: #EAF5EC; border-color: #BFE0C6; }
-.herald-notice.error { background: #FBEDEC; }
+.herald-notice.ok { background: var(--m-green-wash); border-color: #BFE0C6; }
+.herald-notice.error { background: var(--m-red-wash); }
 
 .harp-heading, .ivy-heading { margin: var(--m-s5) 0; padding-bottom: var(--m-s4); border-bottom: 1px solid var(--m-wash-line); }
 .harp-heading > svg, .ivy-heading > svg { padding: var(--m-s3); width: 64px; height: 64px; font-size: 1.75rem; border-radius: 16px; background: var(--m-wash); border: 1px solid var(--m-wash-line); }
-.harp-search { background: #fff; border-color: var(--m-input-line); border-radius: 12px; padding: var(--m-s2) var(--m-s2) var(--m-s2) var(--m-s4); }
+.harp-search { background: var(--m-panel); border-color: var(--m-input-line); border-radius: 12px; padding: var(--m-s2) var(--m-s2) var(--m-s2) var(--m-s4); }
 .harp-notice { border-radius: 12px; background: var(--m-wash); border: 1px solid var(--m-wash-line); }
 .harp-layout { gap: var(--m-s5); margin-top: var(--m-s5); }
 .harp-player { border-color: var(--m-wash-line); border-radius: 16px; box-shadow: 0 8px 24px rgba(59, 26, 102, 0.18); gap: var(--m-s4); padding: var(--m-s4); }
 .harp-episode button { border-radius: 50%; }
 .harp-player { grid-template-columns: minmax(140px, 1fr) minmax(220px, 2fr) auto auto; }
-.harp-player label { display: flex; align-items: center; gap: var(--m-s2); font-size: 0.8125rem; color: #5C6862; }
-.harp-player label select { border: 1px solid var(--m-input-line); border-radius: 6px; background: #fff; padding: var(--m-s1) var(--m-s2); }
-.harp-player > button { justify-self: end; background: #fff; color: #5E2B97; border: 1px solid var(--m-wash-line); border-radius: 8px; padding: var(--m-s2) var(--m-s4); }
-.harp-player > button:hover, .harp-player > button:focus-visible { background: var(--m-wash); border-color: #5E2B97; }
+.harp-player label { display: flex; align-items: center; gap: var(--m-s2); font-size: 0.8125rem; color: var(--m-muted); }
+.harp-player label select { border: 1px solid var(--m-input-line); border-radius: 6px; background: var(--m-panel); padding: var(--m-s1) var(--m-s2); }
+.harp-player > button { justify-self: end; background: var(--m-panel); color: var(--m-gold); border: 1px solid var(--m-wash-line); border-radius: 8px; padding: var(--m-s2) var(--m-s4); }
+.harp-player > button:hover, .harp-player > button:focus-visible { background: var(--m-wash); border-color: var(--m-gold); }
 @media (max-width: 760px) { .harp-player { grid-template-columns: 1fr; } .harp-player > button { justify-self: start; } }
 .harp-owned-tracks article { border-top-color: var(--m-line); padding: var(--m-s3) var(--m-s1); }
 .harp-value { background: var(--m-wash); border: 1px solid var(--m-wash-line); }
 .harp-add-track { gap: var(--m-s3); margin: var(--m-s4) 0; }
-.harp-add-track select, .harp-add-track input { border-color: var(--m-input-line); background: #fff; border-radius: 6px; }
+.harp-add-track select, .harp-add-track input { border-color: var(--m-input-line); background: var(--m-panel); border-radius: 6px; }
 
 .ivy-grid { gap: var(--m-s4); }
 .ivy-grid article { padding: var(--m-s3); border-radius: 12px; }
@@ -151,13 +151,13 @@
 .ivy-card-footer { margin-top: var(--m-s2); padding-top: var(--m-s2); border-top-color: var(--m-line); }
 .ivy-card-footer > button { background: var(--m-wash); color: var(--m-gold); border-radius: 8px; }
 .ivy-card-footer > button:hover { background: var(--m-wash-line); }
-.ivy-upload-card input, .ivy-upload-card select, .ivy-upload-card textarea { border-color: var(--m-input-line); background: #fff; }
+.ivy-upload-card input, .ivy-upload-card select, .ivy-upload-card textarea { border-color: var(--m-input-line); background: var(--m-panel); }
 .ivy-feed-comments, .ivy-held { border-color: var(--m-line); }
 .ivy-feed-switch button { border-radius: 8px; }
-.ivy-feed-switch button.active { background: var(--m-gold); color: #fff; }
+.ivy-feed-switch button.active { background: var(--m-gold); color: var(--m-paper-ink); }
 .ivy-feed-overlay button { color: #D9C6F2; }
-.ivy-notice.ok { background: #EAF5EC; }
-.ivy-notice.error { background: #FBEDEC; }
+.ivy-notice.ok { background: var(--m-green-wash); }
+.ivy-notice.error { background: var(--m-red-wash); }
 
 /* Plaza: three columns of tiles on a lavender-washed floor */
 .plaza-layout { gap: var(--m-s3); padding: var(--m-s4); }
@@ -171,7 +171,7 @@
 .plaza-feed article.active { background: var(--m-wash); box-shadow: inset 3px 0 var(--m-gold); }
 .plaza-thread > article { border-bottom-color: var(--m-line); }
 .plaza-avatar { background: var(--m-wash); color: var(--m-gold); border: 1px solid var(--m-wash-line); }
-.plaza-heading { background: linear-gradient(180deg, var(--m-wash), #FAFAF7); border-bottom-color: var(--m-wash-line); }
+.plaza-heading { background: linear-gradient(180deg, var(--m-wash), var(--m-paper)); border-bottom-color: var(--m-wash-line); }
 
 /* The rail: the lit ward wears the lavender wash with a violet bar, not a solid
    violet block with dark words on it (that read at under 3:1). */
@@ -258,8 +258,8 @@
 /* Round 5: the episode row's trailing actions. Play stays the round mark;
    Download is a labelled pill, not a clipped circle. */
 .harp-episode > span { display: flex; align-items: center; gap: var(--m-s2); flex: none; }
-.harp-episode button:not([aria-label]) { width: auto; border-radius: 999px; padding: 0 var(--m-s4); background: #fff; color: #5E2B97; border: 1px solid var(--m-wash-line); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
-.harp-episode button:not([aria-label]):hover, .harp-episode button:not([aria-label]):focus-visible { background: var(--m-wash); border-color: #5E2B97; }
+.harp-episode button:not([aria-label]) { width: auto; border-radius: 999px; padding: 0 var(--m-s4); background: var(--m-panel); color: var(--m-gold); border: 1px solid var(--m-wash-line); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.harp-episode button:not([aria-label]):hover, .harp-episode button:not([aria-label]):focus-visible { background: var(--m-wash); border-color: var(--m-gold); }
 
 /* ROUND 6 — the framed rooms judged as a set (2026-12-07).
    Brass tints on chrome went lavender (Herald list, Ward missing, Sentinel decision). */
@@ -316,7 +316,7 @@
 .court-appeals article { border-top-color: var(--m-line); }
 .court-appeals > header button, .court-appeals article form button { border: 1px solid var(--m-wash-line); border-radius: 999px; padding: var(--m-s2) var(--m-s4); background: var(--m-panel); color: var(--m-gold); font-size: 0.875rem; font-weight: 600; }
 .court-appeals > header button:hover, .court-appeals article form button:hover { background: var(--m-wash); border-color: var(--m-gold); }
-.court-appeals article form textarea { border: 1px solid var(--m-input-line); border-radius: 8px; background: #fff; }
+.court-appeals article form textarea { border: 1px solid var(--m-input-line); border-radius: 8px; background: var(--m-panel); }
 .court-appeal-filed { padding: var(--m-s3) var(--m-s4); background: var(--m-wash); border: 1px solid var(--m-wash-line); border-radius: 10px; }
 
 /* Portrait: an ordinary album wore the red danger tint; the share row overlapped itself; the two phone buttons were fused. */

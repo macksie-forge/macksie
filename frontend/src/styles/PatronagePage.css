@@ -14,7 +14,7 @@
 .patronage-page button.secondary { color: var(--m-gold); background: var(--m-panel); border-color: var(--m-wash-line); }
 .patronage-page button.secondary:hover:not(:disabled) { background: var(--m-wash); border-color: var(--m-gold); }
 .patronage-page button.patronage-danger { color: var(--m-red); }
-.patronage-page button.patronage-danger:hover:not(:disabled) { background: #FBEDEC; border-color: var(--m-red); }
+.patronage-page button.patronage-danger:hover:not(:disabled) { background: var(--m-red-wash); border-color: var(--m-red); }
 .patronage-page button:disabled { color: var(--m-disabled-text); background: var(--m-disabled-fill); border-color: var(--m-line); cursor: not-allowed; }
 
 .patronage-notice { margin: 0 0 var(--m-s4); padding: var(--m-s3) var(--m-s4); color: var(--m-ink); background: var(--m-wash); border: 1px solid var(--m-wash-line); border-left: 3px solid var(--m-red); border-radius: 10px; font-size: 0.875rem; }
@@ -32,7 +32,7 @@
 .patronage-page form { gap: var(--m-s4); margin: 0; }
 .patronage-page label { color: var(--m-ink); font: 600 0.8125rem var(--m-sans); }
 .patronage-page label small { color: var(--m-muted); font-weight: 400; }
-.patronage-page input, .patronage-page textarea { width: 100%; min-width: 0; padding: var(--m-s3); color: var(--m-ink); background: #fff; border: 1px solid var(--m-input-line); border-radius: 8px; font: 400 0.9375rem/1.5 var(--m-sans); }
+.patronage-page input, .patronage-page textarea { width: 100%; min-width: 0; padding: var(--m-s3); color: var(--m-ink); background: var(--m-panel); border: 1px solid var(--m-input-line); border-radius: 8px; font: 400 0.9375rem/1.5 var(--m-sans); }
 .patronage-page input:hover, .patronage-page textarea:hover { border-color: var(--m-input-hover); }
 .patronage-page textarea { min-height: 104px; resize: vertical; }
 .patronage-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--m-s3); align-items: start; }
@@ -45,7 +45,7 @@
 .patronage-quiet { margin: 0; color: var(--m-muted); }
 .patronage-campaign { display: grid; gap: var(--m-s3); padding: var(--m-s4); background: var(--m-panel); border: 1px solid var(--m-line); border-radius: 12px; }
 .patronage-campaign.status-open { border-color: var(--m-wash-line); box-shadow: inset 3px 0 0 var(--m-gold); background: var(--m-wash); }
-.patronage-campaign.status-closed { background: #FAFAF7; }
+.patronage-campaign.status-closed { background: var(--m-paper); }
 .patronage-campaign h3 { margin: 0; font: 700 1.25rem/1.3 var(--m-sans); }
 .patronage-campaign p { margin: 0; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .patronage-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--m-s2); }

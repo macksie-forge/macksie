@@ -39,7 +39,7 @@
   place-items: center;
   border: 2px solid var(--m-gold);
   border-radius: 6px;
-  color: #FAFAF7;
+  color: var(--m-paper);
   background: var(--m-gold);
   box-shadow: 0 0 0 7px rgba(29, 37, 33, 0.12);
 }
@@ -58,7 +58,7 @@
   place-items: center;
   border: 1px solid var(--m-gold);
   color: var(--m-gold);
-  background: #FAFAF7;
+  background: var(--m-paper);
   opacity: 0.6;
 }
 
@@ -80,7 +80,7 @@
 .portrait-intro p {
   max-width: 610px;
   margin: 12px 0;
-  color: #1D2521;
+  color: var(--m-ink);
   font: 0.82rem/1.5 var(--m-sans);
 }
 
@@ -101,7 +101,7 @@
   justify-content: center;
   gap: 8px;
   border: 1px solid var(--m-gold);
-  color: #FAFAF7;
+  color: var(--m-paper);
   background: var(--m-gold);
   font: 800 0.8125rem/1 var(--m-sans);
   text-transform: none;
@@ -137,7 +137,7 @@
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   border: 1px solid var(--m-gold);
-  background: #FAFAF7;
+  background: var(--m-paper);
   box-shadow: 0 20px 70px #000;
 }
 
@@ -183,7 +183,7 @@
   border: 1px solid var(--m-line);
   border-radius: 2px;
   color: var(--m-cream);
-  background: #FAFAF7;
+  background: var(--m-paper);
   font: 0.8125rem/1.45 var(--m-sans);
 }
 
@@ -264,7 +264,7 @@
 .portrait-about dl > div {
   padding: 10px;
   border: 1px solid rgba(94, 43, 151, 0.12);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .portrait-about dt {
@@ -315,7 +315,7 @@
   padding: 0 10px;
   border: 1px solid var(--m-line);
   color: var(--m-cream);
-  background: #FAFAF7;
+  background: var(--m-paper);
   font: 0.8125rem var(--m-sans);
 }
 
@@ -345,7 +345,7 @@
   justify-content: center;
   gap: 6px;
   border-color: var(--m-gold);
-  color: #FAFAF7;
+  color: var(--m-paper);
   background: var(--m-gold);
   font-weight: 800;
   text-transform: none;
@@ -399,7 +399,7 @@
   min-width: 0;
   margin: 0;
   border: 1px solid rgba(94, 43, 151, 0.15);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .portrait-gallery-grid img {
@@ -443,7 +443,7 @@
   padding: 0 10px;
   border: 1px solid var(--m-line);
   color: var(--m-cream);
-  background: #FAFAF7;
+  background: var(--m-paper);
   font: 0.8125rem var(--m-sans);
 }
 
@@ -472,7 +472,7 @@
 
 .portrait-upload button {
   border-color: var(--m-gold);
-  color: #FAFAF7;
+  color: var(--m-paper);
   background: var(--m-gold);
   font-weight: 800;
   text-transform: none;

@@ -34,7 +34,7 @@ button,
 
 button {
   background: var(--m-gold);
-  color: #FFFFFF;
+  color: var(--m-paper-ink);
   border: 1px solid transparent;
   padding: 10px 16px;
   cursor: pointer;
@@ -51,7 +51,7 @@ button:active {
 /* Secondary: white face, ink words, input-line border */
 button.secondary,
 .button.secondary {
-  background: #FFFFFF;
+  background: var(--m-panel);
   color: var(--m-ink);
   border: 1px solid var(--m-input-line);
 }
@@ -59,7 +59,7 @@ button.secondary,
 button.secondary:hover,
 .button.secondary:hover {
   border-color: var(--m-input-hover);
-  background: #FFFFFF;
+  background: var(--m-panel);
 }
 
 button.secondary:active,
@@ -84,7 +84,7 @@ select:disabled {
 input,
 textarea,
 select {
-  background: #FFFFFF;
+  background: var(--m-panel);
   border: 1px solid var(--m-input-line);
   border-radius: 6px;
   padding: 10px 12px;

@@ -14,6 +14,6 @@ test('every Plaza post can be carried into Proof ("Check this"), inside the desk
 
 test('Check this wears purple on white, and no teal', () => {
   const block = css.slice(css.indexOf('.plaza-check-this'));
-  assert.match(block, /#5E2B97/);
+  assert.match(block, /#5E2B97|var\(--m-gold\)/); // UI v2: the accent is a theme token
   assert.doesNotMatch(block, /teal|#0[0-9a-f]{2}[89a-f][89a-f][0-9a-f]{2}/i);
 });

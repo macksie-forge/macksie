@@ -160,13 +160,13 @@
 
 .m-shell-rail nav a:hover > svg,
 .m-shell-rail nav a.active > svg {
-  color: #1D2521;
+  color: var(--m-ink);
   opacity: 1;
 }
 
 .m-shell-rail nav a:hover small,
 .m-shell-rail nav a.active small {
-  color: #1D2521;
+  color: var(--m-ink);
 }
 
 /* Manage / All Wards link at rail bottom */

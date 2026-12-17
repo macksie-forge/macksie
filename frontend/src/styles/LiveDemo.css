@@ -3,8 +3,8 @@
   gap: 2rem;
   padding: 2rem;
   background-color: #000;
-  color: #fff;
-  border: 1px solid #FFFFFF;
+  color: var(--m-paper-ink);
+  border: 1px solid var(--m-panel);
 }
 
 .demo-copy {
@@ -12,40 +12,40 @@
 }
 
 .eyebrow {
-  color: #5E2B97;
+  color: var(--m-gold);
   font-size: 0.8125rem;
   letter-spacing: 0.1em;
   text-transform: none;
 }
 
 .demo-description {
-  color: #5C6862;
+  color: var(--m-muted);
   margin-bottom: 1rem;
 }
 
 .demo-tab {
   background: none;
-  border: 1px solid #FFFFFF;
-  color: #5C6862;
+  border: 1px solid var(--m-panel);
+  color: var(--m-muted);
   padding: 0.5rem 1rem;
   cursor: pointer;
 }
 
 .demo-tab.active {
-  border-color: #5E2B97;
-  color: #5E2B97;
+  border-color: var(--m-gold);
+  color: var(--m-gold);
 }
 
 .demo-window {
   flex: 1.5;
-  border: 1px solid #FFFFFF;
+  border: 1px solid var(--m-panel);
 }
 
 .window-bar {
   display: flex;
   justify-content: space-between;
   padding: 0.5rem;
-  border-bottom: 1px solid #FFFFFF;
+  border-bottom: 1px solid var(--m-panel);
 }
 
 .window-body {
@@ -54,7 +54,7 @@
 
 .window-sidebar {
   width: 50px;
-  border-right: 1px solid #FFFFFF;
+  border-right: 1px solid var(--m-panel);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -64,13 +64,13 @@
 .window-sidebar button {
   background: none;
   border: none;
-  color: #5C6862;
+  color: var(--m-muted);
   cursor: pointer;
   margin-bottom: 1rem;
 }
 
 .window-sidebar button.selected {
-  color: #5E2B97;
+  color: var(--m-gold);
 }
 
 .window-content {
@@ -94,7 +94,7 @@
 .activity-avatar {
   width: 30px;
   height: 30px;
-  background-color: #FFFFFF;
+  background-color: var(--m-panel);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -102,10 +102,10 @@
 }
 
 .command-box {
-  border-top: 1px solid #FFFFFF;
+  border-top: 1px solid var(--m-panel);
   padding-top: 1rem;
   margin-top: 1rem;
   display: flex;
   gap: 0.5rem;
-  color: #5C6862;
+  color: var(--m-muted);
 }

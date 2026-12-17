@@ -130,8 +130,8 @@ a { color: inherit; }
 .signup-form input:focus { outline: 2px solid var(--m-gold); outline-offset: 2px; }
 .signup-form .button { border: none; cursor: pointer; }
 .form-note { flex-basis: 100%; margin: 4px 0 0; font-size: 0.8125rem; font-weight: 700; text-align: center; }
-.form-note.ok { color: #1E7B34; }
-.form-note.err { color: #B3261E; }
+.form-note.ok { color: var(--m-green); }
+.form-note.err { color: var(--m-red); }
 
 .hero-link {
   margin-top: 14px;

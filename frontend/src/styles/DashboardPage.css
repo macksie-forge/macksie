@@ -55,7 +55,7 @@
 
 .dash-brand small {
   margin-top: 3px;
-  color: #5C6862;
+  color: var(--m-muted);
   font: 600 0.8125rem/1 var(--m-sans);
   letter-spacing: 0.15em;
 }
@@ -87,8 +87,8 @@
 }
 
 .dash-status.error {
-  color: #1D2521;
-  border-color: #1D2521;
+  color: var(--m-ink);
+  border-color: var(--m-ink);
 }
 
 .dash-main {
@@ -159,7 +159,7 @@
 }
 
 .dash-kv dt {
-  color: #5C6862;
+  color: var(--m-muted);
   font-weight: 600;
 }
 
@@ -170,7 +170,7 @@
 }
 
 .dash-empty {
-  color: #5C6862;
+  color: var(--m-muted);
   font-style: italic;
   font-size: 0.85rem;
 }
@@ -192,13 +192,13 @@
 
 .dash-item-meta {
   margin-top: 4px;
-  color: #5C6862;
+  color: var(--m-muted);
   font-size: 0.8125rem;
 }
 
 .dash-card p {
   margin: 0 0 14px;
-  color: #5C6862;
+  color: var(--m-muted);
   font-size: 0.84rem;
   line-height: 1.6;
 }
@@ -256,18 +256,18 @@
 
 .dash-pairing-expiry {
   margin-top: 8px;
-  color: #5C6862;
+  color: var(--m-muted);
   font-size: 0.8125rem;
   text-align: center;
 }
 
 .dash-card .dash-error {
-  color: #1D2521;
+  color: var(--m-ink);
   font-size: 0.82rem;
 }
 
 .dash-loader {
-  color: #5C6862;
+  color: var(--m-muted);
   font-size: 0.84rem;
 }
 
@@ -297,7 +297,7 @@
 }
 
 .dash-file-name {
-  color: #5C6862;
+  color: var(--m-muted);
   font-size: 0.82rem;
 }
 
@@ -311,7 +311,7 @@
 }
 
 .dash-upload-status {
-  color: #5C6862;
+  color: var(--m-muted);
   font-size: 0.8125rem;
 }
 
@@ -323,7 +323,7 @@
   align-items: center;
   justify-content: center;
   border-top: 1px solid var(--m-line);
-  color: #5C6862;
+  color: var(--m-muted);
   font-size: 0.8125rem;
 }
 

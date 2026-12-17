@@ -118,7 +118,7 @@
   margin: 0 18px 28px;
   padding: 14px;
   border: 1px solid var(--m-line);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .attached-modules > header {
@@ -247,7 +247,7 @@
     margin: 0 10px 18px;
   }
 }
-.modules-extension-link{display:inline-flex!important;align-items:center;gap:8px;width:fit-content!important;margin-top:12px;color:#5E2B97!important;text-decoration:none;font-size: 0.8125rem}.modules-extension-link:hover{text-decoration:underline}
+.modules-extension-link{display:inline-flex!important;align-items:center;gap:8px;width:fit-content!important;margin-top:12px;color:var(--m-gold)!important;text-decoration:none;font-size: 0.8125rem}.modules-extension-link:hover{text-decoration:underline}
 
 /* round16: phone tiles - "IN DEVELOPMENT" wraps to two lines and, beside its clock icon, left "DEVELOPMENT" ~3px from the tile border. Stack the icon above the label and centre it. */
 @media (max-width: 650px) {

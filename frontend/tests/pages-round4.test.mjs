@@ -20,7 +20,7 @@ test('the Harp player bar lays its four children on four columns', () => {
 });
 
 test('Close is a quiet in-system button, not a purple slab; phones stack the bar', () => {
-  assert.match(room, /\.harp-player > button \{[^}]*background: #fff; color: #5E2B97; border: 1px solid var\(--m-wash-line\)/);
+  assert.match(room, /\.harp-player > button \{[^}]*background: (#fff|var\(--m-panel\)); color: (#5E2B97|var\(--m-gold\)); border: 1px solid var\(--m-wash-line\)/);
   assert.match(room, /@media \(max-width: 760px\) \{ \.harp-player \{ grid-template-columns: 1fr; \}/);
   assert.doesNotMatch(room, /0f6657|0b5546|0F766E/i);
 });

@@ -25,7 +25,7 @@ test('Court and Sanctuary headings align with their card grids', () => {
 
 test('Charter parchment is a white tile, not a text-colour slab; no red in preamble', () => {
   const css = read('styles', 'CharterPage.css');
-  assert.match(css, /\.parchment\{[^}]*background:#FFFFFF/);
+  assert.match(css, /\.parchment\{[^}]*background:(#FFFFFF|var\(--m-panel\))/);
   assert.doesNotMatch(css, /\.flourish\{color:var\(--c-red\)/);
 });
 

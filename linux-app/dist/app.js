@@ -1376,14 +1376,12 @@ function mountWardFrame(page, html) {
 }
 
 function renderWardFrame(slug) {
+  // UI v2: the framed room draws its own title and sentence; the shell
+  // adds nothing above it but the Core banner (when there is one).
   const ward = wardEntry(slug);
   const name = ward ? ward[1] : slug;
-  const what = ward ? ward[2] : "This room stands inside the Macksie shell.";
-  return `<header class="module-head"><div><span class="eyebrow">A ROOM INSIDE THE SHELL</span><h1 class="page-title">${escapeHtml(name)}</h1>
-    <p class="page-sub">${escapeHtml(what)}</p>
-    <p class="hint">This room stands inside the Macksie shell. The window controls at the top — MINIMIZE, FULLSCREEN, CLOSE, EXIT — always work, and Xu, the butterfly at the top left, always takes you home.</p></div></header>
-    ${renderCoreBanner()}
-    <iframe class="ward-frame" title="${escapeHtml(name)}" src="${escapeHtml(FacesLib.wardFrameSrc(slug))}"></iframe>`;
+  return `${renderCoreBanner()}
+    <iframe class="ward-frame ward-frame--full" title="${escapeHtml(name)}" src="${escapeHtml(FacesLib.wardFrameSrc(slug))}"></iframe>`;
 }
 
 /** Stand one space's line in the detail panel — the shared act

@@ -29,9 +29,9 @@
   --m-gold:          #5E2B97;   /* THE ACCENT — Macksie purple: borders, active states, primary actions */
   --m-gold-bright:   #4B2078;   /* hover — the accent, darker */
   --m-gold-pressed:  #3B1A66;   /* pressed — the accent, darkest */
-  --m-wash:          #F5F0FC;   /* lavender wash — selected / lit / empty-state fills */
+  --m-wash:          var(--m-wash);   /* lavender wash — selected / lit / empty-state fills */
   --m-wash-line:     #DED2F0;   /* lavender hairline on a wash */
-  --m-gold-dim:      #E8E3F0;  /* hairline borders */
+  --m-gold-dim:      var(--m-line);  /* hairline borders */
   --m-gold-mid:      #CFC5DF;  /* stronger borders (also the input border) */
 
   /* --- aliases kept for CSS var compatibility --- */
@@ -46,7 +46,7 @@
   --m-placeholder:   #7B7587;   /* input placeholder text */
   --m-input-line:    #CFC5DF;   /* input border */
   --m-input-hover:   #A790C9;   /* input border on hover */
-  --m-disabled-fill: #EFEBF5;   /* disabled control fill */
+  --m-disabled-fill: var(--m-disabled-fill);   /* disabled control fill */
   --m-disabled-text: #7B7587;   /* disabled control text */
 
   /* --- state colors — always paired with text, never color-only --- */
@@ -86,7 +86,49 @@
 
   /* --- focus ring --- */
   --m-focus: 0 0 0 3px rgba(94, 43, 151, 0.22);
+
+  /* UI v2 additions */
+  --m-paper:         #FAFAF7;   /* soft canvas behind panels */
+  --m-red-wash:      #FBEDEC;
+  --m-green-wash:    #EAF5EC;
 }
+
+/* UI v2 dark (default in the desktop; follows the shell's theme switch).
+   Same names, night values: near-black glass, the purple accent lifted
+   to #B391F0 so it reads on dark. */
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --m-black:         #0B0A10;
+  --m-paper:         #0B0A10;
+  --m-ink:           #F1EEF8;
+  --m-panel:         #15131D;
+  --m-panel-raised:  #1C1926;
+  --m-gold:          #B391F0;
+  --m-gold-bright:   #C7AEF7;
+  --m-gold-pressed:  #9A72E6;
+  --m-wash:          rgba(179, 145, 240, 0.10);
+  --m-wash-line:     rgba(179, 145, 240, 0.28);
+  --m-gold-dim:      rgba(255, 255, 255, 0.08);
+  --m-gold-mid:      rgba(255, 255, 255, 0.16);
+  --m-parchment:     #F1EEF8;
+  --m-cream:         #F1EEF8;
+  --m-paper-ink:     #160E24;   /* dark text on the light accent */
+  --m-muted:         #A39DB4;
+  --m-placeholder:   #7E7891;
+  --m-input-line:    rgba(255, 255, 255, 0.16);
+  --m-input-hover:   rgba(179, 145, 240, 0.5);
+  --m-disabled-fill: rgba(255, 255, 255, 0.05);
+  --m-disabled-text: #7E7891;
+  --m-green:         #4ADE80;
+  --m-amber:         #A39DB4;
+  --m-red:           #F87171;
+  --m-wax:           #F87171;
+  --m-red-wash:      rgba(248, 113, 113, 0.10);
+  --m-green-wash:    rgba(74, 222, 128, 0.10);
+  --m-tile-shadow:   0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.25);
+  --m-focus:         0 0 0 3px rgba(179, 145, 240, 0.35);
+}
+
 
 /* ============================================================
    Global resets

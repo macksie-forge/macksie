@@ -2,7 +2,7 @@
   --ward-accent: var(--m-ward-accent, var(--m-gold));
   min-height: 100vh;
   background:
-    #FAFAF7;
+    var(--m-paper);
   background-size: 28px 28px;
 }
 
@@ -81,7 +81,7 @@
 
 .ward-evidence {
   border: 1px solid var(--m-line);
-  background: #FAFAF7;
+  background: var(--m-paper);
 }
 
 .ward-evidence > header {
@@ -158,7 +158,7 @@
   align-items: center;
   gap: 24px;
   border: 1px solid var(--ward-accent);
-  background: color-mix(in srgb, var(--ward-accent) 5%, #FAFAF7);
+  background: color-mix(in srgb, var(--ward-accent) 5%, var(--m-paper));
 }
 
 .ward-boundary strong { color: var(--ward-accent); font: 700 0.8125rem var(--m-sans); text-transform: none; }
@@ -188,7 +188,7 @@
 .ward-explainer h2:not(:first-child) {
   margin-top: 32px;
 }
-.ward-boundary a { margin-left: auto; color: #FAFAF7; background: var(--m-gold); padding: 12px 15px; font: 800 0.8125rem var(--m-sans); text-transform: none; text-decoration: none; }
+.ward-boundary a { margin-left: auto; color: var(--m-paper); background: var(--m-gold); padding: 12px 15px; font: 800 0.8125rem var(--m-sans); text-transform: none; text-decoration: none; }
 
 @media (max-width: 760px) {
   .ward-heading { min-height: 0; padding: 30px 18px; align-items: flex-start; flex-wrap: wrap; }
