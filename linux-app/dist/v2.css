@@ -533,3 +533,9 @@ html[data-theme="light"] .bfly-wing-glow { opacity: .08; }
 .lib-more { display: block; margin: 20px auto; }
 .lib-end { text-align: center; color: var(--dim); margin-top: 40px; }
 .lib-heading { font: 600 1.15em/1.4 Inter, sans-serif; letter-spacing: .02em; text-align: center; margin: 2.2em 0 1.2em; color: var(--ink); }
+
+/* Language switch in the menu (i18n.js) */
+.sys-menu-langs { display: flex; gap: 4px; padding: 6px 10px 4px; }
+.sys-lang { flex: 1; height: 30px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 8px; background: transparent; color: inherit; font: 600 0.75rem/1 Inter, system-ui, sans-serif; letter-spacing: .04em; cursor: pointer; opacity: .75; }
+.sys-lang:hover, .sys-lang:focus-visible { opacity: 1; }
+.sys-lang.on { opacity: 1; background: var(--accent, #B391F0); border-color: var(--accent, #B391F0); color: #160E24; }

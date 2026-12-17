@@ -1045,7 +1045,7 @@ function renderWardRail(route) {
   // both rails' innerHTML every time — a standing tax on every refresh.
   // The rails only change when the route (or the ward it stands in)
   // changes, so an unchanged signature keeps the standing DOM.
-  const railSignature = `${route}|${activeWardSlug(route) || ""}|${inboxUnreadCount()}`;
+  const railSignature = `${window.MacksieI18n ? window.MacksieI18n.lang() : "en"}|${route}|${activeWardSlug(route) || ""}|${inboxUnreadCount()}`;
   if (renderWardRail._last === railSignature) return;
   renderWardRail._last = railSignature;
   const rail = document.getElementById("ward-rail");
@@ -1057,11 +1057,11 @@ function renderWardRail(route) {
   // eighteen-Ward vision, honestly labeled by status, stays one click away
   // behind ALL MODULES.
   const nodeLink = ([slug, name, tag, sigil, target, external]) =>
-    `<a class="side-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""}><span class="side-glyph" aria-hidden="true">${railIcon(name, sigil)}</span><span class="side-text"><b>${escapeHtml(name)}</b><small>${escapeHtml(tag)}</small></span></a>`;
+    `<a class="side-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""}><span class="side-glyph" aria-hidden="true">${railIcon(name, sigil)}</span><span class="side-text"><b>${escapeHtml(name)}</b><small>${escapeHtml(tr(tag))}</small></span></a>`;
 
   if (rail) {
     const own = (slug, href2, name, sigil, tag, extra = "") =>
-      `<a class="side-ward${extra}${route === slug ? " active" : ""}" href="${href2}"><span class="side-glyph" aria-hidden="true">${railIcon(name, sigil)}</span><span class="side-text"><b>${name}</b><small>${tag}</small></span></a>`;
+      `<a class="side-ward${extra}${route === slug ? " active" : ""}" href="${href2}"><span class="side-glyph" aria-hidden="true">${railIcon(name, sigil)}</span><span class="side-text"><b>${escapeHtml(tr(name))}</b><small>${escapeHtml(tr(tag))}</small></span></a>`;
     const unread = inboxUnreadCount();
     rail.innerHTML = own("home", "#/", "Home", "\u2302", "Your butterfly") +
       own("modules", "#/modules", "All 33 spaces", "▦", "The whole list", " side-launcher") +
@@ -1234,7 +1234,7 @@ function spaceDetailHtml() {
   const blurb = window.MacksieIcons && window.MacksieIcons.SPACE_BLURBS && window.MacksieIcons.SPACE_BLURBS[space.n];
   if (blurb && currentPage() === "home") {
     const flip = space.stackCards && space.stackCards.length > 1 ? ` <button type="button" class="btn small" data-space-flip="1">Next card</button>` : "";
-    return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(space.name)}</h2><p>${escapeHtml(blurb)}</p>${flip}</section>`;
+    return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(space.name)}</h2><p>${escapeHtml(tr(blurb))}</p>${flip}</section>`;
   }
   return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}</h2>${standing}</section>`;
 }
@@ -3547,19 +3547,26 @@ function titleWord(word) {
   return w ? w.charAt(0).toUpperCase() + w.slice(1) : w;
 }
 
+/* The language switch (i18n.js): chrome words follow the chosen language;
+ * space names are names and stay as they are. */
+function tr(words) {
+  return window.MacksieI18n ? window.MacksieI18n.t(words) : words;
+}
+if (typeof window !== "undefined") window.addEventListener("macksie-lang", () => { renderWardRail._last = null; render(); });
+
 function homeGreeting() {
   const h = new Date().getHours();
   const part = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
   const member = typeof dp0 !== "undefined" && dp0.session && typeof dp0.session.member === "function" ? dp0.session.member() : null;
   const who = titleWord((member && !member.troll && (member.displayName || member.accountName)) || (state.identity && state.identity.display_name) || "");
-  return who ? `${part}, ${who}` : part;
+  return who ? `${tr(part)}, ${who}` : tr(part);
 }
 
 function renderManor() {
   return `<div class="home">
     <header class="home-head">
       <h1 class="page-title home-greet">${escapeHtml(homeGreeting())}</h1>
-      <p class="page-sub">Pick a space to open it.</p>
+      <p class="page-sub">${escapeHtml(tr("Pick a space to open it."))}</p>
     </header>
     ${state.errors.health ? renderCoreBanner() : ""}
     ${pickerInviteHtml()}

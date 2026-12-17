@@ -38,8 +38,25 @@
       const next = theme === "dark" ? "light" : "dark";
       btn.dataset.icon = next === "light" ? "sun" : "moon";
       const set = icons();
-      btn.innerHTML = (set ? set.uiIconSvg(btn.dataset.icon, 18) : "") + `<span>${next === "light" ? "Light theme" : "Dark theme"}</span>`;
+      const tr = window.MacksieI18n ? window.MacksieI18n.t : (x) => x;
+      btn.innerHTML = (set ? set.uiIconSvg(btn.dataset.icon, 18) : "") + `<span>${tr(next === "light" ? "Light theme" : "Dark theme")}</span>`;
     }
+  }
+
+  /* ---------------- language ---------------- */
+  function paintLangs() {
+    const i18n = window.MacksieI18n;
+    const box = doc.getElementById("sys-langs");
+    if (!i18n || !box) return;
+    const now = i18n.lang();
+    box.innerHTML = i18n.LANGS.map(([code, name]) =>
+      `<button type="button" role="menuitemradio" aria-checked="${code === now}" class="sys-lang${code === now ? " on" : ""}" data-lang="${code}" title="${name}">${code.toUpperCase()}</button>`).join("");
+    box.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
+      i18n.setLang(b.dataset.lang);
+      paintLangs();
+      applyTheme(currentTheme());
+    }));
+    i18n.paintStatic();
   }
 
   /* ---------------- the menu ---------------- */
@@ -90,6 +107,7 @@
 
   function bind() {
     paintMenuIcons();
+    paintLangs();
     applyTheme(currentTheme());
     const b = menuBtn();
     const p = panel();

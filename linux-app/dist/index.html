@@ -76,16 +76,17 @@
         </button>
       </div>
       <div class="sys-menu-panel" id="sys-menu-panel" role="menu" aria-label="Macksie menu" hidden>
-        <a role="menuitem" class="sys-menu-item" href="#/" data-icon="home">Home</a>
-        <a role="menuitem" class="sys-menu-item" href="#/search" data-icon="search">Search</a>
-        <a role="menuitem" class="sys-menu-item" href="#/inbox" data-icon="bell">Tidings</a>
-        <a role="menuitem" class="sys-menu-item" href="#/contacts" data-icon="people">Kin</a>
-        <a role="menuitem" class="sys-menu-item" href="#/mylists" data-icon="list">My lists</a>
-        <a role="menuitem" class="sys-menu-item" href="#/aerial" data-icon="tv">Live TV</a>
-        <a role="menuitem" class="sys-menu-item" href="#/modules" data-icon="list">All 33 spaces</a>
-        <a role="menuitem" class="sys-menu-item" href="#/arrange" data-icon="arrange">Arrange my butterfly</a>
-        <a role="menuitem" class="sys-menu-item" href="#/house" data-icon="computer">This computer</a>
+        <a role="menuitem" class="sys-menu-item" href="#/" data-icon="home" data-i18n="Home"><span class="i18n-label">Home</span></a>
+        <a role="menuitem" class="sys-menu-item" href="#/search" data-icon="search" data-i18n="Search"><span class="i18n-label">Search</span></a>
+        <a role="menuitem" class="sys-menu-item" href="#/inbox" data-icon="bell" data-i18n="Tidings"><span class="i18n-label">Tidings</span></a>
+        <a role="menuitem" class="sys-menu-item" href="#/kin" data-icon="people" data-i18n="Kin"><span class="i18n-label">Kin</span></a>
+        <a role="menuitem" class="sys-menu-item" href="#/mylists" data-icon="list" data-i18n="My lists"><span class="i18n-label">My lists</span></a>
+        <a role="menuitem" class="sys-menu-item" href="#/aerial" data-icon="tv" data-i18n="Live TV"><span class="i18n-label">Live TV</span></a>
+        <a role="menuitem" class="sys-menu-item" href="#/modules" data-icon="list" data-i18n="All 33 spaces"><span class="i18n-label">All 33 spaces</span></a>
+        <a role="menuitem" class="sys-menu-item" href="#/arrange" data-icon="arrange" data-i18n="Arrange my butterfly"><span class="i18n-label">Arrange my butterfly</span></a>
+        <a role="menuitem" class="sys-menu-item" href="#/house" data-icon="computer" data-i18n="This computer"><span class="i18n-label">This computer</span></a>
         <button role="menuitem" class="sys-menu-item" type="button" id="sys-theme" data-icon="moon">Light theme</button>
+        <div class="sys-menu-langs" role="group" aria-label="Language" id="sys-langs"></div>
         <div class="sys-menu-sep" role="separator"></div>
         <div class="sys-menu-window">
         <button class="sys-btn" id="sys-minimize" type="button" title="Minimize the window" aria-label="Minimize window">
@@ -164,6 +165,7 @@
 
     <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
+    <script src="i18n.js"></script>
     <script src="space-icons.js"></script>
     <script src="core-state.js"></script>
     <script src="focus-engine.js"></script>

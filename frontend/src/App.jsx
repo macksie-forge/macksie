@@ -1,3 +1,4 @@
+import { tauriInvoke } from "./api/coreClient";
 import { isEmbedded } from './embedded.js'
 import { useEffect, useState } from "react";
 import "./App.css";
@@ -176,7 +177,7 @@ export default function App() {
     if (!hashRouted()) return;
     const updatePath = () => setDesktopPath(window.location.hash.slice(1) || "/");
     const keys = (event) => {
-      const invoke = window.__TAURI_INTERNALS__?.invoke || window.parent?.__TAURI_INTERNALS__?.invoke;
+      const invoke = tauriInvoke();
       if (!invoke) return;
       if (event.ctrlKey && event.key.toLowerCase() === "q") { event.preventDefault(); invoke("quit_app"); }
       if (event.key === "F11") { event.preventDefault(); invoke("toggle_fullscreen"); }

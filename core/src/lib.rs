@@ -60,6 +60,7 @@ pub mod lantern;
 pub mod ledger;
 pub mod library;
 pub mod books;
+pub mod news;
 pub mod library_public;
 pub mod location;
 pub mod mail;

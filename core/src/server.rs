@@ -378,6 +378,7 @@ pub(crate) struct AppState {
     pub(crate) scroll_waiting: crate::places::ScrollWaiting,
     pub(crate) library_shelf: crate::library_public::PublicShelf,
     pub(crate) open_stacks: crate::books::OpenStacks,
+    pub(crate) news_desk: crate::news::NewsDesk,
     pub(crate) aerial: crate::aerial::AerialHouse,
     pub(crate) cameras: crate::camera::CameraStore,
     pub(crate) sentry: crate::camera_ingest::SentryRuntime,
@@ -862,6 +863,7 @@ pub async fn bind(
         scroll_waiting: crate::places::ScrollWaiting::new(),
         library_shelf: crate::library_public::PublicShelf::new(),
         open_stacks: crate::books::OpenStacks::default(),
+        news_desk: crate::news::NewsDesk::default(),
         aerial: crate::aerial::AerialHouse::new(),
         cameras,
         sentry,
@@ -1225,6 +1227,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::nav::router(state.clone()))
         .merge(routes::library::router(state.clone()))
         .merge(routes::books::router(state.clone()))
+        .merge(routes::news::router(state.clone()))
         .merge(routes::copies::router(state.clone()))
         .merge(routes::aerial::router(state.clone()))
         .merge(routes::sentry::router(state.clone()))
@@ -1751,6 +1754,9 @@ fn is_auth_exempt(path: &str) -> bool {
         // The open stacks (books.rs): public-domain books, readable by anyone.
         || path == "/api/v1/books"
         || path.starts_with("/api/v1/books/")
+        || path == "/api/v1/news"
+        || path == "/api/v1/news/directory"
+        || path == "/api/v1/news/article"
         || path.starts_with("/api/v1/ivy/follows/")
         // Lantern proxy: the member session is resolved in the handler (the node token is also accepted there); the fetch itself forwards neither credential.
         || path == "/api/v1/lantern/proxy"
@@ -2137,6 +2143,9 @@ fn troll_may_read(path: &str) -> bool {
     EXACT.contains(&path)
         || path == "/api/v1/books"
         || path.starts_with("/api/v1/books/")
+        || path == "/api/v1/news"
+        || path == "/api/v1/news/directory"
+        || path == "/api/v1/news/article"
         || path == "/api/v1/proof/book"
         || path == "/api/v1/proof/checked-today"
         || PREFIXES.iter().any(|prefix| path.starts_with(prefix))
@@ -2621,6 +2630,7 @@ mod tests {
             scroll_waiting: crate::places::ScrollWaiting::new(),
             library_shelf: crate::library_public::PublicShelf::new(),
             open_stacks: crate::books::OpenStacks::new(std::env::temp_dir().join("macksie-books-test")),
+            news_desk: crate::news::NewsDesk::new(None),
             aerial: crate::aerial::AerialHouse::new(),
             cameras: crate::camera::load_camera_store(Some(
                 &std::env::temp_dir().join(format!("macksie-cameras-test-{suffix}")),

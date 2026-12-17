@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { coreBaseUrl, coreBlobRequest, coreRequest } from "../api/coreClient";
+import { coreBaseUrl, coreBlobRequest, coreRequest, tauriInvoke } from "../api/coreClient";
 import XuEmpty from "../components/XuEmpty";
 
 /*
@@ -67,7 +67,7 @@ export function CaptionTrack({ videoId, on, onFail }) {
 }
 
 async function prefetchHead(videoId) {
-  if (window.__TAURI_INTERNALS__?.invoke) return;
+  if (tauriInvoke()) return;
   try {
     const headers = { Range: RANGE_HEADER };
     if (window.MACKSIE_AUTH_TOKEN) headers.Authorization = `Bearer ${window.MACKSIE_AUTH_TOKEN}`;

@@ -35,6 +35,44 @@ Next:
 5. Android phone and TV, then the watch app.
 6. SMS via Telnyx.
 
+## Every ask from 2026-12-16 (status)
+| Ask | Status |
+|---|---|
+| Taskbar logo, tray icon and menu, fullscreen, controller, no window pills | DONE, installed on megadesk |
+| Out of fullscreen the window should move and resize like a normal app | DONE: native title bar when windowed (needs the next desktop build installed; built) |
+| Flicker | DONE (refresh no longer redraws; WebKit DMA-BUF off). Waiting on Maxwell's eye |
+| Butterfly: cooler, wings must not overlap hexes | DONE: fitted wings (script-checked 14-unit margin), swept fore and hind wings |
+| Talk like a phone app | DONE (layout). SMS via Telnyx: NOT BUILT (Phase 3) |
+| Every room looks better and makes sense | IN PROGRESS: shell, rail, Talk, Library, 8 framed rooms re-themed; the rest of the 33 to do |
+| Framed rooms showed the old landing page | FIXED (hash routing when framed) |
+| Library: much more free content, read in the app | DONE for books (Gutenberg, ~75k, in-app reader). Next: Internet Archive, LibriVox audiobooks, Standard Ebooks, members' own books |
+| People can publish their own books (and earn credits) | TODO, design with credits |
+| Host free redistributable content on our own servers | TODO; needs disk (STORAGE 95%, OVH 84%) |
+| Fully public, no login needed; savable accounts; Round Table invite-only with extras (phone number) | IN PROGRESS: access table below; phone gate DONE; room gates to open up |
+| maxwell@macksie.com inbox in Mail; 1 GB free mail for all, more for Round Table; per-account storage quotas on our own server | TODO (investigate why mail is not tied to his name) |
+| Languages easy to switch (website has EN ES FR DE PT) | TODO: desktop has none yet |
+| Melee + Melee Arcade as one app; RetroDeck-like setup; launcher for any game; online features | TODO |
+| MacksieOS USB ready, themed, current | TODO (build on minidesk; ask Maxwell which USB device before writing) |
+| Website looks exactly like the apps | TODO |
+| POD T-shirt shop on the Fair taking cards; maybe card-bought Macksie Credits network-wide instead of Bitcoin | DESIGN ONLY until Maxwell says go (money). Research: ~/Downloads/macksie-credits-research-2026-12-16.pdf |
+| Make the whole platform much more secure | TODO: full security pass |
+| Herald: Google-News-style reader, every feed built in, most customizable ever; members post to the Soapbox | BUILT: news desk (849 feeds by topic and country, any site addable, stories grouped across outlets, in-app reader, muted words, auto refresh) + Soapbox tab with a working Proclaim button (it had none). Deploy pending |
+| Harp: best music + podcast app; private MP3 collection; publicly post what you make; value for value / credits | TODO. Money questions batched for Maxwell |
+| Plaza: THE social portal; every app shares here; go live; public / private / Kin circles; simple and sophisticated | TODO (redesign) |
+| Rooms said "Macksie is not running" / "Load failed" (Herald, Harp, Plaza) | FIXED in code: framed rooms borrow the shell's Core bridge. Desktop rebuild pending |
+| maxwell@macksie.com in Mail | Mailbox created on OVH and tied to his account 2026-12-16. Mail to it still forwards to Gmail (routing unchanged until he decides) |
+| Language switch (EN ES FR DE PT) | BUILT in the desktop menu; home, rail and Library words follow it |
+| Heavy work off megadesk so Maxwell can game | DONE: builds on minidesk (desktop in a Fedora 44 container there); background services on megadesk lowered in priority, file indexer paused, preview server stopped. bigtop: login needed |
+| Find issues and fix them; suggest ideas; ask questions | ONGOING |
+
+## Access (founder 2026-12-16, handoff section on trolls)
+| | Visitor (automatic, no account) | Saved account (named troll) | Round Table (knight or dame, invite only) |
+|---|---|---|---|
+| Read everything public, Library, Plaza, Herald | yes | yes | yes |
+| Own lists, planner, Kin book | on this device | synced | synced |
+| Post, vote, comment, Talk, Mail | asked to save first | yes, small upload limits | yes |
+| Phone number, big storage, the Table | no | no | yes |
+
 ## Health (checked 2026-12-16)
 - OVH backup pull (`macksie-backup.service`): FIXED. It had failed every night since Dec 9 because `~/macksie-dev` pointed at a moved folder. Snapshot `snapshot-20261217T014717Z`, 38,126 files verified.
 - `macksie-live-check`: still checks the old server's routes and fails every night. Needs to be retargeted.

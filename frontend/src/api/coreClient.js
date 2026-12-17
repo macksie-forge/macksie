@@ -4,8 +4,22 @@ export function coreBaseUrl() {
   return window.location.port === "7331" ? window.location.origin : DEVELOPMENT_CORE_URL;
 }
 
+// The desktop shell's bridge to the Core. A room framed inside the shell
+// (same origin) is not always given its own Tauri internals, so it
+// borrows the shell's. Founder 2026-12-16: framed rooms said "Macksie is
+// not running" because they could not reach the bridge.
+export function tauriInvoke() {
+  const own = window.__TAURI_INTERNALS__?.invoke;
+  if (own) return own.bind(window.__TAURI_INTERNALS__);
+  try {
+    const parent = window.parent !== window ? window.parent.__TAURI_INTERNALS__ : null;
+    if (parent?.invoke) return parent.invoke.bind(parent);
+  } catch { /* a cross-origin parent: no bridge */ }
+  return null;
+}
+
 export async function coreRequest(path, options = {}) {
-  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  const invoke = tauriInvoke();
   if (invoke) {
     try {
       return await invoke("core_request", {
@@ -41,7 +55,7 @@ export async function optionalCoreRequest(path, options = {}) {
 }
 
 export async function coreBlobRequest(path, options = {}) {
-  const invoke = window.__TAURI_INTERNALS__?.invoke;
+  const invoke = tauriInvoke();
   if (invoke) {
     try {
       const response = await invoke("core_binary_request", { path });
