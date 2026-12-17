@@ -103,7 +103,7 @@ async fn directory(
         .filter(|f| topic.is_empty() || f.topic.eq_ignore_ascii_case(topic))
         .filter(|f| country.is_empty() || f.country.eq_ignore_ascii_case(country))
         .filter(|f| q.is_empty() || format!("{} {} {}", f.title, f.about, f.url).to_lowercase().contains(&q))
-        .take(400)
+        .take(5000)
         .collect();
     Ok(Json(json!({
         "feeds": feeds,

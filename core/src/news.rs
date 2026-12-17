@@ -266,7 +266,9 @@ pub fn unescape_entities(text: &str) -> String {
     while let Some(at) = rest.find('&') {
         out.push_str(&rest[..at]);
         let tail = &rest[at..];
-        let end = tail[..tail.len().min(12)].find(';');
+        // Byte search: ';' is ASCII, so its index is always a char boundary
+        // (a curly quote right after '&' once split a character here).
+        let end = tail.as_bytes()[..tail.len().min(12)].iter().position(|b| *b == b';');
         let decoded = end.and_then(|end| {
             let name = &tail[1..end];
             let ch = match name {
@@ -411,7 +413,7 @@ fn zone_offset(zone: &str) -> Option<i64> {
 
 pub fn parse_date(text: &str) -> Option<u64> {
     let t = text.trim();
-    if t.is_empty() {
+    if t.is_empty() || !t.is_ascii() {
         return None;
     }
     // RFC 3339: 2026-12-16T21:05:00Z / +02:00 / .123
@@ -902,7 +904,37 @@ impl NewsDesk {
     }
 }
 
+/// The page without its scripts, styles and comments, which can hold
+/// paragraph-shaped strings that are not the story.
+fn strip_blocks(html: &str) -> String {
+    let lower = html.to_ascii_lowercase();
+    let mut out = String::with_capacity(html.len());
+    let mut i = 0;
+    while i < html.len() {
+        let next = ["<script", "<style", "<noscript", "<!--"]
+            .iter()
+            .filter_map(|tag| lower[i..].find(tag).map(|at| (i + at, *tag)))
+            .min_by_key(|(at, _)| *at);
+        let Some((at, tag)) = next else {
+            out.push_str(&html[i..]);
+            break;
+        };
+        out.push_str(&html[i..at]);
+        let close = if tag == "<!--" { "-->".to_string() } else { format!("</{}", &tag[1..]) };
+        i = match lower[at..].find(&close) {
+            Some(end) => {
+                let after = at + end + close.len();
+                if tag == "<!--" { after } else { lower[after..].find('>').map_or(lower.len(), |e| after + e + 1) }
+            }
+            None => html.len(),
+        };
+    }
+    out
+}
+
 pub fn extract_article(html: &str, url: &str) -> Article {
+    let cleaned = strip_blocks(html);
+    let html = cleaned.as_str();
     let lower = html.to_ascii_lowercase();
     let meta = |prop: &str| -> String {
         let mut from = 0;
@@ -1009,6 +1041,14 @@ mod tests {
         assert_eq!(items[0].link, "https://blog.example.com/1");
         assert_eq!(items[0].published_unix, parse_date("2026-12-16T06:30:00Z").unwrap());
         assert_eq!(feed_title(xml), "Blog");
+    }
+
+    #[test]
+    fn stray_ampersands_beside_wide_letters_never_split_a_character() {
+        assert_eq!(unescape_entities("Tom &’s café & bar &amp; grill"), "Tom &’s café & bar & grill");
+        assert_eq!(unescape_entities("&ééééé;"), "&ééééé;");
+        assert_eq!(html_to_text("<p>Q&’A — “ok”</p>"), "Q&’A — “ok”");
+        assert_eq!(parse_date("16 déc 2026"), None);
     }
 
     #[test]
