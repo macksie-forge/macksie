@@ -319,7 +319,7 @@ function setSideUser() {
     name.textContent = identity.split(".")[0].toUpperCase();
     handle.textContent = identity;
   } else {
-    name.textContent = "IDENTITY";
+    name.textContent = "You";
     handle.textContent = state.errors.health ? "Core offline" : "checking Core…";
   }
   dot.dataset.state = state.errors.health ? "error" : state.health?.status === "ok" ? "ok" : "unknown";
@@ -1052,8 +1052,8 @@ function renderWardRail(route) {
       FUNCTIONING_NODES.map(nodeLink).join("") +
       own("kin", "#/kin", "My people", "☍", "Who you share with", " rail-kin") +
       own("mylists", "#/mylists", "My Lists", "\u2630", "Your lists and habits") +
-      own("contacts", "#/contacts", "My Contacts", "\u2706", "Your address book") +
-      own("inbox", "#/inbox", unread ? `Notifications (${unread})` : "Notifications", "\u2709", unread ? `Your Inbox · ${inboxUnreadCount()} unread` : "Your Inbox");
+      own("contacts", "#/contacts", "Kin", "\u2706", "Your people, by name") +
+      own("inbox", "#/inbox", unread ? `Tidings (${unread})` : "Tidings", "\u2709", unread ? `Your Inbox · ${inboxUnreadCount()} unread` : "Your Inbox");
   }
 
   // The same rail, folded into tiles for the drawer.
@@ -1064,7 +1064,7 @@ function renderWardRail(route) {
     drawer.innerHTML = FUNCTIONING_NODES.map(drawerNodeLink).join("") +
       `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">My people &mdash; who you share with</a>` +
       `<a class="rail-ward${route === "mylists" ? " active" : ""}" href="#/mylists" title="Your lists and habits"><span aria-hidden="true">${textGlyph("\u2630")}</span><b>My Lists</b></a>` +
-      `<a class="rail-ward${route === "contacts" ? " active" : ""}" href="#/contacts" title="Your address book"><span aria-hidden="true">${textGlyph("\u2706")}</span><b>My Contacts</b></a>` +
+      `<a class="rail-ward${route === "contacts" ? " active" : ""}" href="#/contacts" title="Your people, by name"><span aria-hidden="true">${textGlyph("\u2706")}</span><b>Kin</b></a>` +
       `<a class="rail-ward${route === "inbox" ? " active" : ""}" href="#/inbox" title="Your notifications"><span aria-hidden="true">${textGlyph("\u2709")}</span><b>${escapeHtml(FacesLib.notificationsDoorLabel(inboxUnreadCount()))}</b></a>`;
   }
 }
@@ -6831,7 +6831,7 @@ function renderContactsFace() {
       ${contactsFormHtml()}`;
   }
   return `
-    <h1 class="page-title">My Contacts</h1>
+    <h1 class="page-title">Kin</h1>
     <p class="page-sub">${escapeHtml(FacesLib.CONTACTS_INTRO)}</p>
     ${contactsState.error ? roomErrorHtml(contactsState.error) : ""}
     ${body}
@@ -7049,7 +7049,7 @@ function renderInboxFace() {
         </div>`).join("")}</div>`;
   }
   return `
-    <h1 class="page-title">Notifications</h1>
+    <h1 class="page-title">Tidings</h1>
     <p class="page-sub">${escapeHtml(FacesLib.NOTIFICATIONS_INTRO)}</p>
     ${inboxState.error ? roomErrorHtml(inboxState.error) : ""}
     ${body}
@@ -7149,8 +7149,8 @@ function renderHomeDoors() {
   const pending = (state.relationships || []).filter((r) => r.state === "proposed" && r.party_b_identity === me).length;
   const door = (href, words, count) => `<a href="${href}">${words}${count ? ` <span class="count">${count}</span>` : ""}</a>`;
   return `<nav class="home-doors" aria-label="More than the butterfly">
-    ${door("#/inbox", "Notifications", unread ? `${unread} new` : "")}
-    ${door("#/contacts", "My Contacts")}
+    ${door("#/inbox", "Tidings", unread ? `${unread} new` : "")}
+    ${door("#/contacts", "Kin")}
     ${door("#/mylists", "My Lists")}
     ${door("#/kin", "My people", pending ? `${pending} waiting` : "")}
     ${door("#/aerial", "Live TV")}
@@ -7240,57 +7240,83 @@ function talkMessageHtml(message, me) {
     ${body}${vanish}</div>`;
 }
 
+function talkAvatarHtml(name) {
+  const letter = escapeHtml(String(name || "?").trim().charAt(0).toUpperCase() || "?");
+  let hue = 0;
+  for (const ch of String(name || "")) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
+  return `<span class="talk-avatar" style="--hue:${hue}" aria-hidden="true">${letter}</span>`;
+}
+
+/* UI v2 (founder 2026-12-16: "this should feel like a phone app"):
+ * a messenger: conversations on the left, the open conversation on the
+ * right as bubbles, and the composer pinned to the bottom with mic,
+ * attach, the disappearing timer and send. Every control keeps its id,
+ * so the bindings below are unchanged. */
 function renderTalkFace() {
   const thread = talkState.thread;
   const me = thread ? thread.member : (talkState.standing ? talkState.standing.member : "");
-  let body = "";
+  const icon = (name, size) => (window.MacksieIcons ? window.MacksieIcons.uiIconSvg(name, size || 20) : "");
   if (!thread) {
-    body = talkState.failed
+    const waiting = talkState.failed
       ? `<p class="hint fetch-fail">Your words could not be fetched.</p>`
       : `<p class="hint">Your words are being fetched&hellip;</p>`;
-  } else {
-    const threads = FacesLib.talkThreadsView(thread, me);
-    const selected = threads.find((t) => t.with === talkState.selected) || threads[0] || null;
-    if (selected && talkState.selected !== selected.with) talkState.selected = selected.with;
-    const list = threads.length === 0
-      ? `<p class="hint">No one has spoken with you here yet. Write the first words below — name the member they are for.</p>`
-      : `<div class="item-list">${threads.map((t) => `
-        <div class="item${selected && t.with === selected.with ? " talk-thread-active" : ""}" data-talk-thread="${escapeHtml(t.with)}" style="cursor:pointer">
-          <div class="item-title"><span>${escapeHtml(t.with)}</span><span class="badge neutral">${t.count} message${t.count === 1 ? "" : "s"}</span></div>
-          <div class="item-meta">${t.lastOutgoing ? "You: " : ""}${escapeHtml(t.lastBody || "")}</div>
-        </div>`).join("")}</div>`;
-    const messages = selected
-      ? `<h2 class="section-title">With ${escapeHtml(selected.with)}</h2><div class="talk-thread">${selected.messages.map((m) => talkMessageHtml(m, me)).join("")}</div>`
-      : "";
-    const recorderSupported = typeof window !== "undefined" && !!window.MediaRecorder && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-    body = `
-      <h2 class="section-title">Conversations</h2>
-      ${list}
-      ${messages}
-      <h2 class="section-title">Speak</h2>
-      <div class="form-note ${escapeHtml(talkState.noteTone)}" id="talk-note">${escapeHtml(talkState.note)}</div>
-      <label class="field"><span>To — a member of this house</span><input type="text" id="talk-to" value="${escapeHtml(selected ? selected.with : talkState.draftTo)}" /></label>
-      <label class="field"><span>Your words</span><textarea id="talk-body" rows="4">${escapeHtml(talkState.draftBody)}</textarea></label>
-      ${talkFusePickerHtml()}
-      <div class="talk-voice-row">
-        ${talkState.attachment
-          ? `<span class="badge ok">VOICE NOTE READY</span> <span class="hint">It rides with these words when you send — or send it as it stands, with no words at all.</span> <button type="button" class="btn small" id="talk-voice-drop">Set it aside</button>`
-          : recorderSupported
-            ? `<button type="button" class="btn" id="talk-voice-record">Record a voice note</button> <span class="hint" id="talk-voice-status">A note is spoken as m4a or ogg, up to 3 MB.</span>`
-            : `<span class="hint">This device cannot record a voice note in a shape Talk carries (m4a or ogg).</span>`}
-        ${talkState.attachment ? "" : `<label class="field talk-voice-file"><span>…or choose a recording (m4a or ogg)</span><input type="file" id="talk-voice-file" accept="audio/mp4,audio/ogg,.m4a,.ogg" /></label>`}
-      </div>
-      <div class="item-actions" style="margin-top:10px">
-        <button type="button" class="btn primary" id="talk-send">Send</button>
-        <button type="button" class="btn" id="talk-refresh">Ask again</button>
-        <a class="btn" href="#/">Back home</a>
-      </div>`;
+    return `<div class="talk-app talk-app-empty"><header class="module-head"><div><h1 class="page-title">Talk</h1><p class="page-sub">${escapeHtml(FacesLib.TALK_INTRO)}</p></div></header>${renderCoreBanner()}${talkState.error ? roomErrorHtml(talkState.error) : ""}${waiting}</div>`;
   }
+  const threads = FacesLib.talkThreadsView(thread, me);
+  const composingNew = !!talkState.composingNew || threads.length === 0;
+  const selected = composingNew ? null : (threads.find((t) => t.with === talkState.selected) || threads[0] || null);
+  if (selected && talkState.selected !== selected.with) talkState.selected = selected.with;
+  const list = threads.length === 0
+    ? `<p class="talk-list-empty">No conversations yet.</p>`
+    : threads.map((t) => `
+        <button type="button" class="talk-row${selected && t.with === selected.with ? " talk-thread-active" : ""}" data-talk-thread="${escapeHtml(t.with)}">
+          ${talkAvatarHtml(t.with)}
+          <span class="talk-row-text"><strong>${escapeHtml(t.with)}</strong><span>${t.lastOutgoing ? "You: " : ""}${escapeHtml(t.lastBody || "Voice note")}</span></span>
+          <span class="talk-row-count" aria-label="${t.count} messages">${t.count}</span>
+        </button>`).join("");
+  const recorderSupported = typeof window !== "undefined" && !!window.MediaRecorder && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  const head = selected
+    ? `<div class="talk-convo-who">${talkAvatarHtml(selected.with)}<div><strong>${escapeHtml(selected.with)}</strong><span>${selected.messages.length} message${selected.messages.length === 1 ? "" : "s"}</span></div></div>`
+    : `<label class="talk-to-field"><span>To</span><input type="text" id="talk-to" placeholder="Name a member" value="${escapeHtml(talkState.draftTo)}" autocomplete="off" /></label>`;
+  const messages = selected
+    ? `<div class="talk-thread">${selected.messages.map((m) => talkMessageHtml(m, me)).join("")}</div>`
+    : `<div class="talk-thread talk-thread-new"><p class="hint">Write the first words below.</p></div>`;
+  const voice = talkState.attachment
+    ? `<span class="talk-chip">${icon("mic", 16)} Voice note ready <button type="button" class="talk-chip-x" id="talk-voice-drop" aria-label="Set the voice note aside">${icon("close", 14)}</button></span>`
+    : "";
+  const mic = talkState.attachment ? "" : recorderSupported
+    ? `<button type="button" class="talk-icon-btn" id="talk-voice-record" title="Record a voice note" aria-label="Record a voice note">${icon("mic")}</button><span class="sr-only" id="talk-voice-status">A note is spoken as m4a or ogg, up to 3 MB.</span>`
+    : "";
+  const attach = talkState.attachment ? "" : `<label class="talk-icon-btn talk-voice-file" title="Choose a recording (m4a or ogg)">${icon("attach")}<input type="file" id="talk-voice-file" accept="audio/mp4,audio/ogg,.m4a,.ogg" /></label>`;
+  const fuse = `<details class="talk-fuse-pop"${talkState.vanish !== null && talkState.vanish !== undefined ? " data-on" : ""}><summary class="talk-icon-btn" title="Disappearing messages" aria-label="How long these words stand">${icon("timer")}</summary><div class="talk-fuse-sheet">${talkFusePickerHtml()}</div></details>`;
   return `
-    <header class="module-head"><div><span class="eyebrow">MACKSIE / SPACE 1 · TALK</span><h1 class="page-title">Talk</h1><p class="page-sub">${escapeHtml(FacesLib.TALK_INTRO)}</p></div></header>
-    ${renderCoreBanner()}
-    ${talkState.error ? roomErrorHtml(talkState.error) : ""}
-    ${body}
+    <div class="talk-app">
+      <aside class="talk-list" aria-label="Conversations">
+        <div class="talk-list-head">
+          <h1 class="page-title">Talk</h1>
+          <button type="button" class="talk-icon-btn" id="talk-refresh" title="Check for new messages" aria-label="Check for new messages">${icon("search", 18)}</button>
+          <button type="button" class="talk-new-btn" id="talk-new" title="New message">+ New</button>
+        </div>
+        <div class="talk-rows">${list}</div>
+      </aside>
+      <section class="talk-convo" aria-label="${selected ? `Conversation with ${escapeHtml(selected.with)}` : "New message"}">
+        <header class="talk-convo-head">${head}</header>
+        ${renderCoreBanner()}
+        ${talkState.error ? roomErrorHtml(talkState.error) : ""}
+        ${messages}
+        <footer class="talk-composer">
+          <div class="form-note ${escapeHtml(talkState.noteTone)}" id="talk-note">${escapeHtml(talkState.note)}</div>
+          ${selected ? `<input type="hidden" id="talk-to" value="${escapeHtml(selected.with)}" />` : ""}
+          ${voice}
+          <div class="talk-compose-row">
+            ${attach}${fuse}
+            <textarea id="talk-body" rows="1" aria-label="Your message" placeholder="Message${selected ? ` ${escapeHtml(selected.with)}` : ""}">${escapeHtml(talkState.draftBody)}</textarea>
+            ${mic}
+            <button type="button" class="talk-send-btn" id="talk-send" aria-label="Send">${icon("send", 18)}</button>
+          </div>
+        </footer>
+      </section>
+    </div>
   `;
 }
 
@@ -7359,10 +7385,30 @@ function bindTalkFace() {
   ["talk-to", "talk-body"].forEach((id) => {
     document.getElementById(id)?.addEventListener("input", keepDraft);
   });
+  document.getElementById("talk-new")?.addEventListener("click", () => {
+    keepDraft();
+    talkState.composingNew = true;
+    talkState.selected = null;
+    talkState.draftTo = "";
+    repaint();
+    document.getElementById("talk-to")?.focus();
+  });
+  const talkBody = document.getElementById("talk-body");
+  if (talkBody) {
+    const grow = () => { talkBody.style.height = "auto"; talkBody.style.height = `${Math.min(talkBody.scrollHeight, 160)}px`; };
+    talkBody.addEventListener("input", grow);
+    grow();
+    talkBody.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); document.getElementById("talk-send")?.click(); }
+    });
+  }
+  const thread = document.querySelector(".talk-thread");
+  if (thread) thread.scrollTop = thread.scrollHeight;
   document.querySelectorAll("[data-talk-thread]").forEach((item) => {
     item.addEventListener("click", () => {
       keepDraft();
       talkState.selected = item.getAttribute("data-talk-thread");
+      talkState.composingNew = false;
       talkState.draftTo = talkState.selected;
       repaint();
     });
@@ -7449,7 +7495,7 @@ function bindTalkFace() {
   });
   document.getElementById("talk-send")?.addEventListener("click", async () => {
     keepDraft();
-    const to = (talkState.selected || talkState.draftTo || "").trim();
+    const to = (talkState.composingNew ? (document.getElementById("talk-to")?.value || talkState.draftTo) : (talkState.selected || talkState.draftTo) || "").trim();
     const bodyText = talkState.draftBody;
     if (!to) { talkState.note = "Name the member these words are for."; talkState.noteTone = "err"; repaint(); return; }
     if (!bodyText.trim() && !talkState.attachment) { talkState.note = "Write a word first — or record a voice note."; talkState.noteTone = "err"; repaint(); return; }
@@ -7462,6 +7508,7 @@ function bindTalkFace() {
       talkState.attachment = null;
       talkState.vanish = null;
       talkState.selected = to;
+      talkState.composingNew = false;
       talkState.note = "Sent. Your message is on its way.";
       talkState.noteTone = "ok";
       talkState.error = null;
