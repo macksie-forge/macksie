@@ -468,3 +468,14 @@ body.kbd .bfly-hex.bp-focused .shape, body.pad-seen .bfly-hex.bp-focused .shape 
 :root, html[data-theme] { --xu-mark: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%20%20%3Cdefs%3E%20%20%20%3ClinearGradient%20id%3D%22xu-up%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23C9A8FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%237B3FD0%22%2F%3E%3C%2FlinearGradient%3E%20%20%20%3ClinearGradient%20id%3D%22xu-low%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%238C55DD%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234A1E86%22%2F%3E%3C%2FlinearGradient%3E%20%20%3C%2Fdefs%3E%20%20%3Cg%20id%3D%22half%22%3E%20%20%20%3Cpath%20fill%3D%22url%28%23xu-up%29%22%20d%3D%22M47%2047%20L44%2024%20Q42%2012%2030%2013%20L14%2016%20Q6%2018%208%2027%20L14%2041%20Q17%2047%2025%2048%20Z%22%2F%3E%20%20%20%3Cpath%20fill%3D%22url%28%23xu-low%29%22%20d%3D%22M47%2053%20L28%2056%20Q20%2057.5%2019%2065%20L18.5%2076%20Q19%2084%2027%2082.5%20L35%2079%20Q42%2075.5%2044%2067%20Z%22%2F%3E%20%20%3C%2Fg%3E%20%20%3Cuse%20href%3D%22%23half%22%20transform%3D%22matrix%28-1%200%200%201%20100%200%29%22%2F%3E%20%3C%2Fsvg%3E%20") !important; }
 .talk-app .talk-thread { border: 0 !important; background: transparent !important; box-shadow: none !important; }
 .side-user strong { text-transform: none !important; letter-spacing: 0 !important; }
+
+/* the side rail: quiet list, line icons, accent on the current room */
+.ward-sidebar { background: transparent !important; border-right: 1px solid var(--line) !important; box-shadow: none !important; }
+.side-ward { border-radius: 10px !important; padding: 7px 10px !important; color: var(--dim) !important; gap: 12px !important; }
+.side-ward b { font-weight: 550 !important; color: var(--ink) !important; letter-spacing: 0 !important; text-transform: none !important; }
+.side-ward small { display: none !important; }
+.side-ward .side-glyph { color: var(--dim) !important; width: 20px; display: inline-grid; place-items: center; font-size: 15px; }
+.side-ward:hover { background: var(--glass-2) !important; }
+.side-ward.active { background: var(--wash) !important; }
+.side-ward.active .side-glyph, .side-ward.active b { color: var(--accent) !important; }
+.side-user { border-top: 1px solid var(--line) !important; background: transparent !important; }

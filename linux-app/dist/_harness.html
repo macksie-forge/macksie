@@ -1,0 +1,30 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<iframe id="f" src="index.html#/" style="width:1600px;height:900px;border:0;display:block"></iframe>
+<script>
+const f = document.getElementById("f");
+const q = new URLSearchParams(location.search);
+f.addEventListener("load", () => {
+  const w = f.contentWindow;
+  if (q.get("theme")) { w.localStorage.setItem("macksie.theme", q.get("theme")); w.document.documentElement.dataset.theme = q.get("theme"); }
+  if (q.get("pad")) w.document.body.classList.add("pad-seen");
+  w.location.hash = "#/" + (q.get("route") || "");
+  setTimeout(() => {
+    const now = Math.floor(Date.now() / 1000);
+    const m = (id, from, to, body, ago) => ({ id, from, to, body, sentAtUnix: now - ago });
+    w.eval(`
+      talkState.standing = { member: "maxwell", isFamily: false };
+      talkState.thread = { member: "maxwell", latest: 9, messages: ${JSON.stringify([
+        m(1, "knight", "maxwell", "The content pack is staged. Ready when you are.", 7200),
+        m(2, "maxwell", "knight", "Nice. Load it after I activate.", 7100),
+        m(3, "dame", "maxwell", "Did you see the new butterfly?", 3600),
+        m(4, "maxwell", "dame", "Yeah! Way cleaner. Dark mode looks sick.", 3500),
+        m(5, "dame", "maxwell", "Send me a screenshot of the light one too", 3400),
+        m(6, "maxwell", "dame", "On it", 3300),
+        m(7, "dame", "maxwell", "Dinner at 7?", 60),
+      ])} };
+      talkState.selected = "dame"; talkState.failed = false; talkState.error = null; talkState.loading = true;
+      render(); document.head.insertAdjacentHTML("beforeend","<style>*{animation:none!important;transition:none!important}</style>");
+    `);
+  }, 1500);
+});
+</script></body></html>

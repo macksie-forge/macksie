@@ -138,6 +138,20 @@ function textGlyph(glyph) {
   return glyph + "\uFE0E";
 }
 
+/* UI v2: the rails draw the same line icons as the butterfly, found by
+ * the entry's name (a space name, or one of the shell's own doors);
+ * anything unknown keeps its text glyph. */
+const RAIL_UI_ICONS = { "Home": "home", "All 33 spaces": "list", "My people": "people", "My Lists": "list", "Kin": "people", "Tidings": "bell" };
+const RAIL_SPACE_ALIASES = { "Melee Arcade": 3, "Patronage": 5, "Benevolence": 5, "Aerial": 11, "Tally": 12, "Proof": 12 };
+function railIcon(name, sigil) {
+  const icons = window.MacksieIcons;
+  if (!icons) return textGlyph(sigil);
+  const plain = String(name || "").replace(/\s*\(\d+\)$/, "");
+  if (RAIL_UI_ICONS[plain]) return icons.uiIconSvg(RAIL_UI_ICONS[plain], 18);
+  const n = RAIL_SPACE_ALIASES[plain] || (FacesLib.SPACES || []).find((sp) => sp.name === plain)?.n;
+  return n ? icons.spaceIconSvg(n, 18) : textGlyph(sigil);
+}
+
 /* ------------------------------------------------------------------ *
  *  state
  * ------------------------------------------------------------------ */
@@ -1041,11 +1055,11 @@ function renderWardRail(route) {
   // eighteen-Ward vision, honestly labeled by status, stays one click away
   // behind ALL MODULES.
   const nodeLink = ([slug, name, tag, sigil, target, external]) =>
-    `<a class="side-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""}><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${escapeHtml(name)}</b><small>${escapeHtml(tag)}</small></span></a>`;
+    `<a class="side-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""}><span class="side-glyph" aria-hidden="true">${railIcon(name, sigil)}</span><span class="side-text"><b>${escapeHtml(name)}</b><small>${escapeHtml(tag)}</small></span></a>`;
 
   if (rail) {
     const own = (slug, href2, name, sigil, tag, extra = "") =>
-      `<a class="side-ward${extra}${route === slug ? " active" : ""}" href="${href2}"><span class="side-glyph" aria-hidden="true">${textGlyph(sigil)}</span><span class="side-text"><b>${name}</b><small>${tag}</small></span></a>`;
+      `<a class="side-ward${extra}${route === slug ? " active" : ""}" href="${href2}"><span class="side-glyph" aria-hidden="true">${railIcon(name, sigil)}</span><span class="side-text"><b>${name}</b><small>${tag}</small></span></a>`;
     const unread = inboxUnreadCount();
     rail.innerHTML = own("home", "#/", "Home", "\u2302", "Your butterfly") +
       own("modules", "#/modules", "All 33 spaces", "▦", "The whole list", " side-launcher") +
