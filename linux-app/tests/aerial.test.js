@@ -32,7 +32,7 @@ test("Ivy's words carry no TV claim, and the rail leads to Aerial in-app", () =>
   const ivy = faces.SPACES.find((s) => s.n === 11);
   assert.doesNotMatch(ivy.line, /IPTV/);
   const app = fs.readFileSync(path.join(__dirname, "..", "dist", "app.js"), "utf8");
-  assert.match(app, /\["aerial", "Aerial", "Live TV · Watching live TV with your own TV login"/);
+  assert.match(app, /\["aerial", "Aerial", "Live TV with your own TV login"/); // UI v2 short rail line
   assert.match(app, /"#\/aerial", false\]/);
   assert.doesNotMatch(app, /\["iptv", "IPTV"/);
   assert.match(app, /function renderAerialFace\(\)/);

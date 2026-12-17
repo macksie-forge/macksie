@@ -1,3 +1,4 @@
+import { isEmbedded } from './embedded.js'
 import { useEffect, useState } from "react";
 import "./App.css";
 import CharterPage from "./pages/CharterPage";
@@ -160,13 +161,23 @@ function HomePage() {
   );
 }
 
+// The desktop shell frames each room as /ui/index.html#/<room>. Inside
+// that frame the Tauri internals are not always injected, so a framed
+// page (or the shell itself) routes by its hash. A plain browser visit
+// routes by path, as before. (Founder 2026-12-16: framed rooms showed
+// the old landing page.)
+function hashRouted() {
+  return Boolean(window.__TAURI_INTERNALS__) || isEmbedded();
+}
+
 export default function App() {
   const [desktopPath, setDesktopPath] = useState(() => window.location.hash.slice(1) || "/");
   useEffect(() => {
-    if (!window.__TAURI_INTERNALS__) return;
+    if (!hashRouted()) return;
     const updatePath = () => setDesktopPath(window.location.hash.slice(1) || "/");
     const keys = (event) => {
-      const invoke = window.__TAURI_INTERNALS__.invoke;
+      const invoke = window.__TAURI_INTERNALS__?.invoke || window.parent?.__TAURI_INTERNALS__?.invoke;
+      if (!invoke) return;
       if (event.ctrlKey && event.key.toLowerCase() === "q") { event.preventDefault(); invoke("quit_app"); }
       if (event.key === "F11") { event.preventDefault(); invoke("toggle_fullscreen"); }
     };
@@ -188,7 +199,7 @@ export default function App() {
       document.removeEventListener("keydown", keys);
     };
   }, []);
-  const path = (window.__TAURI_INTERNALS__ ? desktopPath : window.location.pathname).replace(/\/+$/, "") || "/";
+  const path = (hashRouted() ? desktopPath : window.location.pathname).replace(/\/+$/, "") || "/";
   if (path === "/charter") return <CharterPage />;
   if (path === "/dashboard") return <DashboardPage />;
   if (path === "/com") return <ComPage />;

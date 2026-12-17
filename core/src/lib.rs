@@ -59,6 +59,7 @@ pub mod kin;
 pub mod lantern;
 pub mod ledger;
 pub mod library;
+pub mod books;
 pub mod library_public;
 pub mod location;
 pub mod mail;

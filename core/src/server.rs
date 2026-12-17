@@ -377,6 +377,7 @@ pub(crate) struct AppState {
     /// founder's Invite queue.
     pub(crate) scroll_waiting: crate::places::ScrollWaiting,
     pub(crate) library_shelf: crate::library_public::PublicShelf,
+    pub(crate) open_stacks: crate::books::OpenStacks,
     pub(crate) aerial: crate::aerial::AerialHouse,
     pub(crate) cameras: crate::camera::CameraStore,
     pub(crate) sentry: crate::camera_ingest::SentryRuntime,
@@ -860,6 +861,7 @@ pub async fn bind(
         scroll_hands: crate::places::ScrollHands::new(),
         scroll_waiting: crate::places::ScrollWaiting::new(),
         library_shelf: crate::library_public::PublicShelf::new(),
+        open_stacks: crate::books::OpenStacks::default(),
         aerial: crate::aerial::AerialHouse::new(),
         cameras,
         sentry,
@@ -1222,6 +1224,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::shops::router(state.clone()))
         .merge(routes::nav::router(state.clone()))
         .merge(routes::library::router(state.clone()))
+        .merge(routes::books::router(state.clone()))
         .merge(routes::copies::router(state.clone()))
         .merge(routes::aerial::router(state.clone()))
         .merge(routes::sentry::router(state.clone()))
@@ -1745,6 +1748,9 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/ivy/feed/following"
             | "/api/v1/ivy/follows"
     ) || path.starts_with("/api/v1/bridge/")
+        // The open stacks (books.rs): public-domain books, readable by anyone.
+        || path == "/api/v1/books"
+        || path.starts_with("/api/v1/books/")
         || path.starts_with("/api/v1/ivy/follows/")
         // Lantern proxy: the member session is resolved in the handler (the node token is also accepted there); the fetch itself forwards neither credential.
         || path == "/api/v1/lantern/proxy"
@@ -2129,6 +2135,8 @@ fn troll_may_read(path: &str) -> bool {
         "/api/v1/ivy/videos/",
     ];
     EXACT.contains(&path)
+        || path == "/api/v1/books"
+        || path.starts_with("/api/v1/books/")
         || path == "/api/v1/proof/book"
         || path == "/api/v1/proof/checked-today"
         || PREFIXES.iter().any(|prefix| path.starts_with(prefix))
@@ -2612,6 +2620,7 @@ mod tests {
             scroll_hands: crate::places::ScrollHands::new(),
             scroll_waiting: crate::places::ScrollWaiting::new(),
             library_shelf: crate::library_public::PublicShelf::new(),
+            open_stacks: crate::books::OpenStacks::new(std::env::temp_dir().join("macksie-books-test")),
             aerial: crate::aerial::AerialHouse::new(),
             cameras: crate::camera::load_camera_store(Some(
                 &std::env::temp_dir().join(format!("macksie-cameras-test-{suffix}")),
@@ -6138,7 +6147,7 @@ mod tests {
             .expect("troll add");
         assert_eq!(troll.status(), StatusCode::FORBIDDEN);
         let troll: serde_json::Value = troll.json().await.expect("troll JSON");
-        assert!(format!("{troll}").contains("Trolls cannot add a phone number"));
+        assert!(format!("{troll}").contains("A phone number comes with a seat at the Round Table"));
 
         // Remove: back to none.
         let removed = http

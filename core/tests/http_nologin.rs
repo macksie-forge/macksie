@@ -216,7 +216,7 @@ async fn a_troll_uses_the_rooms_saves_by_name_and_loses_nothing() {
         answer["error"]
             .as_str()
             .unwrap_or("")
-            .starts_with("Trolls cannot add a phone number"),
+            .starts_with("A phone number comes with a seat at the Round Table"),
         "{answer}"
     );
 

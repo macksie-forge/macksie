@@ -113,10 +113,13 @@ async fn set_phone(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
-    if state.accounts.is_troll_state(&member) {
+    // Founder 2026-12-16: a phone number is a Round Table feature.
+    // Trolls, saved or not, never hold one; a seat (knight or dame,
+    // by invitation) and a clean record are both required.
+    if state.accounts.is_troll_state(&member) || !state.accounts.holds_seat(&member) {
         return Err(api_error(
             StatusCode::FORBIDDEN,
-            "Trolls cannot add a phone number. A phone number is for members in good standing.",
+            "A phone number comes with a seat at the Round Table.",
         ));
     }
     if !state.phone_provider.switched_on() {
@@ -159,10 +162,13 @@ async fn confirm_phone(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
-    if state.accounts.is_troll_state(&member) {
+    // Founder 2026-12-16: a phone number is a Round Table feature.
+    // Trolls, saved or not, never hold one; a seat (knight or dame,
+    // by invitation) and a clean record are both required.
+    if state.accounts.is_troll_state(&member) || !state.accounts.holds_seat(&member) {
         return Err(api_error(
             StatusCode::FORBIDDEN,
-            "Trolls cannot add a phone number. A phone number is for members in good standing.",
+            "A phone number comes with a seat at the Round Table.",
         ));
     }
     let code = request.code.trim();

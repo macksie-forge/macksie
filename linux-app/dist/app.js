@@ -66,20 +66,22 @@ const WARDS = [
  * space stands on the butterfly grid itself, one click away on
  * the home page and the Modules page. */
 const FUNCTIONING_NODES = [
-  ["talk", "Talk", "Space 1 · Text, Voice Notes & Vanishing", "\u2706", "#/talk", false],
-  ["mail", "Mail", "Space 2 · Your Letters, Through Your Home Core", "\u2709", "#/mail", false],
-  ["tally", "Tally", "On the Plaza · Ask, Vote, Watch the Count", "\u2630", "#/tally", false],
-  ["proof", "Proof", "On the Plaza · Bring a Claim, Find the Proof, Stamp the Answer", "\u2713", "#/proof", false],
-  ["games", "Melee", "Space 3 · Your Library, Launched Locally", "\u25B6", "#/games", false],
-  ["melee", "Melee Arcade", "Space 3 · Your ROMs, Local Browser Play", "\u2694", "#/ward/melee", false],
-  ["patronage", "Patronage", "Space 5 · The Gifts — Campaigns & Support", "\u2665", "#/ward/patronage", false],
-  ["benevolence", "Benevolence", "Space 5 · The Gifts — Offers & Asks by Place", "\u2740", "#/ward/benevolence", false],
-  ["portrait", "Photos", "Space 7 · Your Photos, On This Node", "\u263A", "#/photos", false],
-  ["herald", "Herald", "Space 8 · Signed Drafts, Publishing & RSS", "\u25A4", "#/ward/herald", false],
-  ["ivy", "Ivy", "Space 11 · Films & Your Own Channels", "\u2767", "#/ward/ivy", false],
-  ["aerial", "Aerial", "Live TV · Watching live TV with your own TV login", "\u25A4", "#/aerial", false],
-  ["allapps", "All Apps", "Space 30 · Every App On This Computer", "\u25A6", "#/apps", false],
-  ["filesync", "Files", "Space 32 · Your Files, On This Node", "\u27F2", "#/files", false],
+  // UI v2: the rail lists spaces only, by their own names, in the order a
+  // person reaches for them. Sub-rooms (the Arcade, Patronage, Benevolence,
+  // Tally, Proof) open from inside their space, not from the rail.
+  ["talk", "Talk", "Messages, voice notes and calls", "\u2706", "#/talk", false],
+  ["mail", "Mail", "Your letters", "\u2709", "#/mail", false],
+  ["portrait", "Photos", "Your pictures", "\u263A", "#/photos", false],
+  ["filesync", "Files", "Everything you keep", "\u27F2", "#/files", false],
+  ["games", "Melee", "Your games", "\u25B6", "#/games", false],
+  ["herald", "Herald", "News and writing", "\u25A4", "#/ward/herald", false],
+  ["ivy", "Ivy", "Videos", "\u2767", "#/ward/ivy", false],
+  ["harp", "Harp", "Music and podcasts", "\u266B", "#/ward/harp", false],
+  ["library", "Library", "Free books, sounds and films", "\u25A4", "#/library", false],
+  ["plaza", "Plaza", "The town square", "\u25A4", "#/ward/plaza", false],
+  ["benevolence", "Gifts", "Offers and asks near you", "\u2740", "#/ward/benevolence", false],
+  ["aerial", "Aerial", "Live TV with your own TV login", "\u25A4", "#/aerial", false],
+  ["allapps", "All Apps", "Every app on this computer", "\u25A6", "#/apps", false],
 ];
 
 /* The nine doors the Home app leads with. The other Wards stay reachable
@@ -141,7 +143,7 @@ function textGlyph(glyph) {
 /* UI v2: the rails draw the same line icons as the butterfly, found by
  * the entry's name (a space name, or one of the shell's own doors);
  * anything unknown keeps its text glyph. */
-const RAIL_UI_ICONS = { "Home": "home", "All 33 spaces": "list", "My people": "people", "My Lists": "list", "Kin": "people", "Tidings": "bell" };
+const RAIL_UI_ICONS = { "Home": "home", "All 33 spaces": "list", "Aerial": "tv", "My people": "people", "My Lists": "list", "Kin": "people", "Tidings": "bell" };
 const RAIL_SPACE_ALIASES = { "Melee Arcade": 3, "Patronage": 5, "Benevolence": 5, "Aerial": 11, "Tally": 12, "Proof": 12 };
 function railIcon(name, sigil) {
   const icons = window.MacksieIcons;
@@ -731,7 +733,7 @@ function render(opts) {
   else if (route === "invite") pageChanged = setPageHtml(el, routine, renderInviteFace());
   else if (route === "rooms") pageChanged = setPageHtml(el, routine, renderRoomsFace());
   else if (route === "commons") pageChanged = setPageHtml(el, routine, renderCommonsFace());
-  else if (route === "library") pageChanged = setPageHtml(el, routine, renderLibraryFace());
+  else if (route === "library") pageChanged = routine && libraryState.reading ? false : setPageHtml(el, routine, renderLibraryFace());
   else if (route === "aerial") pageChanged = setPageHtml(el, routine, renderAerialFace());
   else if (route === "centre") pageChanged = setPageHtml(el, routine, renderCentreFace());
   else if (route === "shops") pageChanged = setPageHtml(el, routine, renderShopsFace());
@@ -1064,9 +1066,8 @@ function renderWardRail(route) {
     rail.innerHTML = own("home", "#/", "Home", "\u2302", "Your butterfly") +
       own("modules", "#/modules", "All 33 spaces", "▦", "The whole list", " side-launcher") +
       FUNCTIONING_NODES.map(nodeLink).join("") +
-      own("kin", "#/kin", "My people", "☍", "Who you share with", " rail-kin") +
+      own("kin", "#/kin", "Kin", "☍", "Your people", " rail-kin") +
       own("mylists", "#/mylists", "My Lists", "\u2630", "Your lists and habits") +
-      own("contacts", "#/contacts", "Kin", "\u2706", "Your people, by name") +
       own("inbox", "#/inbox", unread ? `Tidings (${unread})` : "Tidings", "\u2709", unread ? `Your Inbox · ${inboxUnreadCount()} unread` : "Your Inbox");
   }
 
@@ -1298,15 +1299,21 @@ function renderButterflyHome() {
   const narrow = butterflyIsNarrow();
   const pull = narrow ? 60 : 0; // how far each wing is drawn in toward the centre
   const r = narrow ? 36 : centre.r;
-  const viewBox = narrow ? "70 96 740 436" : "8 96 864 436";
-  const wing = "M430 268C396 160 250 96 92 106C18 112 6 168 20 238C28 280 52 296 74 304C30 330 14 386 44 434C78 488 178 490 262 468C348 446 406 372 430 308Z";
+  const viewBox = narrow ? "70 72 740 462" : "-4 72 888 462";
+  // UI v2 wing (founder 2026-12-16: "needs to look cooler and not overlap
+  // the hexagons"): fitted so every hex corner stands at least 14 units
+  // inside it; scalloped top and bottom edges give the fore and hind wing.
+  const wing = "M412 236C392 170 330 108 240 100C170 92 80 80 12 98C0 140 2 200 6 250C9 300 2 340 10 390C18 440 30 470 70 484C120 500 170 492 208 474C240 502 300 508 342 494C382 480 404 442 412 404C418 372 418 345 414 330Z";
   const half = (left) => lattice.cells.filter((cell) => (cell.x < centre.x) === left).map(butterflyCellHtml).join("");
-  const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><path class="bfly-wing" aria-hidden="true" d="${wing}"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}></path>${half(left)}</g>`;
+  const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><g aria-hidden="true"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}><path class="bfly-wing-glow" d="${wing}" filter="url(#bfly-soft)"></path><path class="bfly-wing" d="${wing}"></path><path class="bfly-vein" d="M414 262C340 200 200 140 24 104M414 300C300 290 160 270 8 248M414 318C330 380 260 440 206 474"></path></g>${half(left)}</g>`;
   return `${pinnedRowHtml()}
   <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly: thirty-three spaces, thirty-two around the centre circle, which is the thirty-third. Xu, the butterfly, rests at the centre.">
     <defs>
       <linearGradient id="bfly-wing-grad" x1="0" y1="0" x2="1" y2="1"><stop class="wing-stop-a" offset="0"></stop><stop class="wing-stop-b" offset="1"></stop></linearGradient>
       <radialGradient id="bfly-glow" cx="0.5" cy="0.5" r="0.5"><stop class="glow-stop-a" offset="0"></stop><stop class="glow-stop-b" offset="1"></stop></radialGradient>
+      <radialGradient id="bfly-wing-fill" gradientUnits="userSpaceOnUse" cx="${centre.x}" cy="${centre.y}" r="440"><stop class="wfill-a" offset="0"></stop><stop class="wfill-b" offset="0.55"></stop><stop class="wfill-c" offset="1"></stop></radialGradient>
+      <linearGradient id="bfly-wing-edge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${centre.x}" y2="0"><stop class="wedge-a" offset="0"></stop><stop class="wedge-b" offset="1"></stop></linearGradient>
+      <filter id="bfly-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="6"></feGaussianBlur></filter>
     </defs>
     <circle class="bfly-aura" cx="${centre.x}" cy="${centre.y}" r="${r + 150}" fill="url(#bfly-glow)" aria-hidden="true"></circle>
     ${side(true)}
@@ -1694,7 +1701,7 @@ function renderPlayHome() {
   else if (!playState.systems) shelvesHtml = `<p class="hint">Walking to your shelves&hellip;</p>`;
   else if (!playState.systems.length) shelvesHtml = emptyStateHtml("This desk has no library yet. When games stand on its shelves, they will stand here.", `<a class="btn" href="#/">Back to the butterfly</a>`);
   else shelvesHtml = playState.systems.map(playShelfSection).join("");
-  return `<header class="module-head"><div><span class="eyebrow">MELEE &mdash; SPACE 3</span><h1 class="page-title">Melee</h1><p class="page-sub">Your library on this desk, shelf by shelf. A game that cannot run on this desk stands dim, with its reason in plain words. Macksie never downloads game files — you play the games you already own.</p></div></header>
+  return `<header class="module-head"><div><span class="eyebrow">MELEE &mdash; SPACE 3</span><h1 class="page-title">Melee</h1><p class="page-sub">Your games, shelf by shelf. Macksie never downloads game files: you play the games you own.</p></div><div class="head-actions"><a class="btn" href="#/ward/melee">Play in the Arcade</a></div></header>
     <label class="module-search"><span>SEARCH YOUR LIBRARY</span><input id="play-search" type="search" autocomplete="off" placeholder="A game's name or its system" /><small id="play-search-count"></small></label>
     <p id="play-status" class="hint">${playState.loading ? "Walking your shelves&hellip;" : ""}</p>
     <div id="play-search-results"></div>
@@ -3783,8 +3790,8 @@ function renderKin() {
   const mineActive = grants.filter((g) => g.issuer_identity === me);
 
   return `
-    <h1 class="page-title">Kin</h1>
-    <p class="page-sub">Relationships, grants, requests and device trust. Every grant has a plain-language sentence — permissions are per capability, resource and device, never a master key.</p>
+    <header class="module-head"><div><h1 class="page-title">Kin</h1>
+    <p class="page-sub">Your people, and exactly what each of them can see.</p></div><div class="head-actions"><a class="btn secondary" href="#/contacts">Address book</a></div></header>
 
     <h2 class="section-title">Requests awaiting your decision <span class="count">${pendingForMe.length}</span></h2>
     ${
@@ -6849,7 +6856,7 @@ function renderContactsFace() {
       ${contactsFormHtml()}`;
   }
   return `
-    <h1 class="page-title">Kin</h1>
+    <h1 class="page-title">Address book</h1>
     <p class="page-sub">${escapeHtml(FacesLib.CONTACTS_INTRO)}</p>
     ${contactsState.error ? roomErrorHtml(contactsState.error) : ""}
     ${body}
@@ -8789,7 +8796,11 @@ function bbRepaint(route, renderFn, bindFn) {
   if (currentPage() !== route) return;
   const el = document.getElementById("page");
   if (!el) return;
-  el.innerHTML = renderFn();
+  const html = renderFn();
+  el.innerHTML = html;
+  // keep the routine refresh's memory in step, so it does not redraw
+  // what a face just drew for itself
+  lastPageHtml = html; lastPageRoute = route;
   bindFn();
   dp0AfterRender(route);
 }
@@ -9664,38 +9675,206 @@ function bindCommonsFace() {
   if (FacesLib.loadGate(commonsState, !!(commonsState.tree || commonsState.room || commonsState.biz), Date.now())) loadCommonsFace();
 }
 
-/* ---------------- Library — space 9: the public shelf ---------------- */
-let libraryState = { shelf: null, loading: false, failed: false, error: null, note: "", noteTone: "" };
+/* ---------------- Library — space 9: the open stacks ---------------- */
+// UI v2 (founder 2026-12-16): tens of thousands of free books, searched
+// and read inside the app. The Core asks Project Gutenberg on the
+// reader's behalf (core/src/books.rs); nothing opens in a browser.
+const LIBRARY_TOPICS = [
+  ["", "Most read"], ["adventure", "Adventure"], ["mystery", "Mystery"], ["love", "Romance"],
+  ["science fiction", "Science fiction"], ["horror", "Horror"], ["children", "Children"],
+  ["poetry", "Poetry"], ["history", "History"], ["philosophy", "Philosophy"], ["science", "Science"], ["humor", "Funny"],
+];
+const LIBRARY_CHUNK = 300; // paragraphs drawn at a time in the reader
+// One paragraph of a Gutenberg text, drawn: chapter lines become
+// headings, _underscored_ words italics, and the [Illustration] notes
+// (pictures this plain text does not carry) are left out.
+function libraryParaHtml(p, i) {
+  const words = p.replace(/\[Illustration[^\]]*\]?/gi, "").trim();
+  if (!words) return `<span data-p="${i}" hidden></span>`;
+  const safe = escapeHtml(words).replace(/_([^_]{1,200})_/g, "<em>$1</em>");
+  const heading = words.length < 80 && (/^(chapter|book|part|volume|act|scene|canto|stave)\b/i.test(words) || (/^[^a-z]+$/.test(words) && /[A-Z]{3}/.test(words)));
+  return heading ? `<h2 class="lib-heading" data-p="${i}">${safe}</h2>` : `<p data-p="${i}">${safe}</p>`;
+}
+let libraryState = { shelf: null, loading: false, failed: false, error: null, note: "", noteTone: "",
+  q: "", topic: "", page: 1, result: null, asked: "", reading: null };
+const libraryCovers = new Map(); // book id -> blob URL, or "" when it has none
+
+function libraryRecent() {
+  try { return JSON.parse(localStorage.getItem("macksie.library.recent") || "[]"); } catch { return []; }
+}
+function libraryRemember(book) {
+  const recent = libraryRecent().filter((b) => b.id !== book.id);
+  recent.unshift({ id: book.id, title: book.title, authors: book.authors || [] });
+  try { localStorage.setItem("macksie.library.recent", JSON.stringify(recent.slice(0, 12))); } catch { /* full */ }
+}
+function libraryPlace(id) {
+  try { return Number(localStorage.getItem(`macksie.library.at.${id}`)) || 0; } catch { return 0; }
+}
+function libraryBookCard(book) {
+  const by = (book.authors || []).join(", ") || "Unknown author";
+  return `<button class="lib-book" data-lib-open="${book.id}" title="${escapeHtml(book.title)}">
+    <span class="lib-cover" data-lib-cover="${book.id}"><span class="lib-cover-words"><b>${escapeHtml(book.title.slice(0, 80))}</b><small>${escapeHtml(by)}</small></span></span>
+    <span class="lib-book-title">${escapeHtml(book.title)}</span>
+    <span class="lib-book-by">${escapeHtml(by)}</span>
+  </button>`;
+}
+function renderLibraryReader() {
+  const r = libraryState.reading;
+  const size = Number(localStorage.getItem("macksie.library.size")) || 19;
+  let body;
+  if (r.error) body = roomErrorHtml(r.error);
+  else if (!r.paras) body = `<p class="hint lib-loading">Opening the book&hellip;</p>`;
+  else body = `<article class="lib-text" id="lib-text" tabindex="0" style="font-size:${size}px">${r.paras.slice(0, r.shown).map(libraryParaHtml).join("")}${r.shown < r.paras.length ? `<button class="btn secondary lib-more" id="lib-more">Keep reading</button>` : `<p class="lib-end">The end.</p>`}</article>`;
+  return `<section class="lib-reader">
+    <header class="lib-reader-bar">
+      <button class="btn secondary" id="lib-close">${window.MacksieIcons ? window.MacksieIcons.uiIconSvg("back", 16) : ""} Library</button>
+      <div class="lib-reader-title"><b>${escapeHtml(r.title)}</b><small>${escapeHtml((r.authors || []).join(", "))}</small></div>
+      <div class="lib-reader-tools"><span class="lib-progress" id="lib-progress"></span>
+        <button class="btn secondary" id="lib-smaller" aria-label="Smaller text">A&minus;</button>
+        <button class="btn secondary" id="lib-bigger" aria-label="Bigger text">A+</button></div>
+    </header>
+    ${body}
+  </section>`;
+}
 function renderLibraryFace() {
-  let body = "";
-  if (!libraryState.shelf) {
-    body = bbLoading(libraryState, "Library");
-  } else {
-    const shelf = libraryState.shelf;
-    body = `
-      <p class="hint">This is the public shelf — works anyone may read and keep. The shelf holds ${shelf.count} work${shelf.count === 1 ? "" : "s"}.</p>
-      <div class="item-list">${shelf.rows.map((row) => `
-        <div class="item">
-          <div class="item-title"><span>${escapeHtml(row.title)}</span><span class="badge neutral">${escapeHtml(row.kind)}</span></div>
-          <div class="item-meta">${escapeHtml(row.author)}${row.year != null ? ` · ${row.year}` : ""}${row.license ? ` · ${escapeHtml(row.license)}` : ""}</div>
-          ${row.source ? `<div class="item-actions"><a class="btn small" href="${escapeHtml(row.source)}" target="_blank" rel="noopener">Read it at ${escapeHtml(row.sourceName || "the source")}</a></div>` : ""}
-        </div>`).join("") || emptyHintHtml(`The public shelf stands empty on this node.`)}
-      </div>`;
-  }
-  return bbHead("Library", "The public shelf — books, sounds, and films anyone may read and keep.", "Every work here is public domain or freely licensed, listed with its source. Your own pictures, files, and music stand in Photos and Files.", libraryState) + body;
+  if (libraryState.reading) return renderLibraryReader();
+  const res = libraryState.result;
+  const recent = libraryRecent();
+  const chips = LIBRARY_TOPICS.map(([topic, label]) =>
+    `<button class="chip${!libraryState.q && libraryState.topic === topic ? " on" : ""}" data-lib-topic="${escapeHtml(topic)}">${escapeHtml(label)}</button>`).join("");
+  let grid;
+  if (libraryState.error && !res) grid = roomErrorHtml(libraryState.error);
+  else if (!res) grid = `<p class="hint">Finding books&hellip;</p>`;
+  else if (!res.books.length) grid = emptyStateHtml("No books matched. Try fewer words, or an author's last name.", "", "compact");
+  else grid = `<div class="lib-grid">${res.books.filter((b) => b.readable).map(libraryBookCard).join("")}</div>
+    <div class="lib-pager">${res.page > 1 ? `<button class="btn secondary" data-lib-page="${res.page - 1}">Previous</button>` : ""}
+      <span class="hint">${res.count.toLocaleString()} books</span>
+      ${res.has_next ? `<button class="btn secondary" data-lib-page="${res.page + 1}">More books</button>` : ""}</div>`;
+  return `<header class="module-head"><div><h1 class="page-title">Library</h1>
+      <p class="page-sub">Free books to read right here. Every one is public domain.</p></div></header>
+    <form class="lib-search" id="lib-search"><input type="search" id="lib-q" aria-label="Search books" placeholder="Search by title or author" value="${escapeHtml(libraryState.q)}" />
+      <button class="btn" type="submit">Search</button></form>
+    <div class="chips lib-topics">${chips}</div>
+    ${recent.length ? `<h2 class="section-title">Continue reading</h2><div class="lib-row">${recent.map(libraryBookCard).join("")}</div>` : ""}
+    <h2 class="section-title">${libraryState.q ? `Books for &ldquo;${escapeHtml(libraryState.q)}&rdquo;` : escapeHtml((LIBRARY_TOPICS.find(([t]) => t === libraryState.topic) || ["", "Most read"])[1])}</h2>
+    ${grid}
+    <p class="hint lib-source">Books from Project Gutenberg. More shelves (audiobooks, films, members' own books) are on the way.</p>`;
+}
+async function libraryCoverFor(el) {
+  const id = el.getAttribute("data-lib-cover");
+  if (libraryCovers.has(id)) { const url = libraryCovers.get(id); if (url) el.style.backgroundImage = `url("${url}")`, el.classList.add("has-cover"); return; }
+  libraryCovers.set(id, "");
+  try {
+    const resp = await fetch(`${API}/books/${encodeURIComponent(id)}/cover`);
+    if (!resp.ok) return;
+    const url = URL.createObjectURL(await resp.blob());
+    libraryCovers.set(id, url);
+    document.querySelectorAll(`[data-lib-cover="${CSS.escape(id)}"]`).forEach((c) => { c.style.backgroundImage = `url("${url}")`; c.classList.add("has-cover"); });
+  } catch { /* the title card stands in for the cover */ }
 }
 async function loadLibraryFace() {
-  if (libraryState.loading) return;
-  libraryState.loading = true;
+  const asked = `${libraryState.q}|${libraryState.topic}|${libraryState.page}`;
+  if (libraryState.loading && libraryState.asked === asked) return;
+  libraryState.loading = true; libraryState.asked = asked;
   try {
-    libraryState.shelf = await dp0Faces().libraryShelf();
-    libraryState.failed = false; libraryState.error = null;
+    const params = new URLSearchParams({ page: String(libraryState.page) });
+    if (libraryState.q) params.set("q", libraryState.q);
+    else if (libraryState.topic) params.set("topic", libraryState.topic);
+    const resp = await fetch(`${API}/books?${params}`);
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok) throw new Error((data && data.error) || "The Library could not be reached.");
+    if (libraryState.asked !== asked) return;
+    libraryState.result = data; libraryState.failed = false; libraryState.error = null;
   } catch (error) { libraryState.failed = true; libraryState.error = playCleanError(error); }
   libraryState.loading = false;
   bbRepaint("library", renderLibraryFace, bindLibraryFace);
 }
+async function libraryOpen(id, card) {
+  libraryState.reading = { id, title: card.title, authors: card.authors, paras: null, shown: 0, error: null };
+  libraryRemember({ id, title: card.title, authors: card.authors });
+  bbRepaint("library", renderLibraryFace, bindLibraryFace);
+  try {
+    const resp = await fetch(`${API}/books/${encodeURIComponent(id)}/text`);
+    if (!resp.ok) { const data = await resp.json().catch(() => null); throw new Error((data && data.error) || "This book could not be opened."); }
+    const text = await resp.text();
+    const paras = text.replace(/\[Illustration[^\]]{0,800}\]/gi, "").split(/\n\s*\n/).map((p) => p.replace(/\s*\n\s*/g, " ").trim()).filter(Boolean);
+    if (!libraryState.reading || libraryState.reading.id !== id) return;
+    const at = libraryPlace(id);
+    Object.assign(libraryState.reading, { paras, shown: Math.min(paras.length, at + LIBRARY_CHUNK), at });
+  } catch (error) { if (libraryState.reading) libraryState.reading.error = playCleanError(error); }
+  bbRepaint("library", renderLibraryFace, bindLibraryFace);
+}
+function bindLibraryReader() {
+  const r = libraryState.reading;
+  document.getElementById("lib-close")?.addEventListener("click", () => { libraryState.reading = null; bbRepaint("library", renderLibraryFace, bindLibraryFace); });
+  const resize = (step) => {
+    const size = Math.max(14, Math.min(30, (Number(localStorage.getItem("macksie.library.size")) || 19) + step));
+    localStorage.setItem("macksie.library.size", String(size));
+    const t = document.getElementById("lib-text"); if (t) t.style.fontSize = `${size}px`;
+  };
+  document.getElementById("lib-smaller")?.addEventListener("click", () => resize(-1));
+  document.getElementById("lib-bigger")?.addEventListener("click", () => resize(1));
+  const text = document.getElementById("lib-text");
+  if (!text || !r.paras) return;
+  // more of the book is appended in place, never redrawn, so the
+  // reader's place on the page never jumps
+  const more = () => {
+    if (r.shown >= r.paras.length) return;
+    const from = r.shown; r.shown = Math.min(r.paras.length, r.shown + LIBRARY_CHUNK);
+    const btn = document.getElementById("lib-more");
+    const html = r.paras.slice(from, r.shown).map((p, i) => libraryParaHtml(p, from + i)).join("");
+    if (btn) btn.insertAdjacentHTML("beforebegin", html);
+    if (r.shown >= r.paras.length && btn) btn.outerHTML = `<p class="lib-end">The end.</p>`;
+  };
+  document.getElementById("lib-more")?.addEventListener("click", more);
+  const scroller = document.scrollingElement || document.documentElement;
+  if (r.at) { text.querySelector(`[data-p="${r.at}"]`)?.scrollIntoView({ block: "start" }); r.at = 0; }
+  const progress = document.getElementById("lib-progress");
+  let ticking = false;
+  const onScroll = () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      if (!document.getElementById("lib-text")) { window.removeEventListener("scroll", onScroll, true); return; }
+      const first = Array.from(text.querySelectorAll("p[data-p], h2[data-p]")).find((p) => p.getBoundingClientRect().bottom > 90);
+      if (first) {
+        const i = Number(first.getAttribute("data-p"));
+        try { localStorage.setItem(`macksie.library.at.${r.id}`, String(i)); } catch { /* full */ }
+        if (progress) progress.textContent = `${Math.max(1, Math.round((i / r.paras.length) * 100))}%`;
+      }
+      const sc = text.closest(".page") || scroller;
+      if (r.shown < r.paras.length && sc.scrollTop + sc.clientHeight > sc.scrollHeight - 1200) more();
+    });
+  };
+  window.addEventListener("scroll", onScroll, true);
+  onScroll();
+}
 function bindLibraryFace() {
-  if (FacesLib.loadGate(libraryState, !!libraryState.shelf, Date.now())) loadLibraryFace();
+  if (libraryState.reading) { bindLibraryReader(); return; }
+  const want = `${libraryState.q}|${libraryState.topic}|${libraryState.page}`;
+  if (!libraryState.result || libraryState.asked !== want) { if (!libraryState.loading || libraryState.asked !== want) loadLibraryFace(); }
+  document.getElementById("lib-search")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    libraryState.q = (document.getElementById("lib-q")?.value || "").trim();
+    libraryState.page = 1; libraryState.result = null; loadLibraryFace(); bbRepaint("library", renderLibraryFace, bindLibraryFace);
+  });
+  document.querySelectorAll("[data-lib-topic]").forEach((chip) => chip.addEventListener("click", () => {
+    libraryState.topic = chip.getAttribute("data-lib-topic") || ""; libraryState.q = ""; libraryState.page = 1; libraryState.result = null;
+    loadLibraryFace(); bbRepaint("library", renderLibraryFace, bindLibraryFace);
+  }));
+  document.querySelectorAll("[data-lib-page]").forEach((btn) => btn.addEventListener("click", () => {
+    libraryState.page = Number(btn.getAttribute("data-lib-page")) || 1; libraryState.result = null;
+    loadLibraryFace(); bbRepaint("library", renderLibraryFace, bindLibraryFace);
+  }));
+  const cards = new Map([...(libraryState.result?.books || []), ...libraryRecent()].map((b) => [String(b.id), b]));
+  document.querySelectorAll("[data-lib-open]").forEach((btn) => btn.addEventListener("click", () => {
+    const id = btn.getAttribute("data-lib-open"); libraryOpen(Number(id), cards.get(id) || { title: "Book", authors: [] });
+  }));
+  const covers = document.querySelectorAll("[data-lib-cover]");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); libraryCoverFor(e.target); } }), { rootMargin: "300px" });
+    covers.forEach((c) => io.observe(c));
+  } else covers.forEach(libraryCoverFor);
 }
 
 /* ---------------- Aerial — live TV with your own TV login ---------------- */
