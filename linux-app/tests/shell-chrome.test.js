@@ -44,11 +44,15 @@ test("the Crown's window controls are words wired to real commands", () => {
   }
 });
 
-test("the window starts windowed — fullscreen is an opt-in, never the trap", () => {
+test("the window starts fullscreen like a regular app, and the way out is always one menu away (founder 2026-12-16)", () => {
   const conf = JSON.parse(read("../tauri.conf.json"));
   const win = conf.app.windows[0];
-  assert.equal(win.fullscreen, false);
+  assert.equal(win.fullscreen, true);
   assert.equal(win.resizable, true);
+  const html = read("../dist/index.html");
+  const panel = html.slice(html.indexOf('id="sys-menu-panel"'), html.indexOf("</header>"));
+  for (const id of ["sys-minimize", "sys-fullscreen", "sys-close", "sys-quit"]) assert.ok(panel.includes(`id="${id}"`), `${id} lives in the menu`);
+  assert.match(read("../dist/v2.js"), /pressed\);?|buttons\[i\]/, "the controller can open the menu");
 });
 
 test("the dialog choke point wires the way out for every caller", () => {

@@ -8,7 +8,7 @@ use std::{
 };
 use tauri::{
     Emitter, Manager, State,
-    menu::{Menu, MenuItem},
+    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::TrayIconBuilder,
 };
 
@@ -682,6 +682,14 @@ async fn poll_notifications(
 
 #[tokio::main]
 async fn main() {
+    // UI v2 (2026-12-16): WebKitGTK's DMA-BUF renderer flickers on KDE
+    // Wayland with AMD (megadesk's RX 580). Turn it off unless the person
+    // set it themselves.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // SAFETY: set once at startup, before any thread is spawned.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
     let builder = tauri::Builder::default().invoke_handler(tauri::generate_handler![
         core_request,
         core_binary_request,
@@ -805,23 +813,49 @@ async fn main() {
                 })
                 .build()?;
 
+            // UI v2 tray (founder 2026-12-16: "give it more options").
             let open_item = MenuItem::with_id(app, "open", "Open Macksie", true, None::<&str>)?;
+            let home_item = MenuItem::with_id(app, "go:#/", "Home", true, None::<&str>)?;
+            let talk_item = MenuItem::with_id(app, "go:#/talk", "Talk", true, None::<&str>)?;
+            let tidings_item = MenuItem::with_id(app, "go:#/inbox", "Tidings", true, None::<&str>)?;
+            let files_item = MenuItem::with_id(app, "go:#/files", "Files", true, None::<&str>)?;
+            let fullscreen_item = MenuItem::with_id(app, "fullscreen", "Fullscreen or window", true, None::<&str>)?;
+            let computer_item = MenuItem::with_id(app, "go:#/house", "This computer", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Macksie", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_item, &quit_item])?;
+            let sep_a = PredefinedMenuItem::separator(app)?;
+            let sep_b = PredefinedMenuItem::separator(app)?;
+            let menu = Menu::with_items(app, &[
+                &open_item, &sep_a,
+                &home_item, &talk_item, &tidings_item, &files_item,
+                &sep_b, &fullscreen_item, &computer_item, &quit_item,
+            ])?;
 
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().cloned().expect("app icon"))
                 .menu(&menu)
                 .tooltip("Macksie")
-                .on_menu_event(|app, event| match event.id().as_ref() {
-                    "open" => {
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.set_focus();
+                .on_menu_event(|app, event| {
+                    let id = event.id().as_ref().to_string();
+                    let window = app.get_webview_window("main");
+                    let show = |w: &tauri::WebviewWindow| { let _ = w.show(); let _ = w.unminimize(); let _ = w.set_focus(); };
+                    match id.as_str() {
+                        "open" => { if let Some(w) = window.as_ref() { show(w); } }
+                        "fullscreen" => {
+                            if let Some(w) = window.as_ref() {
+                                show(w);
+                                let full = w.is_fullscreen().unwrap_or(false);
+                                let _ = w.set_fullscreen(!full);
+                            }
+                        }
+                        "quit" => stop_core_and_exit(app),
+                        other => {
+                            if let (Some(route), Some(w)) = (other.strip_prefix("go:"), window.as_ref()) {
+                                show(w);
+                                // routes are fixed strings above; never user input
+                                let _ = w.eval(&format!("location.hash = {:?};", route));
+                            }
                         }
                     }
-                    "quit" => stop_core_and_exit(app),
-                    _ => {}
                 })
                 .build(app)?;
 
