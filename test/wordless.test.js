@@ -131,10 +131,13 @@ test('the landing speaks plain words — the plan\'s sentences and no others', (
     // striking of the old line, whose exact text stays struck below),
     // the signed-in button says where it goes, and the invite link
     // names the waiting list instead of only the Scroll's lore name.
-    ...wordsOf('Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy — no ads, no tracking, and your data stays yours.'),
+    ...wordsOf('Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy. No ads, no tracking, and your data stays yours.'),
     ...wordsOf('Continue to your account'),
-    ...wordsOf('New here? Macksie opens by invitation.'),
-    ...wordsOf('Join the waiting list for an invitation'),
+    // Lane W1 (open doors, live 2026-12-14): the invite line says come in,
+    // no invitation needed, and links to saving a name (optional).
+    ...wordsOf('New here? Come in. No invitation needed.'),
+    ...wordsOf('Save a name to keep your things (optional)'),
+    ...wordsOf('Name or email'),
     // RUN 12, second pass (the audit's residuals): the language button
     // names itself, the centre's label also says what the centre IS,
     // Dù's greeting label says who she is, and three door lines that
@@ -169,7 +172,8 @@ test('the landing speaks plain words — the plan\'s sentences and no others', (
   // order (2026-12-02 ~19:24) struck the porch's Scroll form: the
   // sentence lives on the Scroll's own page now (pinned there
   // below), and the porch speaks its invite line instead.
-  assert.ok(visibleText(html).includes('New here? Macksie opens by invitation.'), 'the invite line stands on the porch');
+  assert.ok(visibleText(html).includes('New here? Come in. No invitation needed.'), 'the open-doors line stands on the porch');
+  assert.ok(!visibleText(html).includes('opens by invitation'), 'no invitation talk on the porch (open doors)');
 });
 
 test('words: the Scroll speaks plainly — and the honest line stands byte-verbatim', () => {

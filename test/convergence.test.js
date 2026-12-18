@@ -77,7 +77,7 @@ test('redesign: one screen, signed out first — no sign-in card leads, two shap
   assert.ok(html.indexOf('id="grid"') < html.indexOf('<dialog id="signinSheet"'), 'the butterfly comes first');
   assert.ok(!/<dialog[^>]* open/.test(html), 'no sheet is open on arrival');
   assert.ok(html.includes('var PHONE_COLS') && html.includes('max-width:640px'), 'a phone stands the same 16 a side in tall columns');
-  assert.ok(html.includes('Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy — no ads, no tracking, and your data stays yours.'), 'run #12 homepage sentence stands verbatim');
+  assert.ok(html.includes('Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy. No ads, no tracking, and your data stays yours.'), 'run #12 homepage sentence stands verbatim');
   assert.ok(html.includes('viewBox="0 0 880 560"'), 'the authored geometry stays in the markup');
 });
 

@@ -159,10 +159,10 @@
       <h1 class="hero-title"><span class="grad">Macksie</span></h1>
       <p class="caption">VIA LACTEA</p>
     </div>
-    <p class="hint" data-i18n="tagline">Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy — no ads, no tracking, and your data stays yours.</p>
+    <p class="hint" data-i18n="tagline">Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy. No ads, no tracking, and your data stays yours.</p>
     <div class="acts">
       <button class="quiet" id="signinBtn" type="button" data-i18n="loginBtn">Sign in</button>
-      <button id="langStone" type="button" aria-label="Language — tap to change language">Language: EN</button>
+      <button id="langStone" type="button" aria-label="Language: tap to change language">Language: EN</button>
     </div>
   </header>
   <p class="howto" id="howto" aria-live="polite" data-i18n="howto">Tap a purple room to open it. No account needed. Tap the middle to see the list.</p>
@@ -241,10 +241,10 @@
           <ellipse cx="660" cy="426" rx="10" ry="58" fill="#9A7B24" opacity=".45"/>
         </svg>
         </div>
-        <svg id="grid" viewBox="0 0 880 560" role="group" aria-label="Via Lactea — Macksie's butterfly-shaped map of its rooms. Thirty-three spaces: thirty-two named around the centre circle, Heaven and Hell, which is the thirty-third. Eighteen spaces are links to rooms you can open; the rest live in the app, for members."></svg>
+        <svg id="grid" viewBox="0 0 880 560" role="group" aria-label="Via Lactea, Macksie's butterfly-shaped map of its rooms. Thirty-three spaces: thirty-two named around the centre circle, Heaven and Hell, which is the thirty-third. Eighteen spaces are links to rooms you can open; the rest live in the app, for members."></svg>
         <div class="du-line" id="duLine" hidden aria-live="polite">
           <span class="du-who" data-i18n="duWho">Dù, your guide</span>
-          <span class="du-text" id="duText" role="button" tabindex="0" aria-label="Dù, the Macksie fairy, says hello in signs — tap to see her next sign."></span>
+          <span class="du-text" id="duText" role="button" tabindex="0" aria-label="Dù, the Macksie fairy, says hello in signs. Tap to see her next sign."></span>
           <button class="quiet du-skip" id="duSkip" type="button" data-i18n="close">Close</button>
         </div>
       </div>
@@ -266,8 +266,8 @@
     <h2 id="signinTitle" data-i18n="loginTitle">Member sign-in</h2>
     <p data-i18n="loginNote">You do not need this to look around.</p>
     <form id="loginForm" novalidate>
-      <label class="lf"><span data-i18n="emailLabel">Email</span>
-        <input type="email" id="loginEmail" autocomplete="username" placeholder="you@example.com" required></label>
+      <label class="lf"><span data-i18n="emailLabel">Name or email</span>
+        <input type="text" id="loginEmail" autocomplete="username" required></label>
       <label class="lf"><span data-i18n="passwordLabel">Password</span>
         <input type="password" id="loginPassword" autocomplete="current-password" placeholder="Your Macksie password" required></label>
       <button class="btn gold" id="loginBtn" type="submit" data-i18n="loginBtn">Sign in</button>
@@ -277,7 +277,7 @@
       <p class="in-line" id="inLine"></p>
       <p><a class="btn gold" href="/troll.html" data-i18n="gateBtn">Continue to your account</a></p>
     </div>
-    <p class="invite"><span data-i18n="inviteText">New here? Macksie opens by invitation.</span> <a href="/enter" data-i18n="inviteLink">Join the waiting list for an invitation</a></p>
+    <p class="invite"><span data-i18n="inviteText">New here? Come in. No invitation needed.</span> <a href="/troll" data-i18n="inviteLink">Save a name to keep your things (optional)</a></p>
   </section>
   <form method="dialog" class="sheet-close"><button class="btn ghost" data-i18n="close">Close</button></form>
 </dialog>
@@ -389,30 +389,30 @@
      rendered, with where the space lives said honestly */
   var SPACE_LINES = {
     EN: [null,
-      "One person, spoken to directly — text, voice notes, and calls. Members only: Talk lives in the app.",
+      "One person, spoken to directly, by text, voice notes, and calls. Members only: Talk lives in the app.",
       "Letters: your own mailbox inside Macksie. Members only: Mail lives in the app.",
       "The games room: kart racing, fighting, and adventure games you can play right here in your browser.",
       "Discussion boards: pick a topic and read the posts, or join the conversation. Anyone can read; posting needs an account.",
-      "Members offer help and ask for help — time, skills, or things. This is its public page; offering and asking happen in the app, for members.",
-      "Ask for an invitation: leave your email on the waiting list (the Scroll) and we will write to you if a place opens.",
-      "Photographs, kept by their owner. This door is the room's public shelf — photographs that belong to everyone. A member's own photos live in the app, synced between their own machines; they are not public here.",
+      "Members offer help and ask for help: time, skills, or things. This is its public page; offering and asking happen in the app, for members.",
+      "Come in: Macksie is open to everyone, no invitation needed. Save a name at the Troll Gate if you want to keep your things. Saving never gives a seat at the Round Table.",
+      "Photographs, kept by their owner. This door is the room's public shelf of photographs that belong to everyone. A member's own photos live in the app, synced between their own machines; they are not public here.",
       "News from named sources, plus a public writing column (the Soapbox) where anyone can post a piece. Anyone can read.",
-      "The shelf of kept works — books, sounds, and films anyone may read and keep.",
-      "Chatrooms — many voices in one room, talking as it happens. Rooms are being built; they will live in the app.",
+      "The shelf of kept works: books, sounds, and films anyone may read and keep.",
+      "Chatrooms: many voices in one room, talking as it happens. Rooms are being built; they will live in the app.",
       "The video room: watch free films here, or bring your own playlist or provider login to watch your own channels. No channels are provided here.",
       "The town square: the best public posts, picked by the moderators (the Round Table), where everyone can read them.",
       "The moderators' court (the Round Table): reports and held posts are read here, and every decision is written in a public list anyone can read.",
       "The common ground: public posts anyone can read, plus a directory of real businesses in Florida.",
-      "Every member's shop, and Pulse — the announcements of the shops you follow, newest first, nothing boosted.",
+      "Every member's shop, and Pulse: the announcements of the shops you follow, newest first, nothing boosted.",
       "Gatherings: one-to-one calls and rooms of many. A meeting is never recorded.",
-      "Where software is made and published — Macksie's own workshop and shop window.",
+      "The app store: free, open-source software you can get today.",
       "Your own makings: what your hands have built, hung where you can tend it. For members in the app.",
       "Your own record, shown plain. Its public face is the Bank: the shared money pot that anyone can watch.",
       "The Harp: music and podcasts. Members can leave a tip address here, so listeners who enjoyed their work can tip them.",
       "The market of storage and compute: members sell room and machine-time to members, in the open. For members in the app.",
-      "Dù the Macksie Fairy lives here — a companion, not a room. She greets you on this porch, and this space is never given to anything else.",
+      "Dù the Macksie Fairy lives here. She is a companion, not a room. She greets you on this porch, and this space is never given to anything else.",
       "The GPS game: the world outside, played on foot. It lives in the phone app.",
-      "The house's watch — what its devices notice, kept plain. The Watchpost is still being built.",
+      "The house's watch: what its devices notice, kept plain. The Watchpost is still being built.",
       "The mesh's voice: this device announcing itself to Macksie's own network. It lives in the app, on your devices.",
       "The knock that wakes a sleeping device when its person is wanted. It lives in the app.",
       "A device standing guard: an old phone as a camera, its events your own. Sentry is still being built.",
@@ -420,14 +420,14 @@
       "Courting and kindred: the ladder from a blurred card to a name, climbed only by two yeses.",
       "The drawer: every app and kit you keep, in one place. It lives on your devices, in the app.",
       "Kits are add-ons for Macksie. This is their public shelf; adding a kit to your account happens in the app, for members.",
-      "Your files — everything you keep, named and findable. Members only: Files lives in the app."],
+      "Your files: everything you keep, named and findable. Members only: Files lives in the app."],
     ES: [null,
       "Una persona, hablada directamente: texto, notas de voz y llamadas. Solo para miembros: Hablar vive en la aplicación.",
       "Cartas: tu propio buzón dentro de Macksie. Solo para miembros: Correo vive en la aplicación.",
       "La sala de juegos: carreras de karts, lucha y juegos de aventura que puedes jugar aquí mismo, en tu navegador.",
       "Tableros de discusión: elige un tema y lee los mensajes, o únete a la conversación. Cualquiera puede leer; para publicar necesitas una cuenta.",
       "Los miembros ofrecen ayuda y piden ayuda: tiempo, habilidades o cosas. Esta es su página pública; ofrecer y pedir ocurre en la aplicación, para miembros.",
-      "Pide una invitación: deja tu correo en la lista de espera (el Pergamino) y te escribiremos si se abre un lugar.",
+      "Entra: Macksie está abierto a todos, sin invitación. Guarda un nombre en la Puerta del Troll si quieres conservar tus cosas. Guardar nunca da un asiento en la Mesa Redonda.",
       "Fotografías, guardadas por su dueño. Esta puerta es el estante público de la sala: fotografías que pertenecen a todos. Las fotos propias de un miembro viven en la aplicación, sincronizadas entre sus propias máquinas; no son públicas aquí.",
       "Noticias de fuentes con nombre, más una columna pública de escritura (la Tribuna) donde cualquiera puede publicar un texto. Cualquiera puede leer.",
       "El estante de obras guardadas: libros, sonidos y películas que cualquiera puede leer y guardar.",
@@ -438,7 +438,7 @@
       "El terreno común: publicaciones públicas que cualquiera puede leer, más un directorio de negocios reales de Florida.",
       "La tienda de cada miembro, y Pulse: los anuncios de las tiendas que sigues, los más nuevos primero, nada promocionado.",
       "Reuniones: llamadas de uno a uno y salas de muchos. Una reunión nunca se graba.",
-      "Donde se hace y se publica el software: el taller y el escaparate propios de Macksie.",
+      "La tienda de aplicaciones: software libre y gratuito que puedes conseguir hoy.",
       "Tus propias obras: lo que tus manos han construido, colgado donde puedes cuidarlo. Para miembros en la aplicación.",
       "Tu propio registro, mostrado con claridad. Su cara pública es el Banco: el fondo común de dinero que cualquiera puede mirar.",
       "El Arpa: música y pódcasts. Los miembros pueden dejar aquí una dirección de propinas, para que los oyentes que disfrutaron su trabajo puedan darles una propina.",
@@ -460,7 +460,7 @@
       "La salle de jeux : courses de kart, combat et jeux d'aventure auxquels vous pouvez jouer ici même, dans votre navigateur.",
       "Panneaux de discussion : choisissez un sujet et lisez les messages, ou rejoignez la conversation. Tout le monde peut lire ; publier demande un compte.",
       "Les membres offrent de l'aide et demandent de l'aide : du temps, des talents ou des choses. Ceci est sa page publique ; offrir et demander se fait dans l'application, pour les membres.",
-      "Demandez une invitation : laissez votre courriel sur la liste d'attente (le Parchemin) et nous vous écrirons si une place se libère.",
+      "Entrez : Macksie est ouvert à tous, sans invitation. Enregistrez un nom à la Porte du Troll pour garder vos affaires. Enregistrer ne donne jamais de siège à la Table Ronde.",
       "Des photographies, gardées par leur propriétaire. Cette porte est l'étagère publique de la pièce : des photographies qui appartiennent à tout le monde. Les photos d'un membre vivent dans l'application, synchronisées entre ses propres machines ; elles ne sont pas publiques ici.",
       "Des nouvelles de sources nommées, plus une tribune publique d'écriture (la Tribune) où tout le monde peut publier un texte. Tout le monde peut lire.",
       "L'étagère des œuvres gardées : livres, sons et films que chacun peut lire et garder.",
@@ -471,7 +471,7 @@
       "Le terrain commun : des publications publiques que tout le monde peut lire, plus un annuaire d'entreprises réelles de Floride.",
       "La boutique de chaque membre, et Pulse : les annonces des boutiques que vous suivez, les plus récentes d'abord, rien de promu.",
       "Des réunions : appels à deux et salles de beaucoup. Une réunion n'est jamais enregistrée.",
-      "Là où le logiciel se fait et se publie : l'atelier et la vitrine propres à Macksie.",
+      "La boutique d'applications : des logiciels libres et gratuits à obtenir aujourd'hui.",
       "Vos propres ouvrages : ce que vos mains ont bâti, accroché où vous pouvez en prendre soin. Pour les membres dans l'application.",
       "Votre propre registre, montré clairement. Son visage public est la Banque : la cagnotte commune que tout le monde peut regarder.",
       "La Harpe : musique et podcasts. Les membres peuvent laisser ici une adresse de pourboire, pour que les auditeurs qui ont aimé leur travail puissent leur donner un pourboire.",
@@ -492,9 +492,9 @@
       "Briefe: dein eigenes Postfach in Macksie. Nur für Mitglieder: Post lebt in der App.",
       "Der Spieleraum: Kart-Rennen, Kampf- und Abenteuerspiele, die du gleich hier in deinem Browser spielen kannst.",
       "Diskussionsbretter: Wähle ein Thema und lies die Beiträge, oder mach beim Gespräch mit. Jeder kann lesen; zum Schreiben brauchst du ein Konto.",
-      "Mitglieder bieten Hilfe an und bitten um Hilfe — Zeit, Fähigkeiten oder Dinge. Dies ist ihre öffentliche Seite; Anbieten und Bitten geschehen in der App, für Mitglieder.",
-      "Bitte um eine Einladung: Hinterlasse deine E-Mail auf der Warteliste (die Schriftrolle), und wir schreiben dir, wenn ein Platz frei wird.",
-      "Fotografien, von ihrem Besitzer bewahrt. Diese Tür ist das öffentliche Regal des Raums — Fotografien, die allen gehören. Die eigenen Fotos eines Mitglieds leben in der App, zwischen seinen eigenen Geräten abgeglichen; sie sind hier nicht öffentlich.",
+      "Mitglieder bieten Hilfe an und bitten um Hilfe: Zeit, Fähigkeiten oder Dinge. Dies ist ihre öffentliche Seite; Anbieten und Bitten geschehen in der App, für Mitglieder.",
+      "Komm herein: Macksie ist für alle offen, ohne Einladung. Speichere einen Namen am Troll-Tor, wenn du deine Sachen behalten willst. Speichern gibt nie einen Platz an der Tafelrunde.",
+      "Fotografien, von ihrem Besitzer bewahrt. Diese Tür ist das öffentliche Regal des Raums: Fotografien, die allen gehören. Die eigenen Fotos eines Mitglieds leben in der App, zwischen seinen eigenen Geräten abgeglichen; sie sind hier nicht öffentlich.",
       "Nachrichten aus namentlich genannten Quellen, plus eine öffentliche Schreibspalte (die Rednerbühne), wo jeder einen Beitrag veröffentlichen kann. Jeder kann lesen.",
       "Das Regal der bewahrten Werke: Bücher, Klänge und Filme, die jeder lesen und behalten darf.",
       "Chaträume: viele Stimmen in einem Raum, im selben Moment sprechend. Räume werden gerade gebaut; sie werden in der App leben.",
@@ -504,7 +504,7 @@
       "Der gemeinsame Grund: öffentliche Beiträge, die jeder lesen kann, plus ein Verzeichnis echter Geschäfte in Florida.",
       "Der Laden jedes Mitglieds, und Pulse: die Meldungen der Läden, denen du folgst, neueste zuerst, nichts angepriesen.",
       "Treffen: Anrufe zu zweit und Räume für viele. Ein Treffen wird nie aufgezeichnet.",
-      "Wo Software gemacht und veröffentlicht wird — Macksies eigene Werkstatt und eigenes Schaufenster.",
+      "Der App-Laden: freie, quelloffene Software, die du heute bekommen kannst.",
       "Deine eigenen Werke: was deine Hände gebaut haben, aufgehängt, wo du es pflegen kannst. Für Mitglieder in der App.",
       "Dein eigenes Buch, klar gezeigt. Sein öffentliches Gesicht ist die Bank: der gemeinsame Geldtopf, den jeder ansehen kann.",
       "Die Harfe: Musik und Podcasts. Mitglieder können hier eine Trinkgeld-Adresse hinterlassen, damit Hörer, denen ihre Arbeit gefallen hat, ihnen ein Trinkgeld geben können.",
@@ -526,7 +526,7 @@
       "A sala de jogos: corridas de kart, luta e jogos de aventura que podes jogar aqui mesmo, no teu navegador.",
       "Quadros de discussão: escolhe um tema e lê as mensagens, ou junta-te à conversa. Qualquer pessoa pode ler; publicar precisa de uma conta.",
       "Os membros oferecem ajuda e pedem ajuda: tempo, habilidades ou coisas. Esta é a sua página pública; oferecer e pedir acontece na aplicação, para membros.",
-      "Pede um convite: deixa o teu e-mail na lista de espera (o Pergaminho) e escrevemos-te se abrir um lugar.",
+      "Entra: a Macksie está aberta a todos, sem convite. Guarda um nome no Portão do Troll se quiseres manter as tuas coisas. Guardar nunca dá um lugar na Távola Redonda.",
       "Fotografias, guardadas pelo seu dono. Esta porta é a prateleira pública da sala: fotografias que pertencem a todos. As fotos próprias de um membro vivem na aplicação, sincronizadas entre as suas próprias máquinas; não são públicas aqui.",
       "Notícias de fontes com nome, mais uma coluna pública de escrita (o Palanque) onde qualquer pessoa pode publicar um texto. Qualquer pessoa pode ler.",
       "A prateleira de obras guardadas: livros, sons e filmes que qualquer um pode ler e guardar.",
@@ -537,7 +537,7 @@
       "O terreno comum: publicações públicas que qualquer pessoa pode ler, mais um diretório de negócios reais da Flórida.",
       "A loja de cada membro, e o Pulse: os anúncios das lojas que segues, os mais novos primeiro, nada promovido.",
       "Reuniões: chamadas a dois e salas de muitos. Uma reunião nunca é gravada.",
-      "Onde o software é feito e publicado: a oficina e a montra próprias da Macksie.",
+      "A loja de aplicativos: software livre e gratuito que podes obter hoje.",
       "As tuas próprias obras: o que as tuas mãos construíram, pendurado onde podes cuidar delas. Para membros na aplicação.",
       "O teu próprio registo, mostrado com clareza. A sua face pública é o Banco: o fundo comum de dinheiro que qualquer pessoa pode ver.",
       "A Harpa: música e podcasts. Os membros podem deixar aqui um endereço de gorjetas, para que os ouvintes que gostaram do seu trabalho lhes possam dar uma gorjeta.",
@@ -566,7 +566,7 @@
     3:  { sigil: "△", word: "Melee",     href: "/game.html" },
     4:  { sigil: "≡", word: "Lantern",     href: "/boards" },
     5:  { sigil: "ᛟ", word: "Gifts",    href: "/gifts" },
-    6:  { sigil: "✉", word: "Invite",   href: "/enter" },
+    6:  { sigil: "✉", word: "Invite",   href: "/troll" },
     7:  { sigil: "◎", word: "Photos",   href: "/photos" },
     8:  { sigil: "✦", word: "Herald",   href: "/herald" },
     9:  { sigil: "¶", word: "Library",  href: "/library" },
@@ -686,7 +686,7 @@
      the butterfly was struck by his verdict of 2026-12-03; the
      meaning stands in this label, where a reader can ask for it. */
   var deva = el("g", { id: "deva", tabindex: "0", role: "button",
-    "aria-label": "The centre — Heaven and Hell. It is where reported posts are judged in public. Touch the circle: the butterfly lights up and lists the rooms you can open." }, svg);
+    "aria-label": "The centre: Heaven and Hell. It is where reported posts are judged in public. Touch the circle: the butterfly lights up and lists the rooms you can open." }, svg);
   el("circle", { cx: DEVA.x, cy: DEVA.y, r: DEVA.r + 11, fill: "none",
                  stroke: "#D8DED9", "stroke-width": 1 }, deva);
   /* Xu's halo: a ring that breathes around the centre — one slow
@@ -746,7 +746,7 @@
   function spaceLine(n){ return SPACE_LINES[spaceLang][n] || SPACE_LINES.EN[n]; }
   function showSpace(n){
     selectedSpace = n;
-    if (hoverCapable && howto) howto.textContent = spaceName(n) + " — " + spaceLine(n);
+    if (hoverCapable && howto) howto.textContent = spaceName(n) + ": " + spaceLine(n);
   }
   function restHowto(){
     if (howto) howto.textContent = (I18N[spaceLang] || I18N.EN).howto;
@@ -780,11 +780,11 @@
     var g;
     if (door){
       g = el("a", { "class": "hex door pre", href: door.href, "data-door": String(c.n),
-        "aria-label": door.word + " — " + SPACE_LINES.EN[c.n] }, wrap);
+        "aria-label": door.word + ": " + SPACE_LINES.EN[c.n] }, wrap);
     } else {
       g = el("g", { "class": "hex space pre", tabindex: "0", role: "button",
         "data-space": String(c.n),
-        "aria-label": SPACE_NAMES.EN[c.n] + " — " + SPACE_LINES.EN[c.n] }, wrap);
+        "aria-label": SPACE_NAMES.EN[c.n] + ": " + SPACE_LINES.EN[c.n] }, wrap);
     }
     var poly = el("polygon", { "class": "shape" }, g);
     var top;
@@ -1177,7 +1177,7 @@
      Scroll's consent sentence is NEVER translated: it stands verbatim. */
   var I18N = {
     EN: {
-      tagline: "Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy — no ads, no tracking, and your data stays yours.",
+      tagline: "Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy. No ads, no tracking, and your data stays yours.",
       howto: "Tap a purple room to open it. No account needed. Tap the middle to see the list.",
       keyOpen: "Open now",
       keyApp: "In the app, for members",
@@ -1189,18 +1189,18 @@
       close: "Close",
       duWho: "Dù, your guide",
       loginTitle: "Member sign-in",
-      emailLabel: "Email",
+      emailLabel: "Name or email",
       passwordLabel: "Password",
       loginBtn: "Sign in",
       loginBusy: "Signing in…",
-      loginEmpty: "Enter your email and password.",
+      loginEmpty: "Enter your name or email, and your password.",
       loginWelcome: "You are in,",
       gateBtn: "Continue to your account",
-      inviteText: "New here? Macksie opens by invitation.",
-      inviteLink: "Join the waiting list for an invitation"
+      inviteText: "New here? Come in. No invitation needed.",
+      inviteLink: "Save a name to keep your things (optional)"
     },
     ES: {
-      tagline: "Macksie es tu propio lugar en internet: guarda tus archivos y fotos, escribe a tu gente y juega, con libros, música y películas gratis para disfrutar — sin anuncios, sin rastreo, y tus datos siguen siendo tuyos.",
+      tagline: "Macksie es tu propio lugar en internet: guarda tus archivos y fotos, escribe a tu gente y juega, con libros, música y películas gratis para disfrutar. Sin anuncios, sin rastreo, y tus datos siguen siendo tuyos.",
       howto: "Toca una sala morada para abrirla. No necesitas cuenta. Toca el centro para ver la lista.",
       keyOpen: "Abiertas ahora",
       keyApp: "En la aplicación, para miembros",
@@ -1212,18 +1212,18 @@
       close: "Cerrar",
       duWho: "Dù, tu guía",
       loginTitle: "Acceso para miembros",
-      emailLabel: "Correo",
+      emailLabel: "Nombre o correo",
       passwordLabel: "Contraseña",
       loginBtn: "Entrar",
       loginBusy: "Entrando…",
-      loginEmpty: "Escribe tu correo y tu contraseña.",
+      loginEmpty: "Escribe tu nombre o correo, y tu contraseña.",
       loginWelcome: "Ya estás dentro,",
       gateBtn: "Ir a tu cuenta",
-      inviteText: "¿Nuevo aquí? Macksie abre solo por invitación.",
-      inviteLink: "Apúntate a la lista de espera para una invitación"
+      inviteText: "¿Nuevo aquí? Entra. No hace falta invitación.",
+      inviteLink: "Guarda un nombre para conservar tus cosas (opcional)"
     },
     FR: {
-      tagline: "Macksie est votre propre place sur internet : gardez vos fichiers et vos photos, écrivez à vos proches et jouez, avec des livres, de la musique et des films gratuits — sans publicité, sans suivi, et vos données restent les vôtres.",
+      tagline: "Macksie est votre propre place sur internet : gardez vos fichiers et vos photos, écrivez à vos proches et jouez, avec des livres, de la musique et des films gratuits. Sans publicité, sans suivi, et vos données restent les vôtres.",
       howto: "Touchez une salle violette pour l'ouvrir. Aucun compte requis. Touchez le centre pour voir la liste.",
       keyOpen: "Ouvertes maintenant",
       keyApp: "Dans l'application, pour les membres",
@@ -1235,18 +1235,18 @@
       close: "Fermer",
       duWho: "Dù, votre guide",
       loginTitle: "Connexion des membres",
-      emailLabel: "Courriel",
+      emailLabel: "Nom ou courriel",
       passwordLabel: "Mot de passe",
       loginBtn: "Se connecter",
       loginBusy: "Connexion…",
-      loginEmpty: "Entrez votre courriel et votre mot de passe.",
+      loginEmpty: "Entrez votre nom ou courriel, et votre mot de passe.",
       loginWelcome: "Vous y êtes,",
       gateBtn: "Aller à votre compte",
-      inviteText: "Nouveau ici ? Macksie s'ouvre sur invitation.",
-      inviteLink: "Rejoignez la liste d'attente pour une invitation"
+      inviteText: "Nouveau ici ? Entrez. Aucune invitation nécessaire.",
+      inviteLink: "Enregistrez un nom pour garder vos affaires (facultatif)"
     },
     DE: {
-      tagline: "Macksie ist dein eigener Ort im Internet: behalte deine Dateien und Fotos, schreibe deinen Leuten und spiele, mit freien Büchern, Musik und Filmen — keine Werbung, kein Tracking, und deine Daten bleiben deine.",
+      tagline: "Macksie ist dein eigener Ort im Internet: behalte deine Dateien und Fotos, schreibe deinen Leuten und spiele, mit freien Büchern, Musik und Filmen. Keine Werbung, kein Tracking, und deine Daten bleiben deine.",
       howto: "Tippe auf einen violetten Raum, um ihn zu öffnen. Ohne Konto. Tippe auf die Mitte für die Liste.",
       keyOpen: "Jetzt offen",
       keyApp: "In der App, für Mitglieder",
@@ -1258,18 +1258,18 @@
       close: "Schließen",
       duWho: "Dù, deine Begleiterin",
       loginTitle: "Anmeldung für Mitglieder",
-      emailLabel: "E-Mail",
+      emailLabel: "Name oder E-Mail",
       passwordLabel: "Passwort",
       loginBtn: "Anmelden",
       loginBusy: "Anmelden…",
-      loginEmpty: "Gib deine E-Mail und dein Passwort ein.",
+      loginEmpty: "Gib deinen Namen oder deine E-Mail und dein Passwort ein.",
       loginWelcome: "Du bist drin,",
       gateBtn: "Weiter zu deinem Konto",
-      inviteText: "Neu hier? Macksie öffnet sich nur auf Einladung.",
-      inviteLink: "Trag dich auf die Warteliste für eine Einladung ein"
+      inviteText: "Neu hier? Komm herein. Keine Einladung nötig.",
+      inviteLink: "Speichere einen Namen, um deine Sachen zu behalten (freiwillig)"
     },
     PT: {
-      tagline: "A Macksie é o teu próprio lugar na internet: guarda os teus ficheiros e fotos, fala com a tua gente e joga, com livros, música e filmes grátis — sem anúncios, sem rastreio, e os teus dados continuam teus.",
+      tagline: "A Macksie é o teu próprio lugar na internet: guarda os teus ficheiros e fotos, fala com a tua gente e joga, com livros, música e filmes grátis. Sem anúncios, sem rastreio, e os teus dados continuam teus.",
       howto: "Toca numa sala roxa para a abrir. Sem conta. Toca no centro para ver a lista.",
       keyOpen: "Abertas agora",
       keyApp: "Na aplicação, para membros",
@@ -1281,15 +1281,15 @@
       close: "Fechar",
       duWho: "Dù, a tua guia",
       loginTitle: "Acesso para membros",
-      emailLabel: "E-mail",
+      emailLabel: "Nome ou e-mail",
       passwordLabel: "Palavra-passe",
       loginBtn: "Entrar",
       loginBusy: "A entrar…",
-      loginEmpty: "Escreve o teu e-mail e a tua palavra-passe.",
+      loginEmpty: "Escreve o teu nome ou e-mail, e a tua palavra-passe.",
       loginWelcome: "Já estás dentro,",
       gateBtn: "Ir para a tua conta",
-      inviteText: "Novo aqui? O Macksie abre só por convite.",
-      inviteLink: "Entra na lista de espera para um convite"
+      inviteText: "Novo aqui? Entra. Não é preciso convite.",
+      inviteLink: "Guarda um nome para manter as tuas coisas (opcional)"
     }
   };
   var LANGS = ["EN", "ES", "FR", "DE", "PT"];
@@ -1363,14 +1363,14 @@
     var email = document.getElementById("loginEmail").value.trim();
     var password = document.getElementById("loginPassword").value;
     if (!email || !password){
-      loginSay(dict.loginEmpty || "Enter your email and password.", true);
+      loginSay(dict.loginEmpty || "Enter your name or email, and your password.", true);
       return;
     }
     if (loginBtn) loginBtn.disabled = true;
     loginSay(dict.loginBusy || I18N.EN.loginBusy, false);
     fetch("/api/v1/trolls/login", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email, password: password })
+      body: JSON.stringify(email.indexOf("@") > 0 ? { email: email, password: password } : { name: email, password: password })
     }).then(function(r){
       return r.json().then(function(data){ return { ok: r.ok, data: data }; });
     }).then(function(out){

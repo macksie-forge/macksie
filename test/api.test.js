@@ -126,7 +126,7 @@ test('the landing is the porch: the butterfly of doors and the login box, in one
   // Photos — space 7 — joined the doors with its public shelf,
   // 2026-12-01.)
   for (const [n, sigil, word, href] of [[3, '△', 'Melee', '/game.html'],
-    [4, '≡', 'Lantern', '/boards'], [6, '✉', 'Invite', '/enter'],
+    [4, '≡', 'Lantern', '/boards'], [6, '✉', 'Invite', '/troll'] /* lane W1: open doors, Invite leads to the Troll Gate */,
     [7, '◎', 'Photos', '/photos'],
     [8, '✦', 'Herald', '/herald'], [9, '¶', 'Library', '/library'],
     [11, '❧', 'Ivy', '/ivy'], [12, '⬡', 'Plaza', '/plaza'],
@@ -175,7 +175,7 @@ test('the landing is the porch: the butterfly of doors and the login box, in one
   // signed in is known by /api/v1/trolls/me. One small link under
   // the box leads newcomers to the Scroll's own page.
   for (const s of ['id="loginForm"', 'id="loginEmail"', 'id="loginPassword"', 'id="loginBtn"',
-    '/api/v1/trolls/login', '/api/v1/trolls/me', 'href="/enter"', 'data-i18n="loginTitle"'])
+    '/api/v1/trolls/login', '/api/v1/trolls/me', 'href="/troll"', 'data-i18n="loginTitle"'])
     assert.ok(html.includes(s), 'the login box stands: ' + s);
   assert.ok(!html.includes('id="postBtn"'), 'the post button has left the porch');
   assert.ok(!html.includes('id="mayflyForm"'), 'the porch composer has left the porch');

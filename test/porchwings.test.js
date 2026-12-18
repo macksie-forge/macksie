@@ -98,6 +98,6 @@ test('porch: the centre keeps its meaning in its label — the caption is struck
     assert.ok(!html.includes(s), 'the centre caption is struck from the face: ' + s.slice(0, 24) + '…');
   assert.ok(!html.includes('data-i18n="centreLine"') && !html.includes('centreLine:'),
     'the centre line no longer rides the language stone');
-  assert.ok(html.includes('The centre — Heaven and Hell.'),
+  assert.ok(html.includes('The centre: Heaven and Hell.'),
     'the centre itself is labelled with its meaning');
 });
