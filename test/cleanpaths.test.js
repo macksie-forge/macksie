@@ -71,3 +71,22 @@ test('/accords serves the real Accords page, not the custom 404 (guest check 202
     assert.ok(/The Accords/i.test(html) && !/Not written/i.test(html), 'it is the real Accords page');
   });
 });
+
+test('forge host: forge.<domain>/ opens the Forge; the main host keeps the porch (lane W1)', async (t) => {
+  const http = require('node:http');
+  const get = (base, host, p) => new Promise((resolve, reject) => {
+    const u = new URL(base);
+    http.get({ hostname: u.hostname, port: u.port, path: p, headers: { Host: host } }, (res) => {
+      let body = ''; res.setEncoding('utf8'); res.on('data', (c) => { body += c; }); res.on('end', () => resolve({ status: res.statusCode, body }));
+    }).on('error', reject);
+  });
+  await withServer(t, async (base) => {
+    const forge = await get(base, 'forge.macksie.com', '/');
+    assert.equal(forge.status, 200);
+    assert.ok(forge.body.includes('<title>THE FORGE · MACKSIE</title>'), 'forge.macksie.com/ is the Forge');
+    const porch = await get(base, 'macksie.com', '/');
+    assert.ok(!porch.body.includes('<title>THE FORGE · MACKSIE</title>'), 'macksie.com/ is still the porch');
+    const plaza = await get(base, 'forge.macksie.com', '/plaza');
+    assert.equal(plaza.status, 200, 'other roads still answer on the forge host');
+  });
+});

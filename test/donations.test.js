@@ -23,7 +23,7 @@ test('donations: every free-content module page carries the slot to /bank', () =
   for (const f of ['ivy.html', 'harp.html', 'library.html', 'forge.html', 'commons.html', 'directory.html', 'gifts.html', 'wall.html', 'photos.html']) {
     const html = read(f);
     assert.ok(html.includes('class="donate"'), f + ' carries the donate slot');
-    assert.ok(html.includes('data-i18n="donateLink">Donate — support Macksie'), f + ' slot link speaks plainly');
+    assert.ok(html.includes('data-i18n="donateLink">Donate to support Macksie'), f + ' slot link speaks plainly');
     assert.ok(html.includes('href="/bank"'), f + ' slot points at the Bank');
   }
 });

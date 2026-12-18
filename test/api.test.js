@@ -272,7 +272,7 @@ test('the charter stands on the site: whole, numbered, and kept', async (t) => {
   assert.ok(!/members online|active now|users joined/i.test(html), 'no faked presence');
 });
 
-test('the forge window stands open: the code, the finished work, the bench, and how to get in', async (t) => {
+test('the forge is the app store: one plain sentence, real software, how to get it, no changelog, no invitation talk', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'macksie-test-'));
   const port = 44179;
   const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', MACKSIE_DATA_DIR: dir, PUBLIC_BASE_URL: `http://127.0.0.1:${port}` }, stdio: 'ignore' });
@@ -284,23 +284,20 @@ test('the forge window stands open: the code, the finished work, the bench, and 
     assert.equal(r.status, 200, p + ' is served by the entrance');
     const html = await r.text();
     assert.ok(html.includes('THE FORGE'), 'the Forge page stands (its title keeps the words)');
-    // The founder's verdict (2026-12-01 ~14:05: "none of this is
-    // functional nor makes any sense") rebuilt the page: one plain
-    // explaining sentence at the top, the mirror ⧉ opening on the
-    // code's NEW GitHub home (the account is renamed macksie-forge),
-    // the finished work and the bench as plain-words lists of items
-    // verified against the real repos and the day's program record,
-    // and the sign-road strip (✶ → ✎ → ᚦ → ⚜∩) REMOVED — how to get
-    // in is said in words, with working links to the game and the
-    // Scroll. The old unverifiable lore tiles are gone with it.
-    for (const s of ['⧉',
-      'href="https://github.com/macksie-forge/macksie"',
-      "The Forge is Macksie's code home and app store",
-      'Finished recently', 'Being worked on now', 'How to get in',
-      'Winning the game does not hand out an app download yet'])
+    // Lane W1 (founder order 2026-12-17: "simplicity is key"): the Forge
+    // says what it is in one sentence at the top, then shows real
+    // open-source software (from the content pack's Forge listing) with
+    // name, one plain sentence, what it runs on, and a link to its makers.
+    // The changelog, the bench and the invitation road are gone.
+    for (const s of ["The Forge is Macksie's app store: free, open-source software you can get today.",
+      'Apps for everyday use', 'Run at home, on your own server', 'For people who make software',
+      'href="https://www.libreoffice.org/"', 'href="https://godotengine.org/"', 'href="https://nextcloud.com/"',
+      'Runs on', 'not by Macksie',
+      '⧉', 'href="https://github.com/macksie-forge/macksie"'])
       assert.ok(html.includes(s), 'forge carries: ' + s);
-    for (const s of ['MacksieOS', 'ᚦ', '⚜', 'Talk Learned to Knock', 'The Round Table Sits',
-      'The Beacon Was Lit in the Phone', 'Play the Round', 'Take a Mask'])
+    assert.ok((html.match(/<li><strong><a href="https?:\/\//g) || []).length >= 25, 'forge lists real software, each linked to its makers');
+    for (const s of ['Finished recently', 'Being worked on now', 'How to get in', 'December 1, 2026',
+      'invitation', 'Sign the Scroll', 'still being built', 'MacksieOS', 'ᚦ', '⚜', '—'])
       assert.ok(!html.includes(s), 'forge has shed: ' + s);
     assert.ok(!/members online|active now|users joined/i.test(html), 'no faked presence');
   }

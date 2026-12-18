@@ -101,7 +101,7 @@ test('directory: the pages stand — search page served, Commons links to it', a
   const html = await page.text();
   assert.ok(html.includes('The Commons Directory'), 'the page names itself in words');
   assert.ok(html.includes('Search by name, by place, or by both'), 'one plain sentence at the top');
-  assert.ok(html.includes('href="/bank"') && html.includes('Donate — support Macksie'), 'the donate slot stands, pointing at the Bank');
+  assert.ok(html.includes('href="/bank"') && html.includes('Donate to support Macksie'), 'the donate slot stands, pointing at the Bank');
   const commons = await (await fetch(base + '/commons')).text();
   assert.ok(commons.includes('href="/commons/directory"'), 'the Commons page wires the directory in words');
   assert.ok(commons.includes('The Commons is where troll posts stand in the open.'), 'the troll-posts face still stands');

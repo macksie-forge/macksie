@@ -43,7 +43,7 @@ test('gifts: the public Benevolence page stands in plain words', async (t) => {
     'No witness, no points.',
     'Benevolence records and witnesses help between people; it does not employ, insure, or guarantee anyone.',
     'You can read this page — that is all a visitor can do',
-    'Donate — support Macksie'])
+    'Donate to support Macksie'])
     assert.ok(html.includes(s), 'gifts page says: ' + s);
   assert.ok(html.includes('href="/bank"'), 'the donate slot points at the Bank');
   assert.ok(!/members have given|offers standing now/i.test(html), 'no invented member activity stands on the page');
@@ -56,7 +56,7 @@ test('wall: the public shelf holds only verified kits, with true statuses', asyn
   const html = await r.text();
   for (const s of ['The Wall', 'Hands', 'Deskflow', 'Moonlight', 'Sunshine', 'The Seed',
     'The Road', 'Kingdom Kart', 'Channels', 'Location sharing',
-    'Donate — support Macksie'])
+    'Donate to support Macksie'])
     assert.ok(html.includes(s), 'wall shelf names: ' + s);
   assert.ok(html.includes('href="/bank"'), 'the donate slot points at the Bank');
 });

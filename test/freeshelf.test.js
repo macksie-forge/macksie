@@ -102,7 +102,7 @@ test('herald free shelf: five real Chronicling America issues, each with its tip
     assert.equal((html.match(/class="tipline"/g) || []).length, 5, 'one tip line per newspaper');
     assert.ok(html.includes('Free, from</span> Library of Congress — Chronicling America'), 'the tip line names the Library of Congress');
     assert.equal((html.match(/Licence: Public domain/g) || []).length, 5, 'every card states its licence in plain words');
-    assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate — support Macksie'), 'the page carries the donate slot to /bank');
+    assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate to support Macksie'), 'the page carries the donate slot to /bank');
   });
 });
 
@@ -129,7 +129,7 @@ test('museum free shelf: six real open-access works, each pictured, sourced, and
     assert.equal((html.match(/class="tipline"/g) || []).length, 6, 'one tip line per work');
     assert.ok(html.includes('Free, from</span> The Met Open Access') && html.includes('Free, from</span> Wikimedia Commons'), 'the tip lines name their collections');
     assert.equal((html.match(/Licence: Public domain/g) || []).length, 6, 'every card states its licence in plain words');
-    assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate — support Macksie'), 'the page carries the donate slot to /bank');
+    assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate to support Macksie'), 'the page carries the donate slot to /bank');
     // the members' catalog still stands below the shelf, untouched
     assert.ok(html.includes("fetch('/api/v1/museum')") && html.includes('No thing stands in the museum yet.'), 'the member catalog and its honest empty still stand');
   });
@@ -158,7 +158,7 @@ test('play free shelf: six real free games on the door game page, each with its 
       assert.ok(html.includes(`Free, from</span> ${source}.`), `the tip line names the source: ${source}`);
     }
     assert.equal((html.match(/class="tipline"/g) || []).length, 6, 'one tip line per game');
-    assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate — support Macksie'), 'the page carries the donate slot to /bank');
+    assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate to support Macksie'), 'the page carries the donate slot to /bank');
     // the shelf stands after the game and its panels, before the closing nav
     const stuckAt = html.indexOf('If you get stuck');
     const shelfAt = html.indexOf('id="free-shelf"');
@@ -200,7 +200,7 @@ test('photos free shelf: six real public-domain photographs, each pictured, sour
     assert.equal((html.match(/class="tipline"/g) || []).length, 6, 'one tip line per photograph');
     assert.equal((html.match(/Free, from<\/span> Wikimedia Commons\./g) || []).length, 6, 'every tip line names Wikimedia Commons');
     assert.equal((html.match(/Licence: Public domain/g) || []).length, 6, 'every card states its licence in plain words');
-    assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate — support Macksie'), 'the page carries the donate slot to /bank');
+    assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate to support Macksie'), 'the page carries the donate slot to /bank');
     // none of the Museum shelf's six works is repeated here
     for (const other of ['Under the Wave off Kanagawa', 'Self-Portrait with a Straw Hat', 'A Bear Walking', 'The Starry Night', 'The Earth Seen from Apollo 17'])
       assert.ok(!html.includes(other), 'no Museum work repeated: ' + other);
@@ -230,7 +230,7 @@ test('know free shelf: six real free knowledge places below the boards, each wit
       assert.ok(html.includes(`Free, from</span> ${source}.`), `the tip line names the source: ${source}`);
     }
     assert.equal((html.match(/class="tipline"/g) || []).length, 6, 'one tip line per place');
-    assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate — support Macksie'), 'the page carries the donate slot to /bank');
+    assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate to support Macksie'), 'the page carries the donate slot to /bank');
     // the boards themselves stand untouched above the shelf
     assert.ok(html.includes('id="boards"') && html.includes("fetch('/api/v1/boards')"), 'the boards and their live loading stand untouched');
     const boardsAt = html.indexOf('id="boards"');

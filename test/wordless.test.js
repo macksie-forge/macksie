@@ -268,7 +268,7 @@ test('words: plaza, commons, forge, soon speak — signs kept', () => {
   // can do, in plain words; the unverifiable lore tiles (✎∞ the
   // founders' invites, ☾ the wake) are CUT, and the mirror ⧉ stands
   // alone, opening on the code's new GitHub home.
-  assert.ok(visibleText(forge).includes("The Forge is Macksie's code home and app store"), 'forge: the explaining sentence');
+  assert.ok(visibleText(forge).includes("The Forge is Macksie's app store"), 'forge: the explaining sentence');
   assert.ok(forge.includes('⧉') && forge.includes('href="https://github.com/macksie-forge/macksie"'), 'the mirror stands, on the new home');
   assert.ok(!forge.includes('✎∞') && !forge.includes('☾'), 'the lore tiles are cut');
   const soonVis = visibleText(read('soon.html'));

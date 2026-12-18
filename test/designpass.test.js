@@ -134,12 +134,12 @@ test('reimagine: the Forge wears the system — flat ground, quiet title, open t
   // kicker is plain words now (the ∩ road sign retired with the sign
   // road), the lore tiles are cut, and the explaining sentence says
   // what the Forge is. The dress pins below stand unchanged.
-  assert.ok(html.includes('<p class="k" data-i18n="forgeKicker">Macksie · Code home and app store</p>'), 'forge: the kicker line stands, in words');
+  assert.ok(html.includes('<p class="k" data-i18n="forgeKicker">Macksie · App store</p>'), 'forge: the kicker line stands, in words');
   assert.ok(!html.includes('id="stars"') && !html.includes('class="galaxy') && !html.includes('class="axis"'), 'forge: no starfield furniture');
   assert.ok(!html.includes('backdrop-filter') && !html.includes('.tablet{position:relative'), 'forge: the tablet panel is unboxed');
   assert.ok(html.includes('<nav><a href="/" aria-label="THE TABLET">'), 'forge: the doors stand in a foot nav');
   assert.ok(html.includes('⧉') && !html.includes('✎∞') && !html.includes('☾'), 'forge: the mirror stands; the lore tiles are cut');
-  assert.ok(html.includes("The Forge is Macksie's code home and app store"), 'forge: the explaining sentence stands');
+  assert.ok(html.includes("The Forge is Macksie's app store"), 'forge: the explaining sentence stands');
   assert.ok(!html.includes('#d9b45b'), 'forge: the tile icons are mint now');
 });
 
