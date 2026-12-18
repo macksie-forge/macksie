@@ -195,7 +195,7 @@ test('bank: the static face speaks (words order), and no address is written into
   // explains itself in plain words; the figures still arrive as content.
   const vis = visibleText(html);
   assert.ok(vis.includes('The Bank'), 'the room names itself in words');
-  assert.ok(vis.includes("The Bank is the kingdom's shared purse."), 'the explaining sentence stands');
+  assert.ok(vis.includes("The Bank is Macksie's shared purse."), 'the explaining sentence stands');
   assert.ok(vis.includes('Verify on the chain'), 'the verify door is named');
   assert.ok(html.includes('data-i18n="bankUnreadable"') && html.includes('The Bank could not be read.'), 'a failed read speaks in plain words (the Harp law) — "Loading…" never stands forever');
   assert.ok(!/bc1q[a-z0-9]{20,}/.test(html), 'no fake address, no anyone’s address — the slot is filled by config or not at all');
@@ -232,7 +232,7 @@ test('bank: the Split panel stands — three doors, their numbers, the era road'
   assert.ok(html.includes('id="split"'), 'the panel stands on the page');
   assert.ok(html.includes('data-i18n="splitHeading"') && html.includes('How the pot is divided'), 'the panel is headed in plain words');
   const vis = visibleText(html);
-  assert.ok(vis.includes("When gifts flow into the kingdom's pot, a public rule divides them"), 'one plain explaining sentence first');
+  assert.ok(vis.includes("When gifts flow into Macksie's pot, a public rule divides them"), 'one plain explaining sentence first');
   for (const door of ["The Founder's Door", 'The Commons Door', "The Members' Door"])
     assert.ok(vis.includes(door), 'the door stands: ' + door);
   for (const n of ['10 of every 100', 'then 5, then 3', '20 of every 100', '70 of every 100', 'then 75, then 77'])

@@ -16,7 +16,8 @@ const page = () => pub('game.html');
 test('game page exists and names itself in plain words', () => {
   const html = page();
   assert.ok(html.includes('The Door Game'), 'the page is named');
-  assert.ok(html.includes('This is the door game: a journey of nine stages. When the door is finished, winning this game will earn the password that unlocks the Macksie app download.'), 'one plain sentence says what it is and what playing will earn');
+  assert.ok(html.includes('This is the door game: a journey of nine stages, played in your browser, just for fun.'), 'one plain sentence says what it is (lane W1: open doors, the game is not a gate)');
+  assert.ok(!html.includes('ask for an invitation'), 'no invitation road on the game page');
 });
 
 test('instructions stand before the game, in numbered steps a stranger can follow', () => {
@@ -58,8 +59,8 @@ test('the stuck note says leaving loses nothing', () => {
   const html = page();
   assert.ok(html.includes('If you get stuck'), 'the stuck note is headed');
   assert.ok(html.includes('Leaving loses nothing, because your progress is saved in this browser.'), 'leaving is safe, in plain words');
-  assert.ok(html.includes('the Black Gate asks for a password; that part of the door is still being built'), 'the end is explained honestly');
-  assert.ok(html.includes('the password and the app download are not joined to the game yet'), 'the honest note stands: the door is not joined yet');
+  assert.ok(html.includes('the Black Gate asks for a password. That last step does not open anything yet.'), 'the end is explained honestly (lane W1 wording)');
+  assert.ok(html.includes('winning does not unlock an app download'), 'the honest note stands: winning unlocks nothing (lane W1 wording)');
 });
 
 test('the page rides the five-language stone', () => {

@@ -166,7 +166,7 @@ test('play free shelf: six real free games on the door game page, each with its 
     assert.ok(stuckAt >= 0 && shelfAt > stuckAt && navAt > shelfAt, 'the shelf stands after the stuck panel and before the closing nav');
     // the game itself and its honest note stand untouched beside the shelf
     assert.ok(html.includes('<iframe class="game" src="/melee.html"'), 'the locked game still stands in its frame');
-    assert.ok(html.includes('the password and the app download are not joined to the game yet'), 'the honest note stands: the door is not joined yet');
+    assert.ok(html.includes('winning does not unlock an app download'), 'the honest note stands: winning unlocks nothing (lane W1 wording)');
   });
 });
 

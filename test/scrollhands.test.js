@@ -20,11 +20,12 @@ const { spawn } = require('node:child_process');
 
 const HONEST = 'Joining the list is asking, not joining — we write only if a place opens, and your address is never sold or shared.';
 const INTRO_WORDS = {
-  EN: 'The Scroll is the waiting list for an invitation to Macksie.',
-  ES: 'El Pergamino es la lista de espera para una invitación a Macksie.',
-  FR: 'Le Parchemin est la liste d\'attente pour une invitation à Macksie.',
-  DE: 'Die Schriftrolle ist die Warteliste für eine Einladung zu Macksie.',
-  PT: 'O Pergaminho é a lista de espera para um convite para o Macksie.',
+  // lane W1 (open doors): the Scroll is a letter list, not the way in
+  EN: 'The Scroll is Macksie\'s letter list. You do not need it to come in: Macksie is open to everyone at the Troll Gate.',
+  ES: 'El Pergamino es la lista de cartas de Macksie. No lo necesitas para entrar: Macksie está abierto a todos en la Puerta del Troll.',
+  FR: 'Le Parchemin est la liste de lettres de Macksie. Vous n\'en avez pas besoin pour entrer : Macksie est ouvert à tous à la Porte du Troll.',
+  DE: 'Die Schriftrolle ist Macksies Briefliste. Du brauchst sie nicht, um hereinzukommen: Macksie ist für alle offen, am Troll-Tor.',
+  PT: 'O Pergaminho é a lista de cartas da Macksie. Não precisas dele para entrar: a Macksie está aberta a todos no Portão do Troll.',
 };
 
 async function withServer(t, port, seedApps) {

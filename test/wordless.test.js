@@ -187,7 +187,7 @@ test('words: the Scroll speaks plainly — and the honest line stands byte-verba
   const honest = 'Joining the list is asking, not joining — we write only if a place opens, and your address is never sold or shared.';
   const devicesLine = 'Already a member? Join this device, or see your devices';
   const allow = ['MACKSIE', ...wordsOf(honest), ...wordsOf(devicesLine),
-    ...wordsOf('The Scroll is the waiting list for an invitation to Macksie.'),
+    ...wordsOf('The Scroll is Macksie\'s letter list. You do not need it to come in: Macksie is open to everyone at the Troll Gate.'),
     ...wordsOf('The Scroll'), ...wordsOf('Email'),
     ...wordsOf('Add my name'),
     ...wordsOf('Home The Gate The Charter The Plaza The Commons The Forge The Ivy The Harp you are here')];
@@ -296,7 +296,7 @@ test('words: atrium, kart, realm, soon speak — name, one plain sentence, a way
     ['realm.html', 'The Manor',
       "The Manor is Macksie's member room — join or sign in here, then use your rooms to ask questions, share words, and send private messages."],
     ['soon.html', 'Soon',
-      'This is a placeholder for a Macksie room that is not built yet. It will open when it is ready, and there is nothing to do here for now.'],
+      'This Macksie room is not built yet. There is nothing to do here for now, so head back to the entrance.'],
   ];
   for (const [page, name, sentence] of cases) {
     const html = read(page), vis = visibleText(html);

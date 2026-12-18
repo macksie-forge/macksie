@@ -314,7 +314,7 @@ test('herald page: /herald serves the three plain sentences and the starter shel
       await r.text();
     }
     const html = await (await fetch(base + '/herald')).text();
-    assert.ok(html.includes("The Herald is the kingdom's newspaper corner: news from named sources, and a soapbox where anyone may stand and write."), 'the opening sentence stands verbatim');
+    assert.ok(html.includes("The Herald is Macksie's newspaper corner: news from named sources, and a soapbox where anyone may stand and write."), 'the opening sentence stands verbatim');
     assert.ok(html.includes('Every card shows who published it and when they posted it. The Herald does not rank stories and does not promise they are true — it shows the source, and the source answers for it.'), 'the news line stands verbatim');
     assert.ok(html.includes('The Soapbox is a public writing column. Knights, dames, and trolls with accounts publish under their names; a visitor writing under a mask waits for the Round Table to place the piece before it stands here.'), 'the soapbox line stands verbatim');
     assert.ok(html.includes("localStorage") && html.includes('herald-shelf-v1'), 'the shelf lives in the visitor’s browser');

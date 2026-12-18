@@ -112,7 +112,7 @@ test('run14 bitcoin: empty slot — the Bank honestly says the wallet is coming,
     assert.ok(page.includes('Bitcoin wallet is not set up yet'), 'plain words: the wallet is not set up yet');
     assert.ok(page.includes('Tips and donations in Bitcoin will land at this Bank'), 'plain words: tips land here when it is ready');
     assert.ok(page.includes('The address will appear on this page as soon as the founder sets up his wallet'), 'plain words: the address appears when the founder sets up his wallet');
-    assert.ok(page.includes("The Bank is the kingdom's shared purse."), 'what the Bank is, in plain words, in both states');
+    assert.ok(page.includes("The Bank is Macksie's shared purse."), 'what the Bank is, in plain words, in both states');
     assert.ok(!page.includes(TEST_ADDR) && !/bc1q[a-z0-9]{20,}/.test(page), 'no fake address, no test address, nothing invented');
     const harp = await (await fetch(base + '/harp')).text();
     assert.ok(harp.includes('href="/bank"'), 'while empty, tip lines point at the Bank page');
