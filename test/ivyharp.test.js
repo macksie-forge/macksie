@@ -136,7 +136,7 @@ test('ivy, harp, podcast pages are served and the nav carries them', async () =>
     assert.ok(harp.includes('id="heartrow" hidden'), 'harp page: the last/next row stands hidden until songs stand');
     assert.ok(harp.includes('#heart[hidden],.heartrow[hidden]{display:none}'), 'harp page: the hidden state wins over the row\u2019s flex (an author display rule would otherwise resurrect it)');
     assert.ok(ivy.includes('The films could not be read.'), 'ivy page: a failed showcase read speaks in plain words (same law)');
-    assert.ok(ivy.includes('TV_QUIET') && !ivy.includes('TV_DIM'), 'ivy page: the quiet channels sign claims nothing — no "ready" beside "No channels yet."');
+    assert.ok(ivy.includes('TV_QUIET') && !ivy.includes('TV_DIM'), 'ivy page: the quiet channels sign claims nothing, no "ready" beside "No channels yet."');
     assert.equal((ivy.match(/Channels ready\./g) || []).length, 1, 'ivy page: "Channels ready." is claimed only where channels truly stand');
     const pod = await (await fetch(base + '/podcast')).text();
     assert.ok(pod.includes('THE PODCAST ROOM') && pod.includes('OPML'), 'podcast room with its OPML doors (titles + aria keep the words)');

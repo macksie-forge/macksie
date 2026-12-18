@@ -58,7 +58,7 @@ function assertWordless(page, html, allow) {
 }
 
 /* ---------- the static pages ---------- */
-test('the landing speaks plain words — the plan\'s sentences and no others', () => {
+test('the landing speaks plain words, the plan\'s sentences and no others', () => {
   // The landing is no longer wordless BY THE FOUNDER'S OWN LATER ORDERS:
   // the language law 2026-11-29 ~14:19 (simple words ride beside the
   // signs), the homepage plan ~16:00 ("symbol first, simple word beside
@@ -70,14 +70,14 @@ test('the landing speaks plain words — the plan\'s sentences and no others', (
   // consent — and no others. (The other four languages live in the
   // page's script, which is not its face; the consent is never
   // translated.)
-  const line = 'Macksie is a place on the internet owned by the people who live here — no ads, no tracking, and your data stays yours.';
+  const line = 'Macksie is a place on the internet owned by the people who live here, no ads, no tracking, and your data stays yours.';
   // The hint was rewritten 2026-12-01 (clarity overhaul): the centre is
   // a ringed disc now, not a star, and the words say so.
   const hint = 'Touch the ringed circle in the middle. The butterfly wakes, and every room lights up.';
   const postText = 'Anyone can write here. You do not need an account. The Round Table reads each post before it appears.';
   const postBtn = 'Write a post';
   const scrollText = 'Macksie opens by invitation only. Leave your email here. If a place opens, we will write to you.';
-  const consent = 'Record my interest in an invitation — a petition, not a promise. ' +
+  const consent = 'Record my interest in an invitation, a petition, not a promise. ' +
     'It is not membership, and it may never be called. Your address is never sold or shared.';
   const notes = 'Also send me occasional progress notes. A separate choice. We email a confirmation link first, and nothing is confirmed until you click it. Unsubscribe at any time.';
   // The centre line (founder's order, 2026-11-30 ~22:00): the middle
@@ -93,7 +93,7 @@ test('the landing speaks plain words — the plan\'s sentences and no others', (
     ...wordsOf('Sound or a short film, if you like'),
     ...wordsOf('Claim the name at the Troll Gate'),
     ...wordsOf(scrollText), ...wordsOf('The Scroll'),
-    ...wordsOf('Email'), ...wordsOf('Name — if you wish'), ...wordsOf('Add my name'),
+    ...wordsOf('Email'), ...wordsOf('Name, if you wish'), ...wordsOf('Add my name'),
     ...wordsOf(consent), ...wordsOf(notes),
     ...wordsOf('Charter Library Bank Plaza Forge Write Live Commons Games Ivy Harp Museum Herald'),
     // WAVE 1 (2026-12-01): the chips now also carry the new canonical
@@ -108,7 +108,7 @@ test('the landing speaks plain words — the plan\'s sentences and no others', (
     // These sentences, in plain words, and no others.
     ...wordsOf('Start here'),
     ...wordsOf('Look around. These rooms are open to everyone:'),
-    ...wordsOf('Play the door game — the road to the password that unlocks the app.'),
+    ...wordsOf('Play the door game, the road to the password that unlocks the app.'),
     ...wordsOf('Play the game'),
     ...wordsOf('Or ask for an invitation. Leave your email on the Scroll, lower on this page.'),
     ...wordsOf('Go to the Scroll'),
@@ -143,10 +143,10 @@ test('the landing speaks plain words — the plan\'s sentences and no others', (
     // Dù's greeting label says who she is, and three door lines that
     // still spoke lore now speak plainly.
     ...wordsOf('Language: EN'),
-    ...wordsOf('The centre — Heaven and Hell. It is where reported posts are judged in public. Touch the circle and the butterfly lights up.'),
-    ...wordsOf('Dù, the Macksie fairy, says hello in signs — tap to see her next sign.'),
+    ...wordsOf('The centre, Heaven and Hell. It is where reported posts are judged in public. Touch the circle and the butterfly lights up.'),
+    ...wordsOf('Dù, the Macksie fairy, says hello in signs, tap to see her next sign.'),
     ...wordsOf('The games room: kart racing, fighting, and adventure games you can play right here in your browser.'),
-    ...wordsOf('Where software is made and published — Macksie\'s own workshop and shop window.'),
+    ...wordsOf('Where software is made and published · Macksie\'s own workshop and shop window.'),
     ...wordsOf('The Harp: music and podcasts. Members can leave a tip address here, so listeners who enjoyed their work can tip them.'),
     // THE REDESIGN (founder's order, 2026-12-12: one screen, usable
     // signed out, plain words): one how-to line, the two-colour key,
@@ -176,7 +176,7 @@ test('the landing speaks plain words — the plan\'s sentences and no others', (
   assert.ok(!visibleText(html).includes('opens by invitation'), 'no invitation talk on the porch (open doors)');
 });
 
-test('words: the Scroll speaks plainly — and the honest line stands byte-verbatim', () => {
+test('words: the Scroll speaks plainly, and the honest line stands byte-verbatim', () => {
   // The wordless Scroll was retired by the founder's clarity verdict
   // (2026-12-01 ~07:34): a stranger must be able to read what the
   // Scroll is and what it asks. The page was then SIMPLIFIED in the
@@ -197,7 +197,7 @@ test('words: the Scroll speaks plainly — and the honest line stands byte-verba
   assert.ok(!html.includes('id="place"') && !html.includes('id="identity"'), 'the simplified Scroll asks for an email only');
 });
 
-test('words: the media rooms speak — name, one sentence, labelled controls; the signs stay', () => {
+test('words: the media rooms speak, name, one sentence, labelled controls; the signs stay', () => {
   const ivy = read('ivy.html'), harp = read('harp.html'), pod = read('podcast.html');
   for (const [page, src, name] of [['ivy', ivy, 'The Ivy'], ['harp', harp, 'The Harp'], ['podcast', pod, 'The Podcast Room']])
     assert.ok(visibleText(src).includes(name), page + ': the name stands in words');
@@ -214,7 +214,7 @@ test('words: the media rooms speak — name, one sentence, labelled controls; th
     assert.ok(src.includes('const tally'), page + ': counts are still tallies beside their words');
 });
 
-test('words: the library speaks — and the works still arrive as data', () => {
+test('words: the library speaks, and the works still arrive as data', () => {
   // The room speaks now (words order). The shelf itself is still
   // CONTENT — titles, authors, license lines — and arrives as data
   // from /api/v1/library, never as words baked into the page.
@@ -229,7 +229,7 @@ test('words: the library speaks — and the works still arrive as data', () => {
   assert.ok(!lib.includes('Alice') && !lib.includes('Gutenberg'), 'library: no work is baked into the page');
 });
 
-test('words: the troll gate speaks — and its truth still stands in signs', () => {
+test('words: the troll gate speaks, and its truth still stands in signs', () => {
   const html = read('troll.html');
   const vis = visibleText(html);
   assert.ok(vis.includes('The Troll Gate'), 'the name stands in words');
@@ -242,7 +242,7 @@ test('words: the troll gate speaks — and its truth still stands in signs', () 
   // overrides one sign: trolls hold a mailbox inside the kingdom now,
   // so ✉ stands LIT beside ♡ (the room that opened to them); the
   // struck row keeps the number and member-Talk only.
-  assert.ok(html.includes('ᚨ ⚔ ᛟ ∩ ✉ ♡'), 'the lit row stands — mail and the room among its signs');
+  assert.ok(html.includes('ᚨ ⚔ ᛟ ∩ ✉ ♡'), 'the lit row stands, mail and the room among its signs');
   assert.ok(!html.includes('<span class="no">✉</span>'), 'mail is no longer struck');
   assert.ok(html.includes('<span class="no">☎</span>'), 'no number, struck');
   assert.ok(html.includes('<span class="no">ᚨ</span>'), 'no member-Talk, struck');
@@ -255,7 +255,7 @@ test('words: the troll gate speaks — and its truth still stands in signs', () 
   for (const s of ['≋', '✷', '⚖', '⋯', '⚑']) assert.ok(html.includes(s), 'report sign stands: ' + s);
 });
 
-test('words: plaza, commons, forge, soon speak — signs kept', () => {
+test('words: plaza, commons, forge, soon speak, signs kept', () => {
   const plaza = read('plaza.html'), commons = read('commons.html');
   for (const [page, src, name, sentence] of [
     ['plaza', plaza, 'The Plaza', 'The Plaza is Macksie\'s front page for public posts.'],
@@ -279,7 +279,7 @@ test('words: plaza, commons, forge, soon speak — signs kept', () => {
   assert.ok(soonVis.includes('◔') && soonVis.includes('Soon') && soonVis.includes('not built yet'), 'soon speaks: sign, name, one sentence');
 });
 
-test('words: atrium, kart, realm, soon speak — name, one plain sentence, a way out (run 10, lane D)', () => {
+test('words: atrium, kart, realm, soon speak, name, one plain sentence, a way out (run 10, lane D)', () => {
   // Run 9 judged these four orphan pages against the words law and
   // they failed: no plain what-it-is sentence at the top (all four),
   // and realm + soon had no way out. Run 10 (lane D) brought them up
@@ -290,11 +290,11 @@ test('words: atrium, kart, realm, soon speak — name, one plain sentence, a way
   // entrance (href="/") on every one.
   const cases = [
     ['atrium.html', 'THE ATRIUM',
-      'The Atrium is a walkable observatory room — walk around, meet the characters, and use the doors to visit other Macksie rooms.'],
+      'The Atrium is a walkable observatory room. Walk around, meet the characters, and use the doors to visit other Macksie rooms.'],
     ['kart.html', 'TUKTUKKART',
-      'TukTukKart is a small kart racing game — drive one lap around the track, pass the gates in order, and finish as fast as you can.'],
+      'TukTukKart is a small kart racing game. Drive one lap around the track, pass the gates in order, and finish as fast as you can.'],
     ['realm.html', 'The Manor',
-      "The Manor is Macksie's member room — join or sign in here, then use your rooms to ask questions, share words, and send private messages."],
+      "The Manor is Macksie's member room, join or sign in here, then use your rooms to ask questions, share words, and send private messages."],
     ['soon.html', 'Soon',
       'This Macksie room is not built yet. There is nothing to do here for now, so head back to the entrance.'],
   ];
@@ -334,7 +334,7 @@ test('words: the Charter keeps its law; its nav signs now carry words', () => {
   assert.ok(html.includes('The Amendment Ledger'), 'the law itself stays written, whole');
 });
 
-test('words: the restored prose stays restored — untouched pages keep their shed prose', () => {
+test('words: the restored prose stays restored, untouched pages keep their shed prose', () => {
   // The words order restored plain labels to the media rooms; the net
   // now pins them PRESENT. Pages outside the words pass (the landing,
   // the Scroll) keep the prose they shed in the wordless conversion.
@@ -376,7 +376,7 @@ test('words: the 404 stone speaks', async (t) => {
     const html = await r.text();
     assert.ok(html.includes('NOT WRITTEN'), 'the title keeps its words');
     const vis = visibleText(html);
-    assert.ok(html.includes('▢'), 'the stone shows (aria-hidden now — the words carry it)');
+    assert.ok(html.includes('▢'), 'the stone shows (aria-hidden now, the words carry it)');
     assert.ok(vis.includes('Not written'), 'the stone speaks its name');
     assert.ok(vis.includes('There is no page at this address.'), 'the stone explains itself');
     assert.ok(vis.includes('Home') && vis.includes('The Scroll'), 'the doors are named');
@@ -411,7 +411,7 @@ test('words: the troll gate answers in words', async (t) => {
   });
 });
 
-test('words: run 10 language sweep — errors and boxes say what to do (lane A2)', () => {
+test('words: run 10 language sweep, errors and boxes say what to do (lane A2)', () => {
   const fs2 = require('node:fs');
   const path2 = require('node:path');
   const pub = (f) => fs2.readFileSync(path2.join(__dirname, '..', 'public', f), 'utf8');

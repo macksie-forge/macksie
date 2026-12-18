@@ -94,7 +94,7 @@ test('meet: the oath is the door, and it is logged', async () => {
   });
 });
 
-test('meet: a mask is three signs and one face — nothing else shows', async () => {
+test('meet: a mask is three signs and one face, nothing else shows', async () => {
   await withServer({}, async (base) => {
     const a = await makeTroll(base, 'a@example.com', 'Mask One');
     const b = await makeTroll(base, 'b@example.com', 'Mask Two');

@@ -92,7 +92,7 @@ const HERALD_ISSUES = [
 test('herald free shelf: five real Chronicling America issues, each with its tip line', async () => {
   await withServer(async (base) => {
     const html = await (await fetch(base + '/herald')).text();
-    assert.ok(html.includes('Free Shelf — Old Newspapers'), 'the free shelf stands in words');
+    assert.ok(html.includes('Free Shelf, Old Newspapers'), 'the free shelf stands in words');
     assert.ok(html.includes('Whole issues of real newspapers from the Library of Congress'), 'the shelf explains itself in one plain sentence');
     assert.equal((html.match(/class="paper"/g) || []).length, 5, 'exactly five newspaper cards');
     for (const [paper, date, url] of HERALD_ISSUES) {
@@ -100,7 +100,7 @@ test('herald free shelf: five real Chronicling America issues, each with its tip
       assert.ok(html.includes(`href="${url}"`), `issue link stands: ${url}`);
     }
     assert.equal((html.match(/class="tipline"/g) || []).length, 5, 'one tip line per newspaper');
-    assert.ok(html.includes('Free, from</span> Library of Congress — Chronicling America'), 'the tip line names the Library of Congress');
+    assert.ok(html.includes('Free, from</span> Library of Congress, Chronicling America'), 'the tip line names the Library of Congress');
     assert.equal((html.match(/Licence: Public domain/g) || []).length, 5, 'every card states its licence in plain words');
     assert.ok(html.includes('class="donate"') && html.includes('data-i18n="donateLink">Donate to support Macksie'), 'the page carries the donate slot to /bank');
   });
@@ -118,7 +118,7 @@ const MUSEUM_WORKS = [
 test('museum free shelf: six real open-access works, each pictured, sourced, and tipped', async () => {
   await withServer(async (base) => {
     const html = await (await fetch(base + '/museum')).text();
-    assert.ok(html.includes('Free Shelf — Works Anyone May See'), 'the free shelf stands in words');
+    assert.ok(html.includes('Free Shelf, Works Anyone May See'), 'the free shelf stands in words');
     assert.ok(html.includes('Real works from open collections that share them freely with everyone.'), 'the shelf explains itself in one plain sentence');
     assert.equal((html.match(/class="work"/g) || []).length, 6, 'exactly six work cards');
     for (const [title, maker, img, link] of MUSEUM_WORKS) {
@@ -147,7 +147,7 @@ const PLAY_GAMES = [
 test('play free shelf: six real free games on the door game page, each with its tip line', async () => {
   await withServer(async (base) => {
     const html = await (await fetch(base + '/game')).text();
-    assert.ok(html.includes('Free Shelf — Free Games'), 'the free shelf stands in words');
+    assert.ok(html.includes('Free Shelf, Free Games'), 'the free shelf stands in words');
     assert.ok(html.includes('Real games that are free for everyone, made by open communities and shared under free licences.'), 'the shelf explains itself in one plain sentence');
     assert.equal((html.match(/class="gamecard"/g) || []).length, 6, 'exactly six game cards');
     for (const [name, source, licence, url] of PLAY_GAMES) {
@@ -188,7 +188,7 @@ test('photos free shelf: six real public-domain photographs, each pictured, sour
     assert.ok(html.includes("Photos is Macksie's room for photographs"), 'the room explains itself in one plain sentence');
     // the honest line: members' own photos are NOT public here
     assert.ok(html.includes("A member's own photos live in the Macksie app, synced between their own machines, and they are not public here."), 'the members-honesty line stands');
-    assert.ok(html.includes('Free Shelf — Photographs Anyone May See'), 'the free shelf stands in words');
+    assert.ok(html.includes('Free Shelf, Photographs Anyone May See'), 'the free shelf stands in words');
     assert.ok(html.includes('Real photographs from open collections that share them freely with everyone.'), 'the shelf explains itself in one plain sentence');
     assert.equal((html.match(/class="work"/g) || []).length, 6, 'exactly six photograph cards');
     for (const [title, maker, date, source, img, link] of PHOTOS) {
@@ -219,7 +219,7 @@ const KNOW_PLACES = [
 test('know free shelf: six real free knowledge places below the boards, each with its tip line', async () => {
   await withServer(async (base) => {
     const html = await (await fetch(base + '/boards')).text();
-    assert.ok(html.includes('Free Shelf — Knowledge That Belongs to Everyone'), 'the free shelf stands in words');
+    assert.ok(html.includes('Free Shelf, Knowledge That Belongs to Everyone'), 'the free shelf stands in words');
     assert.ok(html.includes('Real places on the open internet where knowledge is free for everyone.'), 'the shelf explains itself in plain words');
     assert.equal((html.match(/class="knowcard"/g) || []).length, 6, 'exactly six knowledge cards');
     for (const [name, source, licence, url] of KNOW_PLACES) {

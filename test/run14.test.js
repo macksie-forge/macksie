@@ -68,7 +68,7 @@ test('run14 bitcoin: with the slot set in test, the Bank and a tip line render t
     assert.ok(harp.includes('class="tipline"') && harp.includes('href="/bank"'), 'the tip line stands on the free page');
     assert.ok(harp.includes('/tip.js'), 'the free page loads the tip script');
     const tip = await (await fetch(base + '/tip.js')).text();
-    assert.ok(tip.includes('/api/v1/bank'), 'the tip script reads the one Bank endpoint — the same source as the Bank page');
+    assert.ok(tip.includes('/api/v1/bank'), 'the tip script reads the one Bank endpoint, the same source as the Bank page');
     /* run the tip script against a stub page: it must stand the SAME
        address the Bank endpoint served, under the tip line */
     const stood = [];
@@ -98,12 +98,12 @@ test('run14 bitcoin: the QR encoder produces a code for the address, and it enco
   const svg = qr.createSvgTag(4, 0);
   assert.ok(svg.includes('<svg') && svg.includes('<path'), 'the QR renders as an SVG the page can show');
   const other = draw('1BoatSLRHtKNngkdXEeobR76b53LETtpyT').createSvgTag(4, 0);
-  assert.notEqual(svg, other, 'a different address draws a different code — the code carries the address');
+  assert.notEqual(svg, other, 'a different address draws a different code, the code carries the address');
   const again = draw(TEST_ADDR).createSvgTag(4, 0);
   assert.equal(svg, again, 'the same address always draws the same code');
 });
 
-test('run14 bitcoin: empty slot — the Bank honestly says the wallet is coming, and no address appears', async (t) => {
+test('run14 bitcoin: empty slot, the Bank honestly says the wallet is coming, and no address appears', async (t) => {
   await withServer(t, {}, async (base) => {
     const api = await (await fetch(base + '/api/v1/bank')).json();
     assert.deepEqual(api, { ok: true, configured: false }, 'the endpoint confesses: not configured');
@@ -180,7 +180,7 @@ test('run14: pro.css paints no gradient and uses brass only for the butterfly ma
   for (const l of brassUses) assert.ok(/bfly|\.grad|xu/i.test(l), 'brass only on butterfly marks: ' + l.trim());
 });
 
-test('run14: the text-box standard — label above, hint below, violet focus ring, red error', () => {
+test('run14: the text-box standard, label above, hint below, violet focus ring, red error', () => {
   const css = stripComments(read('pro.css'));
   assert.ok(/label\{[^}]*display:block/.test(css), 'label stands above the box');
   assert.ok(/\.hint[^{]*\{[^}]*font-size:13px[^}]*color:var\(--muted\)/.test(css), 'hint is small grey text');

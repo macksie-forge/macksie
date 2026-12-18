@@ -73,7 +73,7 @@ test('scroll hands: a fellowship signup stores its place; a list-only signup sto
   assert.ok(!('place' in sub), 'the subscriber record carries no place');
 });
 
-test('scroll hands: aggregation, first-seen casing, sorting, anonymity — and no place, no hand', async (t) => {
+test('scroll hands: aggregation, first-seen casing, sorting, anonymity, and no place, no hand', async (t) => {
   const seed = [
     { name: 'Seed Round', email: 'seedround@example.com', interest: 'roundtable', place: 'Seedtown', createdAt: '2026-01-01T00:00:00.000Z', ipHash: 'seedhash1' },
     { name: 'Seed Fellow', email: 'seedfellow@example.com', interest: 'fellowship', place: 'Seedtown', createdAt: '2026-01-01T00:00:00.000Z', ipHash: 'seedhash2' },
@@ -116,7 +116,7 @@ test('scroll hands: aggregation, first-seen casing, sorting, anonymity — and n
 
   const docs = await (await fetch(base + '/api/v1/docs')).json();
   const signupDoc = docs.endpoints.find((e) => e.path === '/api/v1/signup');
-  assert.equal(signupDoc.body.place, 'string (optional, Fellowship — a place the petitioner hopes wakes)', 'the docs endpoint describes the place');
+  assert.equal(signupDoc.body.place, 'string (optional, Fellowship, a place the petitioner hopes wakes)', 'the docs endpoint describes the place');
 });
 
 test('scroll hands: the Scroll page is the simplified email-only face, five tongues, and the honest line', () => {

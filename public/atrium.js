@@ -24,7 +24,7 @@
   const LETTERS = ['M', 'A', 'C', 'K', 'S', 'I', 'E'];
   const NPCS = [
     { name: 'Archivist Moth', x: 700, y: 560, line: 'I shelve only what really happened. The books glow when someone asks something true.', home: { x: 700, y: 560 } },
-    { name: 'Lantern Warden', x: 920, y: 660, line: 'The lamps burn brighter when a Keep raises a doorway. None of us are members — we are furniture that talks.', home: { x: 920, y: 660 } },
+    { name: 'Lantern Warden', x: 920, y: 660, line: 'The lamps burn brighter when a Keep raises a doorway. None of us are members, we are furniture that talks.', home: { x: 920, y: 660 } },
   ];
   const CLOAKS = [
     { id: 'brass', c: '#c97f4d' },
@@ -187,7 +187,7 @@
         const g = world.genesis || (await (await fetch('/api/v1/genesis')).json()).genesis;
         world.genesis = g;
         const pend = g.letters.filter((l) => l.status === 'pending').length;
-        return 'Seven stones stand; ' + pend + ' of 7 inscriptions await ratification. Genesis hash ' + g.hash.slice(0, 12) + '… — immutable.';
+        return 'Seven stones stand; ' + pend + ' of 7 inscriptions await ratification. Genesis hash ' + g.hash.slice(0, 12) + '…, immutable.';
       }
       if (d.id === 'dispatch') {
         const h = await (await fetch('/api/v1/health')).json();
@@ -214,7 +214,7 @@
 
   async function openDoor(d) {
     const panel = document.querySelector('[data-panel]');
-    document.querySelector('[data-panel-title]').textContent = d.name + ' — ' + d.sub;
+    document.querySelector('[data-panel-title]').textContent = d.name + '' + d.sub;
     document.querySelector('[data-panel-body]').textContent = 'Listening…';
     document.querySelector('[data-panel-open]').href = doorTarget(d);
     document.querySelector('[data-panel-open]').textContent = 'Open ' + d.name;
@@ -238,7 +238,7 @@
     if (!g) { try { g = (await (await fetch('/api/v1/genesis')).json()).genesis; world.genesis = g; } catch {} }
     document.querySelector('[data-npc-name]').textContent = 'Stone ' + a.L;
     document.querySelector('[data-npc-line]').textContent = g
-      ? a.L + ' — PENDING RATIFICATION. ' + (g.letters.find((s) => s.letter === a.L) || {}).note
+      ? a.L + 'PENDING RATIFICATION. ' + (g.letters.find((s) => s.letter === a.L) || {}).note
       : 'The stone is still listening for its founding words.';
     document.querySelector('[data-npc]').hidden = false;
   }
@@ -273,7 +273,7 @@
     const n = nearest();
     if (whereEl) {
       whereEl.textContent = n
-        ? (n.kind === 'door' ? n.ref.name + ' — press E' : n.kind === 'npc' ? n.ref.name + ' (a fictional character) — press E' : 'Stone ' + n.ref.L + ' — press E')
+        ? (n.kind === 'door' ? n.ref.name + 'press E' : n.kind === 'npc' ? n.ref.name + ' (a fictional character), press E' : 'Stone ' + n.ref.L + 'press E')
         : 'The observatory floor';
     }
   }
@@ -499,7 +499,7 @@
     DOORS.forEach((d) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.textContent = d.name + ' — ' + d.sub;
+      b.textContent = d.name + '' + d.sub;
       b.addEventListener('click', () => { hideMenu(); openDoor(d); });
       box.appendChild(b);
     });
@@ -555,7 +555,7 @@
       if (world.lights.length && byId('glass')) byId('glass').glow = 0.7;
       if (noteEl) noteEl.textContent = 'The living world: ' + world.books.length + ' scrolls · ' + world.doorways.length + ' doorways · ' + world.buildings.length + ' finished works.';
     } catch {
-      if (noteEl) noteEl.textContent = 'Walking offline — doors still open.';
+      if (noteEl) noteEl.textContent = 'Walking offline, doors still open.';
     }
   }
 

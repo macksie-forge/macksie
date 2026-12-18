@@ -48,7 +48,7 @@ $('#f-join').addEventListener('submit', async (e) => {
   try {
     const r = await api('/api/v1/accounts', { method: 'POST', body: JSON.stringify({ name: f.get('name'), email: f.get('email'), identity: f.get('identity') || undefined, ageBand: f.get('ageBand') }) });
     status(r.devConfirmUrl ? 'Key sent (dev: confirmation is in the reply below).' : r.message);
-    if (r.devConfirmUrl) status('Dev confirm link: ' + r.devConfirmUrl + ' — paste its token below.');
+    if (r.devConfirmUrl) status('Dev confirm link: ' + r.devConfirmUrl + 'paste its token below.');
   } catch (err) { status(err.message); }
 });
 $('#f-confirm').addEventListener('submit', async (e) => {
@@ -87,7 +87,7 @@ $('#f-words').addEventListener('submit', async (e) => {
   } catch (err) { status(err.message); }
 });
 async function loadManor() {
-  if (!key()) { $('#manor').innerHTML = '<p class="dim">Begin first — your Manor wakes after confirmation.</p>'; return; }
+  if (!key()) { $('#manor').innerHTML = '<p class="dim">Begin first, your Manor wakes after confirmation.</p>'; return; }
   try {
     const r = await api('/api/v1/me');
     $('#manor').innerHTML = `<div class="card-flat"><h3>${esc(r.account.name)}</h3><p>${esc(r.account.realm)} · ${esc(r.account.identity || 'undecided')} · routing ${r.account.routingConsent ? 'open' : 'closed'}</p><p>Words ${r.onboarding.words.done ? 'answered' : 'unanswered'} · Questions ${r.onboarding.questions.count}/3</p></div>`;
@@ -109,11 +109,11 @@ async function loadHubInto(sel, word, context) {
 }
 function renderHub(h, context) {
   const cols = ['love', 'teach', 'need'].map((c) => {
-    const rows = (h.members[c] || []).map((m) => `<div>${esc(m.user.name)} <span class="who">· ${esc(m.display)}</span></div>`).join('') || '<div class="dim">—</div>';
+    const rows = (h.members[c] || []).map((m) => `<div>${esc(m.user.name)} <span class="who">· ${esc(m.display)}</span></div>`).join('') || '<div class="dim">, </div>';
     return `<div><h3>${c.toUpperCase()}</h3>${rows}</div>`;
   }).join('');
   const threads = (h.threads || []).map((t) => `<div><a href="#" data-thread="${esc(t.id)}">${esc(t.text)}</a> ${sealsOf(t)}</div>`).join('');
-  return `<div class="card-flat"><h3>${esc(h.canonical)}</h3><p class="dim">Spoken as: ${esc(Object.keys(h.displays || {}).join(', ') || '—')}${context ? ` · shown for ${esc(context)}` : ''}</p><div class="hub-lists">${cols}</div>${threads ? `<h3>Threads</h3>${threads}` : ''}</div>`;
+  return `<div class="card-flat"><h3>${esc(h.canonical)}</h3><p class="dim">Spoken as: ${esc(Object.keys(h.displays || {}).join(', ') || ', ')}${context ? ` · shown for ${esc(context)}` : ''}</p><div class="hub-lists">${cols}</div>${threads ? `<h3>Threads</h3>${threads}` : ''}</div>`;
 }
 
 /* ask */
@@ -121,7 +121,7 @@ async function loadAsk() {
   if (!key()) { $('#my-threads').innerHTML = ''; return; }
   try {
     const r = await api('/api/v1/questions/mine');
-    $('#my-threads').innerHTML = '<h2>Yours</h2>' + (r.threads.map((t) => `<div class="thread"><h3><a href="#" data-thread="${esc(t.id)}">${esc(t.text)}</a></h3><div class="seal-row">${sealsOf(t)}</div><p class="dim">${t.replyCount} replies · reply address <code>${esc(t.replyAddr || '')}</code></p></div>`).join('') || '<p class="dim">No questions yet — three to begin.</p>');
+    $('#my-threads').innerHTML = '<h2>Yours</h2>' + (r.threads.map((t) => `<div class="thread"><h3><a href="#" data-thread="${esc(t.id)}">${esc(t.text)}</a></h3><div class="seal-row">${sealsOf(t)}</div><p class="dim">${t.replyCount} replies · reply address <code>${esc(t.replyAddr || '')}</code></p></div>`).join('') || '<p class="dim">No questions yet, three to begin.</p>');
   } catch (e) { status(e.message); }
 }
 $('#f-ask').addEventListener('submit', async (e) => {
@@ -328,7 +328,7 @@ $('#b-rotate').addEventListener('click', async () => {
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-accept]');
   if (!b) return;
-  try { await api('/api/v1/tasks/' + encodeURIComponent(b.dataset.accept) + '/accept', { method: 'POST', body: '{}' }); status('Task accepted. It grants no privileges — only work.'); loadKin(); } catch (err) { status(err.message); }
+  try { await api('/api/v1/tasks/' + encodeURIComponent(b.dataset.accept) + '/accept', { method: 'POST', body: '{}' }); status('Task accepted. It grants no privileges, only work.'); loadKin(); } catch (err) { status(err.message); }
 });
 $('#f-task').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -434,7 +434,7 @@ async function loadGlass() {
           try {
             if (!sessionStorage.getItem('macksie-ascended')) {
               sessionStorage.setItem('macksie-ascended', '1');
-              status('The First Six are complete. Your butterfly rises crowned — a celebration, not a rank.');
+              status('The First Six are complete. Your butterfly rises crowned, a celebration, not a rank.');
             }
           } catch {}
         }
@@ -455,11 +455,11 @@ function renderDoorway(b) {
   const p = $('#doorway-panel');
   if (!p) return;
   if (b.darkside.open) {
-    p.innerHTML = `<div class="doorway-open"><h3>The doorway stands open</h3><p class="dim">You are through it — a theatrical shadow, not a verdict. Step back any time; everything you keep comes with you.</p><button data-darkside="off">Step back into the light</button></div>`;
+    p.innerHTML = `<div class="doorway-open"><h3>The doorway stands open</h3><p class="dim">You are through it, a theatrical shadow, not a verdict. Step back any time; everything you keep comes with you.</p><button data-darkside="off">Step back into the light</button></div>`;
     return;
   }
   if (b.darkside.eligible) {
-    p.innerHTML = `<div class="doorway-ask"><h3>A doorway shivers</h3><p class="dim">Your wings match the experimental gate (rule v${b.darkside.ruleVersion}). It opens only if you choose it, only while you are grown, and it changes nothing about your standing. No distressing material waits inside — only shadow and ember.</p><button data-darkside="on">Knock, and step through</button></div>`;
+    p.innerHTML = `<div class="doorway-ask"><h3>A doorway shivers</h3><p class="dim">Your wings match the experimental gate (rule v${b.darkside.ruleVersion}). It opens only if you choose it, only while you are grown, and it changes nothing about your standing. No distressing material waits inside, only shadow and ember.</p><button data-darkside="on">Knock, and step through</button></div>`;
     return;
   }
   p.innerHTML = `<div class="card-flat"><p class="dim">No doorway here. The hidden gate answers one experimental combination only, and only for grown travellers who opt in. Soft travellers always remain in the light.</p></div>`;
@@ -483,7 +483,7 @@ document.addEventListener('click', async (e) => {
     const cur = await api('/api/v1/me/butterfly');
     const prefs = { motion: cur.config.prefs.motion, simple: cur.config.prefs.simple, darksideOptIn: b.dataset.darkside === 'on' };
     await api('/api/v1/me/butterfly', { method: 'PUT', body: JSON.stringify({ character: cur.config.character, ward: cur.config.ward, seals: cur.config.seals, prefs }) });
-    status(b.dataset.darkside === 'on' ? 'Through the doorway. Only shadow and ember — step back any time.' : 'Back in the light. Everything came with you.');
+    status(b.dataset.darkside === 'on' ? 'Through the doorway. Only shadow and ember, step back any time.' : 'Back in the light. Everything came with you.');
     loadGlass(); loadCompanion();
   } catch (err) { status(err.message); }
 });
@@ -493,7 +493,7 @@ $('#f-bfly').addEventListener('submit', async (e) => {
   const seals = $$('#bfly-seals input:checked').map((c) => c.value);
   try {
     const r = await api('/api/v1/me/butterfly', { method: 'PUT', body: JSON.stringify({ character: f.get('character'), ward: f.get('ward'), seals, prefs: { motion: f.get('motion'), simple: f.get('simple') === 'on' } }) });
-    status('Wings grown' + (r.darkside.open ? ' — and the doorway stands open.' : '.'));
+    status('Wings grown' + (r.darkside.open ? 'and the doorway stands open.' : '.'));
     loadGlass(); loadCompanion();
   } catch (err) { status(err.message); }
 });
@@ -503,7 +503,7 @@ function renderWorld(w) {
   const link = (id, text) => `<a href="#" data-thread="${esc(id)}">${esc(text)}</a>`;
   // The wisp: first replies guide without fanfare. It is documented in the
   // developer notes, never advertised — a discovery, not a feature tour.
-  const wisp = (w.guidance || []).map((g) => `<div class="wisp"><span class="wisp-glow" aria-hidden="true"></span><p>Something stirs near <strong>${esc(g.text)}</strong> — ${g.replies} new voice${g.replies === 1 ? '' : 's'}. <a href="#" data-thread="${esc(g.threadId)}">Follow</a> · <button data-dismiss="${esc(g.threadId)}">Let rest</button></p></div>`).join('');
+  const wisp = (w.guidance || []).map((g) => `<div class="wisp"><span class="wisp-glow" aria-hidden="true"></span><p>Something stirs near <strong>${esc(g.text)}</strong>, ${g.replies} new voice${g.replies === 1 ? '' : 's'}. <a href="#" data-thread="${esc(g.threadId)}">Follow</a> · <button data-dismiss="${esc(g.threadId)}">Let rest</button></p></div>`).join('');
   el.innerHTML = wisp +
     `<h3>Doorways (${w.doorways.length})</h3>` + (w.doorways.map((k) => `<div class="card-flat"><p><span class="mark">◈</span> ${esc(k.name)} <span class="dim">· ${k.rooms} rooms</span></p></div>`).join('') || '<p class="dim">No doorways yet. Keeps raise them.</p>') +
     `<h3>Lights (${w.lights.length})</h3>` + (w.lights.map((l) => `<div class="card-flat"><p><span class="mark">✦</span> <a href="#" data-hub="${esc(l.canonical)}">${esc(l.canonical)}</a> <span class="dim">· ${l.souls} souls</span></p></div>`).join('') || '<p class="dim">No shared words yet.</p>') +

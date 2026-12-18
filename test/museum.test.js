@@ -86,7 +86,7 @@ test('museum: a malformed publish is a 400, never a guess', async (t) => {
 });
 
 /* ---------- served by the real entrance ---------- */
-let portSeq = 44710;
+let portSeq = 48710; // was 44710, shared with channels.test.js
 async function withServer(t, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'macksie-museum-srv-'));
   const port = ++portSeq;
@@ -147,7 +147,7 @@ test('museum: publish → the catalog reads back, and a photo serves its exact b
     assert.ok(fs.existsSync(path.join(dir, 'museum-photos', KEY + '.bin')), 'the photo bytes rest in their file');
 
     const body = await (await fetch(base + '/api/v1/museum')).json();
-    assert.deepEqual(body.catalog, CATALOG, 'the served catalog is the published catalog — no drift');
+    assert.deepEqual(body.catalog, CATALOG, 'the served catalog is the published catalog, no drift');
 
     const photo = await fetch(base + '/museum/photo/' + KEY);
     assert.equal(photo.status, 200);
@@ -162,7 +162,7 @@ test('museum: publish → the catalog reads back, and a photo serves its exact b
   });
 });
 
-test('museum: a second publish without a photo withdraws it — the snapshot is the whole truth', async (t) => {
+test('museum: a second publish without a photo withdraws it, the snapshot is the whole truth', async (t) => {
   await withServer(t, async (base, dir) => {
     assert.equal((await publish(base, PUBLISH, BRIDGE)).status, 200);
     assert.equal((await fetch(base + '/museum/photo/' + KEY)).status, 200);
@@ -242,13 +242,13 @@ test('museum: the porch page stands at /museum and /museum.html, in words, with 
       assert.ok(html.includes('The Museum shows the public catalog of things that members have photographed and loved.'), p + ': the one plain explaining sentence');
       assert.ok(html.includes("fetch('/api/v1/museum')"), p + ': the catalog arrives as data');
       assert.ok(html.includes('No thing stands in the museum yet. The catalog grows one loved thing at a time.'), p + ': the honest empty sentence stands');
-      assert.ok(html.includes('The museum could not be read.'), p + ': a failed read speaks in plain words — "Loading…" never stands forever');
+      assert.ok(html.includes('The museum could not be read.'), p + ': a failed read speaks in plain words, "Loading…" never stands forever');
       assert.ok(html.includes('<script src="/lang.js"></script>'), p + ': the language stone stands');
       assert.ok(html.includes('/museum/photo/'), p + ': the cleared photograph road is wired');
       assert.ok(html.includes('Generated portrait'), p + ': the portrait’s label words stand on the page');
       assert.ok(html.includes('sp.portrait'), p + ': the portrait key is rendered beside its original');
     }
     const library = await (await fetch(base + '/library')).text();
-    assert.ok(library.includes('href="/museum"'), 'the Library — the museum’s twin — links to it in plain words');
+    assert.ok(library.includes('href="/museum"'), 'the Library, the museum’s twin, links to it in plain words');
   });
 });

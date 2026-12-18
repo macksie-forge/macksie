@@ -164,7 +164,7 @@ test('lives: the registry survives a fresh module (persistence is the file, not 
 });
 
 /* ---------- relay truth ---------- */
-test('lives: on air only when the relay agrees — room present AND someone in it', async (t) => {
+test('lives: on air only when the relay agrees, room present AND someone in it', async (t) => {
   const { lives, world } = makeLives(t);
   await announceRes(lives, GOOD, BRIDGE);
   assert.deepEqual(await lives.onAirList(), [], 'no room at the relay: not on air');
@@ -185,7 +185,7 @@ test('lives: an ended show is not listed even if the relay still holds the room'
   assert.deepEqual(await lives.onAirList(), []);
 });
 
-test('lives: the truth check is cached — the porch does not hammer Twirp', async (t) => {
+test('lives: the truth check is cached, the porch does not hammer Twirp', async (t) => {
   let now = 1000000;
   const { lives, world, relay } = makeLives(t, { now: () => now, cacheMs: 15000 });
   world['show-1'] = 1;
@@ -215,7 +215,7 @@ test('lives: a relay that cannot be asked reads as not on air', async (t) => {
 });
 
 /* ---------- the watch key ---------- */
-test('lives: the watch token is listen-only, one room, 30 minutes — proven by decoding', (t) => {
+test('lives: the watch token is listen-only, one room, 30 minutes, proven by decoding', (t) => {
   const { lives } = makeLives(t);
   const minted = lives.mintWatchToken('show-1');
   assert.ok(minted && minted.token);
@@ -246,7 +246,7 @@ test('lives: the server tokens carry the real relay’s proven Twirp shapes', (t
   assert.equal(other.payload.video.room, 'show-2', 'each room gets its own token');
 });
 
-test('lives: the stub relay models the real grant contract — wrong grants read as not on air', async (t) => {
+test('lives: the stub relay models the real grant contract, wrong grants read as not on air', async (t) => {
   const { lives, world } = makeLives(t);
   world['show-1'] = 2;
   // The old shared shape (roomAdmin+roomCreate, no roomList, no room
@@ -354,7 +354,7 @@ async function withStubRelay(t, world, fn) {
   return fn(`http://127.0.0.1:${srv.address().port}`);
 }
 
-test('lives: served — announce auth, the porch list, the watch page, the vendored client', async (t) => {
+test('lives: served, announce auth, the porch list, the watch page, the vendored client', async (t) => {
   const world = { 'srv-show': 4 };
   await withStubRelay(t, world, async (relayBase) => {
     await withServer(t, { MACKSIE_BRIDGE_SECRET: BRIDGE, LIVEKIT_API_KEY: KEY, LIVEKIT_API_SECRET: SECRET, LIVEKIT_API_BASE: relayBase }, async (base, dir) => {

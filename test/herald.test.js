@@ -179,14 +179,14 @@ test('herald: the Table’s reject is final and attributed', async () => {
     const list = await jget(base, '/api/v1/trolls/herald');
     assert.equal(list.body.columns.length, 0, 'a rejected piece never stands');
     r = await jpost(base, '/api/v1/trolls/keeper/herald', { columnId: id, action: 'place' }, dame);
-    assert.equal(r.status, 409, 'rejected is final — no road back');
+    assert.equal(r.status, 409, 'rejected is final, no road back');
     r = await jpost(base, '/api/v1/trolls/keeper/herald', { columnId: id, action: 'reject' }, dame);
     assert.equal(r.status, 409, 'and it cannot be rejected twice');
   });
 });
 
 /* ---------- marks, reports, restore ---------- */
-test('herald: marks mirror posts — never your own, a change replaces', async () => {
+test('herald: marks mirror posts, never your own, a change replaces', async () => {
   await withServer(KEEPER_ENV, async (base) => {
     const a = await makeTroll(base, 'ha@example.com', 'HeraldAuthor');
     const b = await makeTroll(base, 'hm@example.com', 'HeraldMarker');
@@ -260,7 +260,7 @@ test('herald: three reports hold a public piece; place refuses it, restore retur
 });
 
 /* ---------- validation ---------- */
-test('herald: validation bounds — title, body, mask names', async () => {
+test('herald: validation bounds, title, body, mask names', async () => {
   await withServer(KEEPER_ENV, async (base) => {
     const t = await makeTroll(base, 'va@example.com', 'Validator');
     let r = await jpost(base, '/api/v1/trolls/herald', piece({ title: 'ab' }), t.auth);
@@ -291,7 +291,7 @@ test('herald: validation bounds — title, body, mask names', async () => {
   });
 });
 
-test('herald: the mask pace — six an hour from one corner, then rest', async () => {
+test('herald: the mask pace, six an hour from one corner, then rest', async () => {
   await withServer(KEEPER_ENV, async (base) => {
     const ip = { 'X-Forwarded-For': '10.7.2.1' };
     for (let i = 0; i < 6; i++) {
@@ -315,7 +315,7 @@ test('herald page: /herald serves the three plain sentences and the starter shel
     }
     const html = await (await fetch(base + '/herald')).text();
     assert.ok(html.includes("The Herald is Macksie's newspaper corner: news from named sources, and a soapbox where anyone may stand and write."), 'the opening sentence stands verbatim');
-    assert.ok(html.includes('Every card shows who published it and when they posted it. The Herald does not rank stories and does not promise they are true — it shows the source, and the source answers for it.'), 'the news line stands verbatim');
+    assert.ok(html.includes('Every card shows who published it and when they posted it. The Herald does not rank stories and does not promise they are true, it shows the source, and the source answers for it.'), 'the news line stands verbatim');
     assert.ok(html.includes('The Soapbox is a public writing column. Knights, dames, and trolls with accounts publish under their names; a visitor writing under a mask waits for the Round Table to place the piece before it stands here.'), 'the soapbox line stands verbatim');
     assert.ok(html.includes("localStorage") && html.includes('herald-shelf-v1'), 'the shelf lives in the visitor’s browser');
     assert.ok(html.includes('/api/v1/rss?url='), 'feeds travel the one feed road');

@@ -94,7 +94,7 @@ test('directory: with no pack shelved the roads refuse in plain words', async (t
   assert.ok((await r.json()).error.includes('not shelved'), 'the refusal is plain');
 });
 
-test('directory: the pages stand — search page served, Commons links to it', async (t) => {
+test('directory: the pages stand, search page served, Commons links to it', async (t) => {
   const base = await withServer(t, null);
   const page = await fetch(base + '/commons/directory');
   assert.equal(page.status, 200);

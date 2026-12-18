@@ -15,7 +15,7 @@ const Proof = require('../proof.js');
 
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const KNIGHT_KEY = 'knight-tally-word';
-let portSeq = 46700;
+let portSeq = 48900; // was 46700, shared with opendoors.test.js
 async function withServer(fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'macksie-tally-'));
   const port = ++portSeq;
@@ -89,7 +89,7 @@ test('units: Check this carries a Plaza post that stands, and only one that stan
 });
 
 /* ---------- over HTTP ---------- */
-test('http: the claim loop — vote gate, no source no stamp, keeper-only stamp, reopen keeps history', async () => {
+test('http: the claim loop, vote gate, no source no stamp, keeper-only stamp, reopen keeps history', async () => {
   await withServer(async (base) => {
     HOLD.base = base;
     const ann = await savedTroll(base, 'Annabel');
@@ -188,7 +188,7 @@ test('page: the plain sentence, the purple law, the language switch, no engageme
   assert.ok(html.includes('/lang.js') && html.includes('MACKSIE_PAGE_I18N'));
   assert.ok(html.includes('#5E2B97'));
   assert.ok(!/teal|#0{2}[89a-f]{1}[0-9a-f]{3}\b/i.test(html), 'zero teal');
-  assert.ok(!/#9A7B24|brass|gold/i.test(html), 'brass only on butterfly artwork — this page has none');
+  assert.ok(!/#9A7B24|brass|gold/i.test(html), 'brass only on butterfly artwork, this page has none');
   assert.ok(html.includes('prefers-reduced-motion:reduce'));
   assert.ok(html.includes('Never ranked by heat, votes, or talk.') || /Never ranked by heat/.test(fs.readFileSync(path.join(__dirname, '..', 'proof.js'), 'utf8')));
   assert.ok(!/trending|popular|sponsored|boost/i.test(html.replace(/never ranked/gi, '')));

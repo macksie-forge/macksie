@@ -331,7 +331,7 @@ function createLives(opts = {}) {
     const head = '<p class="k">◉ · ◉ · ◉</p>';
     if (!live || isEnded(live)) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
-      return res.end(pageShell('Not on air', head + '<h1>Not on air</h1><p class="quiet">This show is not on air. It may have ended, or it has not begun.<br>The porch keeps the door open — see who is live now.</p>' + PORCH_NAV));
+      return res.end(pageShell('Not on air', head + '<h1>Not on air</h1><p class="quiet">This show is not on air. It may have ended, or it has not begun.<br>The porch keeps the door open, see who is live now.</p>' + PORCH_NAV));
     }
     const truth = await checkTruth(id);
     if (!truth.onAir) {

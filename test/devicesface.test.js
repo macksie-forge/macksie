@@ -85,9 +85,9 @@ test('devices page: the door base is one literal, once; every road the face call
     assert.ok(html.includes('That code was refused on the other device.'), 'the denied words stand');
     assert.ok(html.includes("The code's ten minutes ran out."), 'the expired words stand');
     assert.ok(html.includes("This device's session has ended. Join again to come back."), 'the ended-session words stand');
-    assert.ok(html.includes('No device is waiting with that code — codes live ten minutes.'), 'the no-such-code words stand');
+    assert.ok(html.includes('No device is waiting with that code, codes live ten minutes.'), 'the no-such-code words stand');
     assert.ok(html.includes('not seen since it joined'), 'the never-seen words stand');
-    assert.ok(html.includes('Signed out. This browser keeps its device key, but no session — joining again needs a fresh yes from a signed-in device.'), 'the sign-out words stand');
+    assert.ok(html.includes('Signed out. This browser keeps its device key, but no session, joining again needs a fresh yes from a signed-in device.'), 'the sign-out words stand');
   });
 });
 

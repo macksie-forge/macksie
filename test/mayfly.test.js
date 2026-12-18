@@ -20,7 +20,7 @@ const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const KNIGHT_KEY = 'knight-test-word';
 const DAME_KEY = 'dame-test-word';
 
-let portSeq = 44380;
+let portSeq = 47380; // was 44380, shared with herald.test.js (port collisions under parallel runs)
 async function withServer(extraEnv, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'macksie-mayfly-'));
   const port = ++portSeq;
@@ -99,7 +99,7 @@ test('mayfly: post first mints the mask; the post is born held and nowhere publi
   });
 });
 
-test('mayfly: names are guarded — collisions with accounts and with other masks', async () => {
+test('mayfly: names are guarded, collisions with accounts and with other masks', async () => {
   await withServer(KEEPER_ENV, async (base) => {
     await makeMask(base, 'Taken Mask');
     const again = await jpost(base, '/api/v1/trolls/mayfly/post', { name: 'taken mask', text: 'x' }, freshIp());
@@ -126,7 +126,7 @@ test('mayfly: three posts a day is the whole rope', async () => {
   });
 });
 
-test('mayfly: media rides the same pouch — caps by kind, mint by upload', async () => {
+test('mayfly: media rides the same pouch, caps by kind, mint by upload', async () => {
   await withServer(KEEPER_ENV, async (base) => {
     // A first offering mints the mask by the ?name= road.
     const wav = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4, 0), Buffer.from('WAVE'), Buffer.alloc(64, 1)]);
@@ -154,7 +154,7 @@ test('mayfly: media rides the same pouch — caps by kind, mint by upload', asyn
   });
 });
 
-test('mayfly: the Table places a mask post before it stands — place and restore are different words', async () => {
+test('mayfly: the Table places a mask post before it stands, place and restore are different words', async () => {
   await withServer(KEEPER_ENV, async (base) => {
     const m = await makeMask(base, 'Waiting Words', 'place me');
     const keeper = await keeperCookie(base, KNIGHT_KEY);
@@ -208,7 +208,7 @@ test('mayfly: a rejected mask post is final and lends nothing', async () => {
   });
 });
 
-test('mayfly: a mask is not an account — the keyed roads refuse it', async () => {
+test('mayfly: a mask is not an account, the keyed roads refuse it', async () => {
   await withServer(KEEPER_ENV, async (base) => {
     const m = await makeMask(base, 'Small Key');
     for (const [method, p] of [['GET', '/api/v1/trolls/me'], ['GET', '/api/v1/trolls/posts/mine'], ['GET', '/api/v1/trolls/mail'], ['GET', '/api/v1/trolls/herald/mine']]) {
@@ -220,7 +220,7 @@ test('mayfly: a mask is not an account — the keyed roads refuse it', async () 
   });
 });
 
-test('mayfly: saving is claiming — the signup road with the device key converts the mask', async () => {
+test('mayfly: saving is claiming, the signup road with the device key converts the mask', async () => {
   await withServer(KEEPER_ENV, async (base) => {
     const m = await makeMask(base, 'Keeper To Be', 'words that must survive the claim');
     // Without the key, the name cannot be taken.
@@ -256,7 +256,7 @@ test('mayfly: saving is claiming — the signup road with the device key convert
   });
 });
 
-test('mayfly: the porch face no longer carries the composer — the road lives on', () => {
+test('mayfly: the porch face no longer carries the composer, the road lives on', () => {
   // Founder's homepage order 2026-12-02 ~19:24: the porch is the
   // grid and a login box, nothing else — the composer left the
   // porch face. The mayfly ROAD (post/media, the mask keeping) is

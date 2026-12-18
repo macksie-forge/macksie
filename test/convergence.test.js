@@ -69,7 +69,7 @@ test('round 2: Forge and Accords headings share the room treatment', () => {
   assert.ok(!/teal|#[0-9a-f]{0,2}9[0-9a-f]{2}\b/i.test(css.replace(/#9A7B24/gi, '')), 'round 2 adds no new accent colour');
 });
 
-test('redesign: one screen, signed out first — no sign-in card leads, two shapes of one butterfly', () => {
+test('redesign: one screen, signed out first, no sign-in card leads, two shapes of one butterfly', () => {
   // Supersedes round 2's "door first" phone porch: the founder's order of
   // 2026-12-12 says no surface may lead with a form or a sign-in card.
   const html = pub('index.html');
@@ -88,14 +88,14 @@ test('redesign: the centre lights the rooms and lists the open ones; app rooms e
   assert.ok(/if \(!door\)\{\s*g\.addEventListener\("click", function\(\)\{ openCard\(c\.n\); \}\)/.test(html), 'a room with no page answers a tap in words');
 });
 
-test('round 3: devices — one butterfly rule, no doubled panel padding', () => {
+test('round 3: devices, one butterfly rule, no doubled panel padding', () => {
   const html = pub('devices.html');
   assert.ok(/main section > h2:first-child\{margin-top:0\}/.test(html), 'a panel first heading does not stack 30px on the panel padding');
   assert.ok(/#signed-face\.hidden \+ \.bfly-rule\{display:none\}/.test(html), 'the second rule hides while the signed-in face is hidden');
   assert.equal((html.match(/<div class="bfly-rule"/g) || []).length, 2, 'both rules still exist for the signed-in layout');
 });
 
-test('round 3: troll — label air and a clean strike, no smudge shadow', () => {
+test('round 3: troll, label air and a clean strike, no smudge shadow', () => {
   const html = pub('troll.html');
   assert.ok(/label\.gl\{margin:16px 0 6px\}/.test(html), 'labels have air above them');
   const last = html.slice(html.lastIndexOf('.no::after{'));
@@ -103,7 +103,7 @@ test('round 3: troll — label air and a clean strike, no smudge shadow', () => 
   assert.ok(!/teal/i.test(html), 'no teal');
 });
 
-test('round 3: herald — the first story card keeps its top edge', () => {
+test('round 3: herald, the first story card keeps its top edge', () => {
   const html = pub('herald.html');
   assert.ok(/\.story:first-of-type,\.piece:first-of-type,\.src:first-of-type\{border-top:1px solid var\(--line\)\}/.test(html), 'first card is framed on all four sides');
 });

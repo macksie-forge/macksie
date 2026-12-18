@@ -25,7 +25,7 @@ const { spawn } = require('node:child_process');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'keepers.html'), 'utf8');
 
-test('tableface: the court wears the modern system — flat ground, quiet title', () => {
+test('tableface: the court wears the modern system, flat ground, quiet title', () => {
   /* The 2026-11-30 reimagination (founder's order, DESIGN.md) retired
      the deep-space field and the glowing title this test once pinned;
      the court wears the same flat system as every other room now. */
@@ -37,7 +37,7 @@ test('tableface: the court wears the modern system — flat ground, quiet title'
   assert.ok(!html.includes('background:#070514'), 'the old flat background is gone');
 });
 
-test('tableface: buttons, not boxes — cases are hairline rows, decisions are buttons', () => {
+test('tableface: buttons, not boxes, cases are hairline rows, decisions are buttons', () => {
   assert.ok(!html.includes('.card{'), 'no bordered box rule remains');
   assert.ok(!html.includes("className = 'card'") && !html.includes('className = \'card\''), 'no case renders as a card');
   const PROF = fs.readFileSync(path.join(__dirname, '..', 'public', 'pro.css'), 'utf8');
@@ -64,7 +64,7 @@ test('tableface: every decision word stands exactly as it stood', () => {
   }
 });
 
-test('tableface: the same roads carry the court — nothing moved', () => {
+test('tableface: the same roads carry the court, nothing moved', () => {
   for (const r of ['/api/v1/keepers/auth', '/api/v1/keepers/queue', '/api/v1/keepers/decide',
     '/api/v1/keepers/decide-application', '/api/v1/keepers/decide-meet',
     '/api/v1/keepers/claims/resolve', '/api/v1/keepers/claims/revoke',
@@ -80,7 +80,7 @@ test('tableface: the same roads carry the court — nothing moved', () => {
   }
 });
 
-test('tableface: the words law stands — name, one plain sentence, labelled controls, the stone', () => {
+test('tableface: the words law stands, name, one plain sentence, labelled controls, the stone', () => {
   assert.ok(html.includes('data-i18n="keepersTitle">THE ROUND TABLE<'), 'the name in words on top');
   assert.ok(html.includes('data-i18n="keepersIntro"'), 'the one plain explaining sentence');
   assert.ok(html.includes("This is the Round Table's court, where the Table reads reports and held posts and decides what stands."), 'the plain opening sentence stands under the title');

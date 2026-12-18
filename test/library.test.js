@@ -73,7 +73,7 @@ test('library: the API serves the shelf whole', async () => {
     assert.equal(r.status, 200);
     const body = await r.json();
     assert.equal(body.ok, true);
-    assert.deepEqual(body.shelf, SHELF, 'the served shelf is the shelved shelf — no drift');
+    assert.deepEqual(body.shelf, SHELF, 'the served shelf is the shelved shelf, no drift');
   });
 });
 
@@ -87,7 +87,7 @@ test('library: the room stands at /library with its door on the landing', async 
       assert.ok(html.includes('♞'), p + ': the knight keeps the shelf');
       assert.ok(html.includes("fetch('/api/v1/library')"), p + ': the shelf arrives as data');
       assert.ok(html.includes('data-i18n="libraryEmpty"') && html.includes('Nothing stands on the shelf yet.'), p + ': an empty shelf speaks in plain words');
-      assert.ok(html.includes('data-i18n="libraryUnreadable"') && html.includes('The shelf could not be read.'), p + ': a failed read speaks in plain words (the Harp law) — "¶ Loading…" never stands forever');
+      assert.ok(html.includes('data-i18n="libraryUnreadable"') && html.includes('The shelf could not be read.'), p + ': a failed read speaks in plain words (the Harp law), "¶ Loading…" never stands forever');
     }
     const landing = await (await fetch(base + '/')).text();
     // The landing's doors stand in the butterfly's table now (the

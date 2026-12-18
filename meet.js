@@ -338,7 +338,7 @@ function createHandlers(ctx) {
     catch { return json(res, 413, { ok: false, error: 'A face is 3 MB at most under the bridge.' }); }
     if (buf.length === 0) return json(res, 422, { ok: false, error: 'An empty offering.' });
     const sniffed = sniffPhoto(buf);
-    if (!sniffed || sniffed.mime !== declared) return json(res, 415, { ok: false, error: 'A face is a jpeg, png, or webp — and must be what it claims to be.' });
+    if (!sniffed || sniffed.mime !== declared) return json(res, 415, { ok: false, error: 'A face is a jpeg, png, or webp, and must be what it claims to be.' });
     const id = crypto.randomUUID();
     fs.mkdirSync(photoDir(ctx), { recursive: true });
     fs.writeFileSync(path.join(photoDir(ctx), `${id}.${sniffed.ext}`), buf, { mode: 0o600 });
@@ -501,7 +501,7 @@ function createHandlers(ctx) {
     catch { return json(res, 413, { ok: false, error: 'A voice is 3 MB at most under the bridge.' }); }
     if (buf.length === 0) return json(res, 422, { ok: false, error: 'An empty offering.' });
     const sniffed = sniffVoice(buf, declared);
-    if (!sniffed) return json(res, 415, { ok: false, error: 'A voice is mp3, m4a, ogg, or wav — and must be what it claims to be.' });
+    if (!sniffed) return json(res, 415, { ok: false, error: 'A voice is mp3, m4a, ogg, or wav, and must be what it claims to be.' });
     const id = crypto.randomUUID();
     fs.mkdirSync(photoDir(ctx), { recursive: true });
     fs.writeFileSync(path.join(photoDir(ctx), `${id}.${sniffed.ext}`), buf, { mode: 0o600 });

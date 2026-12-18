@@ -15,7 +15,7 @@ const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const KNIGHT_KEY = 'knight-test-word';
 const DAME_KEY = 'dame-test-word';
 
-let portSeq = 44180;
+let portSeq = 48180; // was 44180, shared with forge.test.js
 async function withServer(extraEnv, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'macksie-trolls-'));
   const port = ++portSeq;
@@ -507,7 +507,7 @@ test('pages: gate, plaza, commons serve; the keepers court stands behind the Tab
     // stands LIT (with ♡, the room that opened to them) and the struck
     // row keeps only the number and member-Talk. The truth rides the
     // row's aria-label, as before.
-    assert.ok(gate.includes('holds a mailbox inside the kingdom'), 'the mailbox truth rides the key row’s aria-label');
+    assert.ok(gate.includes('holds a mailbox inside Macksie'), 'the mailbox truth rides the key row’s aria-label');
     assert.ok(gate.includes('cannot hold a number, or Talk'), 'the lesser-key truth rides the key row’s aria-label');
     const struck = gate.slice(gate.indexOf('class="struck"'), gate.indexOf('</p>', gate.indexOf('class="struck"')));
     for (const g of ['☎', 'ᚨ']) assert.ok(struck.includes('<span class="no">' + g + '</span>'), 'struck sign stands: ' + g);
@@ -628,7 +628,7 @@ test('app key: login and reset carry the token in the body; posts/mine shows eve
 });
 
 /* ---------- the plain save (no-login build): name and password only ---------- */
-test('save: a name and a password are enough — signed in at once, no address, no tick box', async () => {
+test('save: a name and a password are enough, signed in at once, no address, no tick box', async () => {
   await withServer({}, async (base, dir) => {
     const ip = { 'X-Forwarded-For': '10.7.0.1' };
     const r = await jpost(base, '/api/v1/trolls/signup', { name: 'Plainsaver', password: 'under-the-bridge-9' }, ip);

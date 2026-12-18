@@ -17,7 +17,7 @@ const KNIGHT_KEY = 'knight-test-word';
 const DAME_KEY = 'dame-test-word';
 const KEEPER_ENV = { MACKSIE_KEEPER_KNIGHT_SHA256: sha256(KNIGHT_KEY), MACKSIE_KEEPER_DAME_SHA256: sha256(DAME_KEY) };
 
-let portSeq = 44310;
+let portSeq = 48310; // was 44310, shared with ivyharp.test.js
 async function withServer(extraEnv, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'macksie-shopsface-'));
   const port = ++portSeq;
@@ -144,7 +144,7 @@ test('the served face: troll.html speaks to the shop and Pulse roads', async () 
       assert.ok(html.includes(road), 'the face wires the road: ' + road);
     }
     assert.ok(html.includes('/api/v1/trolls/shop'), 'the face wires the shop keeping road');
-    assert.ok(!html.includes('⤒'), 'the shops sign ⤒ is gone — it drew as an empty box on devices without the glyph (2026-12-07)');
+    assert.ok(!html.includes('⤒'), 'the shops sign ⤒ is gone, it drew as an empty box on devices without the glyph (2026-12-07)');
     assert.ok(html.includes('≋'), 'the Pulse sign stands on the page');
   });
 });

@@ -88,7 +88,7 @@ window.MACKSIE_PAGE_I18N = {
     if (!p || !p.voters) return 'No votes yet.';
     return (p.voters === 1 ? '1 person has voted' : p.voters + ' people have voted') + ' · ' + VOTES.map(function (v) { return v[1] + ' ' + (p[v[0]] || 0); }).join(' · ');
   }
-  function statusWords(c) { return c.status === 'settled' ? 'Settled' : (c.everStamped ? 'Reopened — gathering again' : 'Gathering evidence'); }
+  function statusWords(c) { return c.status === 'settled' ? 'Settled' : (c.everStamped ? 'Reopened, gathering again' : 'Gathering evidence'); }
   function card(c) {
     var tag = c.stamp ? '<span class="tag v">' + esc(c.stamp.verdict) + '</span>' : '<span class="tag g">GATHERING</span>';
     return '<a class="card" href="#' + esc(c.id) + '"><strong>' + tag + esc(c.text) + '</strong><div class="meta">' + esc(statusWords(c)) + ' · ' + (c.evidenceCount === 1 ? '1 piece of evidence' : c.evidenceCount + ' pieces of evidence') + ' · ' + esc(peopleWords(c.people)) + '</div></a>';
@@ -100,15 +100,15 @@ window.MACKSIE_PAGE_I18N = {
     return VOTES.some(function (v) { return v[0] !== w && (p[v[0]] || 0) > (p[w] || 0); });
   }
   function kindForm(prefix, label) {
-    return '<label class="f"><span>What kind of evidence</span><select id="' + prefix + '-kind">' + KINDS.map(function (k) { return '<option value="' + k[0] + '">' + esc(k[1]) + ' — ' + esc(k[2]) + '</option>'; }).join('') + '</select></label>' +
+    return '<label class="f"><span>What kind of evidence</span><select id="' + prefix + '-kind">' + KINDS.map(function (k) { return '<option value="' + k[0] + '">' + esc(k[1]) + '' + esc(k[2]) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f"><span>A link (http:// or https://)</span><input type="url" id="' + prefix + '-url" maxlength="500"></label>' +
       '<label class="f"><span>A few words about it</span><textarea id="' + prefix + '-note" rows="2" maxlength="1000"></textarea></label><button class="big" id="' + prefix + '-send">' + esc(label) + '</button>';
   }
   function stampBox(c) {
     var s = c.stamp;
-    if (!s) return '<div class="stampbox none"><span class="sw">NO STAMP YET</span><p class="meta">' + esc(statusWords(c)) + '. A knight or dame stamps once the evidence is strong — and never without a source.</p></div>';
+    if (!s) return '<div class="stampbox none"><span class="sw">NO STAMP YET</span><p class="meta">' + esc(statusWords(c)) + '. A knight or dame stamps once the evidence is strong, and never without a source.</p></div>';
     var keys = (s.keyEvidence || []).map(function (id) { return c.evidence.filter(function (e) { return e.id === id; })[0]; }).filter(Boolean).map(function (e) {
-      return '<li>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(e.kindLabel) + '</a>' : esc(e.kindLabel)) + ' — ' + esc(e.note || e.url || '') + '</li>'; }).join('');
+      return '<li>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(e.kindLabel) + '</a>' : esc(e.kindLabel)) + '' + esc(e.note || e.url || '') + '</li>'; }).join('');
     return '<div class="stampbox"><span class="sw">' + esc(s.verdict) + '</span><p>' + esc(s.verdict) + ' · stamped by ' + esc(s.stampedBy) + ' on ' + date(s.at) + '</p>' + (s.note ? '<p>' + esc(s.note) + '</p>' : '') +
       '<p class="meta">The people’s count when it was stamped: ' + esc(peopleWords(s.peopleAtStamp)) + '</p>' + (disagrees(s, c.people) ? '<p class="meta">The stamp and the people’s count do not agree. Both stay in plain sight.</p>' : '') +
       (keys ? '<h2>Key evidence</h2><ul>' + keys + '</ul>' : '') + '</div>';
@@ -123,12 +123,12 @@ window.MACKSIE_PAGE_I18N = {
     var ballot = c.voteUnlocked ? '<div>' + c.choices.map(function (x) { return '<button class="big' + (mine === x.choiceId ? ' on' : '') + '" data-vote="' + esc(x.label.toLowerCase()) + '">' + esc(x.label) + '</button>'; }).join('') + '</div><p class="meta">' + esc(c.voteNote) + '</p>' : '<p class="locked">' + esc(c.voteNote) + '</p>';
     var ev = c.evidence.length ? c.evidence.map(function (e) {
       return '<div class="card ev"><span class="tag">' + esc(e.kindLabel) + '</span>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener noreferrer">' + esc(e.url) + '</a>' : '') + (e.note ? '<p>' + esc(e.note) + '</p>' : '') +
-        '<div class="meta">brought by ' + esc(e.name) + ' · ' + date(e.at) + ' · ' + e.solidCount + ' marked solid</div><button class="big' + (e.solidByMe ? ' on' : '') + '" data-solid="' + esc(e.id) + '" data-on="' + (e.solidByMe ? '1' : '0') + '" aria-pressed="' + (e.solidByMe ? 'true' : 'false') + '">' + (e.solidByMe ? 'Solid — taken back' : 'Mark solid') + '</button></div>'; }).join('') : '<p class="meta">No evidence yet. Bring the first piece — voting opens when you do.</p>';
+        '<div class="meta">brought by ' + esc(e.name) + ' · ' + date(e.at) + ' · ' + e.solidCount + ' marked solid</div><button class="big' + (e.solidByMe ? ' on' : '') + '" data-solid="' + esc(e.id) + '" data-on="' + (e.solidByMe ? '1' : '0') + '" aria-pressed="' + (e.solidByMe ? 'true' : 'false') + '">' + (e.solidByMe ? 'Solid, taken back' : 'Mark solid') + '</button></div>'; }).join('') : '<p class="meta">No evidence yet. Bring the first piece, voting opens when you do.</p>';
     var stampForm = c.status === 'settled' || !state.canStamp ? '' : '<details><summary>Stamp it (knights and dames)</summary><label class="f"><span>The verdict</span><select id="verdict">' + VERDICTS.map(function (v) { return '<option>' + v + '</option>'; }).join('') + '</select></label>' +
-      (c.evidence.map(function (e) { return '<label class="tick"><input type="checkbox" data-key="' + esc(e.id) + '"> ' + esc(e.kindLabel) + ' — ' + esc((e.note || e.url || '').slice(0, 80)) + '</label>'; }).join('') || '<p class="meta">No source, no stamp. Bring evidence first.</p>') +
+      (c.evidence.map(function (e) { return '<label class="tick"><input type="checkbox" data-key="' + esc(e.id) + '"> ' + esc(e.kindLabel) + '' + esc((e.note || e.url || '').slice(0, 80)) + '</label>'; }).join('') || '<p class="meta">No source, no stamp. Bring evidence first.</p>') +
       '<label class="f"><span>A line under the stamp (optional)</span><input type="text" id="stamp-note" maxlength="500"></label><button class="big" id="stamp-send">Stamp it</button></details>';
     var reopen = c.status === 'settled' ? '<details><summary>Reopen it with new evidence</summary><p class="meta">The old stamp stays in the history, dated.</p>' + kindForm('re', 'Reopen the claim') + '</details>' : '';
-    var hist = c.history.length > 1 || c.history.some(function (s) { return s.reopenedAt; }) ? '<h2>Every stamp it ever wore</h2><ul>' + c.history.map(function (s) { return '<li>' + esc(s.verdict) + ' — ' + esc(s.stampedBy) + ', ' + date(s.at) + (s.reopenedAt ? ' · reopened ' + date(s.reopenedAt) + ' by ' + esc(s.reopenedBy) : ' · standing') + '</li>'; }).join('') + '</ul>' : '';
+    var hist = c.history.length > 1 || c.history.some(function (s) { return s.reopenedAt; }) ? '<h2>Every stamp it ever wore</h2><ul>' + c.history.map(function (s) { return '<li>' + esc(s.verdict) + '' + esc(s.stampedBy) + ', ' + date(s.at) + (s.reopenedAt ? ' · reopened ' + date(s.reopenedAt) + ' by ' + esc(s.reopenedBy) : ' · standing') + '</li>'; }).join('') + '</ul>' : '';
     return (state.note ? '<div class="note' + (state.warn ? ' warn' : '') + '" role="status">' + esc(state.note) + '</div>' : '') + '<p><a href="#">← Proof</a> · <a href="#book">The Book of Proof</a></p>' +
       '<h2 class="claim">' + esc(c.text) + '</h2>' + (c.context ? '<blockquote>' + esc(c.context) + '</blockquote>' : '') + '<p class="meta">Asked by ' + esc(c.asker) + ' · ' + date(c.createdAt) + (c.fromPlaza ? ' · carried from the Plaza' : '') + '</p>' +
       '<div class="stage"><div><h2>The stamp</h2>' + stampBox(c) + '</div><div><h2>The people’s count</h2>' + count(c) + ballot + '</div></div>' + stampForm + reopen + hist +

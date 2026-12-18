@@ -68,7 +68,7 @@ window.MACKSIE_PAGE_I18N = {
   function two(n) { return String(n).padStart(2, '0'); }
   function when(ms) { var d = new Date(ms); return DAY[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ', ' + two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()) + ' UTC'; }
   function left(ms) { var s = Math.max(0, ms / 1000); if (s < 90) return 'under a minute'; if (s < 3600) return Math.round(s / 60) + ' minutes'; if (s < 86400) { var h = Math.round(s / 3600); return h === 1 ? '1 hour' : h + ' hours'; } var d = Math.round(s / 86400); return d === 1 ? '1 day' : d + ' days'; }
-  function deadline(p) { if (p.final) return 'FINAL — closed ' + when(p.closedAt); if (!p.closesAt) return 'Never closes — the asker will close it'; return 'Closes ' + when(p.closesAt) + ' (' + left(p.closesAt - Date.now()) + ' left)'; }
+  function deadline(p) { if (p.final) return 'FINAL, closed ' + when(p.closedAt); if (!p.closesAt) return 'Never closes, the asker will close it'; return 'Closes ' + when(p.closesAt) + ' (' + left(p.closesAt - Date.now()) + ' left)'; }
   var KIND = { pick_one: 'Pick one', pick_many: 'Pick many', ranked: 'Rank them', rate: 'Rate it', scale: 'Slide the scale' };
   function kindWords(p) { return p.yesNo ? 'Yes or No' : (KIND[p.kind] || 'Poll'); }
   function pct(a, b) { return b > 0 ? Math.round(a / b * 100) : 0; }
@@ -91,7 +91,7 @@ window.MACKSIE_PAGE_I18N = {
     return c.choices.map(function (x) { return { label: x.label, votes: x.votes, percent: pct(x.votes, v), width: pct(x.votes, v) }; });
   }
   function results(p) {
-    if (!p.resultsVisible) return '<p class="hidden-note">The count is hidden until you vote — no bandwagoning.</p>';
+    if (!p.resultsVisible) return '<p class="hidden-note">The count is hidden until you vote, no bandwagoning.</p>';
     var modes = [['bars', 'Bars'], ['percent', 'Percentages'], ['numbers', 'Numbers']].map(function (m) { return '<button class="big' + (state.mode === m[0] ? ' on' : '') + '" data-mode="' + m[0] + '" aria-pressed="' + (state.mode === m[0]) + '">' + m[1] + '</button>'; }).join('');
     var body = rows(p).map(function (r) {
       var n = state.mode === 'percent' ? r.percent : r.votes, suf = state.mode === 'percent' ? '%' : '';
@@ -114,7 +114,7 @@ window.MACKSIE_PAGE_I18N = {
       h = '<ol>' + order.filter(function (id) { return by[id]; }).map(function (id, i) { return '<li>' + esc(by[id].label) + ' <button class="big" style="min-width:48px" data-up="' + i + '" aria-label="Move up">▲</button><button class="big" style="min-width:48px" data-down="' + i + '" aria-label="Move down">▼</button></li>'; }).join('') + '</ol><button class="big" id="send-rank">Send my order</button>';
     } else if (p.kind === 'rate') h = [1, 2, 3, 4, 5].map(function (n) { return '<button class="big' + (mine === n ? ' on' : '') + '" data-rate="' + n + '" aria-label="' + n + ' of 5">' + n + ' ★</button>'; }).join('');
     else if (p.kind === 'scale') h = '<input type="range" id="scale" min="0" max="100" value="' + (mine == null ? 50 : mine) + '" aria-label="Slide between 0 and 100"> <output id="scale-out">' + (mine == null ? 50 : mine) + '</output> <button class="big" id="send-scale">Send</button>';
-    var sug = (['pick_one', 'pick_many', 'ranked'].indexOf(p.kind) >= 0 && !p.yesNo) ? '<details style="margin:10px 0"><summary>Suggest another choice</summary><label class="f"><span>Your choice</span><input type="text" id="sug" maxlength="120"></label><button class="big" id="send-sug">Suggest it — the asker decides</button></details>' : '';
+    var sug = (['pick_one', 'pick_many', 'ranked'].indexOf(p.kind) >= 0 && !p.yesNo) ? '<details style="margin:10px 0"><summary>Suggest another choice</summary><label class="f"><span>Your choice</span><input type="text" id="sug" maxlength="120"></label><button class="big" id="send-sug">Suggest it, the asker decides</button></details>' : '';
     var wait = (p.waitingSuggestions || []).map(function (w) { return isAsker ? '<div class="row">' + esc(w.label) + ' <span class="meta">suggested by ' + esc(w.suggestedBy || '') + '</span> <button class="big" data-ok="' + esc(w.choiceId) + '">Add it</button><button class="big" data-no="' + esc(w.choiceId) + '">Not this one</button></div>' : '<p class="meta">Your suggestion “' + esc(w.label) + '” is waiting for the asker.</p>'; }).join('');
     return '<div>' + h + '</div>' + sug + wait;
   }

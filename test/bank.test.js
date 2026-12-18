@@ -42,7 +42,7 @@ function stubFetch(roads) {
 }
 
 /* ---------- the unlit stone ---------- */
-test('bank: no address in config is an unlit stone — and nothing is polled', async () => {
+test('bank: no address in config is an unlit stone, and nothing is polled', async () => {
   const { fetchJson, calls } = stubFetch({ primary: ESPLORA, fallback: ESPLORA, price: PRICE });
   const b = createBank({ address: '', fetchJson });
   assert.equal(b.configured, false);
@@ -82,7 +82,7 @@ test('bank: parseAddressView refuses shapes it cannot swear by', () => {
 });
 
 /* ---------- failover ---------- */
-test('bank: when mempool refuses, blockstream answers — same JSON, same figures', async () => {
+test('bank: when mempool refuses, blockstream answers, same JSON, same figures', async () => {
   const { fetchJson, calls } = stubFetch({ primary: new Error('429'), fallback: ESPLORA, price: new Error('down') });
   const b = createBank({ address: ADDR, fetchJson, now: () => 1795900000000 });
   const v = await b.pollOnce();
@@ -116,7 +116,7 @@ test('bank: a failed price read keeps the last price and marks it stale', async 
   assert.equal(v.usd_stale, true, 'and says so');
 });
 
-test('bank: total failure keeps the last good reading — never zero, never a guess', async () => {
+test('bank: total failure keeps the last good reading, never zero, never a guess', async () => {
   const roads = { primary: ESPLORA, fallback: ESPLORA, price: PRICE };
   const { fetchJson } = stubFetch(roads);
   let t = 1795900000000;
@@ -130,13 +130,13 @@ test('bank: total failure keeps the last good reading — never zero, never a gu
   assert.equal(v.stale, true, 'staleness is the clock confessing, not the data changing');
 });
 
-test('bank: total failure before any reading is unreadable — and carries no figures at all', async () => {
+test('bank: total failure before any reading is unreadable, and carries no figures at all', async () => {
   const { fetchJson } = stubFetch({ primary: new Error('down'), fallback: new Error('down'), price: new Error('down') });
   const b = createBank({ address: ADDR, fetchJson, now: () => 1795900000000 });
   const v = await b.pollOnce();
   assert.equal(v.configured, true);
   assert.equal(v.readable, false);
-  assert.ok(!('balance_sats' in v), 'no zero, no estimate — the field itself is absent');
+  assert.ok(!('balance_sats' in v), 'no zero, no estimate, the field itself is absent');
 });
 
 /* ---------- the served room ---------- */
@@ -160,7 +160,7 @@ test('bank: served with an empty slot, the endpoint confesses and the room stand
     assert.ok(page.includes('id="stone"'), 'the stone stands');
     assert.ok(page.includes('id="coin" class="dim"'), 'unlit until an address lights it');
     const qr = await fetch(base + '/vendor/qrcode.min.js');
-    assert.equal(qr.status, 200, 'the QR hand is local, vendored — no outside service in the deposit path');
+    assert.equal(qr.status, 200, 'the QR hand is local, vendored, no outside service in the deposit path');
   });
 });
 
@@ -197,14 +197,14 @@ test('bank: the static face speaks (words order), and no address is written into
   assert.ok(vis.includes('The Bank'), 'the room names itself in words');
   assert.ok(vis.includes("The Bank is Macksie's shared purse."), 'the explaining sentence stands');
   assert.ok(vis.includes('Verify on the chain'), 'the verify door is named');
-  assert.ok(html.includes('data-i18n="bankUnreadable"') && html.includes('The Bank could not be read.'), 'a failed read speaks in plain words (the Harp law) — "Loading…" never stands forever');
-  assert.ok(!/bc1q[a-z0-9]{20,}/.test(html), 'no fake address, no anyone’s address — the slot is filled by config or not at all');
+  assert.ok(html.includes('data-i18n="bankUnreadable"') && html.includes('The Bank could not be read.'), 'a failed read speaks in plain words (the Harp law), "Loading…" never stands forever');
+  assert.ok(!/bc1q[a-z0-9]{20,}/.test(html), 'no fake address, no anyone’s address, the slot is filled by config or not at all');
   /* the chrome the render code owns: piles, sockets, moons */
   assert.ok(html.includes('const tally'), 'gifts are piles, never digits');
   assert.ok(html.includes('sockets'), 'the road to the Split is a socket row');
   assert.ok(html.includes('◔') && html.includes('◐') && html.includes('○'), 'freshness is moons');
   /* the content the sheet §6 mandates, carried by the render code */
-  for (const line of ['BALANCE UNREADABLE — CHECK THE CHAIN', 'FROM THE CHAIN · ', 'LAST SEEN ', 'sats ARRIVING'])
+  for (const line of ['BALANCE UNREADABLE, CHECK THE CHAIN', 'FROM THE CHAIN · ', 'LAST SEEN ', 'sats ARRIVING'])
     assert.ok(html.includes(line), 'the sheet’s line stands: ' + line);
   assert.ok(html.includes("'bitcoin:' +"), 'the QR encodes the BIP21 URI, drawn by the local hand');
   assert.ok(html.includes('https://mempool.space/address/'), 'VERIFY points at the chain, not at us');
@@ -227,7 +227,7 @@ function splitDict(html) {
   return sandbox.window.MACKSIE_PAGE_I18N;
 }
 
-test('bank: the Split panel stands — three doors, their numbers, the era road', () => {
+test('bank: the Split panel stands, three doors, their numbers, the era road', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bank.html'), 'utf8');
   assert.ok(html.includes('id="split"'), 'the panel stands on the page');
   assert.ok(html.includes('data-i18n="splitHeading"') && html.includes('How the pot is divided'), 'the panel is headed in plain words');
@@ -248,14 +248,14 @@ test('bank: the Split panel stands — three doors, their numbers, the era road'
   assert.ok(vis.includes('While none is published, none is taken'), 'no published figure, no fee taken');
 });
 
-test('bank: the Split panel makes no promise of payment — the boundary stands verbatim', () => {
+test('bank: the Split panel makes no promise of payment, the boundary stands verbatim', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'bank.html'), 'utf8');
   const vis = visibleText(html);
   assert.ok(vis.includes(BOUNDARY), 'the boundary sentence stands verbatim in English');
   assert.ok(html.includes('data-i18n="splitBoundaryText"'), 'the boundary carries its key');
   for (const word of ['No money moves yet', 'settlement waits for it', 'Nothing here is a payment, a promise of payment, or a balance you can spend'])
     assert.ok(vis.includes(word), 'the boundary words stand: ' + word);
-  assert.ok(html.includes('id="coin" class="dim"'), 'the Bank stays unlit — the panel lights nothing');
+  assert.ok(html.includes('id="coin" class="dim"'), 'the Bank stays unlit, the panel lights nothing');
   assert.ok(!/bc1q[a-z0-9]{20,}/.test(html), 'the panel sets no address');
 });
 

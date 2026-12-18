@@ -51,7 +51,7 @@ async function keeper(base) {
 
 /* ---------- units ---------- */
 const who = (key, name, kind) => ({ key, name, kind: kind || 'troll' });
-test('units: one identity, one vote — a second vote replaces, never adds', () => {
+test('units: one identity, one vote, a second vote replaces, never adds', () => {
   const built = Tally.buildPoll({ question: 'Colour?', choices: [{ label: 'Red' }, { label: 'Blue' }, { label: 'Green' }] }, who('a', 'A'), 1000);
   const poll = built.poll;
   const [r, b] = poll.choices.map((c) => c.id);
@@ -169,7 +169,7 @@ test('page: the plain sentence, the purple law, the language switch, and no enga
   assert.ok(html.includes('/lang.js') && html.includes('MACKSIE_PAGE_I18N'));
   assert.ok(html.includes('#5E2B97'));
   assert.ok(!/teal|#0{2}[89a-f]{1}[0-9a-f]{3}\b/i.test(html), 'zero teal');
-  assert.ok(!/#9A7B24|brass|gold/i.test(html), 'brass only on butterfly artwork — this page has none');
+  assert.ok(!/#9A7B24|brass|gold/i.test(html), 'brass only on butterfly artwork, this page has none');
   assert.ok(html.includes('prefers-reduced-motion:reduce'));
   assert.ok(html.includes('Never ranked by votes or comments.'));
   assert.ok(!/trending|popular|sponsored|boost/i.test(html.replace(/no ranking|never ranked/gi, '')));

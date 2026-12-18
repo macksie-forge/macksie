@@ -23,7 +23,7 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
 const PRO = fs.readFileSync(path.join(__dirname, '..', 'public', 'pro.css'), 'utf8');
 
-test('porch: the great wings stand behind the grid — the starfield, lattice and gold stay retired', () => {
+test('porch: the great wings stand behind the grid, the starfield, lattice and gold stay retired', () => {
   // The wings ban of 2026-11-30 ~22:23 is reversed by the founder's
   // verdict of 2026-12-03: a butterfly stands behind the grid, the
   // clusters on her wings, and she MOVES — a slow flap, a breath,
@@ -85,7 +85,7 @@ test('porch: the hero wears the artwork\'s proportions, names in words in the wi
     'the connector lines are struck');
 });
 
-test('porch: the centre keeps its meaning in its label — the caption is struck', () => {
+test('porch: the centre keeps its meaning in its label, the caption is struck', () => {
   // The centre line stood under the butterfly in five languages
   // until the founder's verdict of 2026-12-03 struck every word
   // from under the grid. The MEANING is canon and does not move:

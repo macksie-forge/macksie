@@ -36,7 +36,7 @@ let ipSeq = 0;
 async function savedByName(base, name) {
   const r = await call(base, 'POST', '/api/v1/trolls/signup', { name, password: 'under-the-bridge-9' }, { 'X-Forwarded-For': `10.9.0.${++ipSeq}` });
   assert.equal(r.status, 201, JSON.stringify(r.body));
-  assert.equal(r.body.status, 'confirmed', 'a name and a password sign you in at once — no invite, no pass file, no email');
+  assert.equal(r.body.status, 'confirmed', 'a name and a password sign you in at once, no invite, no pass file, no email');
   return { Authorization: `Bearer ${r.body.token}` };
 }
 const page = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');

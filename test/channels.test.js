@@ -125,7 +125,7 @@ async function withFixture(fn) {
 }
 
 /* ---------- no bundled catalog: the founder's roads are gone ---------- */
-test('channels: no catalog is bundled — the old roads answer 404 and the data dir holds no codes', async () => {
+test('channels: no catalog is bundled, the old roads answer 404 and the data dir holds no codes', async () => {
   await withServer({}, async (base, dir) => {
     for (const p of ['/api/v1/iptv/status', '/api/v1/iptv/groups', '/api/v1/iptv/channels', '/api/v1/iptv/play/101']) {
       const r = await fetch(base + p);

@@ -127,7 +127,7 @@
   const againBtn = document.querySelector('[data-again]');
   const boostBar = document.querySelector('[data-boostbar]');
   function best() { try { return localStorage.getItem('macksie-kart-best'); } catch { return null; } }
-  function showBest() { const b = best(); if (bestEl) bestEl.textContent = 'House record: ' + (b || '—'); }
+  function showBest() { const b = best(); if (bestEl) bestEl.textContent = 'House record: ' + (b || ''); }
   showBest();
 
   function say(t) { if (statusEl) statusEl.textContent = t; }
@@ -197,7 +197,7 @@
     poll();
     const ev = K.stepKart(kart, input, dt);
     for (const e of ev) {
-      if (e === 'go') say('GO — gates in order, then the lantern line!');
+      if (e === 'go') say('GO, gates in order, then the lantern line!');
       if (e === 'gate') say('Gate ' + kart.nextGate + ' of 4.');
       if (e === 'finish') {
         say('Finished in ' + K.fmtTime(kart.time) + '. The clock keeps no rank over anyone.');

@@ -5,9 +5,9 @@ const store = {
 };
 const NAMES = { knight: 'Knight', dame: 'Dame', troll: 'Troll' };
 const DESTS = {
-  foundry: { name: 'FOUNDRY', title: 'WELCOME TO THE FOUNDRY', desc: 'Build Macksie in the open — coordinate the people, tools, and contributions that turn ideas into working software.', link: 'https://github.com/MacksieOS/macksie/blob/main/foundry/README.md', linkLabel: 'Foundry on GitHub' },
+  foundry: { name: 'FOUNDRY', title: 'WELCOME TO THE FOUNDRY', desc: 'Build Macksie in the open, coordinate the people, tools, and contributions that turn ideas into working software.', link: 'https://github.com/MacksieOS/macksie/blob/main/foundry/README.md', linkLabel: 'Foundry on GitHub' },
   commons: { name: 'COMMONS', title: 'WELCOME TO THE COMMONS', desc: 'Explore and contribute to a searchable public library of knowledge, reliable sources, and resources for everyone.', link: 'https://github.com/MacksieOS/macksie/blob/main/commons/README.md', linkLabel: 'Commons on GitHub' },
-  fellowship: { name: 'FELLOWSHIP', title: 'WELCOME TO THE FELLOWSHIP', desc: 'Meet your people — relationships, communities, collaboration, interests, and opportunities, gathered around one shared table.', link: 'https://github.com/MacksieOS/macksie', linkLabel: 'Fellowship — Macksie on GitHub' },
+  fellowship: { name: 'FELLOWSHIP', title: 'WELCOME TO THE FELLOWSHIP', desc: 'Meet your people, relationships, communities, collaboration, interests, and opportunities, gathered around one shared table.', link: 'https://github.com/MacksieOS/macksie', linkLabel: 'Fellowship · Macksie on GitHub' },
 };
 let identity = store.get('macksie-identity');
 let destination = store.get('macksie-destination');
@@ -138,7 +138,7 @@ function renderPresence(names) {
   if (!el) return;
   if (!names || !names.length) { el.hidden = true; el.textContent = ''; return; }
   el.hidden = false;
-  el.textContent = 'Voices in the chamber: ' + names.map((p) => (p.display_name || 'a voice') + (p.title ? ' · ' + p.title : '')).join(' — ');
+  el.textContent = 'Voices in the chamber: ' + names.map((p) => (p.display_name || 'a voice') + (p.title ? ' · ' + p.title : '')).join('');
 }
 async function loadHistory() {
   const r = await fetch(TROLL_API + '/messages?limit=50', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
@@ -190,7 +190,7 @@ async function enterChamber() {
   chamberTimer = setInterval(() => { if (chamberOpened && !chamberSocket) pollChamber(); }, 15000);
 }
 async function reportMessage(id) {
-  const reason = (window.prompt('Reason — illegal, harassment, spam, or other:', 'harassment') || '').trim().toLowerCase();
+  const reason = (window.prompt('Reason, illegal, harassment, spam, or other:', 'harassment') || '').trim().toLowerCase();
   if (!['illegal', 'harassment', 'spam', 'other'].includes(reason)) return;
   try {
     const r = await fetch(TROLL_API + '/messages/' + encodeURIComponent(id) + '/report', {
@@ -219,7 +219,7 @@ if (chamberForm) chamberForm.addEventListener('submit', async (e) => {
       body: JSON.stringify({ body }),
     });
     if (r.status === 401 || r.status === 403) { setStatus('The stone does not know you. Sign in to be heard.'); return; }
-    if (r.status === 429) { setStatus('Slow — the stone asks for patience before you speak again.'); return; }
+    if (r.status === 429) { setStatus('Slow, the stone asks for patience before you speak again.'); return; }
     if (!r.ok) { setStatus('Your words did not carry. Try again.'); return; }
     input.value = '';
     await pollChamber();
@@ -245,7 +245,7 @@ try {
   // the Rust application's main view — verified live, guest-friendly.)
   mount.setAttribute('tabindex', '0');
   mount.setAttribute('role', 'button');
-  mount.setAttribute('aria-label', 'Enter Macksie — the butterfly is the doorway');
+  mount.setAttribute('aria-label', 'Enter Macksie, the butterfly is the doorway');
   let entering = false;
   function enterWorld() {
     if (entering) return;
@@ -314,7 +314,7 @@ try {
     mount.style.setProperty('--flap-hz', g.spec.motion.hz);
     stage.classList.toggle('resting', false);
     const names = g.spec.seals.map((s) => SEAL_NAMES[s] || s).join(' · ');
-    if (caption) caption.textContent = CHAR_NAMES[g.spec.character] + ' of the ' + WARD_NAMES[g.spec.ward] + ' — ' + names;
+    if (caption) caption.textContent = CHAR_NAMES[g.spec.character] + ' of the ' + WARD_NAMES[g.spec.ward] + '' + names;
     if (line) line.textContent = 'The glass shows ' + CHAR_NAMES[g.spec.character].toLowerCase() + ' wings: ' + g.spec.motifs.map((m) => (SEAL_NAMES[m.seal] || m.seal).toLowerCase() + ' ' + m.kind).join(', ') + '. Every choice is reversible; nothing you keep is ever lost to a new shape.';
     markSeals(); markWards(); markMotion();
     particles(g.spec);
@@ -573,9 +573,9 @@ try {
       const L = btn.dataset.letter;
       if (genesis) {
         const stone = genesis.letters.find((s) => s.letter === L);
-        reveal.textContent = L + ' — ' + (stone.status || 'pending').toUpperCase() + ' RATIFICATION. ' + (stone.inscription || stone.note) + ' (Genesis hash ' + genesis.hash.slice(0, 12) + '… — immutable, open the Accords page to read the Charter.)';
+        reveal.textContent = L + '' + (stone.status || 'pending').toUpperCase() + ' RATIFICATION. ' + (stone.inscription || stone.note) + ' (Genesis hash ' + genesis.hash.slice(0, 12) + '…, immutable, open the Accords page to read the Charter.)';
       } else {
-        reveal.textContent = L + ' — the observatory is still listening for the founding words.';
+        reveal.textContent = L + 'the observatory is still listening for the founding words.';
       }
     }));
   })();

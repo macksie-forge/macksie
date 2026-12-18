@@ -213,7 +213,7 @@ test('boards: placement grows the streak; an upheld removal breaks it; three fel
   });
 });
 
-test('boards: 33 clean placed posts fly the board open and deal the host +3 honor — which falls with the board', async () => {
+test('boards: 33 clean placed posts fly the board open and deal the host +3 honor, which falls with the board', async () => {
   await withServer(KEEPER_ENV, async (base, dir) => {
     const keeper = await keeperCookie(base, KNIGHT_KEY);
     const host = await makeTroll(base, 'host4@example.com', 'Sky Host');
@@ -264,6 +264,6 @@ test('boards: the page face speaks on empty and on failure (the Harp law)', () =
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'boards.html'), 'utf8');
   assert.ok(html.includes('data-i18n="boardsEmpty"') && html.includes('No boards yet.'), 'an empty board row speaks in plain words');
   assert.ok(html.includes('data-i18n="boardsNoPosts"') && html.includes('No posts yet.'), 'an empty board speaks in plain words');
-  assert.ok(html.includes('data-i18n="boardsUnreadable"') && html.includes('The boards could not be read.'), 'a failed board read speaks in plain words — "Loading boards…" never stands forever');
+  assert.ok(html.includes('data-i18n="boardsUnreadable"') && html.includes('The boards could not be read.'), 'a failed board read speaks in plain words, "Loading boards…" never stands forever');
   assert.ok(html.includes('data-i18n="boardsPostsUnreadable"') && html.includes('The posts could not be read.'), 'a failed posts read speaks in plain words');
 });

@@ -160,7 +160,7 @@ test('the landing is the porch: the butterfly of doors and the login box, in one
   // ("too many words"), with the centre caption and the space
   // detail. The porch shows no sentence under the butterfly now.
   for (const s of [
-    'Macksie is a place on the internet owned by the people who live here — no ads, no tracking, and your data stays yours.',
+    'Macksie is a place on the internet owned by the people who live here, no ads, no tracking, and your data stays yours.',
     'The circle in the middle is Heaven and Hell.',
     'Touch the ringed circle in the middle. The butterfly wakes, and every room lights up.',
     'Anyone can write here. You do not need an account. The Round Table reads each post before it appears.',
@@ -209,7 +209,7 @@ test('the landing is the porch: the butterfly of doors and the login box, in one
   assert.ok(!/members online|active now|users joined/i.test(html), 'no faked presence');
 });
 
-test('Dù greets the first visitor — three signs, then her post', () => {
+test('Dù greets the first visitor, three signs, then her post', () => {
   // Founder's order 2026-11-28 ~18:25 made Dù the landing's host; the
   // wordless order (~18:31) supersedes her spoken lines: she signs now.
   // The corpus names her: Dù, the Macksie Fairy (Du Fairy APPROVED v1;
@@ -297,7 +297,7 @@ test('the forge is the app store: one plain sentence, real software, how to get 
       assert.ok(html.includes(s), 'forge carries: ' + s);
     assert.ok((html.match(/<li><strong><a href="https?:\/\//g) || []).length >= 25, 'forge lists real software, each linked to its makers');
     for (const s of ['Finished recently', 'Being worked on now', 'How to get in', 'December 1, 2026',
-      'invitation', 'Sign the Scroll', 'still being built', 'MacksieOS', 'ᚦ', '⚜', '—'])
+      'invitation', 'Sign the Scroll', 'still being built', 'MacksieOS', 'ᚦ', '⚜', '\u2014'])
       assert.ok(!html.includes(s), 'forge has shed: ' + s);
     assert.ok(!/members online|active now|users joined/i.test(html), 'no faked presence');
   }

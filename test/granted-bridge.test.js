@@ -181,7 +181,7 @@ test('bridge: a faded claim refuses its reveal', async () => {
   });
 });
 
-test('bridge: without the bridge word, a grant mints nothing — the old seam stands', async () => {
+test('bridge: without the bridge word, a grant mints nothing, the old seam stands', async () => {
   await withServer(KEEPER_ENV, async (base) => {
     const { troll, grant } = await grantTroll(base, 'plain@example.com', 'Plain', 'e');
     assert.equal(grant.claimId, null, 'no word, no claim');

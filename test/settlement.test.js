@@ -112,7 +112,7 @@ test('accounts: login mints a fresh session and kills the old key', async () => 
   });
 });
 
-test('accounts: recovery is hashed, single-use, expiring — and resets the session', async () => {
+test('accounts: recovery is hashed, single-use, expiring, and resets the session', async () => {
   await withServer({}, async (base, dir) => {
     const t = await makeTroll(base, 'rec@example.com', 'Forgetful');
     let r = await jpost(base, '/api/v1/trolls/recover', { email: 'nobody@example.com' }, { 'X-Forwarded-For': freshIp() });
@@ -152,7 +152,7 @@ test('accounts: recovery is hashed, single-use, expiring — and resets the sess
   });
 });
 
-test('accounts: a pre-password account sets its password with the token — once', async () => {
+test('accounts: a pre-password account sets its password with the token, once', async () => {
   await withServer({}, async (base, dir) => {
     const t = await makeTroll(base, 'old@example.com', 'Elder');
     // rewind the account to the old world: no passwordHash at all
@@ -176,7 +176,7 @@ test('accounts: a pre-password account sets its password with the token — once
 });
 
 /* ---------- hard limits ---------- */
-test('limits: three posts a day, then the rope is spent — and rewinds', async () => {
+test('limits: three posts a day, then the rope is spent, and rewinds', async () => {
   await withServer({}, async (base, dir) => {
     const t = await makeTroll(base, 'cap@example.com', 'Thrice');
     for (let i = 0; i < 3; i++) {
@@ -280,7 +280,7 @@ test('mail: letters travel inside the kingdom only, capped and counted', async (
 });
 
 /* ---------- the court carries Meet reports ---------- */
-test('court: the keepers queue is the Round Table — meet reports ride in it', async () => {
+test('court: the keepers queue is the Round Table, meet reports ride in it', async () => {
   await withServer(KEEPER_ENV, async (base, dir) => {
     const knight = await keeperCookie(base, KNIGHT_KEY);
     const q = await jget(base, '/api/v1/keepers/queue', knight);

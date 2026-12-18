@@ -149,7 +149,7 @@ test('forge: real history, divergence, parents, diffs, unknowns', async (t) => {
   assert.equal(r.status, 422, 'a Git object id is not accepted as a file fingerprint');
   r = await F('/worlds/macksie-landing/codex/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
   assert.equal(r.status, 200);
-  assert.equal(r.body.unknown, true, 'master has no catalog — UNKNOWN, honestly');
+  assert.equal(r.body.unknown, true, 'master has no catalog, UNKNOWN, honestly');
 });
 
 test('forge: empty repos, secrets, verified deployments, one record', async (t) => {

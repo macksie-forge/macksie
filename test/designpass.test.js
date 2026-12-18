@@ -60,7 +60,7 @@ test('reimagine: every room stands on the flat modern ground, in Inter, with the
   }
 });
 
-test('reimagine: the porch mark — the great wings are back by the founder\'s word; no stars, no lattice', () => {
+test('reimagine: the porch mark, the great wings are back by the founder\'s word; no stars, no lattice', () => {
   const html = read('index.html');
   // The no-wings rule of the 2026-11-30 reimagination was reversed
   // by the founder's verdict of 2026-12-03 ("a picture of a
@@ -78,7 +78,7 @@ test('reimagine: the porch mark — the great wings are back by the founder\'s w
   assert.ok(html.includes('r: 7, fill: "#5E2B97"'), 'porch: the centre core is a solid point of violet');
 });
 
-test('reimagine: the Charter wears the system too — its words untouched', () => {
+test('reimagine: the Charter wears the system too, its words untouched', () => {
   const html = read('charter.html');
   assert.ok(html.includes('--serif:"Inter"'), 'charter: the serif handle carries Inter now');
   assert.ok(PRO.includes('background:var(--bg)') && html.includes('--bg0:#FAFAF7'), 'charter: the flat ground (pro.css paints the body)');
@@ -100,7 +100,7 @@ test('reimagine: section heads stand left, the product way', () => {
   }
 });
 
-test('reimagine: action buttons stand at the new spec — the white pill', () => {
+test('reimagine: action buttons stand at the new spec, the white pill', () => {
   for (const f of ['podcast.html', 'herald.html', 'devices.html', 'meet.html']) {
     assert.ok(PRO.includes('padding:10px 18px; font-weight:600; font-size:15px') && PRO.includes('border-radius:6px'), f + ': the button spec (pro.css, loaded last, owns it)');
     assert.ok(read(f).includes('/pro.css'), f + ': the shared professional stylesheet dresses the primary button');
@@ -126,7 +126,7 @@ test('reimagine: Meet\'s message bubbles carry no border; the face frame stands'
   assert.ok(html.includes('.face{width:180px;height:180px;object-fit:cover;border:1px solid #D8DED9'), 'meet: the photo frame stands (a frame, not a box)');
 });
 
-test('reimagine: the Forge wears the system — flat ground, quiet title, open tablet', () => {
+test('reimagine: the Forge wears the system, flat ground, quiet title, open tablet', () => {
   const html = read('forge.html');
   assert.ok(PRO.includes('background:var(--bg)'), 'forge: the flat ground (pro.css)');
   assert.ok(!html.includes('text-shadow'), 'forge: the glowing title is retired');
@@ -143,7 +143,7 @@ test('reimagine: the Forge wears the system — flat ground, quiet title, open t
   assert.ok(!html.includes('#d9b45b'), 'forge: the tile icons are mint now');
 });
 
-test('reimagine: the Scroll wears the system — and its honest line is byte-verbatim', () => {
+test('reimagine: the Scroll wears the system, and its honest line is byte-verbatim', () => {
   const html = read('enter.html');
   assert.ok(PRO.includes('background:var(--bg)'), 'enter: the flat ground (pro.css)');
   assert.ok(!html.includes('id="stars"') && !html.includes('backdrop-filter'), 'enter: no starfield, no panel glass');

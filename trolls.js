@@ -381,9 +381,9 @@ function validateShop(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { error: 'A shop is a sign, a door, and its listings.' };
   const sign = String(raw.sign == null ? '' : raw.sign).trim();
   if (sign.length > SHOP_SIGN_MAX) return { error: `A shop's sign is ${SHOP_SIGN_MAX} characters at most.` };
-  if (typeof raw.open !== 'boolean') return { error: 'Say whether the shop is open — true or false.' };
+  if (typeof raw.open !== 'boolean') return { error: 'Say whether the shop is open, true or false.' };
   const listings = raw.listings == null ? [] : raw.listings;
-  if (!Array.isArray(listings)) return { error: 'Listings stand in a row — a list, or none.' };
+  if (!Array.isArray(listings)) return { error: 'Listings stand in a row, a list, or none.' };
   if (listings.length > SHOP_LISTINGS_MAX) return { error: `A shop holds ${SHOP_LISTINGS_MAX} listings at most.` };
   const seen = new Set();
   const out = [];
@@ -397,7 +397,7 @@ function validateShop(raw) {
     if (!title || title.length > LISTING_TITLE_MAX) return { error: `A listing's title is 1–${LISTING_TITLE_MAX} characters.` };
     const words = String(l.words == null ? '' : l.words);
     if (words.length > LISTING_WORDS_MAX) return { error: `A listing's words are ${LISTING_WORDS_MAX} characters at most.` };
-    if (!Number.isInteger(l.price_cents) || l.price_cents < 0) return { error: 'A price is whole cents, zero or more — zero is a gift and says so.' };
+    if (!Number.isInteger(l.price_cents) || l.price_cents < 0) return { error: 'A price is whole cents, zero or more. Zero is a gift and says so.' };
     if (!LISTING_KINDS.includes(l.kind)) return { error: 'A listing is a thing, a making, or a print.' };
     out.push({ id, title, words, price_cents: l.price_cents, kind: l.kind });
   }
@@ -646,7 +646,7 @@ function createHandlers(ctx) {
     if (!nameOnly && !ctx.validEmail(email)) return json(res, 422, { ok: false, error: 'Please enter a valid email address.' });
     const nv = validTrollName(data.name);
     if (nv.error) return json(res, 422, { ok: false, error: nv.error });
-    if (!validPassword(data.password)) return json(res, 422, { ok: false, error: `Choose a password of at least ${PASSWORD_MIN} characters — this account is really yours.` });
+    if (!validPassword(data.password)) return json(res, 422, { ok: false, error: `Choose a password of at least ${PASSWORD_MIN} characters. This account is really yours.` });
     if (!nameOnly && data.consent !== true) return json(res, 422, { ok: false, error: 'Please tick the consent box so we can email you.' });
     const store = loadStore(ctx);
     const nameTaken = store.trolls.find((t) => t.name.toLowerCase() === nv.name.toLowerCase());
@@ -659,7 +659,7 @@ function createHandlers(ctx) {
     if (nameTaken) {
       if (nameTaken.status === 'mask') {
         if (data.maskKey && ctx.hash(String(data.maskKey)) === nameTaken.maskKeyHash) claimRec = nameTaken;
-        else return json(res, 409, { ok: false, error: 'That mask is already worn. If it is yours, claim it with the key this device holds — or choose another name.' });
+        else return json(res, 409, { ok: false, error: 'That mask is already worn. If it is yours, claim it with the key this device holds, or choose another name.' });
       } else return json(res, 409, { ok: false, error: 'That troll name is already claimed.' });
     }
     if (nameOnly) return saveByName(res, ip, store, nv.name, String(data.password), claimRec);
@@ -681,10 +681,10 @@ function createHandlers(ctx) {
     const confirmUrl = `${ctx.publicBase}/trolls/confirm?token=${encodeURIComponent(token)}`;
     const delivery = await ctx.deliver({
       to: email, subject: 'Claim your troll name',
-      text: `A troll name — ${nv.name} — was claimed with this address.\n\nIf that was you, speak the word and the gate opens:\n${confirmUrl}\n\nThis link expires in 48 hours. If you did not ask for this, ignore this email.\n\nA troll account is a lesser key: it posts under the bridge, earns standing, and holds a mailbox inside the kingdom. It cannot hold a number, or Talk — those are for knights and dames. Your address is kept for this gate only. It is never sold or shared.`,
+      text: `A troll name, ${nv.name}, was claimed with this address.\n\nIf that was you, speak the word and the gate opens:\n${confirmUrl}\n\nThis link expires in 48 hours. If you did not ask for this, ignore this email.\n\nA troll account is a lesser key: it posts under the bridge, earns standing, and holds a mailbox inside Macksie. It cannot hold a number, or Talk, those are for knights and dames. Your address is kept for this gate only. It is never sold or shared.`,
     });
     const localHint = (!process.env.SMTP_HOST && process.env.NODE_ENV !== 'production') ? { devConfirmUrl: confirmUrl } : {};
-    return json(res, 201, { ok: true, status: 'pending', message: 'Almost there — check your inbox and speak the word.', delivery: delivery.sent ? 'sent' : 'queued', ...localHint });
+    return json(res, 201, { ok: true, status: 'pending', message: 'Almost there, check your inbox and speak the word.', delivery: delivery.sent ? 'sent' : 'queued', ...localHint });
   }
 
   /* The plain save. The mask record itself becomes the account (same
@@ -721,7 +721,7 @@ function createHandlers(ctx) {
        the founder's words order of 2026-11-30 — the safekeeping words
        stand on the page itself, beside the key sign: a first-time
        troll must be told here what this string is and why it matters. */
-    return ctx.trollPage(res, 'THE GATE OPENS', 'ᚦ', `<p class="name">${rec.name}</p><p class="sub">The gate opens. The name above is yours.</p><p class="key" aria-label="Your mark — keep it safe, it is your key on any device">⚿</p><p class="sub">This is your troll key. Keep it safe, and do not share it. It is how you come back, on any device.</p><code>${cred}</code><nav><a class="door" href="/troll.html" aria-label="Go to the board">∩ <span style="font-size:1.05rem;vertical-align:middle">Troll Gate</span></a></nav>`);
+    return ctx.trollPage(res, 'THE GATE OPENS', 'ᚦ', `<p class="name">${rec.name}</p><p class="sub">The gate opens. The name above is yours.</p><p class="key" aria-label="Your mark, keep it safe, it is your key on any device">⚿</p><p class="sub">This is your troll key. Keep it safe, and do not share it. It is how you come back, on any device.</p><code>${cred}</code><nav><a class="door" href="/troll.html" aria-label="Go to the board">∩ <span style="font-size:1.05rem;vertical-align:middle">Troll Gate</span></a></nav>`);
   }
 
   /* ---------- real accounts: login, password, recovery ---------- */
@@ -781,7 +781,7 @@ function createHandlers(ctx) {
       const resetUrl = `${ctx.publicBase}/trolls/reset?token=${encodeURIComponent(token)}`;
       const delivery = await ctx.deliver({
         to: email, subject: 'The bridge keeper has your password',
-        text: `A new password was asked for, for the troll ${t.name}.\n\nIf that was you, set it within the hour:\n${resetUrl}\n\nIf it was not you, ignore this letter — your password stands as it was. The word is single-use and hashed at rest; nobody at the bridge can read it.`,
+        text: `A new password was asked for, for the troll ${t.name}.\n\nIf that was you, set it within the hour:\n${resetUrl}\n\nIf it was not you, ignore this letter, your password stands as it was. The word is single-use and hashed at rest; nobody at the bridge can read it.`,
       });
       const localHint = (!process.env.SMTP_HOST && process.env.NODE_ENV !== 'production') ? { devResetUrl: resetUrl, delivery: delivery.sent ? 'sent' : 'queued' } : {};
       return json(res, 200, { ok: true, ...localHint });
@@ -791,7 +791,7 @@ function createHandlers(ctx) {
 
   function resetPage(res, url) {
     const token = url.searchParams.get('token') || '';
-    const form = `<form method="post" action="/api/v1/trolls/reset" onsubmit="return sendReset(this)"><input type="hidden" name="token" value="${token.replace(/"/g, '')}"><p class="key" aria-hidden="true">⚿</p><p class="sub">Choose a new password — at least ${PASSWORD_MIN} characters.</p><p style="margin-top:16px"><label for="newpw" style="display:block;margin-bottom:8px">New password</label><input id="newpw" type="password" name="password" required minlength="${PASSWORD_MIN}" autocomplete="new-password" style="background:#0a0620;color:#f4efe3;border:1px solid rgba(217,180,91,.35);padding:10px 12px;font:inherit;width:min(56ch,90vw)"></p><nav><button type="submit" style="background:none;border:1px solid rgba(217,180,91,.35);color:#d9b45b;font-size:1.05rem;padding:10px 18px;cursor:pointer" aria-label="Set the password">✓ Set the password</button></nav></form><script>function sendReset(f){fetch('/api/v1/trolls/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:f.token.value,password:f.password.value})}).then(function(r){return r.json()}).then(function(b){document.querySelector('main').innerHTML=b.ok?'<p class="sign" aria-hidden="true">✓</p><p class="sub">Your new password is set. The gate knows you again.</p><nav><a class="door" href="/troll.html" aria-label="Go to the board">∩ <span style="font-size:1.05rem;vertical-align:middle">Troll Gate</span></a></nav>':'<p class="sign" aria-hidden="true">✕</p><p class="sub" role="alert">'+(b.error||'That did not work. Check what you typed and try again.')+'</p>'});return false}</script>`;
+    const form = `<form method="post" action="/api/v1/trolls/reset" onsubmit="return sendReset(this)"><input type="hidden" name="token" value="${token.replace(/"/g, '')}"><p class="key" aria-hidden="true">⚿</p><p class="sub">Choose a new password, at least ${PASSWORD_MIN} characters.</p><p style="margin-top:16px"><label for="newpw" style="display:block;margin-bottom:8px">New password</label><input id="newpw" type="password" name="password" required minlength="${PASSWORD_MIN}" autocomplete="new-password" style="background:#0a0620;color:#f4efe3;border:1px solid rgba(217,180,91,.35);padding:10px 12px;font:inherit;width:min(56ch,90vw)"></p><nav><button type="submit" style="background:none;border:1px solid rgba(217,180,91,.35);color:#d9b45b;font-size:1.05rem;padding:10px 18px;cursor:pointer" aria-label="Set the password">✓ Set the password</button></nav></form><script>function sendReset(f){fetch('/api/v1/trolls/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:f.token.value,password:f.password.value})}).then(function(r){return r.json()}).then(function(b){document.querySelector('main').innerHTML=b.ok?'<p class="sign" aria-hidden="true">✓</p><p class="sub">Your new password is set. The gate knows you again.</p><nav><a class="door" href="/troll.html" aria-label="Go to the board">∩ <span style="font-size:1.05rem;vertical-align:middle">Troll Gate</span></a></nav>':'<p class="sign" aria-hidden="true">✕</p><p class="sub" role="alert">'+(b.error||'That did not work. Check what you typed and try again.')+'</p>'});return false}</script>`;
     return ctx.trollPage(res, 'A NEW PASSWORD', '⚿', form);
   }
 
@@ -853,7 +853,7 @@ function createHandlers(ctx) {
     catch (e) { return json(res, e && e.message === 'too-large' ? 413 : 400, { ok: false, error: e && e.message === 'too-large' ? 'A letter is 33 KiB at most under the bridge.' : 'That request could not be read.' }); }
     if (ensureMailNames(store)) saveStore(ctx, store);
     const dest = resolveMailbox(store, data.to);
-    if (!dest) return json(res, 422, { ok: false, error: 'That address is outside the kingdom. Troll mail travels inside these walls only.' });
+    if (!dest) return json(res, 422, { ok: false, error: 'That address is outside Macksie. Troll mail travels inside these walls only.' });
     const body = String(data.body || '');
     if (!body.trim()) return json(res, 422, { ok: false, error: 'An empty letter.' });
     if (Buffer.byteLength(body, 'utf8') > MAIL_MSG_MAX) return json(res, 413, { ok: false, error: 'A letter is 33 KiB at most under the bridge.' });
@@ -862,7 +862,7 @@ function createHandlers(ctx) {
     const toAddr = dest.kind === 'troll' ? mailAddressFor(store, dest.troll) : `${dest.name}@macksie.com`;
     const mail = loadMail(ctx);
     const held = mail.messages.filter((m) => m.toId === toId).length;
-    if (held >= MAIL_BOX_MAX) return json(res, 409, { ok: false, error: 'That box is full — 33 letters stand in it. Nothing was sent; nothing is lost silently here.', boxHeld: held, boxCap: MAIL_BOX_MAX });
+    if (held >= MAIL_BOX_MAX) return json(res, 409, { ok: false, error: 'That box is full, 33 letters stand in it. Nothing was sent; nothing is lost silently here.', boxHeld: held, boxCap: MAIL_BOX_MAX });
     const msg = {
       id: crypto.randomUUID(), fromId: t.id, fromAddr: mailAddressFor(store, t),
       toId, toAddr, subject, body, at: new Date().toISOString(), read: false,
@@ -1091,7 +1091,7 @@ function createHandlers(ctx) {
       const t = trollFromReq(ctx, store, req);
       if (t) {
         const recent = store.columns.filter((c) => c.trollId === t.id && Date.now() - Date.parse(c.createdAt) < 24 * 3600 * 1000).length;
-        if (recent >= COLUMN_TROLL_PER_DAY) return json(res, 429, { ok: false, error: 'One column a day from one troll — your column for today already stands. Write again tomorrow.' });
+        if (recent >= COLUMN_TROLL_PER_DAY) return json(res, 429, { ok: false, error: 'One column a day from one troll, your column for today already stands. Write again tomorrow.' });
         col.authorKind = 'troll'; col.trollId = t.id; col.name = t.name;
         col.status = 'public'; col.wasPublic = true;
       } else {
@@ -1192,12 +1192,12 @@ function createHandlers(ctx) {
     if (action === 'place') {
       if (col.status === 'rejected') return json(res, 409, { ok: false, error: 'Rejected is final.' });
       if (col.status === 'public') return json(res, 409, { ok: false, error: 'That piece already stands in public.' });
-      if (col.wasPublic) return json(res, 409, { ok: false, error: 'That piece stood in public and was held by reports — restore is the word.' });
+      if (col.wasPublic) return json(res, 409, { ok: false, error: 'That piece stood in public and was held by reports, restore is the word.' });
       col.status = 'public'; col.placedBy = approver; col.placedAt = at;
     } else if (action === 'restore') {
       if (col.status === 'rejected') return json(res, 409, { ok: false, error: 'Rejected is final.' });
       if (col.status !== 'held') return json(res, 409, { ok: false, error: 'Only a held piece can be restored.' });
-      if (!col.wasPublic) return json(res, 409, { ok: false, error: 'That piece has never stood in public — place is the word.' });
+      if (!col.wasPublic) return json(res, 409, { ok: false, error: 'That piece has never stood in public, place is the word.' });
       col.status = 'public'; col.reports = [];
     } else { // reject
       if (col.status === 'rejected') return json(res, 409, { ok: false, error: 'Rejected is final.' });
@@ -1265,7 +1265,7 @@ function createHandlers(ctx) {
     if (buf.length === 0) return { code: 422, body: { ok: false, error: 'An empty offering.' } };
     const quota = quotaFor(store, authorId);
     if (quota.mediaBytes + buf.length > MEDIA_TOTAL_MAX) {
-      return { code: 413, body: { ok: false, error: 'Your store under the bridge is full — 33 MB is all a troll holds. The offering was not taken.', quota } };
+      return { code: 413, body: { ok: false, error: 'Your store under the bridge is full, 33 MB is all a troll holds. The offering was not taken.', quota } };
     }
     const sniffed = sniffMedia(buf);
     const agrees = sniffed === declared || (sniffed === 'mp4-family' && (declared === 'audio/mp4' || declared === 'video/mp4'));
@@ -1335,7 +1335,7 @@ function createHandlers(ctx) {
     if (tooFast('post:' + t.id, 33)) return json(res, 429, { ok: false, error: 'Slow down a moment.' });
     let data; try { data = JSON.parse(await ctx.readBody(req) || '{}'); } catch { return json(res, 400, { ok: false, error: 'That request could not be read.' }); }
     const quota = quotaFor(store, t.id);
-    if (quota.postsLeft <= 0) return json(res, 429, { ok: false, error: 'Three posts a day under the bridge — the rope is spent. It rewinds by morning.', quota });
+    if (quota.postsLeft <= 0) return json(res, 429, { ok: false, error: 'Three posts a day under the bridge, the rope is spent. It rewinds by morning.', quota });
     const text = String(data.text || '').trim();
     if (text.length > POST_TEXT_MAX) return json(res, 422, { ok: false, error: `Keep it under ${POST_TEXT_MAX} characters.` });
     let media = null;
@@ -1395,7 +1395,7 @@ function createHandlers(ctx) {
     }
     if (tooFast('mayflypost:' + mask.id, 33)) return json(res, 429, { ok: false, error: 'Slow down a moment.' });
     const quota = quotaFor(store, mask.id);
-    if (quota.postsLeft <= 0) return json(res, 429, { ok: false, error: 'Three posts a day under the bridge — the rope is spent. It rewinds by morning.', quota });
+    if (quota.postsLeft <= 0) return json(res, 429, { ok: false, error: 'Three posts a day under the bridge, the rope is spent. It rewinds by morning.', quota });
     const text = String(data.text || '').trim();
     if (text.length > POST_TEXT_MAX) return json(res, 422, { ok: false, error: `Keep it under ${POST_TEXT_MAX} characters.` });
     let media = null;
@@ -1523,7 +1523,7 @@ function createHandlers(ctx) {
     if (about.length > BOARD_ABOUT_MAX) return json(res, 422, { ok: false, error: `Say what the board is for in ${BOARD_ABOUT_MAX} characters at most.` });
     const bs = loadBoards(ctx);
     if (bs.proposals.some((p) => p.trollId === t.id && p.status === 'open')) {
-      return json(res, 409, { ok: false, error: 'One petition at a time — yours is already before the Table.' });
+      return json(res, 409, { ok: false, error: 'One petition at a time, yours is already before the Table.' });
     }
     const prop = {
       id: crypto.randomUUID(), trollId: t.id, name: t.name, // the mask is frozen on the petition
@@ -1613,7 +1613,7 @@ function createHandlers(ctx) {
     if (c.status === 'revoked') return json(res, 409, { ok: false, error: 'That claim was taken back by the Table.' });
     if (c.status === 'redeemed') return json(res, 409, { ok: false, error: 'That claim has already opened its door.' });
     if (c.revealedAt) return json(res, 409, { ok: false, error: 'The claim is shown once. It was shown.' });
-    if (Date.parse(c.expiresAt) <= Date.now()) return json(res, 422, { ok: false, error: 'That claim has faded — its days are spent. The Table must grant again.' });
+    if (Date.parse(c.expiresAt) <= Date.now()) return json(res, 422, { ok: false, error: 'That claim has faded, its days are spent. The Table must grant again.' });
     if (!ctx.bridgeSecret) return json(res, 503, { ok: false, error: 'The bridge word is gone from this house; the founder must set it again.' });
     c.revealedAt = new Date().toISOString();
     saveClaims(ctx, claims);
@@ -1708,7 +1708,7 @@ function createHandlers(ctx) {
     if (!troll || !troll.shop) return json(res, 404, { ok: false, error: 'No such shop.' });
     const listing = (troll.shop.listings || []).find((l) => l.id === String(data.listingId || ''));
     if (!listing) return json(res, 404, { ok: false, error: 'No such listing.' });
-    if ((listing.state || 'held') !== 'held') return json(res, 409, { ok: false, error: 'That listing is not waiting — the Table has already ruled on it.' });
+    if ((listing.state || 'held') !== 'held') return json(res, 409, { ok: false, error: 'That listing is not waiting, the Table has already ruled on it.' });
     const action = String(data.action || '');
     if (action !== 'place' && action !== 'refuse') return json(res, 422, { ok: false, error: 'Actions are place, refuse.' });
     const at = new Date().toISOString();
@@ -1727,7 +1727,7 @@ function createHandlers(ctx) {
     const pulse = loadPulse(ctx);
     const a = pulse.announcements.find((x) => x.id === String(data.announcementId || ''));
     if (!a) return json(res, 404, { ok: false, error: 'No such announcement.' });
-    if ((a.state || 'held') !== 'held') return json(res, 409, { ok: false, error: 'That announcement is not waiting — the Table has already ruled on it.' });
+    if ((a.state || 'held') !== 'held') return json(res, 409, { ok: false, error: 'That announcement is not waiting, the Table has already ruled on it.' });
     const action = String(data.action || '');
     if (action !== 'place' && action !== 'refuse') return json(res, 422, { ok: false, error: 'Actions are place, refuse.' });
     const at = new Date().toISOString();
@@ -1764,14 +1764,14 @@ function createHandlers(ctx) {
     const at = new Date().toISOString();
     let boardAfter = null;
     if (action === 'plaza' || action === 'commons') {
-      if (post.status === 'held' && post.wasPublic === false) return json(res, 409, { ok: false, error: 'That post has not stood yet — place is the word.' });
+      if (post.status === 'held' && post.wasPublic === false) return json(res, 409, { ok: false, error: 'That post has not stood yet, place is the word.' });
       if (post.status === 'rejected') return json(res, 409, { ok: false, error: 'Rejected is final.' });
       post.placements[action] = { by: approver, at };
     } else if (action === 'board') {
       /* Placing a post on its board: the streak grows by one clean
          stone. At 33 in a row the board FLIES OPEN and the Table
          deals its host +3 honor, which stands while the board lives. */
-      if (post.status === 'held' && post.wasPublic === false) return json(res, 409, { ok: false, error: 'That post has not stood yet — place is the word.' });
+      if (post.status === 'held' && post.wasPublic === false) return json(res, 409, { ok: false, error: 'That post has not stood yet, place is the word.' });
       if (post.status === 'rejected') return json(res, 409, { ok: false, error: 'Rejected is final.' });
       if (!post.boardId) return json(res, 422, { ok: false, error: 'That post was not offered to a board.' });
       if (post.placements.board) return json(res, 409, { ok: false, error: 'Already placed on its board.' });
@@ -1800,7 +1800,7 @@ function createHandlers(ctx) {
          and must rule exactly as they always have. */
       if (post.status === 'rejected') return json(res, 409, { ok: false, error: 'Rejected is final.' });
       if (post.status === 'visible') return json(res, 409, { ok: false, error: 'That post already stands.' });
-      if (post.wasPublic !== false) return json(res, 409, { ok: false, error: 'That post stood in public and was held by reports — restore is the word.' });
+      if (post.wasPublic !== false) return json(res, 409, { ok: false, error: 'That post stood in public and was held by reports, restore is the word.' });
       post.status = 'visible'; post.stoodBy = approver; post.stoodAt = at;
     } else if (action === 'reject') {
       post.status = 'rejected'; post.rejectedBy = approver; post.rejectedAt = at; // gone from public; kept in the record
@@ -1824,7 +1824,7 @@ function createHandlers(ctx) {
       }
     } else if (action === 'restore') {
       if (post.status !== 'held') return json(res, 409, { ok: false, error: 'Only a held post can be restored.' });
-      if (post.wasPublic === false) return json(res, 409, { ok: false, error: 'That post has never stood — place is the word.' });
+      if (post.wasPublic === false) return json(res, 409, { ok: false, error: 'That post has never stood, place is the word.' });
       post.status = 'visible'; post.reports = [];
     } else return json(res, 422, { ok: false, error: 'Actions are plaza, commons, board, place, reject, restore.' });
     saveStore(ctx, store);

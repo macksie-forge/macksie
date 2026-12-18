@@ -84,7 +84,7 @@ function buildPoll(body, asker, now, opts = {}) {
   if (yesNo) {
     choices = ['Yes', 'No'].map((l) => newChoice(l, null, null, true).choice);
   } else if (kind === 'rate' || kind === 'scale') {
-    if (Array.isArray(body.choices) && body.choices.length) return { error: 'A rating or a scale has no choices — just the question.' };
+    if (Array.isArray(body.choices) && body.choices.length) return { error: 'A rating or a scale has no choices, just the question.' };
   } else {
     const raw = Array.isArray(body.choices) ? body.choices : [];
     if (raw.length < MIN_CHOICES || raw.length > MAX_CHOICES) return { error: `Give between ${MIN_CHOICES} and ${MAX_CHOICES} choices.` };

@@ -39,10 +39,10 @@ async function withServer(t, fn) {
 test('dead links: the Manor serves again (run #10 ruling) and the key page says so', async (t) => {
   await withServer(t, async (base) => {
     const docs = await (await fetch(base + '/api/v1/docs')).json();
-    assert.equal(docs.home, 'Entrance — /', 'the docs name the entrance as home');
+    assert.equal(docs.home, 'Entrance, /', 'the docs name the entrance as home');
     const serverSrc = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
     assert.ok(!serverSrc.includes('href="/#join"'), 'no composed page links to the missing #join anchor');
-    assert.ok(!serverSrc.includes('There is no Manor page on this website'), 'the retired-Manor line is gone — the Manor serves again');
+    assert.ok(!serverSrc.includes('There is no Manor page on this website'), 'the retired-Manor line is gone, the Manor serves again');
     assert.ok(serverSrc.includes('href="/realm.html"'), 'the key-confirmed page links to the Manor it names');
     const manor = await fetch(base + '/realm.html');
     assert.equal(manor.status, 200, 'the Manor page the key page names actually serves');

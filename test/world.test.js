@@ -101,7 +101,7 @@ test('the journey’s first screen is the intro and nothing else, visibly', () =
   assert.ok(html.includes('prefers-reduced-motion'), 'motion respects the user');
 });
 
-test('kart physics: drive, brake, steer, boost, gates, finish — solo only', () => {
+test('kart physics: drive, brake, steer, boost, gates, finish, solo only', () => {
   let k = Kart.newKart();
   assert.equal(k.phase, 'ready');
   k.phase = 'racing';

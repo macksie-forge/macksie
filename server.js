@@ -338,7 +338,7 @@ function page(res, title, msg) {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
   res.end('<!doctype html><html lang="en"><head><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>' + title + ' — Macksie</title>' +
+    '<link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>' + title + ' · Macksie</title>' +
     '<style>:root{color-scheme:dark}*{box-sizing:border-box;margin:0}body{min-height:100vh;display:flex;align-items:center;justify-content:center;' +
     'background:#FAFAF7;background-image:rgba(0,0,0,0),rgba(0,0,0,0);' +
     'color:#1D2521;font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center;padding:32px 20px;-webkit-font-smoothing:antialiased}' +
@@ -390,7 +390,7 @@ async function handleSubscribe(req, res, ip) {
   // Optional, independent notification to the Macksie inbox. Failure here changes nothing.
   deliver({ to: NOTIFY_TO, subject: 'New Macksie mailing-list signup (pending confirmation)', text: `A signup is pending confirmation for ${email} (source: ${rec.source}). No action needed unless you want to review the list.` }).catch(() => {});
   const localHint = (!process.env.SMTP_HOST && process.env.NODE_ENV !== 'production') ? { devConfirmUrl: confirmUrl } : {};
-  return json(res, 201, { ok: true, status: 'pending', message: 'Almost there — please check your inbox and confirm your signup.', delivery: delivery.sent ? 'sent' : 'queued', ...localHint });
+  return json(res, 201, { ok: true, status: 'pending', message: 'Almost there, please check your inbox and confirm your signup.', delivery: delivery.sent ? 'sent' : 'queued', ...localHint });
 }
 
 async function handleInterest(req, res, ip) {
@@ -402,11 +402,11 @@ async function handleInterest(req, res, ip) {
   const db = loadApps();
   const now = new Date().toISOString();
   const dupe = db.applications.find((a) => a.email === v.email && a.interest === v.interest);
-  if (dupe) return json(res, 200, { ok: true, duplicate: true, message: 'We already have your expression of interest — thank you. We will be in touch at this address.' });
+  if (dupe) return json(res, 200, { ok: true, duplicate: true, message: 'We already have your expression of interest, thank you. We will be in touch at this address.' });
   const rec = { name: v.name, email: v.email, interest: v.interest, message: v.message, joinList: data.joinList === true, createdAt: now, ipHash: hash(ip) };
   db.applications.push(rec);
   saveApps(db); // persisted BEFORE any email attempt
-  deliver({ to: NOTIFY_TO, subject: `Macksie: new ${v.interest} expression of interest`, text: `Name: ${v.name}\nEmail: ${v.email}\nInterest: ${v.interest}\nAlso join mailing list: ${rec.joinList ? 'yes (separate consent)' : 'no'}\nMessage: ${v.message || '(none)'}\n\nThis is an expression of interest only — not acceptance, verification, governance eligibility, employment, or entitlement to profit sharing.` }).catch(() => {});
+  deliver({ to: NOTIFY_TO, subject: `Macksie: new ${v.interest} expression of interest`, text: `Name: ${v.name}\nEmail: ${v.email}\nInterest: ${v.interest}\nAlso join mailing list: ${rec.joinList ? 'yes (separate consent)' : 'no'}\nMessage: ${v.message || '(none)'}\n\nThis is an expression of interest only, not acceptance, verification, governance eligibility, employment, or entitlement to profit sharing.` }).catch(() => {});
   // Separate mailing-list consent only: create a pending double opt-in subscription.
   let listNote = '';
   if (rec.joinList) {
@@ -419,10 +419,10 @@ async function handleInterest(req, res, ip) {
       if (!ex) sdb.subscribers.push(srec);
       saveDB(sdb);
       await deliver({ to: v.email, subject: 'Confirm your Macksie mailing-list signup', text: `Hello,\n\nPlease confirm your subscription to the Macksie mailing list:\n${PUBLIC_BASE}/confirm?token=${encodeURIComponent(token)}\n\nThis link expires in 48 hours.\n\nUnsubscribe at any time: ${PUBLIC_BASE}/unsubscribe?token=${encodeURIComponent(unsubRaw)}` });
-      listNote = ' We also sent a separate mailing-list confirmation link — please check your inbox.';
+      listNote = ' We also sent a separate mailing-list confirmation link, please check your inbox.';
     }
   }
-  return json(res, 201, { ok: true, message: 'Thank you — your expression of interest has been recorded. This is not automatic acceptance; we will write to you at the address you gave.' + listNote });
+  return json(res, 201, { ok: true, message: 'Thank you, your expression of interest has been recorded. This is not automatic acceptance; we will write to you at the address you gave.' + listNote });
 }
 
 function handleConfirm(res, url) {
@@ -433,7 +433,7 @@ function handleConfirm(res, url) {
   if (Date.now() > rec.confirmExpires) return page(res, 'Link expired', 'That confirmation link has expired. Please sign up again on <a href="/enter">the Scroll</a> and use the new link.');
   rec.status = 'confirmed'; rec.confirmedAt = new Date().toISOString(); rec.confirmTokenHash = null; rec.updatedAt = new Date().toISOString();
   saveDB(db);
-  return page(res, 'You are on the list', 'Thank you — your Macksie mailing-list signup is confirmed. We will write only when there is real progress to share. You can unsubscribe from any email we send.');
+  return page(res, 'You are on the list', 'Thank you, your Macksie mailing-list signup is confirmed. We will write only when there is real progress to share. You can unsubscribe from any email we send.');
 }
 function handleUnsubscribe(res, url) {
   const token = url.searchParams.get('token') || '';
@@ -703,7 +703,7 @@ async function handleCore(req, res, ip, url) {
     const r = core.confirmAccount(db, url.searchParams.get('token') || '');
     if (r.code !== 200) { page(res, 'Link not recognised', r.body.error); return true; }
     core.saveCore(CORE_DATA_DIR, db); setSessionCookie(res, r.body.session);
-    page(res, 'Manor key confirmed', `Welcome, ${r.body.account.name}. Your Manor key (session) is:<br><code style="word-break:break-all">${r.body.session}</code><br><br>Keep it safe — it signs you in on this device. You can step into <a href="/realm.html">The Manor</a> on this website, or enter Macksie through the app. <a href="/">Back to the entrance →</a>`);
+    page(res, 'Manor key confirmed', `Welcome, ${r.body.account.name}. Your Manor key (session) is:<br><code style="word-break:break-all">${r.body.session}</code><br><br>Keep it safe, it signs you in on this device. You can step into <a href="/realm.html">The Manor</a> on this website, or enter Macksie through the app. <a href="/">Back to the entrance →</a>`);
     return true;
   }
   // Me + routing consent + reply-notice preference
@@ -1060,7 +1060,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   try {
     if (url.pathname === '/api/health' || url.pathname === '/api/v1/health') return json(res, 200, { ok: true, version: VERSION, project: 'maxwell.macksie', subscribers: loadDB().subscribers.filter((s) => s.status === 'confirmed').length });
-    if (url.pathname === '/api/v1/docs') return json(res, 200, { project: 'maxwell.macksie', version: VERSION, release: 'IT HAS BEGUN', endpoints: [{ method: 'POST', path: '/api/v1/signup', body: { email: 'string (required)', consent: 'boolean — explicit mailing-list opt-in', fellowshipInterest: 'boolean — separate from consent', identity: 'knight|dame|troll (optional)', name: 'string (optional)', message: 'string (optional, Fellowship)', place: 'string (optional, Fellowship — a place the petitioner hopes wakes)' } }, { method: 'GET', path: '/api/v1/health' }, { method: 'GET', path: '/confirm?token=…' }, { method: 'GET', path: '/unsubscribe?token=…' }], core: ['GET /api/v1/seals', 'PUT /api/v1/seals', 'POST /api/v1/accounts', 'POST /api/v1/accounts/confirm', 'GET /api/v1/me', 'PUT /api/v1/me/routing', 'PUT /api/v1/onboarding/words', 'GET /api/v1/onboarding/words', 'GET /api/v1/onboarding/status', 'POST /api/v1/questions', 'GET /api/v1/questions/mine', 'GET /api/v1/threads/:id', 'POST /api/v1/threads/:id/replies', 'PUT /api/v1/threads/:id/darkside', 'GET /api/v1/words?q=', 'GET /api/v1/words/:hub', 'POST /api/v1/flags', 'GET /api/v1/pulse/flags', 'GET /api/v1/notifications', 'GET|POST /api/v1/blocks', 'GET /api/v1/search', 'GET|POST /api/v1/keeps', 'POST /api/v1/keeps/:id/threads', 'POST /api/v1/dispatch/messages', 'GET /api/v1/dispatch/conversations', 'POST /api/v1/dispatch/inbound', 'PUT /api/v1/architects/profile', 'GET|POST /api/v1/tasks', 'GET /api/v1/tasks/suggested', 'POST /api/v1/tasks/:id/accept|decline|complete', 'GET /api/v1/blackhole/gaps', 'GET /api/v1/blackhole/route', 'PUT /api/v1/me', 'GET|DELETE /api/v1/me/sessions', 'POST /api/v1/me/sessions/rotate', 'GET|PUT /api/v1/me/butterfly', 'GET|PUT /api/v1/butterfly/rule', 'GET|POST /api/v1/accords', 'POST /api/v1/accords/:id/sources|perspectives|poll|votes', 'GET /api/v1/world', 'POST /api/v1/world/dismiss', 'GET /api/v1/events', 'POST /api/v1/notifications/read', 'GET /api/v1/genesis', 'GET|POST /api/v1/proposals', 'GET|POST /api/v1/kin', 'POST /api/v1/kin/:id/join|leave', 'PUT /api/v1/kin/:id/norms', 'GET|POST /api/v1/bridges', 'POST /api/v1/bridges/:id/accept', 'GET /api/v1/fellowships'], forge: ['GET /api/forge/v1/worlds', 'GET /api/forge/v1/worlds/:slug/timelines|moments|milestones|eon|deployments', 'GET /api/forge/v1/worlds/:slug/moments/:sha', 'GET /api/forge/v1/worlds/:slug/diff/:sha', 'GET /api/forge/v1/worlds/:slug/tree/:sha', 'GET /api/forge/v1/worlds/:slug/file/:sha', 'GET /api/forge/v1/worlds/:slug/compare', 'GET /api/forge/v1/worlds/:slug/codex/:fingerprint'], futureGlances: ['Foundry', 'Commons', 'Fellowship'], home: 'Entrance — /', fullSpec: 'API.md + docs/' });
+    if (url.pathname === '/api/v1/docs') return json(res, 200, { project: 'maxwell.macksie', version: VERSION, release: 'IT HAS BEGUN', endpoints: [{ method: 'POST', path: '/api/v1/signup', body: { email: 'string (required)', consent: 'boolean, explicit mailing-list opt-in', fellowshipInterest: 'boolean, separate from consent', identity: 'knight|dame|troll (optional)', name: 'string (optional)', message: 'string (optional, Fellowship)', place: 'string (optional, Fellowship, a place the petitioner hopes wakes)' } }, { method: 'GET', path: '/api/v1/health' }, { method: 'GET', path: '/confirm?token=…' }, { method: 'GET', path: '/unsubscribe?token=…' }], core: ['GET /api/v1/seals', 'PUT /api/v1/seals', 'POST /api/v1/accounts', 'POST /api/v1/accounts/confirm', 'GET /api/v1/me', 'PUT /api/v1/me/routing', 'PUT /api/v1/onboarding/words', 'GET /api/v1/onboarding/words', 'GET /api/v1/onboarding/status', 'POST /api/v1/questions', 'GET /api/v1/questions/mine', 'GET /api/v1/threads/:id', 'POST /api/v1/threads/:id/replies', 'PUT /api/v1/threads/:id/darkside', 'GET /api/v1/words?q=', 'GET /api/v1/words/:hub', 'POST /api/v1/flags', 'GET /api/v1/pulse/flags', 'GET /api/v1/notifications', 'GET|POST /api/v1/blocks', 'GET /api/v1/search', 'GET|POST /api/v1/keeps', 'POST /api/v1/keeps/:id/threads', 'POST /api/v1/dispatch/messages', 'GET /api/v1/dispatch/conversations', 'POST /api/v1/dispatch/inbound', 'PUT /api/v1/architects/profile', 'GET|POST /api/v1/tasks', 'GET /api/v1/tasks/suggested', 'POST /api/v1/tasks/:id/accept|decline|complete', 'GET /api/v1/blackhole/gaps', 'GET /api/v1/blackhole/route', 'PUT /api/v1/me', 'GET|DELETE /api/v1/me/sessions', 'POST /api/v1/me/sessions/rotate', 'GET|PUT /api/v1/me/butterfly', 'GET|PUT /api/v1/butterfly/rule', 'GET|POST /api/v1/accords', 'POST /api/v1/accords/:id/sources|perspectives|poll|votes', 'GET /api/v1/world', 'POST /api/v1/world/dismiss', 'GET /api/v1/events', 'POST /api/v1/notifications/read', 'GET /api/v1/genesis', 'GET|POST /api/v1/proposals', 'GET|POST /api/v1/kin', 'POST /api/v1/kin/:id/join|leave', 'PUT /api/v1/kin/:id/norms', 'GET|POST /api/v1/bridges', 'POST /api/v1/bridges/:id/accept', 'GET /api/v1/fellowships'], forge: ['GET /api/forge/v1/worlds', 'GET /api/forge/v1/worlds/:slug/timelines|moments|milestones|eon|deployments', 'GET /api/forge/v1/worlds/:slug/moments/:sha', 'GET /api/forge/v1/worlds/:slug/diff/:sha', 'GET /api/forge/v1/worlds/:slug/tree/:sha', 'GET /api/forge/v1/worlds/:slug/file/:sha', 'GET /api/forge/v1/worlds/:slug/compare', 'GET /api/forge/v1/worlds/:slug/codex/:fingerprint'], futureGlances: ['Foundry', 'Commons', 'Fellowship'], home: 'Entrance, /', fullSpec: 'API.md + docs/' });
     if (url.pathname.startsWith('/api/forge/v1/')) {
       const handled = await handleForge(req, res, url);
       if (handled) return;

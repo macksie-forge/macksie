@@ -444,7 +444,7 @@ $('let-in-btn').addEventListener('click', async () => {
   if (!code) { m.textContent = 'Type the code from the new device.'; m.className = 'msg err'; return; }
   await loadBench();
   const row = benchRows.find((x) => String(x.user_code || '').toUpperCase() === code);
-  if (!row) { m.textContent = 'No device is waiting with that code — codes live ten minutes.'; m.className = 'msg err'; return; }
+  if (!row) { m.textContent = 'No device is waiting with that code, codes live ten minutes.'; m.className = 'msg err'; return; }
   approveJoin(row);
 });
 
@@ -454,7 +454,7 @@ $('signout-btn').addEventListener('click', async () => {
     await rawCall('/api/v1/accounts/logout', { method: 'POST', body: { refresh_token: session.refresh_token } }).catch(() => {});
   }
   saveSession(null);
-  showJoin('Signed out. This browser keeps its device key, but no session — joining again needs a fresh yes from a signed-in device.');
+  showJoin('Signed out. This browser keeps its device key, but no session, joining again needs a fresh yes from a signed-in device.');
 });
 
 /* ---------- boot ---------- */

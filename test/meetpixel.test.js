@@ -107,7 +107,7 @@ test('meet pixelation: a stranger is served the mosaic, never the face', async (
   });
 });
 
-test('meet pixelation: the face clears at the byte level at 33 each way — for that pair only', async () => {
+test('meet pixelation: the face clears at the byte level at 33 each way, for that pair only', async () => {
   await withServer({}, async (base) => {
     const face = realPhoto();
     const a = await makeTroll(base, 'a@example.com', 'Climber A');

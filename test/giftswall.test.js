@@ -42,7 +42,7 @@ test('gifts: the public Benevolence page stands in plain words', async (t) => {
   for (const s of ['The Gifts', 'time, talent, and treasure',
     'No witness, no points.',
     'Benevolence records and witnesses help between people; it does not employ, insure, or guarantee anyone.',
-    'You can read this page — that is all a visitor can do',
+    'You can read this page, that is all a visitor can do',
     'Donate to support Macksie'])
     assert.ok(html.includes(s), 'gifts page says: ' + s);
   assert.ok(html.includes('href="/bank"'), 'the donate slot points at the Bank');
