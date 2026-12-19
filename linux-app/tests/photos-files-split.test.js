@@ -105,7 +105,7 @@ test("spaces 7 and 32 carry the new routes; every door keeps its place", () => {
   assert.equal(faces.spaceByNumber(7).route, "#/photos");
   assert.equal(faces.spaceByNumber(32).route, "#/files");
   assert.equal(faces.SPACES.length, 33);
-  assert.equal(faces.SPACES.filter((s) => s.route).length, 26);
+  assert.equal(faces.SPACES.filter((s) => s.route).length, 28); // + Dù (settings) and Office, 2026-12-18
   assert.ok(faces.SPACES.every((s) => !/Portrait|ward\/portrait/.test(`${s.face || ""} ${s.route || ""}`)));
 });
 

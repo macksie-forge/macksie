@@ -41,13 +41,14 @@ people trade spare storage and computer time. Fees are small and posted
 in plain sight.
 
 ### Dù · The Fairy's Glade
-Dù, the Macksie Fairy, looks after you. This is your settings: your
-account, your name and picture, your password and devices, privacy,
-notifications, theme (dark or light), language, storage, and which apps
-sit on your butterfly. It's also where you get help: ask Dù how to do
-anything and she answers in plain words. Invites live here too, so you
-can bring your people in. Dù turns up across Macksie (first-time guides,
-empty pages, the odd fairy-dust easter egg), but this glade is her home.
+Dù, the Macksie Fairy, keeps your settings, all in one bright glade and
+in plain words. Choose dark or light and arrange your butterfly. Pick your
+language. Manage your account, name, picture and password. Decide what
+Tidings reach you and when. See your devices (this computer, your phone,
+your home server) and your cameras, turning an old phone into a camera
+whose pictures stay home. Set up kids and teens with their own smaller,
+safe butterfly, with you in charge. And hand out invites to bring your
+people in. Nothing in Macksie is AI: Dù is a fairy, not a chatbot.
 
 ---
 
@@ -119,12 +120,15 @@ Library. Drafts are kept on your home server so you can start on your
 phone and finish on the computer. Everything you finish goes out to any
 app with one tap.
 
-### Sentry · The Watchtower
-Sentry watches over your home and devices. See your security cameras live,
-get alerts when something moves, and keep the recordings at home rather
-than in someone else's cloud. It also keeps track of your Macksie devices:
-which are on, which need updates, and waking a sleeping computer when
-someone calls.
+### Office · The Chancery
+Office is a full office suite that lives on your home server. **Docs**
+for letters, reports and stories, with comments, suggestions and live
+editing together. **Sheets** for budgets and numbers, with formulas,
+charts and filters. **Slides** for talks and shows. **Notes** for quick
+notes and checklists, plus your **Lists and reminders** and your
+**Calendar**. It opens and saves Word, Excel and PowerPoint files, so
+nothing you already have is stuck. Built by Macksie from the best open
+source pieces, each credited.
 
 ---
 
@@ -135,7 +139,11 @@ Melee is every game in one place. Your own game shelf (Steam, emulators,
 and almost anything Linux can run) launches from here, with a controller.
 The Arcade plays classic games in the browser, and online games (Kingdom
 Kart, Kingdom Clash, board games and game nights) bring friends together.
-Field is a GPS game you play outside on your phone. Saves are kept on
+Field is a GPS game you play outside on your phone. **Teddy Quest** is
+the family game: photograph your stuffies and real things, give each a
+name and a story, fill your shelf, and answer gentle quests, with
+nothing a stranger can see unless a parent asks and the Round Table
+agrees. Saves are kept on
 your home server, so they follow you between devices.
 
 ### Bank · The Treasury

@@ -558,3 +558,36 @@ html.app-mode .bottom-dock,
 html.app-mode #ward-drawer { display: none !important; }
 html.app-mode .page { max-width: none; }
 .space-detail .detail-title { display: block; margin-top: 2px; font-size: .62em; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-soft, #B391F0); opacity: .85; }
+
+/* Dù, the Fairy's Glade (settings) and Office, the Chancery. */
+.du-glade, .office { max-width: 1120px; margin: 0 auto; padding: 28px 24px 48px; }
+.du-hero { display: flex; gap: 22px; align-items: center; margin-bottom: 26px; }
+.du-mark { width: 86px; height: 86px; flex: none; filter: drop-shadow(0 0 18px rgba(179,145,240,.45)); }
+.du-kicker { margin: 0 0 6px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-soft, #B391F0); }
+.du-hero h1, .office-head h1 { margin: 0; font-size: clamp(26px, 3.2vw, 38px); font-weight: 650; letter-spacing: -.01em; }
+.du-sub { margin: 8px 0 0; opacity: .72; max-width: 60ch; }
+.du-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.du-tile { padding: 18px; border-radius: 18px; background: var(--glass, rgba(255,255,255,.04)); border: 1px solid var(--line, rgba(179,145,240,.18)); display: flex; flex-direction: column; gap: 12px; }
+.du-tile header { display: flex; gap: 12px; align-items: flex-start; }
+.du-tile h3 { margin: 0; font-size: 16px; }
+.du-tile p { margin: 3px 0 0; font-size: 13.5px; opacity: .7; }
+.du-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; color: var(--accent-soft, #B391F0); background: rgba(94,43,151,.22); }
+.du-row { display: flex; gap: 8px; }
+.du-wrap { flex-wrap: wrap; }
+.du-chip { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line, rgba(179,145,240,.25)); background: transparent; color: inherit; font: inherit; font-size: 13.5px; cursor: pointer; }
+.du-chip.on { background: #5E2B97; border-color: #8A5BD0; color: #fff; }
+.du-chip:focus-visible, .du-link:focus-visible, .office-tile:focus-visible { outline: 2px solid #B391F0; outline-offset: 2px; }
+.du-link { display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 12px; text-decoration: none; color: inherit; background: rgba(255,255,255,.03); }
+.du-link:hover { background: rgba(179,145,240,.12); }
+.du-soon { font-size: 13px; opacity: .65; font-style: italic; }
+.office-head { margin-bottom: 26px; }
+.office-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.office-tile { position: relative; display: block; padding: 22px 20px; border-radius: 18px; text-decoration: none; color: inherit; background: var(--glass, rgba(255,255,255,.04)); border: 1px solid var(--line, rgba(179,145,240,.18)); transition: transform .16s, border-color .16s; }
+a.office-tile:hover { transform: translateY(-2px); border-color: #8A5BD0; }
+.office-tile.soon { opacity: .6; }
+.office-ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; margin-bottom: 14px; color: #fff; background: linear-gradient(160deg, #7A44C2, #3B1A66); }
+.office-tile h3 { margin: 0 0 4px; font-size: 17px; }
+.office-tile p { margin: 0; font-size: 13.5px; opacity: .7; }
+.office-soon { position: absolute; top: 14px; right: 14px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-soft, #B391F0); }
+html[data-theme="light"] .du-tile, html[data-theme="light"] .office-tile { background: #fff; border-color: rgba(94,43,151,.16); }
+html[data-theme="light"] .du-link { background: rgba(94,43,151,.05); }

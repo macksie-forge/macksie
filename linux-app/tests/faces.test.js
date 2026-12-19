@@ -513,7 +513,7 @@ test("spaces: the table is the canon — 33 spaces, numbered 1 to 33, in order",
 });
 
 test("spaces: every name is THIRTY-THREE.md's own name", () => {
-  const canon = ["Talk","Mail","Melee","Lantern","Gifts","Invite","Photos","Herald","Library","Rooms","Ivy","Plaza","Table","Commons","Shops","Meetings","Forge","Workbench","Bank","Harp","Fair","Dù","Field","Watchpost","Beacon","Wake","Sentry","Road","Meet","All Apps","Wall","Files"];
+  const canon = ["Talk","Mail","Melee","Lantern","Gifts","Invite","Photos","Herald","Library","Rooms","Ivy","Plaza","Table","Commons","Shops","Meetings","Forge","Workbench","Bank","Harp","Fair","Dù","Field","Office","Beacon","Wake","Sentry","Road","Meet","All Apps","Wall","Files"];
   for (const name of canon) assert.ok(Faces.SPACES.some((s) => s.name === name), name);
   assert.equal(Faces.spaceByNumber(33).name, "Centre");
   assert.match(Faces.spaceByNumber(33).line, /heaven and hell/i);
@@ -542,8 +542,8 @@ test("spaces: a space with no desktop face is honest — no route, and a note th
     }
     assert.ok(space.line.length > 10, `space ${space.n} carries its plain line`);
   }
-  // Dù's post is never a door, and Kin has no hexagon of its own:
-  assert.equal(Faces.spaceByNumber(22).route, null);
+  // Dù is the settings door (founder 2026-12-18), and Kin has no hexagon of its own:
+  assert.equal(Faces.spaceByNumber(22).route, "#/du");
   assert.ok(!Faces.SPACES.some((s) => s.name === "Kin"));
   assert.match(Faces.spaceByNumber(33).face, /Kin/);
 });
@@ -555,7 +555,7 @@ test("spaces: a member layout re-hangs and quiets — but never renames, and nev
   assert.equal(field.route, "#/photos");
   assert.equal(field.name, "Field");
   assert.equal(resolved.find((s) => s.n === 4).quiet, true);
-  assert.equal(resolved.find((s) => s.n === 22).route, null);
+  assert.equal(resolved.find((s) => s.n === 22).route, "#/du", "a layout never re-hangs Dù");
   assert.equal(resolved.find((s) => s.n === 33).route, "#/");
   const plain = Faces.resolveSpaces(null);
   assert.ok(plain.every((s) => s.quiet === false));
@@ -703,9 +703,9 @@ test("batch B spaces: the nine new faces are doors in the SPACES table", () => {
     assert.equal(space.route, route, `space ${n}`);
     assert.ok(space.face, `space ${n} names its face`);
   }
-  assert.equal(Faces.spaceByNumber(22).route, null, "Du is never a door");
+  assert.equal(Faces.spaceByNumber(22).route, "#/du", "Dù is the settings door");
   const doorCount = Faces.SPACES.filter((s) => s.route).length;
-  assert.equal(doorCount, 26, "26 spaces carry a route (16 before Batch B, +9, +1 for Sentry at space 27)");
+  assert.equal(doorCount, 28, "28 spaces carry a route (+ Dù settings and Office, 2026-12-18)");
 });
 
 test("know: board list, a board read with held posts marked, and the post road", async () => {

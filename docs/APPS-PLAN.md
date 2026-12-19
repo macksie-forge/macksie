@@ -36,7 +36,7 @@ listing. Four wings of four, and the Round Table as the body.
 | **The Court** (people) | Talk | The Great Hall | Messages, calls, rooms, email, your phone number and SMS | Mail, Rooms, Meetings |
 | | Plaza | The Village Green | Social feed, circles, going live | Commons, Meet |
 | | Market | The Faire | Shops, gifts, trades, the Faire shop | Gifts, Fair |
-| | Dù | The Fairy's Glade | Settings, account, help, invites | Invite |
+| | Dù | The Fairy's Glade | Settings, themes, language, account, devices, cameras, kids and teens, invites | Invite, Sentry, Beacon, Wake |
 | **The Gallery** (watch, listen, read) | Ivy | The Pageant | Videos: Glimpses, Tales, Sagas, live | |
 | | Harp | The Minstrels' Gallery | Music and podcasts | |
 | | Herald | The Town Crier | News and the Soapbox | |
@@ -44,7 +44,7 @@ listing. Four wings of four, and the Round Table as the body.
 | **The Keep** (your things) | Photos | The Portrait Hall | Photos and albums | |
 | | Vault | The Strongroom | Files and folders | |
 | | Studio | The Workshop | Video and audio editor, filters | Workbench |
-| | Sentry | The Watchtower | Cameras and devices | Watchpost, Beacon, Wake |
+| | Office | The Chancery | Docs, Sheets, Slides, Notes, Lists, Calendar | Papers, My Lists |
 | **The Lists** (play, money, tools) | Melee | The Tiltyard | Games, the Arcade | Field |
 | | Bank | The Treasury | Tips, credits, Bitcoin, the Score | |
 | | Forge | The Smithy | App store, build your own | All Apps |
@@ -285,8 +285,8 @@ the edges:
 - **Errors.** When something breaks, Dù says it plainly and offers the fix
   ("The house is asleep. I knocked; try again in a minute.").
 - **The helper.** The Ask box in every app (search, "how do I...") is
-  Dù's. Later she can carry Macksie's own AI helper, with nothing sent
-  outside your house unless you say so.
+  Dù's: plain search over Macksie's own help pages. **No AI anywhere in
+  Macksie** (founder 2026-12-18).
 - **Easter eggs (medieval).** Shake the phone on the butterfly home and
   Dù scatters the hexagons, then lets them settle. Type "Hail Dù" in
   Talk for a small fairy-dust reply. On your Macksie anniversary she

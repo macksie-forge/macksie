@@ -746,6 +746,8 @@ function render(opts) {
   else if (route === "talk") pageChanged = setPageHtml(el, routine, renderTalkFace());
   else if (route === "know") pageChanged = setPageHtml(el, routine, renderKnowFace());
   else if (route === "invite") pageChanged = setPageHtml(el, routine, renderInviteFace());
+  else if (route === "du") pageChanged = setPageHtml(el, routine, renderDuFace());
+  else if (route === "office") pageChanged = setPageHtml(el, routine, renderOfficeFace());
   else if (route === "rooms") pageChanged = setPageHtml(el, routine, renderRoomsFace());
   else if (route === "commons") pageChanged = setPageHtml(el, routine, renderCommonsFace());
   else if (route === "library") pageChanged = routine && libraryState.reading ? false : setPageHtml(el, routine, renderLibraryFace());
@@ -782,6 +784,7 @@ function render(opts) {
   if (route === "proof" || route.startsWith("proof/")) { bindProofFace(); loadProofFace(); }
   if (route === "sentry" || route.startsWith("sentry/")) { bindSentryFace(); loadSentryFace(); } else { sentryLeave(); }
   if (route === "mylists") bindPlannerFace();
+  if (route === "du") bindDuFace();
   if (route === "contacts") bindContactsFace();
   if (route === "inbox") bindInboxFace();
   if (route === "talk") bindTalkFace();
@@ -8910,6 +8913,79 @@ function inviteWaitingHtml() {
       <div class="item-meta">${w.place ? `${escapeHtml(w.place)} · ` : "No place given · "}${w.createdAtUnix ? `asked ${escapeHtml(FacesLib.mailDateWords(w.createdAtUnix))}` : "date not known"}</div></div>`).join("");
   return `<h2 class="section-title">Waiting on the Scroll</h2><p class="hint">${escapeHtml(FacesLib.WAITING_WORDS)}</p>${inner}`;
 }
+/* ---------------- Dù, the Fairy's Glade: your settings ---------------- *
+ * Founder 2026-12-18: "du is just settings, themes, etc.. invites... make it
+ * dope". No AI anywhere. One page that gathers every setting in plain words. */
+function duTile(icon, title, line, body) {
+  const svg = window.MacksieIcons ? window.MacksieIcons.uiIconSvg(icon, 22) : "";
+  return `<section class="du-tile"><header><span class="du-ic" aria-hidden="true">${svg}</span><div><h3>${escapeHtml(tr(title))}</h3><p>${escapeHtml(tr(line))}</p></div></header>${body}</section>`;
+}
+function renderDuFace() {
+  const theme = window.MacksieShellV2 ? window.MacksieShellV2.currentTheme() : "dark";
+  const i18n = window.MacksieI18n;
+  const lang = i18n ? i18n.lang() : "en";
+  const langs = (i18n ? i18n.LANGS : [["en", "English"]])
+    .map(([code, name]) => `<button type="button" class="du-chip${code === lang ? " on" : ""}" data-du-lang="${code}" aria-pressed="${code === lang}">${escapeHtml(name)}</button>`).join("");
+  const link = (href, words) => `<a class="du-link" href="${href}">${escapeHtml(tr(words))} <span aria-hidden="true">&rsaquo;</span></a>`;
+  const who = state.identity && (state.identity.display_name || state.identity.name);
+  return `<div class="du-glade">
+    <header class="du-hero">
+      <svg class="du-mark" viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol"></use></svg>
+      <div><p class="du-kicker">${escapeHtml(tr("Dù · The Fairy's Glade"))}</p>
+      <h1>${escapeHtml(tr(who ? `Welcome back, ${who}.` : "Make Macksie yours."))}</h1>
+      <p class="du-sub">${escapeHtml(tr("Every setting in one place, in plain words. Nothing here is sold, tracked or shared."))}</p></div>
+    </header>
+    <div class="du-grid">
+      ${duTile("sun", "Look and feel", "Dark or light, and how the butterfly sits.", `<div class="du-row">
+        <button type="button" class="du-chip${theme === "dark" ? " on" : ""}" data-du-theme="dark" aria-pressed="${theme === "dark"}">${escapeHtml(tr("Dark theme"))}</button>
+        <button type="button" class="du-chip${theme === "light" ? " on" : ""}" data-du-theme="light" aria-pressed="${theme === "light"}">${escapeHtml(tr("Light theme"))}</button></div>
+        ${link("#/arrange", "Arrange my butterfly")}`)}
+      ${duTile("globe", "Language", "Macksie speaks your language.", `<div class="du-row du-wrap">${langs}</div>`)}
+      ${duTile("people", "Your account", "Your name, picture, password and sign-in.", `${link("#/profile", "Your page and account")}${link("#/kin", "Your Kin")}`)}
+      ${duTile("bell", "Tidings", "What tells you, and when.", `${link("#/inbox", "Open Tidings")}`)}
+      ${duTile("home", "Your devices", "This computer, your phone and your home server.", `${link("#/house", "This computer")}${link("#/sync", "Sync between devices")}`)}
+      ${duTile("camera", "Cameras", "Turn an old phone into a camera. What it sees stays home.", `${link("#/sentry", "Open Sentry")}`)}
+      ${duTile("shield", "Kids and teens", "A smaller, safe butterfly for young ones, with you in charge.", `<p class="du-soon">${escapeHtml(tr("Coming next: family accounts, a kids' butterfly and Teddy Quest."))}</p>`)}
+      ${duTile("gift", "Invites", "Bring your people in.", `${link("#/invite", "Your invites")}`)}
+    </div>
+  </div>`;
+}
+function bindDuFace() {
+  document.querySelectorAll("[data-du-theme]").forEach((b) => b.addEventListener("click", () => {
+    window.MacksieShellV2?.applyTheme(b.dataset.duTheme);
+    render();
+  }));
+  document.querySelectorAll("[data-du-lang]").forEach((b) => b.addEventListener("click", () => {
+    window.MacksieI18n?.setLang(b.dataset.duLang);
+    render();
+  }));
+}
+
+/* ---------------- Office, the Chancery ---------------- *
+ * Founder 2026-12-18: "build our own full featured software for everything
+ * using what you can open source and credit". Docs, Sheets and Slides are
+ * being built (docs/OFFICE.md); Lists, Calendar and Papers work today. */
+function renderOfficeFace() {
+  const tile = (href, icon, title, line, soon) => {
+    const svg = window.MacksieIcons ? window.MacksieIcons.uiIconSvg(icon, 28) : "";
+    const inner = `<span class="office-ic" aria-hidden="true">${svg}</span><h3>${escapeHtml(tr(title))}</h3><p>${escapeHtml(tr(line))}</p>${soon ? `<span class="office-soon">${escapeHtml(tr("Being built"))}</span>` : ""}`;
+    return soon ? `<div class="office-tile soon" aria-disabled="true">${inner}</div>` : `<a class="office-tile" href="${href}">${inner}</a>`;
+  };
+  return `<div class="office">
+    <header class="office-head"><p class="du-kicker">${escapeHtml(tr("Office · The Chancery"))}</p>
+      <h1>${escapeHtml(tr("Write it, count it, show it."))}</h1>
+      <p class="du-sub">${escapeHtml(tr("Your documents live on your home server, open Word, Excel and PowerPoint files, and can be edited together."))}</p></header>
+    <div class="office-grid">
+      ${tile("#/office/docs", "doc", "Docs", "Letters, reports and stories.", true)}
+      ${tile("#/office/sheets", "grid", "Sheets", "Budgets, lists and numbers that add themselves up.", true)}
+      ${tile("#/office/slides", "slides", "Slides", "Talks and shows.", true)}
+      ${tile("#/office/notes", "note", "Notes", "Quick notes and checklists.", true)}
+      ${tile("#/mylists", "list", "Lists and reminders", "To-dos, habits and reminders.", false)}
+      ${tile("#/mylists", "calendar", "Calendar", "Days, events and deadlines.", false)}
+    </div>
+  </div>`;
+}
+
 function renderInviteFace() {
   let body = "";
   if (!inviteState.standing) {
