@@ -87,7 +87,12 @@ Next:
 | Kart and Clash renamed Macksie Kart and Macksie Clash | DONE (display names) |
 | Tips and money | WAITING on Maxwell: no real money moves until he picks a payment company |
 | Known gaps | Members cannot preview a private Ivy clip before publishing; calls not end-to-end encrypted; lives need sign-in to watch |
-| Tests (2026-12-19) | Core lib 1,280, frontend 144, desktop 496, HTTP privacy test; full suite running |
+| Studio, the Workshop: video, sound and picture benches; keep to device, Vault or Ivy | DONE 2026-12-19 (the Studio hex used to open the old work board; Lantern opened the boards, now the browser) |
+| Plaza: follow, Following feed, people pages, pass along, edit, pin, polls, #tags, search; all Ten Marks | DONE 2026-12-19 |
+| Lives: anyone can watch a public live without an account (crowd only) | DONE 2026-12-19 |
+| Tip jars: Lightning, Bitcoin and pay links per person; Tip on Ivy and Plaza; set in the Bank; Macksie never touches the money | DONE 2026-12-19 |
+| Android `ivy-app` branch pushed to GitHub as `android/ivy-app` | DONE 2026-12-19 (secret scan clean) |
+| Tests (2026-12-19) | Core lib 1,286, frontend 144, desktop 496, HTTP privacy + Plaza + tip jar walk, HTTP lives with visitors |
 
 ## Access (founder 2026-12-16, handoff section on trolls)
 | | Visitor (automatic, no account) | Saved account (named troll) | Round Table (knight or dame, invite only) |
