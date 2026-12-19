@@ -69,19 +69,23 @@ const FUNCTIONING_NODES = [
   // UI v2: the rail lists spaces only, by their own names, in the order a
   // person reaches for them. Sub-rooms (the Arcade, Patronage, Benevolence,
   // Tally, Proof) open from inside their space, not from the rail.
-  ["talk", "Talk", "Messages, voice notes and calls", "\u2706", "#/talk", false],
-  ["mail", "Mail", "Your letters", "\u2709", "#/mail", false],
-  ["portrait", "Photos", "Your pictures", "\u263A", "#/photos", false],
-  ["filesync", "Files", "Everything you keep", "\u27F2", "#/files", false],
-  ["games", "Melee", "Your games", "\u25B6", "#/games", false],
-  ["herald", "Herald", "News and writing", "\u25A4", "#/ward/herald", false],
+  // The 16 (founder 2026-12-18), wing by wing.
+  ["talk", "Talk", "Messages, calls and email", "\u2706", "#/talk", false],
+  ["plaza", "Plaza", "The social feed", "\u25A4", "#/ward/plaza", false],
+  ["shops", "Market", "Shops, gifts and the Faire", "\u2740", "#/shops", false],
+  ["du", "Dù", "Your settings", "\u2726", "#/du", false],
   ["ivy", "Ivy", "Videos", "\u2767", "#/ward/ivy", false],
   ["harp", "Harp", "Music and podcasts", "\u266B", "#/ward/harp", false],
+  ["herald", "Herald", "News and the Soapbox", "\u25A4", "#/ward/herald", false],
   ["library", "Library", "Free books, sounds and films", "\u25A4", "#/library", false],
-  ["plaza", "Plaza", "The town square", "\u25A4", "#/ward/plaza", false],
-  ["benevolence", "Gifts", "Offers and asks near you", "\u2740", "#/ward/benevolence", false],
-  ["aerial", "Aerial", "Live TV with your own TV login", "\u25A4", "#/aerial", false],
-  ["allapps", "All Apps", "Every app on this computer", "\u25A6", "#/apps", false],
+  ["portrait", "Photos", "Your pictures", "\u263A", "#/photos", false],
+  ["filesync", "Vault", "Your files", "\u27F2", "#/files", false],
+  ["workbench", "Studio", "Make and edit", "\u2692", "#/workbench", false],
+  ["office", "Office", "Docs, sheets, slides, lists", "\u25A4", "#/office", false],
+  ["games", "Melee", "Your games", "\u25B6", "#/games", false],
+  ["treasury", "Bank", "Tips, credits and your Score", "\u26A1", "#/ward/treasury", false],
+  ["forge", "Forge", "Get apps", "\u2692", "#/ward/forge", false],
+  ["lantern", "Lantern", "The web and maps", "\u2600", "#/know", false],
 ];
 
 /* The nine doors the Home app leads with. The other Wards stay reachable
@@ -143,8 +147,8 @@ function textGlyph(glyph) {
 /* UI v2: the rails draw the same line icons as the butterfly, found by
  * the entry's name (a space name, or one of the shell's own doors);
  * anything unknown keeps its text glyph. */
-const RAIL_UI_ICONS = { "Home": "home", "All 33 spaces": "list", "Aerial": "tv", "My people": "people", "My Lists": "list", "Kin": "people", "Tidings": "bell" };
-const RAIL_SPACE_ALIASES = { "Melee Arcade": 3, "Patronage": 5, "Benevolence": 5, "Aerial": 11, "Tally": 12, "Proof": 12 };
+const RAIL_UI_ICONS = { "Home": "home", "Everything": "list", "Dù": "settings", "Aerial": "tv", "My people": "people", "My Lists": "list", "Kin": "people", "Tidings": "bell" };
+const RAIL_SPACE_ALIASES = { "Market": 15, "Vault": 32, "Studio": 18, "Office": 24, "Bank": 19, "Melee Arcade": 3, "Patronage": 5, "Benevolence": 5, "Aerial": 11, "Tally": 12, "Proof": 12 };
 function railIcon(name, sigil) {
   const icons = window.MacksieIcons;
   if (!icons) return textGlyph(sigil);
@@ -1082,7 +1086,7 @@ function renderWardRail(route) {
       `<a class="side-ward${extra}${route === slug ? " active" : ""}" href="${href2}"><span class="side-glyph" aria-hidden="true">${railIcon(name, sigil)}</span><span class="side-text"><b>${escapeHtml(tr(name))}</b><small>${escapeHtml(tr(tag))}</small></span></a>`;
     const unread = inboxUnreadCount();
     rail.innerHTML = own("home", "#/", "Home", "\u2302", "Your butterfly") +
-      own("modules", "#/modules", "All 33 spaces", "▦", "The whole list", " side-launcher") +
+      own("modules", "#/modules", "Everything", "▦", "The whole list", " side-launcher") +
       FUNCTIONING_NODES.map(nodeLink).join("") +
       own("kin", "#/kin", "Kin", "☍", "Your people", " rail-kin") +
       own("mylists", "#/mylists", "My Lists", "\u2630", "Your lists and habits") +
@@ -1327,13 +1331,15 @@ function renderButterflyHome() {
   const narrow = butterflyIsNarrow();
   const pull = narrow ? 40 : 0; // how far each wing is drawn in toward the centre
   const r = narrow ? 36 : centre.r;
-  const viewBox = narrow ? "70 72 740 462" : "-4 72 888 462";
+  const viewBox = narrow ? "70 36 740 528" : "-4 36 888 528";
   // UI v2 wing (founder 2026-12-16: "needs to look cooler and not overlap
   // the hexagons"): fitted so every hex corner stands at least 14 units
   // inside it; scalloped top and bottom edges give the fore and hind wing.
-  const wing = "M412 236C392 170 330 108 240 100C170 92 80 80 12 98C0 140 2 200 6 250C9 300 2 340 10 390C18 440 30 470 70 484C120 500 170 492 208 474C240 502 300 508 342 494C382 480 404 442 412 404C418 372 418 345 414 330Z";
+  // The 16's wings (2026-12-18): a fore wing round the upper four and a
+  // hind wing round the lower four, each clear of every hex by 14 or more.
+  const wing = "M404 262C392 170 338 78 254 56C204 44 158 54 146 92C134 134 156 196 164 246C172 296 226 334 300 336C352 338 394 306 404 278Z M404 300C370 284 300 270 238 274C186 278 154 300 156 352C158 414 166 486 200 532C232 570 306 566 348 552C392 538 410 474 408 404Z";
   const half = (left) => lattice.cells.filter((cell) => (cell.x < centre.x) === left).map(butterflyCellHtml).join("");
-  const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><g aria-hidden="true"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}><path class="bfly-wing-glow" d="${wing}" filter="url(#bfly-soft)"></path><path class="bfly-wing" d="${wing}"></path><path class="bfly-vein" d="M414 262C340 200 200 140 24 104M414 300C300 290 160 270 8 248M414 318C330 380 260 440 206 474"></path></g>${half(left)}</g>`;
+  const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><g aria-hidden="true"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}><path class="bfly-wing-glow" d="${wing}" filter="url(#bfly-soft)"></path><path class="bfly-wing" d="${wing}"></path><path class="bfly-vein" d="M404 266C350 200 260 120 160 80M404 286C330 290 240 300 160 330M404 320C340 380 280 460 210 520"></path></g>${half(left)}</g>`;
   return `${pinnedRowHtml()}
   <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly: sixteen apps in four wings, around the Centre.">
     <defs>

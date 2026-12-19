@@ -98,8 +98,8 @@ test("benevolence: the faces layer reads the two read-only endpoints, place enco
 
 test("benevolence: registered in the ward registry, the rail, the route chain and the system bar", () => {
   assert.match(app, /\["benevolence", "Benevolence", "Space 5 · The Gifts — Offers & Asks by Place", "\\u2740", "Offers & Asks"\]/);
-  // UI v2: the rail names the space (Gifts) and opens its board
-  assert.match(app, /\["benevolence", "Gifts", "Offers and asks near you", "\\u2740", "#\/ward\/benevolence", false\]/);
+  // The 16 (2026-12-18): Gifts lives inside Market, on the rail as Market.
+  assert.match(app, /\["shops", "Market", "Shops, gifts and the Faire"/);
   assert.match(app, /route === "ward\/benevolence"\) pageChanged = setPageHtml\(el, routine, renderBenevolenceFace\(\)/);
   assert.match(app, /route === "ward\/benevolence"\) bindBenevolenceFace\(\)/);
   assert.match(app, /route === "ward\/benevolence" \? "Gifts"/);

@@ -29,7 +29,7 @@ const SPACE_ICONS = {
   21: '<rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/>', // Fair
   22: '<path d="M11 3l1.7 5.3L18 10l-5.3 1.7L11 17l-1.7-5.3L4 10l5.3-1.7z"/><path d="M18.5 15.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/>', // Dù
   23: '<circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z"/>', // Field
-  24: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', // Watchpost
+  24: '<path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15h6M9.5 18h4"/>', // Office
   25: '<circle cx="12" cy="12" r="1.8"/><path d="M8.6 8.6a4.8 4.8 0 0 0 0 6.8M15.4 8.6a4.8 4.8 0 0 1 0 6.8M5.7 5.7a8.9 8.9 0 0 0 0 12.6M18.3 5.7a8.9 8.9 0 0 1 0 12.6"/>', // Beacon
   26: '<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.3 2.3M5 4.5L2.5 7M19 4.5L21.5 7"/>', // Wake
   27: '<path d="M12 3l8 3v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/><circle cx="12" cy="11.5" r="2.5"/>', // Sentry
@@ -120,7 +120,7 @@ const SPACE_BLURBS = {
   21: "Trade storage and computer time.",
   22: "Dù, the Macksie Fairy, lives here.",
   23: "A GPS game played outside. On your phone.",
-  24: "What your devices notice. Coming soon.",
+  24: "Documents, sheets, slides, notes and your calendar.",
   25: "This device on the Macksie network.",
   26: "Wakes a sleeping device when someone calls.",
   27: "Your security cameras.",

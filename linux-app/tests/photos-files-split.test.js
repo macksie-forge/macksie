@@ -84,7 +84,7 @@ test("both routes are in the route chain, the title map and the rail", () => {
   assert.match(appJs, /\? "Photos"/);
   assert.match(appJs, /\? "Files"/);
   assert.match(appJs, /\["portrait", "Photos",[^\]]*"#\/photos"/);
-  assert.match(appJs, /\["filesync", "Files",[^\]]*"#\/files"/);
+  assert.match(appJs, /\["filesync", "Vault",[^\]]*"#\/files"/); // Files is the Vault app (2026-12-18)
 });
 
 test("#/ward/portrait redirects to #/photos", () => {
