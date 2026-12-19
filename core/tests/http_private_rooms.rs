@@ -197,4 +197,37 @@ async fn notes_passwords_and_texts_belong_to_their_member_alone() {
     // The Score board is open to everyone.
     let (s, board) = call(&c, &url, "GET", "/api/v1/score/board", None, None).await;
     assert_eq!(s, 200, "{board}");
+
+    // The Plaza: follow, pass along, edit, poll, people pages, tags.
+    let (s, post) = call(&c, &url, "POST", "/api/v1/square/posts", Some(&ann), Some(json!({ "body": "Hello #butterflies", "audience": "everyone" }))).await;
+    assert_eq!(s, 200, "{post}");
+    let pid = post["post"]["id"].as_str().expect("post id").to_string();
+    assert_eq!(post["post"]["tags"], json!(["butterflies"]));
+    let (s, _) = call(&c, &url, "POST", "/api/v1/square/follow", None, Some(json!({ "name": "ann" }))).await;
+    assert_eq!(s, 401, "a visitor cannot follow");
+    let (s, f) = call(&c, &url, "POST", "/api/v1/square/follow", Some(&bob), Some(json!({ "name": "ann" }))).await;
+    assert_eq!((s, f["following"].clone()), (200, json!(true)), "{f}");
+    let (s, _) = call(&c, &url, "POST", "/api/v1/square/follow", Some(&bob), Some(json!({ "name": "nobody-here" }))).await;
+    assert_eq!(s, 400, "nobody by that name");
+    let (_, feed) = call(&c, &url, "GET", "/api/v1/square?view=following", Some(&bob), None).await;
+    assert!(feed["posts"].as_array().is_some_and(|p| p.iter().any(|x| x["id"] == pid.as_str())), "Bob's Following feed has Ann: {feed}");
+    let (s, page) = call(&c, &url, "GET", "/api/v1/square/people/ann", None, None).await;
+    assert_eq!((s, page["followers"].clone()), (200, json!(1)), "{page}");
+    let (s, _) = call(&c, &url, "PUT", &format!("/api/v1/square/posts/{pid}"), Some(&bob), Some(json!({ "body": "mine now" }))).await;
+    assert_eq!(s, 403, "only the author changes the words");
+    let (s, e) = call(&c, &url, "PUT", &format!("/api/v1/square/posts/{pid}"), Some(&ann), Some(json!({ "body": "Hello again #butterflies" }))).await;
+    assert_eq!(s, 200, "{e}");
+    assert!(e["post"]["editedAtUnix"].is_u64());
+    let (s, r) = call(&c, &url, "POST", &format!("/api/v1/square/posts/{pid}/repost"), Some(&bob), Some(json!({ "body": "look" }))).await;
+    assert_eq!(s, 200, "{r}");
+    assert_eq!(r["post"]["repostOf"]["id"], pid.as_str());
+    let (s, poll) = call(&c, &url, "POST", "/api/v1/square/posts", Some(&ann), Some(json!({ "body": "Tea or ale?", "poll": { "options": ["Tea", "Ale"], "days": 1 } }))).await;
+    assert_eq!(s, 200, "{poll}");
+    let qid = poll["post"]["id"].as_str().expect("poll id").to_string();
+    let (s, v) = call(&c, &url, "POST", &format!("/api/v1/square/posts/{qid}/vote"), Some(&bob), Some(json!({ "option": 1 }))).await;
+    assert_eq!((s, v["post"]["poll"]["counts"].clone()), (200, json!([0, 1])), "{v}");
+    assert_eq!(v["post"]["poll"]["myVote"], 1);
+    let (s, tags) = call(&c, &url, "GET", "/api/v1/square/tags", None, None).await;
+    assert_eq!(s, 200);
+    assert_eq!(tags["tags"][0]["tag"], "butterflies", "{tags}");
 }

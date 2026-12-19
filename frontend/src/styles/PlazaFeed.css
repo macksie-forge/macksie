@@ -104,3 +104,35 @@
 .sq-mark--flag, .sq-mark--quarantine { border-color: rgba(230,90,120,.45); }
 .sq-folded { opacity: .75; font-style: italic; }
 .sq-link { background: none; border: 0; color: #B391F0; cursor: pointer; font: inherit; text-decoration: underline; padding: 0; }
+
+/* Follows, people pages, search, tags, polls, pass-alongs (2026-12-19) */
+.sq-name { background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.sq-name:hover, .sq-tag:hover { text-decoration: underline; }
+.sq-tag { background: none; border: 0; padding: 0 1px; color: var(--accent-soft, #B391F0); font: inherit; cursor: pointer; }
+.sq-tag.on { font-weight: 700; text-decoration: underline; }
+.sq-icon.on { color: var(--accent-soft, #B391F0); }
+.sq-pinned { color: var(--accent-soft, #B391F0); }
+.sq-search { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(179,145,240,.25); background: rgba(0,0,0,.18); }
+.sq-search input { background: none; border: 0; color: inherit; font: inherit; width: 170px; outline: none; }
+.sq-trending { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 6px 2px 12px; font-size: .9rem; opacity: .92; }
+.sq-viewing { margin: 4px 2px 12px; opacity: .85; }
+.sq-person { display: flex; align-items: center; gap: 14px; padding: 16px; margin-bottom: 14px; border-radius: 18px; background: rgba(94,43,151,.14); border: 1px solid rgba(179,145,240,.22); }
+.sq-person .sq-avatar { width: 56px; height: 56px; font-size: 1.5rem; }
+.sq-person-text { flex: 1; min-width: 0; }
+.sq-person h2 { margin: 0 0 2px; font-size: 1.3rem; }
+.sq-follows { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 6px; font-size: .88rem; }
+.sq-passed { margin: 8px 0 4px; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(179,145,240,.22); background: rgba(0,0,0,.14); }
+.sq-passed header { display: flex; align-items: center; gap: 8px; }
+.sq-passed .sq-avatar { width: 26px; height: 26px; font-size: .8rem; }
+.sq-edit textarea { width: 100%; box-sizing: border-box; border-radius: 12px; border: 1px solid rgba(179,145,240,.3); background: rgba(0,0,0,.25); color: inherit; font: inherit; padding: 8px 10px; margin: 6px 0; }
+.sq-poll { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.sq-poll-opt { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(179,145,240,.3); background: rgba(94,43,151,.10); color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.sq-poll-opt:disabled { cursor: default; }
+.sq-poll-opt.on { border-color: #B391F0; }
+.sq-poll-bar { position: absolute; inset: 0 auto 0 0; background: rgba(94,43,151,.38); transition: width 240ms ease; }
+.sq-poll-word, .sq-poll-opt b { position: relative; }
+.sq-poll small { opacity: .7; }
+.sq-pollform { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0 46px; }
+.sq-pollform-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sq-pollform input { flex: 1; min-width: 180px; border-radius: 10px; border: 1px solid rgba(179,145,240,.3); background: rgba(0,0,0,.25); color: inherit; font: inherit; padding: 7px 10px; }
+.sq-pollform select { background: rgba(0,0,0,.25); color: inherit; border: 1px solid rgba(179,145,240,.3); border-radius: 8px; padding: 4px 6px; }

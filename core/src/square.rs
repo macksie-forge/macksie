@@ -94,6 +94,62 @@ pub struct Post {
     /// The Round Table looked and let it stand: reports no longer hold it.
     #[serde(default)]
     pub table_kept: bool,
+    /// When the author last changed the words (shown as "edited").
+    #[serde(default)]
+    pub edited_at_unix: Option<u64>,
+    /// This post passes another (public) post along.
+    #[serde(default)]
+    pub repost_of: Option<String>,
+    #[serde(default)]
+    pub poll: Option<Poll>,
+    /// Pinned to the top of its author's page (one at a time).
+    #[serde(default)]
+    pub pinned: bool,
+}
+
+/// A question with two to six answers; one vote each, changeable until
+/// it closes. Who voted for what is never shown, only the counts.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Poll {
+    pub options: Vec<String>,
+    #[serde(default)]
+    pub votes: BTreeMap<String, usize>,
+    pub closes_at_unix: u64,
+}
+
+impl Poll {
+    pub fn counts(&self) -> Vec<usize> {
+        let mut out = vec![0; self.options.len()];
+        for &i in self.votes.values() {
+            if let Some(n) = out.get_mut(i) {
+                *n += 1;
+            }
+        }
+        out
+    }
+}
+
+pub const MAX_POLL_OPTIONS: usize = 6;
+pub const MAX_FOLLOWS: usize = 5000;
+
+/// The #words in a post, lower-cased, without the #, at most ten.
+pub fn tags_of(body: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for part in body.split(|c: char| c.is_whitespace() || ",.;:!?()[]{}\"'".contains(c)) {
+        let Some(word) = part.strip_prefix('#') else { continue };
+        let word: String = word.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        if word.is_empty() || word.chars().count() > 40 || word.chars().all(|c| c.is_ascii_digit()) {
+            continue;
+        }
+        let word = word.to_lowercase();
+        if !out.contains(&word) {
+            out.push(word);
+        }
+        if out.len() == 10 {
+            break;
+        }
+    }
+    out
 }
 
 /// Three Flags hold a post until the Round Table looks (as on Ivy).
@@ -150,6 +206,10 @@ pub struct Circle {
 struct Data {
     posts: Vec<Post>,
     circles: Vec<Circle>,
+    /// member -> the people they follow. Following is public; it only
+    /// fills the Following feed, it never ranks anything.
+    #[serde(default)]
+    follows: BTreeMap<String, BTreeSet<String>>,
 }
 
 pub struct SquareStore {
@@ -272,12 +332,19 @@ impl SquareStore {
 
     /// The feed, newest first. `view`: "everyone" (all the viewer may
     /// see), "kin" (posts from people in the viewer's circles), "mine",
-    /// "circle:<id>" (posts from that circle's people), "author:<name>".
+    /// "following" (people the viewer follows, and the viewer),
+    /// "circle:<id>" (posts from that circle's people), "author:<name>"
+    /// (pinned post first), "tag:<word>", "search:<words>".
     pub fn feed(&self, who: &Who, view: &str, before: Option<u64>) -> (Vec<Post>, Option<u64>) {
         let Ok(data) = self.data.lock() else { return (Vec::new(), None) };
         let viewer = who.viewer.map(norm);
         let my_people: BTreeSet<String> = match (&viewer, view) {
             (Some(v), "kin") => Self::kin_of(&data, v, who.family_of),
+            (Some(v), "following") => {
+                let mut people = data.follows.get(v).cloned().unwrap_or_default();
+                people.insert(v.clone());
+                people
+            }
             (Some(v), view) if view.starts_with("circle:") => data
                 .circles
                 .iter()
@@ -286,15 +353,40 @@ impl SquareStore {
                 .unwrap_or_default(),
             _ => BTreeSet::new(),
         };
+        let words: Vec<String> = view
+            .strip_prefix("search:")
+            .map(|q| q.split_whitespace().map(str::to_lowercase).filter(|w| !w.is_empty()).take(8).collect())
+            .unwrap_or_default();
+        let tag = view.strip_prefix("tag:").map(|t| t.trim_start_matches('#').to_lowercase());
+        let author_page = view.strip_prefix("author:").map(norm);
         let mut out = Vec::new();
         let mut next = None;
+        // An author's pinned post leads their page (first page only).
+        if let (Some(a), None) = (&author_page, before) {
+            if let Some(pin) = data.posts.iter().rev().find(|p| p.pinned && &p.author == a && Self::can_see(&data, p, who)) {
+                out.push(pin.clone());
+            }
+        }
         for post in data.posts.iter().rev() {
             if before.is_some_and(|b| post.created_at_unix >= b) {
                 continue;
             }
+            if author_page.is_some() && post.pinned && before.is_none() {
+                continue;
+            }
             let wanted = match view {
                 "mine" => viewer.as_deref() == Some(post.author.as_str()),
-                "kin" => my_people.contains(&post.author),
+                "kin" | "following" => my_people.contains(&post.author),
+                v if v.starts_with("tag:") => tag.as_ref().is_some_and(|t| tags_of(&post.body).contains(t)),
+                v if v.starts_with("search:") => {
+                    let hay = format!(
+                        "{} {} {}",
+                        post.body.to_lowercase(),
+                        post.author,
+                        post.attachments.iter().map(|a| a.title.to_lowercase()).collect::<Vec<_>>().join(" ")
+                    );
+                    !words.is_empty() && words.iter().all(|w| hay.contains(w.as_str()))
+                }
                 v if v.starts_with("circle:") => my_people.contains(&post.author),
                 v if v.starts_with("author:") => post.author == norm(&v[7..]),
                 _ => true,
@@ -340,6 +432,10 @@ impl SquareStore {
             reports: BTreeSet::new(),
             marks: BTreeMap::new(),
             table_kept: false,
+            edited_at_unix: None,
+            repost_of: None,
+            poll: None,
+            pinned: false,
         };
         data.posts.push(post.clone());
         if data.posts.len() > MAX_POSTS {
@@ -359,6 +455,201 @@ impl SquareStore {
         let result = act(&mut data.posts[index])?;
         self.save(&data)?;
         Ok(result)
+    }
+
+    /// A post with a poll: two to six answers, open for one to fourteen days.
+    pub fn post_poll(&self, author: &str, body: &str, options: &[String], days: u64, audience: Audience, held: bool, now: u64) -> Result<Post, String> {
+        let options = options
+            .iter()
+            .map(|o| clean_text(o, 80))
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .filter(|o| !o.is_empty())
+            .collect::<Vec<_>>();
+        if options.len() < 2 || options.len() > MAX_POLL_OPTIONS {
+            return Err(format!("A poll needs 2 to {MAX_POLL_OPTIONS} answers."));
+        }
+        if body.trim().is_empty() {
+            return Err("Ask the question first.".to_string());
+        }
+        let post = self.post(author, body, &[], audience, held, now)?;
+        let mut data = self.data.lock().map_err(|_| "The Plaza is busy.".to_string())?;
+        let p = data.posts.iter_mut().find(|p| p.id == post.id).ok_or("That post is not here.".to_string())?;
+        p.poll = Some(Poll { options, votes: BTreeMap::new(), closes_at_unix: now + days.clamp(1, 14) * 86_400 });
+        let p = p.clone();
+        self.save(&data)?;
+        Ok(p)
+    }
+
+    /// Pass a public post along, with words of your own if you like.
+    pub fn repost(&self, id: &str, who: &Who, body: &str, audience: Audience, held: bool, now: u64) -> Result<Post, String> {
+        let viewer = who.viewer.map(norm).ok_or("Sign in to pass a post along.".to_string())?;
+        let original = {
+            let data = self.data.lock().map_err(|_| "The Plaza is busy.".to_string())?;
+            let p = data.posts.iter().find(|p| p.id == id).ok_or("That post is not here.".to_string())?;
+            if !Self::can_see(&data, p, who) {
+                return Err("That post is not here.".to_string());
+            }
+            if p.audience != Audience::Everyone || p.held {
+                return Err("Only posts shared with everyone can be passed along.".to_string());
+            }
+            // Passing along a pass-along passes along the first post.
+            p.repost_of.clone().unwrap_or_else(|| p.id.clone())
+        };
+        let body = clean_text(body, MAX_BODY)?;
+        let mut data = self.data.lock().map_err(|_| "The Plaza is busy.".to_string())?;
+        if let Audience::Circle(cid) = &audience {
+            if !data.circles.iter().any(|c| &c.id == cid && c.owner == viewer) {
+                return Err("That circle is not one of yours.".to_string());
+            }
+        }
+        let post = Post {
+            id: new_id(),
+            author: viewer,
+            body,
+            attachments: Vec::new(),
+            audience,
+            created_at_unix: now,
+            cheers: BTreeSet::new(),
+            comments: Vec::new(),
+            held,
+            reports: BTreeSet::new(),
+            marks: BTreeMap::new(),
+            table_kept: false,
+            edited_at_unix: None,
+            repost_of: Some(original),
+            poll: None,
+            pinned: false,
+        };
+        data.posts.push(post.clone());
+        if data.posts.len() > MAX_POSTS {
+            let extra = data.posts.len() - MAX_POSTS;
+            data.posts.drain(..extra);
+        }
+        self.save(&data)?;
+        Ok(post)
+    }
+
+    /// The post a pass-along carries, if the viewer may still see it.
+    pub fn original_of(&self, post: &Post, who: &Who) -> Option<Post> {
+        let id = post.repost_of.as_ref()?;
+        let data = self.data.lock().ok()?;
+        data.posts.iter().find(|p| &p.id == id).filter(|p| Self::can_see(&data, p, who)).cloned()
+    }
+
+    /// The author changes their words (attachments stay as they were).
+    pub fn edit(&self, id: &str, who: &Who, body: &str, now: u64) -> Result<Post, String> {
+        let viewer = who.viewer.map(norm).ok_or("Sign in to change a post.".to_string())?;
+        let body = clean_text(body, MAX_BODY)?;
+        self.with_visible_post(id, who, |p| {
+            if p.author != viewer {
+                return Err("Only the person who posted it can change it.".to_string());
+            }
+            if body.is_empty() && p.attachments.is_empty() && p.repost_of.is_none() {
+                return Err("Write something, or remove the post instead.".to_string());
+            }
+            if p.poll.as_ref().is_some_and(|poll| !poll.votes.is_empty()) && body != p.body {
+                return Err("People have voted, so the question stays as it was.".to_string());
+            }
+            p.body = body;
+            p.edited_at_unix = Some(now);
+            Ok(p.clone())
+        })
+    }
+
+    /// One vote per person, changeable until the poll closes.
+    pub fn vote(&self, id: &str, who: &Who, option: usize, now: u64) -> Result<Post, String> {
+        let viewer = who.viewer.map(norm).ok_or("Sign in to vote.".to_string())?;
+        self.with_visible_post(id, who, |p| {
+            let poll = p.poll.as_mut().ok_or("That post has no poll.".to_string())?;
+            if now >= poll.closes_at_unix {
+                return Err("That poll has closed.".to_string());
+            }
+            if option >= poll.options.len() {
+                return Err("That is not one of the answers.".to_string());
+            }
+            poll.votes.insert(viewer, option);
+            Ok(p.clone())
+        })
+    }
+
+    /// Pin one of your posts to the top of your page (unpins the others).
+    pub fn pin(&self, id: &str, who: &Who, on: bool) -> Result<Post, String> {
+        let viewer = who.viewer.map(norm).ok_or("Sign in to pin a post.".to_string())?;
+        let mut data = self.data.lock().map_err(|_| "The Plaza is busy.".to_string())?;
+        let index = data.posts.iter().position(|p| p.id == id).ok_or("That post is not here.".to_string())?;
+        if data.posts[index].author != viewer {
+            return Err("Only the person who posted it can pin it.".to_string());
+        }
+        if on {
+            for p in data.posts.iter_mut().filter(|p| p.author == viewer) {
+                p.pinned = false;
+            }
+        }
+        data.posts[index].pinned = on;
+        let p = data.posts[index].clone();
+        self.save(&data)?;
+        Ok(p)
+    }
+
+    /// Follow or stop following someone; returns whether you now follow.
+    pub fn follow(&self, viewer: &str, name: &str, on: bool, member_exists: &dyn Fn(&str) -> bool) -> Result<bool, String> {
+        let viewer = norm(viewer);
+        let name = norm(name);
+        if name == viewer {
+            return Err("You are always in your own Following feed.".to_string());
+        }
+        if on && !member_exists(&name) {
+            return Err("There is nobody here by that name.".to_string());
+        }
+        let mut data = self.data.lock().map_err(|_| "The Plaza is busy.".to_string())?;
+        let set = data.follows.entry(viewer.clone()).or_default();
+        if on {
+            if set.len() >= MAX_FOLLOWS && !set.contains(&name) {
+                return Err(format!("You can follow up to {MAX_FOLLOWS} people."));
+            }
+            set.insert(name);
+        } else {
+            set.remove(&name);
+        }
+        if set.is_empty() {
+            data.follows.remove(&viewer);
+        }
+        self.save(&data)?;
+        Ok(on)
+    }
+
+    pub fn following_of(&self, viewer: &str) -> Vec<String> {
+        let Ok(data) = self.data.lock() else { return Vec::new() };
+        data.follows.get(&norm(viewer)).map(|s| s.iter().cloned().collect()).unwrap_or_default()
+    }
+
+    /// A person's page: their counts, and whether the viewer follows them.
+    pub fn person(&self, name: &str, who: &Who) -> (usize, usize, usize, bool) {
+        let name = norm(name);
+        let Ok(data) = self.data.lock() else { return (0, 0, 0, false) };
+        let posts = data.posts.iter().filter(|p| p.author == name && Self::can_see(&data, p, who)).count();
+        let followers = data.follows.values().filter(|s| s.contains(&name)).count();
+        let following = data.follows.get(&name).map(|s| s.len()).unwrap_or(0);
+        let followed = who.viewer.map(norm).is_some_and(|v| data.follows.get(&v).is_some_and(|s| s.contains(&name)));
+        (posts, followers, following, followed)
+    }
+
+    /// The #words most used in public posts over the last week, with
+    /// how many people used each (one person counts once per word).
+    pub fn trending(&self, now: u64) -> Vec<(String, usize)> {
+        let Ok(data) = self.data.lock() else { return Vec::new() };
+        let since = now.saturating_sub(7 * 86_400);
+        let mut people: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+        for p in data.posts.iter().filter(|p| p.created_at_unix >= since && p.audience == Audience::Everyone && !p.held) {
+            for t in tags_of(&p.body) {
+                people.entry(t).or_default().insert(p.author.as_str());
+            }
+        }
+        let mut out: Vec<(String, usize)> = people.into_iter().map(|(t, s)| (t, s.len())).collect();
+        out.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        out.truncate(12);
+        out
     }
 
     pub fn cheer(&self, id: &str, who: &Who) -> Result<Post, String> {
@@ -560,6 +851,66 @@ mod tests {
     }
     fn link() -> Attachment {
         Attachment { kind: "link".into(), url: "https://example.com/a".into(), title: "A".into(), image: String::new(), note: String::new() }
+    }
+
+    #[test]
+    fn following_feed_holds_who_you_follow_and_you() {
+        let s = SquareStore::load(None);
+        s.post("bob", "from bob", &[], Audience::Everyone, false, 1).unwrap();
+        s.post("cat", "from cat", &[], Audience::Everyone, false, 2).unwrap();
+        s.post("ann", "from ann", &[], Audience::Everyone, false, 3).unwrap();
+        assert!(s.follow("ann", "bob", true, &exists).unwrap());
+        assert!(s.follow("ann", "ann", true, &exists).is_err());
+        let feed: Vec<_> = s.feed(&who(Some("ann")), "following", None).0.into_iter().map(|p| p.body).collect();
+        assert_eq!(feed, vec!["from ann", "from bob"]);
+        assert_eq!(s.person("bob", &who(None)), (1, 1, 0, false));
+        assert_eq!(s.person("bob", &who(Some("ann"))).3, true);
+        s.follow("ann", "bob", false, &exists).unwrap();
+        assert!(s.following_of("ann").is_empty());
+    }
+
+    #[test]
+    fn pass_along_only_public_posts_and_always_the_first() {
+        let s = SquareStore::load(None);
+        let open = s.post("ann", "for all #Butterflies", &[], Audience::Everyone, false, 1).unwrap();
+        let kin = s.post("ann", "kin", &[], Audience::Kin, false, 2).unwrap();
+        let r1 = s.repost(&open.id, &who(Some("bob")), "look", Audience::Everyone, false, 3).unwrap();
+        assert_eq!(r1.repost_of.as_deref(), Some(open.id.as_str()));
+        let r2 = s.repost(&r1.id, &who(Some("cat")), "", Audience::Everyone, false, 4).unwrap();
+        assert_eq!(r2.repost_of.as_deref(), Some(open.id.as_str()), "a pass-along of a pass-along carries the first");
+        assert!(s.repost(&kin.id, &who(Some("ann")), "", Audience::Everyone, false, 5).is_err());
+        assert_eq!(s.original_of(&r2, &who(None)).unwrap().id, open.id);
+        assert_eq!(tags_of("for all #Butterflies and #butterflies, #2026 #ok_go"), vec!["butterflies", "ok_go"]);
+        let tagged: Vec<_> = s.feed(&who(None), "tag:butterflies", None).0.into_iter().map(|p| p.id).collect();
+        assert_eq!(tagged, vec![open.id.clone()]);
+        let found: Vec<_> = s.feed(&who(None), "search:ALL butter", None).0.into_iter().map(|p| p.id).collect();
+        assert_eq!(found, vec![open.id.clone()]);
+        assert_eq!(s.trending(10), vec![("butterflies".to_string(), 1)]);
+    }
+
+    #[test]
+    fn edits_pins_and_polls_belong_to_their_author() {
+        let s = SquareStore::load(None);
+        let p = s.post("ann", "frist", &[], Audience::Everyone, false, 1).unwrap();
+        assert!(s.edit(&p.id, &who(Some("bob")), "mine now", 2).is_err());
+        let e = s.edit(&p.id, &who(Some("ann")), "first", 2).unwrap();
+        assert_eq!((e.body.as_str(), e.edited_at_unix), ("first", Some(2)));
+        let q = s.post_poll("ann", "Tea or ale?", &["Tea".into(), "Ale".into(), " ".into()], 1, Audience::Everyone, false, 3).unwrap();
+        assert_eq!(q.poll.as_ref().unwrap().options.len(), 2);
+        assert!(s.post_poll("ann", "One?", &["Only".into()], 1, Audience::Everyone, false, 3).is_err());
+        s.vote(&q.id, &who(Some("bob")), 1, 4).unwrap();
+        let v = s.vote(&q.id, &who(Some("bob")), 0, 5).unwrap();
+        assert_eq!(v.poll.as_ref().unwrap().counts(), vec![1, 0], "one vote each, changeable");
+        assert!(s.vote(&q.id, &who(None), 0, 5).is_err());
+        assert!(s.vote(&q.id, &who(Some("cat")), 0, 3 + 86_400).is_err(), "closed");
+        assert!(s.edit(&q.id, &who(Some("ann")), "Wine?", 6).is_err(), "the question stays once voted");
+        assert!(s.pin(&p.id, &who(Some("bob")), true).is_err());
+        s.pin(&p.id, &who(Some("ann")), true).unwrap();
+        s.post("ann", "newest", &[], Audience::Everyone, false, 9).unwrap();
+        let page: Vec<_> = s.feed(&who(None), "author:ann", None).0.into_iter().map(|p| p.body).collect();
+        assert_eq!(page, vec!["first", "newest", "Tea or ale?"], "the pinned post leads, and only once");
+        s.pin(&q.id, &who(Some("ann")), true).unwrap();
+        assert!(!s.feed(&who(None), "author:ann", None).0.iter().any(|x| x.id == p.id && x.pinned), "one pin at a time");
     }
 
     #[test]

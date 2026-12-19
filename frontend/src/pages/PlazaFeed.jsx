@@ -4,8 +4,9 @@
 // Plaza with ?share_url=&share_title=&share_kind=&share_image=.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FiBookOpen, FiFileText, FiFlag, FiGlobe, FiHeart, FiImage, FiLink, FiLock,
-  FiMessageCircle, FiMusic, FiRadio, FiRefreshCw, FiSend, FiTrash2, FiUsers, FiVideo, FiX,
+  FiBarChart2, FiBookOpen, FiEdit2, FiFileText, FiFlag, FiGlobe, FiHash, FiHeart, FiImage, FiLink, FiLock,
+  FiMapPin, FiMessageCircle, FiMusic, FiRadio, FiRefreshCw, FiRepeat, FiSearch, FiSend, FiTrash2,
+  FiUserCheck, FiUserPlus, FiUsers, FiVideo, FiX,
 } from "react-icons/fi";
 import { coreRequest } from "../api/coreClient";
 import XuEmpty from "../components/XuEmpty";
@@ -61,6 +62,38 @@ function Avatar({ name }) {
   return <span className="sq-avatar" style={{ "--hue": hue }} aria-hidden="true">{letter}</span>;
 }
 
+/* Words with their #tags and @names made into doors. */
+function RichText({ text, go }) {
+  const parts = String(text || "").split(/(#[\p{L}\p{N}_]{1,40}|@[a-z0-9_.-]{2,40})/giu);
+  return parts.map((part, i) => {
+    if (/^#[\p{L}\p{N}_]+$/u.test(part) && !/^#\d+$/.test(part)) return <button key={i} type="button" className="sq-tag" onClick={() => go(`tag:${part.slice(1).toLowerCase()}`)}>{part}</button>;
+    if (/^@[a-z0-9_.-]+$/i.test(part)) return <button key={i} type="button" className="sq-tag" onClick={() => go(`author:${part.slice(1).toLowerCase()}`)}>{part}</button>;
+    return <span key={i}>{part}</span>;
+  });
+}
+
+function Poll({ post, me, act, json }) {
+  const poll = post.poll;
+  const voted = poll.myVote != null;
+  const show = voted || poll.closed || post.mine;
+  const left = poll.closesAtUnix - Math.floor(Date.now() / 1000);
+  const id = encodeURIComponent(post.id);
+  return (
+    <div className="sq-poll" role="group" aria-label="Poll">
+      {poll.options.map((o, i) => {
+        const n = poll.counts[i] || 0;
+        const pct = poll.total ? Math.round((n * 100) / poll.total) : 0;
+        return <button key={i} type="button" className={`sq-poll-opt${poll.myVote === i ? " on" : ""}`} disabled={!me || poll.closed}
+          onClick={() => act(`/api/v1/square/posts/${id}/vote`, json({ option: i }))}>
+          {show && <span className="sq-poll-bar" style={{ width: `${pct}%` }} />}
+          <span className="sq-poll-word">{o}</span>{show && <b>{pct}%</b>}
+        </button>;
+      })}
+      <small>{poll.total} vote{poll.total === 1 ? "" : "s"} · {poll.closed ? "closed" : left > 86400 ? `${Math.ceil(left / 86400)} days left` : `${Math.max(1, Math.ceil(left / 3600))} hours left`}{!me ? " · sign in to vote" : ""}</small>
+    </div>
+  );
+}
+
 function Attachment({ a }) {
   const Icon = KIND_ICON[a.kind] || FiLink;
   const external = /^https?:/i.test(a.url);
@@ -87,6 +120,7 @@ function Composer({ me, circles, onPosted, shared, clearShared }) {
   const [link, setLink] = useState({ kind: "link", url: "", title: "", image: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [poll, setPoll] = useState(null);
   const box = useRef(null);
 
   useEffect(() => { if (shared) { setAttachments([shared]); box.current?.focus(); } }, [shared]);
@@ -109,9 +143,10 @@ function Composer({ me, circles, onPosted, shared, clearShared }) {
     if (!body.trim() && !attachments.length) return;
     setBusy(true); setError(null);
     const [kind, circle] = audience.startsWith("circle:") ? ["circle", audience.slice(7)] : [audience, null];
+    const pollBody = poll ? { options: poll.options.map((o) => o.trim()).filter(Boolean), days: poll.days } : undefined;
     try {
-      const r = await coreRequest("/api/v1/square/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body, attachments, audience: kind, circle }) });
-      setBody(""); setAttachments([]); clearShared?.();
+      const r = await coreRequest("/api/v1/square/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body, attachments: poll ? [] : attachments, audience: kind, circle, poll: pollBody }) });
+      setBody(""); setAttachments([]); setPoll(null); clearShared?.();
       onPosted(r.post);
     } catch (e) { setError(String(e.message || e)); }
     setBusy(false);
@@ -121,7 +156,7 @@ function Composer({ me, circles, onPosted, shared, clearShared }) {
     <form className="sq-compose" onSubmit={send}>
       <div className="sq-compose-row">
         <Avatar name={me} />
-        <textarea ref={box} rows={body.length > 120 ? 5 : 2} maxLength={5000} placeholder="Say something, or share a link" value={body}
+        <textarea ref={box} rows={body.length > 120 ? 5 : 2} maxLength={5000} placeholder={poll ? "Ask your question" : "Say something, share a link, add a #tag"} value={body}
           onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(e); }} />
       </div>
@@ -137,9 +172,20 @@ function Composer({ me, circles, onPosted, shared, clearShared }) {
         <input placeholder="Picture address (optional)" value={link.image} onChange={(e) => setLink({ ...link, image: e.target.value })} aria-label="Picture" />
         <button type="button" className="sq-btn" onClick={addLink}>Add</button>
       </div>}
+      {poll && <div className="sq-pollform">
+        {poll.options.map((o, i) => <div key={i} className="sq-pollform-row">
+          <input maxLength={80} placeholder={`Answer ${i + 1}`} value={o} onChange={(e) => setPoll({ ...poll, options: poll.options.map((x, j) => (j === i ? e.target.value : x)) })} />
+          {poll.options.length > 2 && <button type="button" className="sq-icon" aria-label="Remove answer" onClick={() => setPoll({ ...poll, options: poll.options.filter((_, j) => j !== i) })}><FiX /></button>}
+        </div>)}
+        <div className="sq-pollform-row">
+          {poll.options.length < 6 && <button type="button" className="sq-btn" onClick={() => setPoll({ ...poll, options: [...poll.options, ""] })}>Add an answer</button>}
+          <label>Open for <select value={poll.days} onChange={(e) => setPoll({ ...poll, days: Number(e.target.value) })}>{[1, 3, 7, 14].map((d) => <option key={d} value={d}>{d} day{d === 1 ? "" : "s"}</option>)}</select></label>
+        </div>
+      </div>}
       {error && <p className="sq-error">{error}</p>}
       <div className="sq-compose-bar">
         <button type="button" className="sq-icon" title="Add a link, photo, video or song" onClick={() => setLinkOpen((o) => !o)}><FiLink /></button>
+        <button type="button" className={`sq-icon${poll ? " on" : ""}`} title="Ask a poll" onClick={() => setPoll((p) => (p ? null : { options: ["", ""], days: 3 }))}><FiBarChart2 /></button>
         <label className="sq-audience">
           <AudienceIcon a={{ kind: audience.startsWith("circle:") ? "circle" : audience }} />
           <select value={audience} onChange={(e) => setAudience(e.target.value)} aria-label="Who sees it">
@@ -156,8 +202,10 @@ function Composer({ me, circles, onPosted, shared, clearShared }) {
   );
 }
 
-function Post({ post, me, onChange, onRemove }) {
+function Post({ post, me, onChange, onRemove, onPosted, go }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [passing, setPassing] = useState(null);
   const [answer, setAnswer] = useState("");
   const [note, setNote] = useState(null);
   const [marksOpen, setMarksOpen] = useState(false);
@@ -176,21 +224,33 @@ function Post({ post, me, onChange, onRemove }) {
       <header>
         <Avatar name={post.author} />
         <div className="sq-who">
-          <strong>{post.author.replace(/^troll:/, "")}</strong>
-          <small>{ago(post.createdAtUnix)} · <AudienceIcon a={post.audience} /> {audienceWord(post.audience)}</small>
+          <button type="button" className="sq-name" onClick={() => go(`author:${post.author}`)}>{post.author.replace(/^troll:/, "")}</button>
+          <small>{post.pinned && <span className="sq-pinned"><FiMapPin /> Pinned · </span>}{post.repostOf && <span><FiRepeat /> passed along · </span>}{ago(post.createdAtUnix)}{post.editedAtUnix ? " · edited" : ""} · <AudienceIcon a={post.audience} /> {audienceWord(post.audience)}</small>
         </div>
+        {post.mine && <button type="button" className="sq-icon" title="Change the words" onClick={() => setEditing(editing == null ? post.body : null)}><FiEdit2 /></button>}
+        {post.mine && post.audience?.kind === "everyone" && <button type="button" className={`sq-icon${post.pinned ? " on" : ""}`} title={post.pinned ? "Unpin from your page" : "Pin to the top of your page"} onClick={() => act(`/api/v1/square/posts/${id}/pin`, json({ on: !post.pinned }))}><FiMapPin /></button>}
         {post.mayRemove && <button type="button" className="sq-icon" title="Take it down" onClick={async () => { if (window.confirm("Take this post down?")) { const r = await act(`/api/v1/square/posts/${id}`, { method: "DELETE" }); if (r) onRemove(post.id); } }}><FiTrash2 /></button>}
         {me && !post.mine && <button type="button" className="sq-icon" title="Report to the Round Table" onClick={async () => { if (!window.confirm("Report this to the Round Table?")) return; const r = await act(`/api/v1/square/posts/${id}/mark`, json({ mark: "flag" })); if (r) setNote("Thank you. The Round Table will look at it."); }}><FiFlag /></button>}
       </header>
       {post.held && <p className="sq-held">Only you can see this until the Table looks at it.</p>}
       {folded ? <p className="sq-folded">The crowd folded this post ({marks.sink || 0} sinks). <button type="button" className="sq-link" onClick={() => setUnfold(true)}>Show anyway</button></p> : <>
-      {post.body && <p className="sq-body">{post.body}</p>}
+      {editing != null ? <form className="sq-edit" onSubmit={async (e) => { e.preventDefault(); const r = await act(`/api/v1/square/posts/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body: editing }) }); if (r) setEditing(null); }}>
+        <textarea rows={3} maxLength={5000} value={editing} onChange={(e) => setEditing(e.target.value)} />
+        <div><button type="submit" className="sq-btn sq-btn--accent">Save</button> <button type="button" className="sq-btn" onClick={() => setEditing(null)}>Cancel</button></div>
+      </form> : post.body && <p className="sq-body"><RichText text={post.body} go={go} /></p>}
+      {post.poll && <Poll post={post} me={me} act={act} json={json} />}
       {post.attachments?.length > 0 && <div className="sq-attachments">{post.attachments.map((a, i) => <Attachment key={i} a={a} />)}</div>}
+      {post.repostOf && (post.repostOf.gone ? <p className="sq-quiet sq-passed">The first post was taken down or is no longer shared with you.</p> : <div className="sq-passed">
+        <header><Avatar name={post.repostOf.author} /><button type="button" className="sq-name" onClick={() => go(`author:${post.repostOf.author}`)}>{post.repostOf.author}</button><small>{ago(post.repostOf.createdAtUnix)}</small></header>
+        {post.repostOf.body && <p className="sq-body"><RichText text={post.repostOf.body} go={go} /></p>}
+        {post.repostOf.attachments?.length > 0 && <div className="sq-attachments">{post.repostOf.attachments.map((a, i) => <Attachment key={i} a={a} />)}</div>}
+      </div>)}
       </>}
       <footer>
         <button type="button" className={`sq-act${post.cheered ? " on" : ""}`} disabled={!me} title="Rise: lift it up" onClick={() => act(`/api/v1/square/posts/${id}/mark`, json({ mark: "rise" }))}><FiHeart />{post.cheers || ""}<span>Rise</span></button>
         <button type="button" className={`sq-act${marksOpen ? " on" : ""}`} title="The Ten Marks" onClick={() => setMarksOpen((o) => !o)}><span aria-hidden="true">✦</span>{markTotal || ""}<span>Marks</span></button>
         <button type="button" className="sq-act" onClick={() => setOpen((o) => !o)}><FiMessageCircle />{post.comments.length || ""}<span>Answer</span></button>
+        {me && post.audience?.kind === "everyone" && !post.held && <button type="button" className={`sq-act${passing != null ? " on" : ""}`} title="Pass it along to your followers" onClick={() => setPassing(passing == null ? "" : null)}><FiRepeat /><span>Pass along</span></button>}
         {post.reports != null && post.reports > 0 && <small className="sq-reports">{post.reports} report{post.reports === 1 ? "" : "s"}</small>}
       </footer>
       {marksOpen && <div className="sq-marks" role="group" aria-label="The Ten Marks">
@@ -207,6 +267,10 @@ function Post({ post, me, onChange, onRemove }) {
           </button>;
         })}
       </div>}
+      {passing != null && <form className="sq-answer" onSubmit={async (e) => { e.preventDefault(); const r = await act(`/api/v1/square/posts/${id}/repost`, json({ body: passing, audience: "everyone" })); if (r) { setPassing(null); setNote("Passed along to everyone."); onPosted?.(r.post); } }}>
+        <input placeholder="Add your own words (optional)" maxLength={5000} value={passing} onChange={(e) => setPassing(e.target.value)} />
+        <button type="submit" className="sq-btn sq-btn--accent"><FiRepeat /> Pass along</button>
+      </form>}
       {note && <p className="sq-note">{note}</p>}
       {open && <div className="sq-thread">
         {post.comments.map((c) => <div key={c.id} className="sq-comment">
@@ -220,6 +284,48 @@ function Post({ post, me, onChange, onRemove }) {
         </form> : <p className="sq-quiet">Sign in to answer.</p>}
       </div>}
     </article>
+  );
+}
+
+function PersonHeader({ name, me, go }) {
+  const [p, setP] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    let live = true;
+    coreRequest(`/api/v1/square/people/${encodeURIComponent(name)}`).then((r) => live && setP(r)).catch((e) => live && setError(String(e.message || e)));
+    return () => { live = false; };
+  }, [name]);
+  if (error) return <p className="sq-error">{error}</p>;
+  if (!p) return null;
+  const toggle = async () => {
+    try {
+      const r = await coreRequest("/api/v1/square/follow", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, on: !p.followed }) });
+      setP({ ...p, followed: r.following, followers: p.followers + (r.following ? 1 : -1) });
+    } catch (e) { setError(String(e.message || e)); }
+  };
+  return (
+    <section className="sq-person">
+      <Avatar name={p.name} />
+      <div className="sq-person-text">
+        <h2>{p.name}</h2>
+        <small>{p.posts} post{p.posts === 1 ? "" : "s"} · {p.followers} follower{p.followers === 1 ? "" : "s"} · following {p.following}</small>
+        {p.mine && p.follows?.length > 0 && <div className="sq-follows">{p.follows.map((f) => <button key={f} type="button" className="sq-tag" onClick={() => go(`author:${f}`)}>@{f}</button>)}</div>}
+      </div>
+      {me && !p.mine && <button type="button" className={`sq-btn${p.followed ? "" : " sq-btn--accent"}`} onClick={toggle}>{p.followed ? <><FiUserCheck /> Following</> : <><FiUserPlus /> Follow</>}</button>}
+      <button type="button" className="sq-icon" aria-label="Back to everyone" onClick={() => go("everyone")}><FiX /></button>
+    </section>
+  );
+}
+
+function Trending({ go, view }) {
+  const [tags, setTags] = useState([]);
+  useEffect(() => { coreRequest("/api/v1/square/tags").then((r) => setTags(r.tags || [])).catch(() => {}); }, []);
+  if (!tags.length) return null;
+  return (
+    <div className="sq-trending" aria-label="Talked about this week">
+      <FiHash aria-hidden="true" />
+      {tags.map((t) => <button key={t.tag} type="button" className={`sq-tag${view === `tag:${t.tag}` ? " on" : ""}`} title={`${t.people} ${t.people === 1 ? "person" : "people"} this week`} onClick={() => go(`tag:${t.tag}`)}>#{t.tag}</button>)}
+    </div>
   );
 }
 
@@ -269,6 +375,8 @@ export default function PlazaFeed() {
   const [loading, setLoading] = useState(false);
   const [circlesOpen, setCirclesOpen] = useState(false);
   const [shared, setShared] = useState(() => takePendingShare());
+  const [query, setQuery] = useState("");
+  const go = useCallback((v) => { setView(v); if (!v.startsWith("search:")) setQuery(""); window.scrollTo?.({ top: 0, behavior: "smooth" }); }, []);
 
   const load = useCallback(async (before) => {
     if (view === "live") return;
@@ -294,7 +402,7 @@ export default function PlazaFeed() {
   const circles = data?.circles || [];
   const tabs = useMemo(() => [
     ["everyone", "Everyone"],
-    ...(me ? [["kin", "Kin"], ...circles.map((c) => [`circle:${c.id}`, c.name]), ["mine", "Mine"]] : []),
+    ...(me ? [["following", "Following"], ["kin", "Kin"], ...circles.map((c) => [`circle:${c.id}`, c.name]), ["mine", "Mine"]] : []),
     ["live", "● Live"],
   ], [me, circles]);
 
@@ -308,14 +416,20 @@ export default function PlazaFeed() {
         <nav className="sq-tabs" aria-label="Whose posts">
           {tabs.map(([id, word]) => <button key={id} type="button" className={view === id ? "on" : ""} onClick={() => setView(id)}>{word}</button>)}
           <span className="sq-grow" />
+          <form className="sq-search" role="search" onSubmit={(e) => { e.preventDefault(); const q = query.trim(); if (q) go(q.startsWith("#") ? `tag:${q.slice(1).toLowerCase()}` : q.startsWith("@") ? `author:${q.slice(1).toLowerCase()}` : `search:${q.slice(0, 70)}`); }}>
+            <FiSearch aria-hidden="true" /><input placeholder="Search, #tag or @name" value={query} maxLength={70} onChange={(e) => setQuery(e.target.value)} aria-label="Search the Plaza" />
+          </form>
           {me && <button type="button" className="sq-tabtool" onClick={() => setCirclesOpen((o) => !o)}><FiUsers /> Circles</button>}
           <button type="button" className="sq-tabtool" aria-label="Refresh" onClick={() => load()}><FiRefreshCw className={loading ? "spin" : ""} /></button>
         </nav>
         {circlesOpen && <Circles circles={circles} onSaved={() => load()} onClose={() => setCirclesOpen(false)} />}
+        <Trending go={go} view={view} />
+        {view.startsWith("author:") && <PersonHeader key={view} name={view.slice(7)} me={me} go={go} />}
+        {(view.startsWith("tag:") || view.startsWith("search:")) && <p className="sq-viewing">{view.startsWith("tag:") ? <>Posts tagged <b>#{view.slice(4)}</b></> : <>Posts with <b>{view.slice(7)}</b></>} <button type="button" className="sq-link" onClick={() => go("everyone")}>Back to everyone</button></p>}
         {view === "live" ? <LivePicker app="plaza" /> : <>
         {error && <p className="sq-error">{error}</p>}
-        {posts.map((p) => <Post key={p.id} post={p} me={me} onChange={replace} onRemove={remove} />)}
-        {!posts.length && !loading && !error && <XuEmpty className="sq-empty" title={view === "everyone" ? "Nothing posted yet" : "Nothing here yet"} text={view === "kin" ? "Posts from the people in your circles land here." : "Be the first to post."} />}
+        {posts.map((p) => <Post key={p.id} post={p} me={me} onChange={replace} onRemove={remove} onPosted={(np) => setPosts((list) => [np, ...list])} go={go} />)}
+        {!posts.length && !loading && !error && <XuEmpty className="sq-empty" title={view === "everyone" ? "Nothing posted yet" : "Nothing here yet"} text={view === "kin" ? "Posts from the people in your circles land here." : view === "following" ? "Follow people from their page, and their posts land here." : view.startsWith("search:") || view.startsWith("tag:") ? "No posts match that yet." : "Be the first to post."} />}
         {data?.next && <button type="button" className="sq-btn sq-more" disabled={loading} onClick={() => load(data.next)}>Show older posts</button>}
         </>}
       </div>
