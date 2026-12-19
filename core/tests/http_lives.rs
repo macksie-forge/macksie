@@ -490,6 +490,23 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     assert_eq!(claims["video"]["canPublish"], false);
     assert_eq!(claims["video"]["canSubscribe"], true);
 
+    // A visitor with no account sees the public live and watches it
+    // from the crowd under a passing name, but cannot take the stage.
+    let (status, list) = call(&client, base, "GET", "/api/v1/lives", None, None).await;
+    assert_eq!(status, 200, "visitor list: {list}");
+    assert!(list["lives"].as_array().is_some_and(|l| l.iter().any(|x| x["id"] == live_id.as_str())), "{list}");
+    let (status, _) = call(&client, base, "GET", &format!("/api/v1/lives/{live_id}"), None, None).await;
+    assert_eq!(status, 200, "a visitor sees a public live");
+    let (status, seen) = call(&client, base, "POST", &format!("/api/v1/lives/{live_id}/join"), None, Some(json!({ "role": "watch" }))).await;
+    assert_eq!(status, 200, "visitor watch: {seen}");
+    let claims = decode_claims(seen["token"].as_str().expect("visitor token"));
+    assert_eq!(claims["video"]["canPublish"], false);
+    assert!(claims["sub"].as_str().is_some_and(|s| s.starts_with("visitor-")), "{claims}");
+    let (status, _) = call(&client, base, "POST", &format!("/api/v1/lives/{live_id}/join"), None, Some(json!({ "role": "stage" }))).await;
+    assert_eq!(status, 401, "a visitor cannot take the stage");
+    let (status, _) = call(&client, base, "POST", &format!("/api/v1/lives/{live_id}/posts"), None, Some(json!({ "body": "hi" }))).await;
+    assert_eq!(status, 401, "a visitor cannot speak in the thread");
+
     // Stage join refuses a watcher; the host's stage join publishes.
     let (status, _) = call(
         &client,
@@ -566,6 +583,8 @@ async fn relay_move_and_live_walk_over_http_with_two_stub_sfus() {
     .await;
     assert_eq!(status, 200, "invited create: {invited}");
     let invited_id = invited["id"].as_str().expect("invited id").to_string();
+    let (status, _) = call(&client, base, "GET", &format!("/api/v1/lives/{invited_id}"), None, None).await;
+    assert_eq!(status, 404, "a visitor never sees an invited live");
     let (status, _) = call(
         &client,
         base,

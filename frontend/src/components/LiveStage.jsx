@@ -239,7 +239,8 @@ export default function LiveStage({ liveId, onLeave, me }) {
               </p>
             ))}
           </div>
-          {live.on_air ? (
+          {live.on_air && !me ? <p className="live-note"><a href="#/" target="_top">Sign in or start an account</a> to talk, cheer, or join the stage.</p> : null}
+          {live.on_air && me ? (
             <form className="live-say" onSubmit={say}>
               <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Say something" maxLength={500} />
               <button type="submit">Send</button>
@@ -256,15 +257,15 @@ export default function LiveStage({ liveId, onLeave, me }) {
             {!audioOnly ? <button type="button" onClick={shareScreen}>Share screen</button> : null}
           </>
         ) : null}
-        <button type="button" onClick={() => mark("rise")}>Rise {marks.rise ? marks.rise : ""}</button>
-        <button type="button" onClick={() => mark("witness")}>Witness {marks.witness ? marks.witness : ""}</button>
-        <button
+        <button type="button" disabled={!me} onClick={() => mark("rise")}>Rise {marks.rise ? marks.rise : ""}</button>
+        <button type="button" disabled={!me} onClick={() => mark("witness")}>Witness {marks.witness ? marks.witness : ""}</button>
+        {me ? <button
           type="button"
           className="live-summon"
           onClick={() => { if (window.confirm("Summon the Round Table to this live? They will look now.")) mark("flag"); }}
         >
           Summon the Table
-        </button>
+        </button> : null}
         {isHost && live.on_air ? (
           <>
             {crowd.slice(0, 6).map((p) => (

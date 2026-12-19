@@ -48,7 +48,7 @@ export default function LivePicker({ app = "ivy", openId = null }) {
     } catch (failure) {
       const text = String(failure.message || failure);
       setLives([]);
-      setNote(/40[13]/.test(text) ? "Sign in to watch and go live." : text);
+      setNote(/40[13]/.test(text) ? "Sign in again to go on." : /not set|relay|503/i.test(text) ? "Lives are not open on this house yet." : text);
     }
   }, [app]);
 

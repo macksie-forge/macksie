@@ -81,6 +81,21 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
     Ok(account_name)
 }
 
+/// A member by session, or a visitor when no key is presented at all.
+/// A key that is presented and refused still answers 401, so a stale
+/// session is told to sign in again rather than silently shrinking.
+fn member_or_visitor(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Option<String>, ApiError> {
+    if headers.get(header::AUTHORIZATION).is_none() {
+        return Ok(None);
+    }
+    session_member(state, headers, now).map(Some)
+}
+
+/// A visitor may watch a public live while it is on air, and nothing else.
+fn visitor_may_watch(live: &crate::meetings::Live) -> bool {
+    live.door == crate::meetings::LiveDoor::Public && live.ended_at.is_none()
+}
+
 fn now() -> Result<u64, ApiError> {
     now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
@@ -651,12 +666,15 @@ async fn create_live(
 
 async fn list_lives(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now()?;
-    let member = session_member(&state, &headers, now)?;
+    let member = member_or_visitor(&state, &headers, now)?;
     relay_lit(&state)?;
-    let lives = state
+    let mut lives = state
         .meetings
-        .lives_for(&state.accounts, &member)
+        .lives_for(&state.accounts, member.as_deref().unwrap_or(""))
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if member.is_none() {
+        lives.retain(visitor_may_watch);
+    }
     let mut views = Vec::new();
     for live in &lives {
         views.push(live_json(live, watchers(&state, &live.id, now).await));
@@ -670,11 +688,22 @@ async fn live_detail(
     Path(id): Path<String>,
 ) -> ApiResult<Value> {
     let now = now()?;
-    let member = session_member(&state, &headers, now)?;
     relay_lit(&state)?;
-    let live = visible_live(&state, &id, &member)?;
+    let live = match member_or_visitor(&state, &headers, now)? {
+        Some(member) => visible_live(&state, &id, &member)?,
+        None => public_live(&state, &id)?,
+    };
     let watchers = watchers(&state, &live.id, now).await;
     Ok(Json(live_detail_json(&live, watchers)))
+}
+
+fn public_live(state: &AppState, id: &str) -> Result<crate::meetings::Live, ApiError> {
+    state
+        .meetings
+        .live_by_id(id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .filter(visitor_may_watch)
+        .ok_or_else(no_such_live)
 }
 
 async fn post_to_live(
@@ -741,8 +770,24 @@ async fn join_live(
     Json(request): Json<JoinLiveRequest>,
 ) -> ApiResult<Value> {
     let now = now()?;
-    let member = session_member(&state, &headers, now)?;
     let relay = relay_lit(&state)?.clone();
+    let Some(member) = member_or_visitor(&state, &headers, now)? else {
+        // A visitor watches a public live from the crowd under a passing
+        // name; they cannot take the stage, speak in the thread or mark.
+        if request.role != "watch" {
+            return Err(api_error(StatusCode::UNAUTHORIZED, "Sign in to take the stage."));
+        }
+        let live = public_live(&state, &id)?;
+        let participants = relay.list_participants(&live.id, now).await.map_err(|_| {
+            bad_request("The live could not be reached just now, so no one can be let in.".to_string())
+        })?;
+        if participants.len() >= live.cap as usize {
+            return Err(bad_request(format!("This live is full: {} watching of {} it can hold.", participants.len(), live.cap)));
+        }
+        let identity = format!("visitor-{}", &uuid::Uuid::new_v4().simple().to_string()[..8]);
+        let token = relay.access_token(&live.id, &identity, &grant_for(false, false), now);
+        return Ok(Json(json!({ "url": relay.client_url, "token": token, "identity": identity, "visitor": true })));
+    };
     let live = visible_live(&state, &id, &member)?;
     if live.ended_at.is_some() {
         return Err(bad_request("This live has ended.".to_string()));
