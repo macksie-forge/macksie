@@ -539,3 +539,14 @@ html[data-theme="light"] .bfly-wing-glow { opacity: .08; }
 .sys-lang { flex: 1; height: 30px; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 8px; background: transparent; color: inherit; font: 600 0.75rem/1 Inter, system-ui, sans-serif; letter-spacing: .04em; cursor: pointer; opacity: .75; }
 .sys-lang:hover, .sys-lang:focus-visible { opacity: 1; }
 .sys-lang.on { opacity: 1; background: var(--accent, #B391F0); border-color: var(--accent, #B391F0); color: #160E24; }
+
+/* Melee as one app: Library / Arcade / Online / Saves */
+.play-tabs { display: flex; gap: 6px; margin: 4px 0 18px; overflow-x: auto; scrollbar-width: none; }
+.play-tabs a { flex: none; height: 38px; display: inline-flex; align-items: center; padding: 0 18px; border: 1px solid var(--m-line, rgba(255,255,255,.14)); border-radius: 999px; color: var(--m-muted, #b8b0c8); font: 600 0.9rem var(--m-sans, Inter, sans-serif); text-decoration: none; }
+.play-tabs a:hover, .play-tabs a:focus-visible { color: var(--m-ink, #fff); border-color: var(--m-gold, #B391F0); }
+.play-tabs a.on { background: var(--m-gold, #B391F0); border-color: var(--m-gold, #B391F0); color: var(--m-paper-ink, #120a1f); }
+.play-online { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.play-online .play-kart-card { margin: 0; }
+.play-arcade { width: 100%; height: calc(100vh - 220px); min-height: 480px; border: 1px solid var(--m-line, rgba(255,255,255,.14)); border-radius: 18px; background: #000; }
+.play-add { margin-top: 22px; border: 1px solid var(--m-line, rgba(255,255,255,.14)); border-radius: 16px; padding: 4px 16px; }
+.play-add > summary { cursor: pointer; padding: 12px 0; font-weight: 600; }

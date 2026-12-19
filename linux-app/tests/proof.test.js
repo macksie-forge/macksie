@@ -104,7 +104,7 @@ test("purple law: no teal and no brass in Proof's styles; reduced motion respect
 test("the face is routed, railed, titled, and the script is loaded", () => {
   assert.ok(app.includes('route === "proof" || route === "proof/book" || route.startsWith("proof/")'));
   assert.ok(app.includes('"#/proof"'));
-  assert.ok(app.includes('"Proof — on the Plaza"'));
+  assert.ok(app.includes('? "Proof"'));
   assert.ok(read("../dist/index.html").includes('src="proof.js"'));
 });
 

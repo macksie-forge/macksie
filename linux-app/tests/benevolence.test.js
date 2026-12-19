@@ -102,7 +102,7 @@ test("benevolence: registered in the ward registry, the rail, the route chain an
   assert.match(app, /\["benevolence", "Gifts", "Offers and asks near you", "\\u2740", "#\/ward\/benevolence", false\]/);
   assert.match(app, /route === "ward\/benevolence"\) pageChanged = setPageHtml\(el, routine, renderBenevolenceFace\(\)/);
   assert.match(app, /route === "ward\/benevolence"\) bindBenevolenceFace\(\)/);
-  assert.match(app, /route === "ward\/benevolence" \? "Benevolence — Space 5"/);
+  assert.match(app, /route === "ward\/benevolence" \? "Gifts"/);
   // the face is native: it must come before the generic ward fallthrough
   assert.ok(app.indexOf('route === "ward/benevolence") pageChanged = setPageHtml') < app.indexOf('route.startsWith("ward/")) pageChanged = setPageHtml(el, routine, renderWard'));
   assert.ok(!Faces.INTEGRATED_WARDS.includes("benevolence"), "a native face, not a framed React room");

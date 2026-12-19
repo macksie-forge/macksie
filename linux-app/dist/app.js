@@ -824,37 +824,37 @@ function activeWardSlug(route) {
 
 function setSystemWard(route) {
   const label = route === "modules" ? "All 33 Rooms"
-    : route === "kin" ? "Kin — the Centre's Business"
-    : route === "games" || route.startsWith("games/") ? "Melee — Space 3"
+    : route === "kin" ? "Kin"
+    : route === "games" || route.startsWith("games/") ? "Melee"
     : route === "messages" ? "Messages"
-    : route === "talk" ? "Talk — Space 1"
-    : route === "photos" || route === "profile" ? "Photos — Space 7"
-    : route === "files" || route === "sync" ? "Files — Space 32"
-    : route === "mail" ? "Mail — Space 2"
-    : route === "tally" || route.startsWith("tally/") ? "Tally — on the Plaza"
-    : route === "proof" || route.startsWith("proof/") ? "Proof — on the Plaza"
-    : route === "sentry" || route.startsWith("sentry/") ? "Sentry — Space 27"
-    : route === "mylists" ? "My Lists — your own lists and habits"
-    : route === "contacts" ? "Contacts — your own address book"
-    : route === "inbox" ? "Notifications — your own inbox"
+    : route === "talk" ? "Talk"
+    : route === "photos" || route === "profile" ? "Photos"
+    : route === "files" || route === "sync" ? "Files"
+    : route === "mail" ? "Mail"
+    : route === "tally" || route.startsWith("tally/") ? "Tally"
+    : route === "proof" || route.startsWith("proof/") ? "Proof"
+    : route === "sentry" || route.startsWith("sentry/") ? "Sentry"
+    : route === "mylists" ? "My Lists"
+    : route === "contacts" ? "Contacts"
+    : route === "inbox" ? "Notifications"
     : route === "house" ? "This computer"
     : route === "home" ? "Home"
-    : route === "know" ? "Know — Space 4"
-    : route === "invite" ? "Invite — Space 6"
-    : route === "ward/benevolence" ? "Benevolence — Space 5"
-    : route === "rooms" ? "Rooms — Space 10"
-    : route === "commons" ? "The Commons — Space 14"
-    : route === "centre" ? "Centre — Heaven and Hell · Space 33"
-    : route === "shops" ? "Shops — Space 15"
-    : route === "meetings" ? "Meetings — Space 16"
-    : route === "workbench" ? "The Workbench — Space 18"
-    : route === "fair" ? "The Fair — Space 21"
-    : route === "wall" ? "The Wall — Space 31"
+    : route === "know" ? "Lantern"
+    : route === "invite" ? "Invite"
+    : route === "ward/benevolence" ? "Gifts"
+    : route === "rooms" ? "Rooms"
+    : route === "commons" ? "The Commons"
+    : route === "centre" ? "Centre"
+    : route === "shops" ? "Shops"
+    : route === "meetings" ? "Meetings"
+    : route === "workbench" ? "The Workbench"
+    : route === "fair" ? "The Fair"
+    : route === "wall" ? "The Wall"
     : route === "arrange" ? "Arrange my butterfly"
-    : route === "search" ? "Search — the whole butterfly"
-    : route === "lantern" ? "Lantern — the built-in browser"
+    : route === "search" ? "Search"
+    : route === "lantern" ? "Lantern"
     : route === "picker" ? "Pick your rooms"
-    : route === "apps" ? "All Apps — Space 30"
+    : route === "apps" ? "All Apps"
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
   const el = document.getElementById("system-ward-name");
   if (el) el.textContent = label;
@@ -1690,34 +1690,54 @@ function bindSavesSection(repainted = false) {
   });
 }
 
-function renderPlayHome() {
+/** Melee is one app (founder 2026-12-16: "melee arcade and melee can be
+ *  under the same app"): your library, the in-app Arcade, the online
+ *  games and your saves, one tab each. */
+const PLAY_TABS = [["games", "Library"], ["games/arcade", "Arcade"], ["games/online", "Online"], ["games/saves", "Saves"]];
+function playTabsHtml(active) {
+  return `<nav class="play-tabs" aria-label="Melee">${PLAY_TABS.map(([route, word]) =>
+    `<a href="#/${route}" class="${route === active ? "on" : ""}"${route === active ? ' aria-current="page"' : ""}>${word}</a>`).join("")}</nav>`;
+}
+function playHead(active, sub) {
+  return `<header class="module-head"><div><h1 class="page-title">Melee</h1><p class="page-sub">${sub}</p></div></header>${playTabsHtml(active)}`;
+}
+function renderPlayOnline() {
   const kartEntry = findKartEntry();
-  const kartCard = `<section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>Macksie's own kart racing. Host a race night, join one, and see the board.</p></div><a class="btn" href="#/games/kart">Open Kingdom Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>
+  return `${playHead("games/online", "Race, fight and keep score with friends.")}
+    <div class="play-online"><section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>Macksie's own kart racing. Host a race night, join one, and see the board.</p></div><a class="btn" href="#/games/kart">Open Kingdom Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>
     <section class="play-kart-card"><div><h2>Kingdom Clash</h2><p>Macksie's own arena game. Host a match, join one, and see the board.</p></div><a class="btn" href="#/games/arena">Open Kingdom Clash &rarr;</a></section>
     <section class="play-kart-card"><div><h2>The Boards</h2><p>Every race and match from both games, in one place.</p></div><a class="btn" href="#/games/board">Read the boards &rarr;</a></section>
-    <section class="play-kart-card"><div><h2>Game Night</h2><p>One act starts the night on both games. The boards stand between rounds.</p></div><a class="btn" href="#/games/night">Open Game Night &rarr;</a></section>`;
+    <section class="play-kart-card"><div><h2>Game Night</h2><p>One act starts the night on both games. The boards stand between rounds.</p></div><a class="btn" href="#/games/night">Open Game Night &rarr;</a></section>
+    </div>`;
+}
+function renderPlaySaves() {
+  return `${playHead("games/saves", "Your game saves, kept safe and synced.")}${renderSavesSection()}`;
+}
+function renderPlayArcade() {
+  return `${playHead("games/arcade", "Play classic games right here: bring a game file you own.")}
+    <iframe class="ward-frame play-arcade" title="Arcade" src="${escapeHtml(FacesLib.wardFrameSrc("melee"))}" allow="autoplay; fullscreen; gamepad"></iframe>`;
+}
+function renderPlayHome() {
   let shelvesHtml;
   if (playState.error) shelvesHtml = `${roomErrorHtml(playState.error)}`;
-  else if (!playState.systems) shelvesHtml = `<p class="hint">Walking to your shelves&hellip;</p>`;
-  else if (!playState.systems.length) shelvesHtml = emptyStateHtml("This desk has no library yet. When games stand on its shelves, they will stand here.", `<a class="btn" href="#/">Back to the butterfly</a>`);
+  else if (!playState.systems) shelvesHtml = `<p class="hint">Loading your games&hellip;</p>`;
+  else if (!playState.systems.length) shelvesHtml = emptyStateHtml("No games yet. Add a game below, or put games in your RetroDeck folders, and they show here.", `<a class="btn" href="#/">Back to the butterfly</a>`);
   else shelvesHtml = playState.systems.map(playShelfSection).join("");
-  return `<header class="module-head"><div><h1 class="page-title">Melee</h1><p class="page-sub">Your games, shelf by shelf. Macksie never downloads game files: you play the games you own.</p></div><div class="head-actions"><a class="btn" href="#/ward/melee">Play in the Arcade</a></div></header>
-    <label class="module-search"><span>SEARCH YOUR LIBRARY</span><input id="play-search" type="search" autocomplete="off" placeholder="A game's name or its system" /><small id="play-search-count"></small></label>
-    <p id="play-status" class="hint">${playState.loading ? "Walking your shelves&hellip;" : ""}</p>
+  return `${playHead("games", "Every game you own, shelf by shelf, ready to play.")}
+    <label class="module-search"><span>Search your games</span><input id="play-search" type="search" autocomplete="off" placeholder="A game's name or its system" /><small id="play-search-count"></small></label>
+    <p id="play-status" class="hint">${playState.loading ? "Loading your games&hellip;" : ""}</p>
     <div id="play-search-results"></div>
-    ${renderPlayUploadCard()}
-    ${renderSavesSection()}
-    ${kartCard}
-    <div id="play-shelves">${shelvesHtml}</div>`;
+    <div id="play-shelves">${shelvesHtml}</div>
+    <details class="play-add"><summary>Add a game to your shelves</summary>${renderPlayUploadCard()}</details>`;
 }
 
 function renderPlayShelf(system) {
   const data = playState.shelves.get(system);
   if (playState.error && !data) return `<p class="hint"><a href="#/games">&larr; Play</a></p>${roomErrorHtml(playState.error)}`;
-  if (!data) return `<p class="hint"><a href="#/games">&larr; Play</a></p><p class="hint">Fetching this shelf&hellip;</p>`;
+  if (!data) return `<p class="hint"><a href="#/games">&larr; All games</a></p><p class="hint">Loading this shelf&hellip;</p>`;
   const { shelf, entries } = data;
   return `<p class="hint"><a href="#/games">&larr; All shelves</a></p>
-    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; ONE SHELF</span><h1 class="page-title">${escapeHtml(shelf.name)}</h1><p class="page-sub">${shelf.ready} ready on this desk${shelf.dim ? ` · ${shelf.dim} standing dim, each with its reason` : ""} · ${shelf.total} on the shelf.</p></div></header>
+    <header class="module-head"><div><h1 class="page-title">${escapeHtml(shelf.name)}</h1><p class="page-sub">${shelf.ready} ready on this desk${shelf.dim ? ` · ${shelf.dim} standing dim, each with its reason` : ""} · ${shelf.total} on the shelf.</p></div></header>
     <div class="play-grid">${entries.map((entry) => playTile(entry, shelf)).join("")}</div>`;
 }
 
@@ -1741,7 +1761,7 @@ function renderPlayGame(entryId) {
   const found = findPlayEntry(entryId);
   if (!found) {
     if (playState.error) return `<p class="hint"><a href="#/games">&larr; Play</a></p>${roomErrorHtml(playState.error)}`;
-    return `<p class="hint"><a href="#/games">&larr; Play</a></p><p class="hint">Fetching that game&hellip;</p>`;
+    return `<p class="hint"><a href="#/games">&larr; All games</a></p><p class="hint">Loading that game&hellip;</p>`;
   }
   const { entry, shelf } = found;
   const shelfHref = `#/games/shelf/${encodeURIComponent(entry.system)}`;
@@ -1749,8 +1769,8 @@ function renderPlayGame(entryId) {
     ? `<p class="play-fact">Last played ${escapeHtml(new Date(entry.lastPlayedUnix * 1000).toLocaleDateString())}${entry.playCount ? ` · played ${entry.playCount} time${entry.playCount === 1 ? "" : "s"}` : ""}</p>`
     : "";
   const stateBlock = entry.isDim
-    ? `<div class="play-dim-block"><h2>Not playable on this desk</h2><p>${escapeHtml(entry.dimReason)}</p></div>`
-    : `<p class="play-ready">Ready on this desk.</p>${played}
+    ? `<div class="play-dim-block"><h2>Cannot play this here</h2><p>${escapeHtml(entry.dimReason)}</p></div>`
+    : `<p class="play-ready">Ready to play.</p>${played}
        <div class="bp-dialog-actions"><button type="button" class="bp-primary play-launch" id="play-launch" data-entry="${escapeHtml(entry.id)}">&#9654; PLAY</button></div>
        <p id="play-launch-status" class="hint">${escapeHtml(playState.launchStatus || "")}</p>`;
   const kartBox = PlayLib.isKartEntry(entry)
@@ -2156,6 +2176,9 @@ function hookKingdomFocusRefresh() {
 
 function renderPlay(route) {
   if (route === "games") return renderPlayHome();
+  if (route === "games/arcade") return renderPlayArcade();
+  if (route === "games/online") return renderPlayOnline();
+  if (route === "games/saves") return renderPlaySaves();
   if (route === "games/kart") return renderKartPage();
   if (route === "games/arena") return renderArenaPage();
   if (route === "games/board") return renderBoardPage();
@@ -2261,9 +2284,12 @@ async function playLaunch(entryId, button) {
  * froze the whole shell. A fresh visit to the room still tries again. */
 function bindPlay(route, repainted = false) {
   hydratePlayMedia();
-  if (route === "games") {
-    bindPlayUpload();
+  if (route === "games/saves") {
     bindSavesSection(repainted);
+  } else if (route === "games/online") {
+    if (!playState.systems && !playState.loading && !repainted) playLoadLibrary();
+  } else if (route === "games") {
+    bindPlayUpload();
     document.getElementById("play-search")?.addEventListener("input", renderPlaySearchResults);
     if (!playState.systems && !playState.loading && !repainted) playLoadLibrary();
     else if (playState.systems) renderPlaySearchResults();
@@ -8666,6 +8692,12 @@ function bindSentryFace() {
 
 /** A shared book's address (#/library/book/<id>) opens it in the Library. */
 function libraryBookFromHash() {
+  // The Arcade is a tab of Melee now; old links to its own room land there.
+  if (window.location.hash === "#/ward/melee") {
+    history.replaceState(null, "", "#/games/arcade");
+    render();
+    return true;
+  }
   const m = /^#\/library\/book\/([^/?#]+)$/.exec(window.location.hash);
   if (!m) return false;
   const id = decodeURIComponent(m[1]);

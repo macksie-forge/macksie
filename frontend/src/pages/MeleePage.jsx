@@ -3,6 +3,7 @@ import { FiAlertCircle, FiZap, FiUpload } from "react-icons/fi";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/MeleePage.css";
+import { isEmbedded } from "../embedded";
 
 const SYSTEMS = [
   ["nes", "NES / Famicom"], ["snes", "SNES / Super Famicom"], ["gb", "Game Boy"],
@@ -20,7 +21,7 @@ export default function MeleePage() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    document.title = "Melee Arcade · Macksie";
+    document.title = "Arcade · Macksie";
     function receive(event) {
       if (event.origin !== "null" || event.source !== gameHost.current?.contentWindow) return;
       if (["melee-error", "melee-ready"].includes(event.data?.type)) setMessage(event.data.message);
@@ -48,7 +49,7 @@ export default function MeleePage() {
 
   const online = manor.data.health?.status === "ok";
   return <MacksieShell activeWard="melee" className="melee-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={manor.refresh} title="Melee">
-    <header className="melee-heading"><div><span>YOUR GAMES · YOUR DEVICE · YOUR CHOICE</span><h1>Melee Arcade</h1><p>Bring a game file you own. Play it in this browser; your game file stays on this device.</p></div><FiZap /></header>
+    {!isEmbedded() && <header className="melee-heading"><div><h1>Arcade</h1><p>Bring a game file you own and play it here. The file stays on your device.</p></div></header>}
     <section className={`melee-console ${dragging ? "is-dragging" : ""}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); loadGame(event.dataTransfer.files?.[0]); }}>
       <div className="melee-controls"><label>System<select value={system} onChange={(event) => setSystem(event.target.value)}>{SYSTEMS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><label className="melee-file"><FiUpload />Choose a game file<input type="file" aria-label="Choose a game file" onChange={(event) => { loadGame(event.target.files?.[0]); event.target.value = ""; }} /></label></div>
       {message && <p className="melee-message" role="status"><FiAlertCircle />{message}</p>}
