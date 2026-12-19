@@ -1791,6 +1791,15 @@ fn is_auth_exempt(path: &str) -> bool {
         || path == "/api/v1/score/board"
         // Telnyx's webhook: believed only on its Ed25519 signature (sms.rs).
         || path == "/api/v1/sms/telnyx"
+        // Members' own rooms: each handler resolves the member itself
+        // (member_or_owner) and answers only for that member.
+        || path == "/api/v1/score/me"
+        || path == "/api/v1/notes"
+        || path.starts_with("/api/v1/notes/")
+        || path == "/api/v1/passwords"
+        || path.starts_with("/api/v1/passwords/")
+        || path == "/api/v1/sms"
+        || path == "/api/v1/sms/send"
         || path.starts_with("/api/v1/score/people/")
         || path.starts_with("/api/v1/ivy/follows/")
         // Lantern proxy: the member session is resolved in the handler (the node token is also accepted there); the fetch itself forwards neither credential.
@@ -2205,6 +2214,15 @@ fn troll_may_read(path: &str) -> bool {
         || path == "/api/v1/score/board"
         // Telnyx's webhook: believed only on its Ed25519 signature (sms.rs).
         || path == "/api/v1/sms/telnyx"
+        // Members' own rooms: each handler resolves the member itself
+        // (member_or_owner) and answers only for that member.
+        || path == "/api/v1/score/me"
+        || path == "/api/v1/notes"
+        || path.starts_with("/api/v1/notes/")
+        || path == "/api/v1/passwords"
+        || path.starts_with("/api/v1/passwords/")
+        || path == "/api/v1/sms"
+        || path == "/api/v1/sms/send"
         || path.starts_with("/api/v1/score/people/")
         || path == "/api/v1/proof/book"
         || path == "/api/v1/proof/checked-today"

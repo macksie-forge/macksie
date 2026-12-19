@@ -1,0 +1,142 @@
+//! Private rooms over HTTP (2026-12-19): Notes, Passwords and Texts each
+//! belong to one member. Another member's session reaches none of it; a
+//! vault's unlock token is useless in anyone else's hands; the Telnyx
+//! webhook believes nothing unsigned; the Score board is open to all.
+
+use macksie_core::accounts;
+use serde_json::{Value, json};
+use std::{
+    path::Path,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use tempfile::TempDir;
+
+fn now_unix() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).expect("clock").as_secs()
+}
+
+async fn free_port() -> u16 {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("bind");
+    let port = listener.local_addr().expect("address").port();
+    drop(listener);
+    port
+}
+
+async fn spawn_core(dir: &Path) -> (String, macksie_core::CoreHandle) {
+    let port = free_port().await;
+    let config = json!({ "listen_address": "127.0.0.1", "listen_port": port, "lan_enabled": false, "mesh_enabled": false });
+    std::fs::write(dir.join("core.json"), config.to_string()).expect("write core.json");
+    let handle = macksie_core::start(Some(dir.to_path_buf()), "linux-desktop").await.expect("start Core");
+    let url = format!("http://127.0.0.1:{port}");
+    let client = reqwest::Client::new();
+    let deadline = std::time::Instant::now() + Duration::from_secs(15);
+    loop {
+        if let Ok(r) = client.get(format!("{url}/health")).send().await
+            && r.status() == 200
+        {
+            break;
+        }
+        assert!(std::time::Instant::now() < deadline, "the Core never woke");
+        tokio::time::sleep(Duration::from_millis(150)).await;
+    }
+    (url, handle)
+}
+
+fn member(dir: &Path, name: &str, now: u64) -> String {
+    let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
+    store.seed_account(name, now).expect("seed");
+    store.mark_founding(name, now).expect("founding");
+    let code = store.issue_code(name, now).expect("code");
+    let ticket = store.begin_activation(name, &code, now).expect("begin");
+    let pubkey = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [7u8; 32]);
+    store
+        .complete_activation(&ticket, "correct horse battery", &format!("{name}@example.com"), &pubkey, None, now)
+        .expect("activate")
+        .access_token
+}
+
+async fn call(c: &reqwest::Client, base: &str, method: &str, path: &str, token: Option<&str>, body: Option<Value>) -> (u16, Value) {
+    let mut r = match method {
+        "GET" => c.get(format!("{base}{path}")),
+        "PUT" => c.put(format!("{base}{path}")),
+        "DELETE" => c.delete(format!("{base}{path}")),
+        _ => c.post(format!("{base}{path}")),
+    };
+    if let Some(t) = token {
+        r = r.bearer_auth(t);
+    }
+    if let Some(b) = body {
+        r = r.json(&b);
+    }
+    let response = r.send().await.expect("request");
+    let status = response.status().as_u16();
+    (status, response.json().await.unwrap_or(Value::Null))
+}
+
+fn setup(proof: &str) -> Value {
+    json!({
+        "kdf": { "algorithm": "argon2id", "memory_kib": 65536, "iterations": 3, "parallelism": 1, "salt": "c2FsdHNhbHRzYWx0c2FsdA==" },
+        "proof": proof.repeat(64),
+        "wrapped_by_master": "d3JhcHBlZA==",
+        "wrapped_by_recovery": "d3JhcHBlZDI=",
+        "recovery_proof": "r".repeat(64),
+    })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn notes_passwords_and_texts_belong_to_their_member_alone() {
+    let dir = TempDir::new().expect("tempdir");
+    let now = now_unix();
+    let ann = member(dir.path(), "ann", now);
+    let bob = member(dir.path(), "bob", now);
+    let (url, _handle) = spawn_core(dir.path()).await;
+    let c = reqwest::Client::new();
+
+    // Notes: Ann's note is Ann's.
+    let (s, made) = call(&c, &url, "POST", "/api/v1/notes", Some(&ann), Some(json!({ "title": "Ann's secret plan" }))).await;
+    assert_eq!(s, 200, "{made}");
+    let id = made["note"]["id"].as_str().expect("id").to_string();
+    let (_, bobs) = call(&c, &url, "GET", "/api/v1/notes", Some(&bob), None).await;
+    assert_eq!(bobs["notes"].as_array().map(Vec::len), Some(0), "Bob sees none of Ann's notes");
+    let (s, _) = call(&c, &url, "PUT", &format!("/api/v1/notes/{id}"), Some(&bob), Some(json!({ "title": "mine now" }))).await;
+    assert_eq!(s, 404, "Bob cannot change Ann's note");
+    let (s, _) = call(&c, &url, "DELETE", &format!("/api/v1/notes/{id}"), Some(&bob), None).await;
+    assert_eq!(s, 404);
+    let (s, _) = call(&c, &url, "GET", "/api/v1/notes", None, None).await;
+    assert_eq!(s, 401, "no session, no notes");
+
+    // Passwords: Ann's vault, Ann's token.
+    let (s, made) = call(&c, &url, "POST", "/api/v1/passwords", Some(&ann), Some(setup("a"))).await;
+    assert_eq!(s, 200, "{made}");
+    let (_, status) = call(&c, &url, "GET", "/api/v1/passwords", Some(&bob), None).await;
+    assert_eq!(status["exists"], false, "Bob has no vault, and learns nothing of Ann's");
+    let (s, _) = call(&c, &url, "POST", "/api/v1/passwords/unlock", Some(&bob), Some(json!({ "proof": "a".repeat(64) }))).await;
+    assert_ne!(s, 200, "Ann's proof opens nothing for Bob");
+    let (s, opened) = call(&c, &url, "POST", "/api/v1/passwords/unlock", Some(&ann), Some(json!({ "proof": "a".repeat(64) }))).await;
+    assert_eq!(s, 200, "{opened}");
+    let unlock = opened["unlock"].as_str().expect("unlock").to_string();
+    let (s, _) = call(&c, &url, "POST", "/api/v1/passwords/items/item-1", Some(&ann), Some(json!({ "unlock": unlock, "blob": "sealed" }))).await;
+    assert_eq!(s, 200);
+    let (s, _) = call(&c, &url, "POST", "/api/v1/passwords/items/list", Some(&bob), Some(json!({ "unlock": unlock }))).await;
+    assert_eq!(s, 403, "a stolen unlock token is useless in another session");
+    let (s, items) = call(&c, &url, "POST", "/api/v1/passwords/items/list", Some(&ann), Some(json!({ "unlock": unlock }))).await;
+    assert_eq!(s, 200);
+    assert_eq!(items["items"][0]["blob"], "sealed");
+    for _ in 0..5 {
+        call(&c, &url, "POST", "/api/v1/passwords/unlock", Some(&ann), Some(json!({ "proof": "x".repeat(64) }))).await;
+    }
+    let (s, locked) = call(&c, &url, "POST", "/api/v1/passwords/unlock", Some(&ann), Some(json!({ "proof": "a".repeat(64) }))).await;
+    assert_eq!(s, 403, "five wrong tries lock the vault: {locked}");
+
+    // Texts: no number, no texts; the webhook believes nothing unsigned.
+    let (_, texts) = call(&c, &url, "GET", "/api/v1/sms", Some(&bob), None).await;
+    assert_eq!(texts["numbers"].as_array().map(Vec::len), Some(0));
+    let (s, _) = call(&c, &url, "POST", "/api/v1/sms/send", Some(&bob), Some(json!({ "to": "+15551234567", "body": "hi" }))).await;
+    assert_eq!(s, 400);
+    let (s, _) = call(&c, &url, "POST", "/api/v1/sms/telnyx", None, Some(json!({ "data": { "event_type": "message.received" } }))).await;
+    assert_eq!(s, 401, "an unsigned webhook is refused");
+
+    // The Score board is open to everyone.
+    let (s, board) = call(&c, &url, "GET", "/api/v1/score/board", None, None).await;
+    assert_eq!(s, 200, "{board}");
+}
