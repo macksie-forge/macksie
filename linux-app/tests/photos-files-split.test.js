@@ -46,13 +46,13 @@ function world() {
 
 test("Photos stands with its own eyebrow and heading", () => {
   const html = world().renderPhotosFace();
-  assert.match(html, /PHOTOS — SPACE 7/);
+  assert.doesNotMatch(html, /SPACE \d+/, "no numbered space labels (UI v2)");
   assert.match(html, /<h1[^>]*>Photos<\/h1>/);
 });
 
 test("Files stands with its own eyebrow and heading, and links to Sync", () => {
   const html = world().renderFilesFace();
-  assert.match(html, /FILES — SPACE 32/);
+  assert.doesNotMatch(html, /SPACE \d+/, "no numbered space labels (UI v2)");
   assert.match(html, /<h1[^>]*>Files<\/h1>/);
   assert.match(html, /href="#\/sync"/);
 });
@@ -63,7 +63,7 @@ test("Photos shows no Files list; Files shows no album controls", () => {
   assert.doesNotMatch(photos, /Your files|lib-file-upload|data-lib-folder/);
   assert.match(photos, /lib-photo-upload/);
   assert.match(photos, /lib-music-upload/, "the music shelf stays where it was");
-  assert.match(photos, /grant-form/);
+  assert.doesNotMatch(photos, /grant-form|test album|test flow|pic\.album\.read/i, "the old test-album prototype is gone");
   const files = box.renderFilesFace();
   assert.match(files, /lib-file-upload/);
   assert.match(files, /data-lib-folder="Letters"/);

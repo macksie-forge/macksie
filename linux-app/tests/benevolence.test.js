@@ -119,8 +119,8 @@ test("benevolence: space 5 still opens Patronage and also reaches the boards fac
 test("benevolence: the boards list names itself, shows the Core's counts, and has labelled buttons", async () => {
   const h = harness();
   h.page.html = h.run("renderBenevolenceFace()");
-  assert.match(h.page.html, /GIFTS — SPACE 5/);
-  assert.match(h.page.html, /<h1 class="page-title ward-title">Benevolence<\/h1>/);
+  assert.doesNotMatch(h.page.html, /SPACE \d+/, "no numbered space labels (UI v2)");
+  assert.match(h.page.html, /<h1 class="page-title ward-title">Gifts<\/h1>/);
   assert.match(h.page.html, /offers and asks of time, talent, and treasure, sorted by place/);
   assert.match(h.page.html, /being fetched/, "loading is said in words");
   await h.run("loadBenevolenceFace()");

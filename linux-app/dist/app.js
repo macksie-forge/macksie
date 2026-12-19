@@ -1692,16 +1692,16 @@ function bindSavesSection(repainted = false) {
 
 function renderPlayHome() {
   const kartEntry = findKartEntry();
-  const kartCard = `<section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>The kingdom's own kart game — a citizen of this room. Host a race night, join one, and read the board.</p></div><a class="btn" href="#/games/kart">Open Kingdom Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>
-    <section class="play-kart-card"><div><h2>Kingdom Clash</h2><p>The kingdom's own arena game. Host a match, join one, and read its board.</p></div><a class="btn" href="#/games/arena">Open Kingdom Clash &rarr;</a></section>
-    <section class="play-kart-card"><div><h2>The Boards</h2><p>Every recorded race and match from both kingdom games, in one room.</p></div><a class="btn" href="#/games/board">Read the boards &rarr;</a></section>
+  const kartCard = `<section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>Macksie's own kart racing. Host a race night, join one, and see the board.</p></div><a class="btn" href="#/games/kart">Open Kingdom Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>
+    <section class="play-kart-card"><div><h2>Kingdom Clash</h2><p>Macksie's own arena game. Host a match, join one, and see the board.</p></div><a class="btn" href="#/games/arena">Open Kingdom Clash &rarr;</a></section>
+    <section class="play-kart-card"><div><h2>The Boards</h2><p>Every race and match from both games, in one place.</p></div><a class="btn" href="#/games/board">Read the boards &rarr;</a></section>
     <section class="play-kart-card"><div><h2>Game Night</h2><p>One act starts the night on both games. The boards stand between rounds.</p></div><a class="btn" href="#/games/night">Open Game Night &rarr;</a></section>`;
   let shelvesHtml;
   if (playState.error) shelvesHtml = `${roomErrorHtml(playState.error)}`;
   else if (!playState.systems) shelvesHtml = `<p class="hint">Walking to your shelves&hellip;</p>`;
   else if (!playState.systems.length) shelvesHtml = emptyStateHtml("This desk has no library yet. When games stand on its shelves, they will stand here.", `<a class="btn" href="#/">Back to the butterfly</a>`);
   else shelvesHtml = playState.systems.map(playShelfSection).join("");
-  return `<header class="module-head"><div><span class="eyebrow">MELEE &mdash; SPACE 3</span><h1 class="page-title">Melee</h1><p class="page-sub">Your games, shelf by shelf. Macksie never downloads game files: you play the games you own.</p></div><div class="head-actions"><a class="btn" href="#/ward/melee">Play in the Arcade</a></div></header>
+  return `<header class="module-head"><div><h1 class="page-title">Melee</h1><p class="page-sub">Your games, shelf by shelf. Macksie never downloads game files: you play the games you own.</p></div><div class="head-actions"><a class="btn" href="#/ward/melee">Play in the Arcade</a></div></header>
     <label class="module-search"><span>SEARCH YOUR LIBRARY</span><input id="play-search" type="search" autocomplete="off" placeholder="A game's name or its system" /><small id="play-search-count"></small></label>
     <p id="play-status" class="hint">${playState.loading ? "Walking your shelves&hellip;" : ""}</p>
     <div id="play-search-results"></div>
@@ -1754,9 +1754,9 @@ function renderPlayGame(entryId) {
        <div class="bp-dialog-actions"><button type="button" class="bp-primary play-launch" id="play-launch" data-entry="${escapeHtml(entry.id)}">&#9654; PLAY</button></div>
        <p id="play-launch-status" class="hint">${escapeHtml(playState.launchStatus || "")}</p>`;
   const kartBox = PlayLib.isKartEntry(entry)
-    ? `<section class="play-kart-card"><div><h2>A citizen of the kingdom</h2><p>Kingdom Kart hosts and joins from its own page — race nights, the session note, and the board.</p></div><a class="btn" href="#/games/kart">Host / Join &rarr;</a></section>`
+    ? `<section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>Host or join from its own page: race nights, the join note and the board.</p></div><a class="btn" href="#/games/kart">Host / Join &rarr;</a></section>`
     : PlayLib.isArenaEntry(entry)
-      ? `<section class="play-kart-card"><div><h2>A citizen of the kingdom</h2><p>Kingdom Clash hosts and joins from its own page — matches, the session note, and the board.</p></div><a class="btn" href="#/games/arena">Host / Join &rarr;</a></section>`
+      ? `<section class="play-kart-card"><div><h2>Kingdom Clash</h2><p>Host or join from its own page: matches, the join note and the board.</p></div><a class="btn" href="#/games/arena">Host / Join &rarr;</a></section>`
       : "";
   const art = entry.hasMedia
     ? `<div class="play-page-art" data-media-id="${escapeHtml(entry.id)}"><span class="play-art-name">${escapeHtml(entry.title)}</span></div>`
@@ -1823,7 +1823,7 @@ function kartBoardFullHtml(board) {
     for (const night of view.nights) {
       const head = `${escapeHtml(night.id || "A night")}${night.date ? ` · ${escapeHtml(night.date)}` : ""} · ${night.raceCount} race${night.raceCount === 1 ? "" : "s"}`;
       if (!night.standings.length) {
-        parts.push(`<p class="play-fact">${head} — no kingdom races were finished this night, so there is no winner.</p>`);
+        parts.push(`<p class="play-fact">${head}: no races were finished this night, so there is no winner.</p>`);
         continue;
       }
       const rows = night.standings.map((row, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(row.name || "")}</td><td>${escapeHtml(String(row.points))}</td><td>${escapeHtml(String(row.wins))}</td><td>${escapeHtml(String(row.races))}</td></tr>`).join("");
@@ -1856,7 +1856,7 @@ function kartBoardHtml() {
 
 function renderKartPage() {
   return `<p class="hint"><a href="#/games">&larr; Play</a></p>
-    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; A CITIZEN OF THE KINGDOM</span><h1 class="page-title">Kingdom Kart</h1><p class="page-sub">The kingdom's own kart game. Megadesk always hosts (house law); the host's page hands the address and the session word to its joiners — no public server list, ever.</p></div></header>
+    <header class="module-head"><div><h1 class="page-title">Kingdom Kart</h1><p class="page-sub">Macksie's own kart racing. The host shares an address and a join word with friends. There is no public server list.</p></div></header>
     <section class="play-section"><h2>The session, as it stands</h2><div id="kart-facts">${kartFactsHtml()}</div></section>
     <section class="play-section"><h2>Host</h2>
       <div class="bp-dialog-actions">
@@ -1927,7 +1927,7 @@ async function kartJoin() {
   try {
     if (playFixture()) throw new Error("The fixture desk does not join real races.");
     await dp0Invoke("kart_join", { address: request.connectNow, password: request.serverPassword });
-    if (statusEl) statusEl.textContent = `SuperTuxKart is opening at ${request.connectNow}. Pick a kingdom track in the lobby.`;
+    if (statusEl) statusEl.textContent = `SuperTuxKart is opening at ${request.connectNow}. Pick a track in the lobby.`;
   } catch (error) {
     if (statusEl) statusEl.textContent = playCleanError(error);
   }
@@ -1976,7 +1976,7 @@ function arenaBoardHtml() {
 
 function renderArenaPage() {
   return `<p class="hint"><a href="#/games">&larr; Play</a></p>
-    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; A CITIZEN OF THE KINGDOM</span><h1 class="page-title">Kingdom Clash</h1><p class="page-sub">This page hosts and joins the kingdom's arena game and shows its board. Megadesk always hosts (house law); a joiner needs only the address below.</p></div></header>
+    <header class="module-head"><div><h1 class="page-title">Kingdom Clash</h1><p class="page-sub">Host or join Macksie's arena game and see the board. Joining needs only the address below.</p></div></header>
     <section class="play-section"><h2>The session, as it stands</h2><div id="arena-facts">${arenaFactsHtml()}</div></section>
     <section class="play-section"><h2>Host</h2>
       <div class="bp-dialog-actions">
@@ -3933,138 +3933,31 @@ function renderKin() {
  * ------------------------------------------------------------------ */
 
 function renderPhotosFace() {
-  const album = state.album;
-  const grants = state.grants || [];
-  const albumGrants = grants.filter((g) => g.resource_id.startsWith("pic.album/"));
-  const activeAlbumGrants = albumGrants.filter((g) => {
-    const rv = grantRevokedState(g);
-    return !rv.revoked;
-  });
-  const revokedAlbumGrants = albumGrants.filter((g) => grantRevokedState(g).revoked);
-
+  // UI v2 (2026-12-18): the old test-album prototype (album id card,
+  // grant forms, "test flow" buttons) is gone; Photos is your photos.
+  const count = (shelf) => (libState.summary && libState.summary[shelf] ? libState.summary[shelf].count : "…");
   return `
     <section class="portrait-hero" aria-labelledby="portrait-title">
       <div class="portrait-hero-inner">
-        <span class="eyebrow">PHOTOS — SPACE 7</span>
         <h1 class="page-title" id="portrait-title">Photos</h1>
-        <p class="page-sub">Your photos on this node — browse them, add to them, and see them here.</p>
-        ${album
-          ? `<div class="portrait-identity-badge">
-               <span class="mono">${escapeHtml(album.owner_identity || "")}</span>
-               <span class="badge ok">visible on this device</span>
-             </div>`
-          : ""}
+        <p class="page-sub">Your photos and songs, kept on your own computer.</p>
       </div>
     </section>
 
-    <section class="portrait-stats" aria-label="Album statistics">
+    <section class="portrait-stats" aria-label="What you keep">
       <div class="portrait-stat">
-        <span class="portrait-stat-number">${album ? 1 : 0}</span>
-        <span class="portrait-stat-label">Albums</span>
-      </div>
-      <div class="portrait-stat">
-        <span class="portrait-stat-number">${libState.summary ? libState.summary.pictures.count : "…"}</span>
+        <span class="portrait-stat-number">${count("pictures")}</span>
         <span class="portrait-stat-label">Photos</span>
       </div>
       <div class="portrait-stat">
-        <span class="portrait-stat-number">${libState.summary && libState.summary.music ? libState.summary.music.count : "…"}</span>
+        <span class="portrait-stat-number">${count("music")}</span>
         <span class="portrait-stat-label">Songs</span>
-      </div>
-      <div class="portrait-stat">
-        <span class="portrait-stat-number">${activeAlbumGrants.length}</span>
-        <span class="portrait-stat-label">Shared with others</span>
-      </div>
-      <div class="portrait-stat">
-        <span class="portrait-stat-number">${revokedAlbumGrants.length}</span>
-        <span class="portrait-stat-label">Sharing stopped</span>
       </div>
     </section>
 
     ${renderLibraryPhotosSection()}
 
     ${renderLibraryMusicSection()}
-
-    <section class="portrait-album-card" aria-label="Current album">
-      <h2 class="section-title">Current album</h2>
-      <div class="card">
-        ${
-          state.errors.album
-            ? `<div class="item-error">${escapeHtml(state.errors.album)}</div>`
-            : !album
-              ? `<div class="loader">Loading…</div>`
-              : `<h3>${escapeHtml(album.title)}</h3>
-                 <dl class="kv" style="margin-top:8px">
-                   <dt>Album ID</dt><dd class="mono">${escapeHtml(album.album_id)}</dd>
-                   <dt>Owner</dt><dd class="mono">${escapeHtml(album.owner_identity)}</dd>
-                 </dl>
-                 <div class="hint" style="margin-top:8px">The owner can always see their own album. Others need an exact grant.</div>`
-        }
-      </div>
-    </section>
-
-    <section class="portrait-grants" aria-label="Grants on this album">
-      <h2 class="section-title">Who can read this album</h2>
-      ${
-        albumGrants.length === 0
-          ? `${emptyStateHtml("No grants reference this album yet. It is private to you.", "", "compact")}`
-          : `<div class="item-list">` +
-            albumGrants
-              .map((g) => {
-                const rv = grantRevokedState(g);
-                const selfIssued = g.issuer_identity === state.identity?.identity;
-                const issuerLabel = selfIssued
-                  ? "You"
-                  : short(g.issuer_identity, 18);
-                const audienceLabel = short(g.audience_identity, 22);
-                return `<div class="item portrait-grant-card ${rv.revoked ? "is-revoked" : "is-active"}">
-                  <div class="item-title">
-                    <span class="portrait-pill">${escapeHtml(issuerLabel)}</span>
-                    <span class="portrait-arrow" aria-hidden="true">→</span>
-                    <span class="portrait-pill">${escapeHtml(audienceLabel)}</span>
-                    <span class="badge ${rv.revoked ? rv.state.tone : "ok"}">${rv.revoked ? rv.state.text : "ACTIVE"}</span>
-                  </div>
-                  <div class="permission-sentence">${escapeHtml(capabilitySentence(g.capability, g))}</div>
-                  <div class="item-meta">capability ${escapeHtml(capLabel(g.capability))} · grant ${short(g.grant_id, 10)}</div>
-                  ${
-                    rv.revoked
-                      ? `<div class="hint" style="margin-top:6px">Future objects are refused. Downloaded copies cannot be erased remotely.</div>`
-                      : selfIssued
-                        ? `<div class="item-actions"><button class="btn small danger" data-action="revoke" data-id="${escapeHtml(g.grant_id)}">Revoke access</button></div>`
-                        : ""
-                  }
-                </div>`;
-              })
-              .join("") +
-            `</div>`
-      }
-    </section>
-
-    <section class="portrait-share" aria-label="Issue an album grant">
-      <h2 class="section-title">Share the test album</h2>
-      <div class="card">
-        <p class="hint">Issue a signed <code>pic.album.read</code> grant for the private test album to one of your trusted devices, or to someone you share an active relationship with.</p>
-        <form id="grant-form" data-nosubmit>
-          <div class="form-row">
-            <label for="grant-identity">Audience identity (yourself for a device grant, or a related person)</label>
-            <input id="grant-identity" type="text" value="${escapeHtml(state.identity?.identity || "")}" autocomplete="off" />
-          </div>
-          <div class="form-row">
-            <label for="grant-device">Restrict to a specific trusted device ID (optional)</label>
-            <input id="grant-device" type="text" placeholder="device UUID from the Kin panel" autocomplete="off" />
-          </div>
-          <button class="btn primary" id="grant-submit">Issue album-read grant</button>
-          <div class="form-note" id="grant-note"></div>
-        </form>
-        <div class="item-actions" style="margin-top:10px">
-          <button class="btn" id="test-album-grant-local">Grant the album to this device (test flow)</button>
-        </div>
-        <div class="hint" style="margin-top:8px">The response reports honest delivery: <code>remote</code> (peer accepted now), <code>queued</code> (waiting for an offline peer) or an error. "Synced" is never claimed for a queued event.</div>
-      </div>
-    </section>
-
-    <footer class="portrait-honest-state">
-      Downloaded copies cannot be erased remotely. Revocation denies future access only.
-    </footer>
   `;
 }
 
@@ -4074,7 +3967,7 @@ function renderPhotosFace() {
 
 function renderFilesFace() {
   return `
-    <header class="module-head"><div><span class="eyebrow">FILES — SPACE 32</span><h1 class="page-title">Files</h1><p class="page-sub">The files you keep on this node, named and findable.</p></div></header>
+    <header class="module-head"><div><h1 class="page-title">Files</h1><p class="page-sub">The files you keep on this node, named and findable.</p></div></header>
     <div class="item-actions"><a class="btn" href="#/sync">Sync — Syncthing, backup and your other machines</a></div>
     ${renderLibraryFilesSection()}
   `;
@@ -8872,7 +8765,7 @@ function renderKnowFace() {
           <div class="item-meta">Founded by ${escapeHtml(b.inviter)} with ${escapeHtml(b.invitee)}${b.foundedAtUnix ? ` · ${escapeHtml(FacesLib.mailDateWords(b.foundedAtUnix))}` : ""}</div>
         </div>`).join("")}</div>`;
   }
-  return bbHead("Lantern", "The boards and their discussions — what the kingdom has learned, argued in the open.", "Every board below was founded by a seed. Choose one to read it, and speak on it under your own name.", knowState) + body;
+  return bbHead("Lantern", "The boards: open discussions anyone can read.", "Choose a board to read it, and post under your own name.", knowState) + body;
 }
 async function loadKnowFace() {
   if (knowState.loading) return;
@@ -9039,7 +8932,7 @@ function renderBenevolenceFace() {
           <div class="item-actions"><button class="btn small" data-benevolence-open="${escapeHtml(p.place)}">Open the board for ${escapeHtml(p.place)}</button></div>
         </div>`).join("")}</div>`;
   }
-  return `<header class="module-head"><div><span class="eyebrow">GIFTS — SPACE 5</span><h1 class="page-title ward-title">Benevolence</h1><p class="page-sub">${escapeHtml(FacesLib.BENEVOLENCE_INTRO)}</p></div></header>
+  return `<header class="module-head"><div><h1 class="page-title ward-title">Gifts</h1><p class="page-sub">${escapeHtml(FacesLib.BENEVOLENCE_INTRO)}</p></div></header>
     ${st.error ? (typeof roomErrorHtml === "function" ? roomErrorHtml(st.error) : `<div class="banner bad">${escapeHtml(st.error)}</div>`) : ""}
     ${body}
     <div class="item-actions" style="margin-top:10px"><a class="btn secondary" href="#/ward/patronage">Patronage — campaigns and support</a></div>`;
@@ -10355,7 +10248,7 @@ function renderSearchFace() {
       return `<h2 class="section-title">${escapeHtml(group.kind)}</h2>${items}`;
     }).join("");
   }
-  return bbHead("Search", "One box for the whole butterfly.", "Search finds a module, an app on this computer, a person your house knows, or a file you keep — by name, in alphabetical order inside each group. Nothing is ranked and nothing is guessed.", searchState)
+  return bbHead("Search", "Find a space, an app, a person or a file.", "Results are grouped and listed A to Z. Nothing is ranked.", searchState)
     + `<label class="module-search"><span>SEARCH BY NAME</span><input id="search-box" type="search" autocomplete="off" placeholder="Type a name" value="${escapeHtml(searchState.query)}" /></label>`
     + body;
 }
@@ -10375,7 +10268,12 @@ async function loadSearchFace() {
   try {
     const list = await dp0Faces().libraryFiles("");
     sources.files = list.items.map((item) => ({ name: item.name, isFolder: item.isFolder }));
-  } catch (error) { sources.errors.files = `Your files could not be read: ${playCleanError(error)}`; }
+  } catch (error) {
+    // Files belong to this computer's owner; for anyone else they are
+    // simply not part of the search, which is not an error.
+    const words = playCleanError(error);
+    if (!/owner|sign in|not accepted/i.test(words)) sources.errors.files = `Your files could not be searched: ${words}`;
+  }
   searchState.sources = sources;
   searchState.failed = false; searchState.error = null;
   searchState.loading = false;
