@@ -50,10 +50,11 @@ test("Photos stands with its own eyebrow and heading", () => {
   assert.match(html, /<h1[^>]*>Photos<\/h1>/);
 });
 
-test("Files stands with its own eyebrow and heading, and links to Sync", () => {
+test("Vault (files) stands with its own heading, and links to Passwords and Sync", () => {
   const html = world().renderFilesFace();
   assert.doesNotMatch(html, /SPACE \d+/, "no numbered space labels (UI v2)");
-  assert.match(html, /<h1[^>]*>Files<\/h1>/);
+  assert.match(html, /<h1[^>]*>Vault<\/h1>/, "founder 2026-12-18: Vault, the Strongroom, holds files and passwords");
+  assert.match(html, /href="#\/ward\/passwords"/);
   assert.match(html, /href="#\/sync"/);
 });
 

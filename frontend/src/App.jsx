@@ -23,6 +23,8 @@ import PatronagePage from "./pages/PatronagePage";
 import TreasuryPage from "./pages/TreasuryPage";
 import NotesPage from "./pages/NotesPage";
 import CallsPage from "./pages/CallsPage";
+import PasswordsPage from "./pages/PasswordsPage";
+import TextsPage from "./pages/TextsPage";
 import SavesPage from "./pages/SavesPage";
 import WardPage from "./pages/WardPage";
 import VaultPage from "./pages/VaultPage";
@@ -214,6 +216,8 @@ export default function App() {
   if (path === "/treasury") return <TreasuryPage />;
   if (path === "/notes") return <NotesPage />;
   if (path === "/calls") return <CallsPage />;
+  if (path === "/passwords") return <PasswordsPage />;
+  if (path === "/texts") return <TextsPage />;
   if (path === "/saves") return <SavesPage />;
   if (path === "/game-saves") return <SavesPage />;
   if (path === "/portrait") return <PortraitPage />;

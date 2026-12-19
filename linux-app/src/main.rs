@@ -743,7 +743,7 @@ fn allow_media(window: &tauri::WebviewWindow) {
     #[cfg(target_os = "linux")]
     {
         let _ = window.with_webview(|webview| {
-            use webkit2gtk::glib::object::Cast;
+            use webkit2gtk::glib::object::ObjectExt;
             use webkit2gtk::{PermissionRequestExt, SettingsExt, WebViewExt};
             let view = webview.inner();
             if let Some(settings) = WebViewExt::settings(&view) {

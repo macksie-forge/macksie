@@ -385,6 +385,10 @@ pub(crate) struct AppState {
     pub(crate) score: crate::score::ScoreStore,
     /// Notes, Office's first room (notes.rs).
     pub(crate) notes: crate::notes::NotesStore,
+    /// Passwords, zero knowledge (passwords.rs).
+    pub(crate) passwords: crate::passwords::PasswordStore,
+    /// Texts through Telnyx (sms.rs).
+    pub(crate) sms: crate::sms::SmsDesk,
     pub(crate) aerial: crate::aerial::AerialHouse,
     pub(crate) cameras: crate::camera::CameraStore,
     pub(crate) sentry: crate::camera_ingest::SentryRuntime,
@@ -875,6 +879,14 @@ pub async fn bind(
         square: crate::square::SquareStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("square.json"))),
         score: crate::score::ScoreStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("score.json"))),
         notes: crate::notes::NotesStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("notes.json"))),
+        passwords: crate::passwords::PasswordStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("passwords.json"))),
+        sms: crate::sms::SmsDesk::new(
+            crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("texts.json")),
+            &config.telnyx_numbers,
+            config.telnyx_api_key_file.as_deref(),
+            config.telnyx_public_key.as_deref(),
+            reqwest::Client::new(),
+        ),
         aerial: crate::aerial::AerialHouse::new(),
         cameras,
         sentry,
@@ -1242,6 +1254,8 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::square::router(state.clone()))
         .merge(routes::score::router(state.clone()))
         .merge(routes::notes::router(state.clone()))
+        .merge(routes::passwords::router(state.clone()))
+        .merge(routes::sms::router(state.clone()))
         .merge(routes::copies::router(state.clone()))
         .merge(routes::aerial::router(state.clone()))
         .merge(routes::sentry::router(state.clone()))
@@ -1775,6 +1789,8 @@ fn is_auth_exempt(path: &str) -> bool {
         || path == "/api/v1/square"
         || path.starts_with("/api/v1/square/")
         || path == "/api/v1/score/board"
+        // Telnyx's webhook: believed only on its Ed25519 signature (sms.rs).
+        || path == "/api/v1/sms/telnyx"
         || path.starts_with("/api/v1/score/people/")
         || path.starts_with("/api/v1/ivy/follows/")
         // Lantern proxy: the member session is resolved in the handler (the node token is also accepted there); the fetch itself forwards neither credential.
@@ -2187,6 +2203,8 @@ fn troll_may_read(path: &str) -> bool {
         || path == "/api/v1/square"
         || path.starts_with("/api/v1/square/")
         || path == "/api/v1/score/board"
+        // Telnyx's webhook: believed only on its Ed25519 signature (sms.rs).
+        || path == "/api/v1/sms/telnyx"
         || path.starts_with("/api/v1/score/people/")
         || path == "/api/v1/proof/book"
         || path == "/api/v1/proof/checked-today"
@@ -2676,6 +2694,8 @@ mod tests {
             square: crate::square::SquareStore::load(None),
             score: crate::score::ScoreStore::load(None),
             notes: crate::notes::NotesStore::load(None),
+            passwords: crate::passwords::PasswordStore::load(None),
+            sms: crate::sms::SmsDesk::new(None, &std::collections::BTreeMap::new(), None, None, reqwest::Client::new()),
             aerial: crate::aerial::AerialHouse::new(),
             cameras: crate::camera::load_camera_store(Some(
                 &std::env::temp_dir().join(format!("macksie-cameras-test-{suffix}")),

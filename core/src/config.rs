@@ -251,6 +251,16 @@ pub struct CoreConfig {
     #[serde(default)]
     pub phone_provider: Option<String>,
 
+    /// Texts through Telnyx (sms.rs): number -> the member who owns it.
+    #[serde(default)]
+    pub telnyx_numbers: std::collections::BTreeMap<String, String>,
+    /// A file holding the Telnyx API key (never the key itself here).
+    #[serde(default)]
+    pub telnyx_api_key_file: Option<String>,
+    /// Telnyx's webhook signing public key (base64 Ed25519).
+    #[serde(default)]
+    pub telnyx_public_key: Option<String>,
+
     /// How often the Bank's watcher reads the chain, in seconds
     /// (the sheet's one-minute heartbeat).
     #[serde(default = "default_bank_poll_seconds")]
@@ -532,6 +542,9 @@ impl Default for CoreConfig {
             livekit_relay_api_url: None,
             livekit_relay_api_key: None,
             livekit_relay_api_secret_file: None,
+            telnyx_numbers: std::collections::BTreeMap::new(),
+            telnyx_api_key_file: None,
+            telnyx_public_key: None,
             entrance_base_url: None,
             scroll_bridge_key: None,
         }

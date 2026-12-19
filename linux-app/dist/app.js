@@ -4028,8 +4028,8 @@ function renderPhotosFace() {
 
 function renderFilesFace() {
   return `
-    <header class="module-head"><div><h1 class="page-title">Files</h1><p class="page-sub">The files you keep on this node, named and findable.</p></div></header>
-    <div class="item-actions"><a class="btn" href="#/sync">Sync — Syncthing, backup and your other machines</a></div>
+    <header class="module-head"><div><h1 class="page-title">Vault</h1><p class="page-sub">Your files and your passwords, kept at home in the Strongroom.</p></div></header>
+    <div class="item-actions"><a class="btn btn-accent" href="#/ward/passwords">Passwords: sealed on your device, readable by nobody else</a><a class="btn" href="#/sync">Sync: your other machines and backups</a></div>
     ${renderLibraryFilesSection()}
   `;
 }
@@ -5578,7 +5578,7 @@ let mailState = {
  * and mail should be the same"). One tab strip on each of the three. */
 function talkTabsHtml(active) {
   const tab = (key, href, label) => `<a class="talk-tab${active === key ? " on" : ""}" href="${href}"${active === key ? ' aria-current="page"' : ""}>${escapeHtml(tr(label))}</a>`;
-  return `<nav class="talk-tabs" aria-label="Talk">${tab("talk", "#/talk", "Messages")}${tab("mail", "#/mail", "Mail")}${tab("calls", "#/ward/calls", "Calls")}</nav>`;
+  return `<nav class="talk-tabs" aria-label="Talk">${tab("talk", "#/talk", "Messages")}${tab("texts", "#/ward/texts", "Texts")}${tab("mail", "#/mail", "Mail")}${tab("calls", "#/ward/calls", "Calls")}</nav>`;
 }
 
 function renderMailFace() {

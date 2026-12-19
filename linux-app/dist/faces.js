@@ -2925,7 +2925,7 @@ const HOME16 = [
   { wing: 1, n: 9, name: "Library", title: "The Scriptorium", line: "Free books, sounds and films to read and keep.", folds: [31] },
   // The Keep: your things
   { wing: 2, n: 7, name: "Photos", title: "The Portrait Hall", line: "Your photos and albums, kept at home.", folds: [] },
-  { wing: 2, n: 32, name: "Vault", title: "The Strongroom", line: "Your files and folders, kept at home and synced to your devices.", folds: [] },
+  { wing: 2, n: 32, name: "Vault", title: "The Strongroom", line: "Your files and your passwords, kept at home and synced to your devices.", folds: [] },
   { wing: 2, n: 18, name: "Studio", title: "The Workshop", line: "Edit video and sound, add filters, and keep your work.", folds: [] },
   { wing: 2, n: 24, name: "Office", title: "The Chancery", line: "Documents, spreadsheets, slides, notes, lists and your calendar. Opens Word, Excel and PowerPoint files.", folds: [] },
   // The Lists: play, money, tools
@@ -3079,7 +3079,7 @@ function butterflyCells(spaces) {
 
 const INTEGRATED_WARDS = [
   "patronage", "herald", "chronicle", "court", "forge", "treasury",
-  "sanctuary", "sentinel", "plaza", "harp", "ivy", "melee", "notes", "calls",
+  "sanctuary", "sentinel", "plaza", "harp", "ivy", "melee", "notes", "calls", "passwords", "texts",
 ];
 
 /** The slug when a shell route names one of the framed (React-room)

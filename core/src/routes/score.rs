@@ -49,7 +49,7 @@ fn page_json(state: &AppState, who: &str) -> Value {
 }
 
 async fn mine(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
-    let me = crate::routes::notes::member_or_owner(&state, &headers)?;
+    let me = crate::server::routes::notes::member_or_owner(&state, &headers)?;
     Ok(Json(page_json(&state, &me)))
 }
 
@@ -82,7 +82,7 @@ async fn adjust(
     Path(name): Path<String>,
     Json(body): Json<AdjustBody>,
 ) -> ApiResult<Value> {
-    let me = crate::routes::notes::member_or_owner(&state, &headers)?;
+    let me = crate::server::routes::notes::member_or_owner(&state, &headers)?;
     let seated = state
         .table
         .is_seated(&me)

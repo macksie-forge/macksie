@@ -84,7 +84,9 @@ test("the member's arrangement draws on the lattice — quiet, pinned, a hung ki
 });
 
 test("the framed wards are one named list — and the shell frames them, never surrenders the window", () => {
-  assert.equal(Faces.INTEGRATED_WARDS.length, 12);
+  // Notes, Calls and Passwords joined the framed rooms (2026-12-19).
+  assert.equal(Faces.INTEGRATED_WARDS.length, 16);
+  for (const added of ["notes", "calls", "passwords", "texts"]) assert.ok(Faces.INTEGRATED_WARDS.includes(added));
   for (const slug of Faces.INTEGRATED_WARDS) {
     assert.equal(Faces.integratedWardSlug(`ward/${slug}`), slug);
     assert.equal(Faces.wardFrameSrc(slug), `/ui/index.html#/${slug}`);
