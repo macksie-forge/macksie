@@ -51,19 +51,21 @@ Next:
 | Fully public, no login needed; savable accounts; Round Table invite-only with extras (phone number) | IN PROGRESS: access table below; phone gate DONE; room gates to open up |
 | maxwell@macksie.com inbox in Mail; 1 GB free mail for all, more for Round Table; per-account storage quotas on our own server | TODO (investigate why mail is not tied to his name) |
 | Languages easy to switch (website has EN ES FR DE PT) | TODO: desktop has none yet |
-| Melee + Melee Arcade as one app; RetroDeck-like setup; launcher for any game; online features | TODO |
+| Melee + Melee Arcade as one app; RetroDeck-like setup; launcher for any game; online features | PART (2026-12-18): one app with Library / Arcade / Online / Saves tabs; old Arcade links land on its tab. Next: any-game launcher (Lutris/Proton), online lobby |
 | MacksieOS USB ready, themed, current | TODO (build on minidesk; ask Maxwell which USB device before writing) |
 | Website looks exactly like the apps | TODO |
 | POD T-shirt shop on the Fair taking cards; maybe card-bought Macksie Credits network-wide instead of Bitcoin | DESIGN ONLY until Maxwell says go (money). Research: ~/Downloads/macksie-credits-research-2026-12-16.pdf |
 | Make the whole platform much more secure | TODO: full security pass |
 | Herald: Google-News-style reader, every feed built in, most customizable ever; members post to the Soapbox | BUILT: news desk (849 feeds by topic and country, any site addable, stories grouped across outlets, in-app reader, muted words, auto refresh) + Soapbox tab with a working Proclaim button (it had none). Deploy pending |
-| Harp: best music + podcast app; private MP3 collection; publicly post what you make; value for value / credits | TODO. Money questions batched for Maxwell |
-| Plaza: THE social portal; every app shares here; go live; public / private / Kin circles; simple and sophisticated | TODO (redesign) |
+| Harp: best music + podcast app; private MP3 collection; publicly post what you make; value for value / credits | PART (2026-12-18): Your music (Music folder, tracks, queue), Podcasts (search, covers, resume, download), Make (your own show + public feed, Share to Plaza), one player bar. Next: playlists, upload from the browser. Money questions batched for Maxwell |
+| Plaza: THE social portal; every app shares here; go live; public / private / Kin circles; simple and sophisticated | PART (2026-12-18): Feed with Everyone / Kin / circles / Only me, cheers, answers, report, circles you manage; Share to Plaza from Herald, Library, Harp. Core: square.rs + tests. Next: share from Ivy, Photos, Shops; go live |
 | Rooms said "Macksie is not running" / "Load failed" (Herald, Harp, Plaza) | FIXED in code: framed rooms borrow the shell's Core bridge. Desktop rebuild pending |
 | maxwell@macksie.com in Mail | Mailbox created on OVH and tied to his account 2026-12-16. Mail to it still forwards to Gmail (routing unchanged until he decides) |
 | Language switch (EN ES FR DE PT) | BUILT in the desktop menu; home, rail and Library words follow it |
 | Heavy work off megadesk so Maxwell can game | DONE: builds on minidesk (desktop in a Fedora 44 container there); background services on megadesk lowered in priority, file indexer paused, preview server stopped. bigtop: login needed |
 | Find issues and fix them; suggest ideas; ask questions | ONGOING |
+
+| Bug hunt (2026-12-18): signed-in walk of 41 screens | FIXED: members browsing the owner's rooms locked the house out (429); tests wrote into the real settings folder; framed rooms never acted as the member (Ivy, Forge); Ivy face always signed out; Photos showed a developer test album; Herald could never Proclaim; banned words on ~100 screens |
 
 ## Access (founder 2026-12-16, handoff section on trolls)
 | | Visitor (automatic, no account) | Saved account (named troll) | Round Table (knight or dame, invite only) |

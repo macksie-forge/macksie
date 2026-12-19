@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { coreBaseUrl, coreBlobRequest, coreRequest, tauriInvoke } from "../api/coreClient";
 import XuEmpty from "../components/XuEmpty";
+import { shareToPlaza } from "../share";
 
 /*
  * The Ivy feed (Run #3, Lane 1b, React face): the same vertical
@@ -333,7 +334,7 @@ export default function IvyFeed() {
                   <button type="button" onClick={() => openCreator(clip.author_identity)}>
                     {clip.author_identity}
                   </button>
-                  <p>{clip.description ? `${clip.title} — ${clip.description}` : clip.title}</p>
+                  <p>{clip.description ? `${clip.title}: ${clip.description}` : clip.title}</p>
                 </div>
                 <div className="ivy-feed-hands">
                   {clip.captions_file_name && (
@@ -346,6 +347,9 @@ export default function IvyFeed() {
                   </button>
                   <button type="button" onClick={() => openComments(clip)}>
                     💬 {clip.comment_count || 0}
+                  </button>
+                  <button type="button" onClick={() => shareToPlaza({ kind: "video", url: "#/ward/ivy", title: clip.title, note: clip.author_identity })}>
+                    Share
                   </button>
                 </div>
               </article>
