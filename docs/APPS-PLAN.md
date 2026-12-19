@@ -8,6 +8,12 @@ all the files on my own home servers if possible".
 
 ## The idea in one line
 
+**One account, one home, many apps, all on the butterfly.** The grid of
+33 is the backbone of everything: every app is one or more of its hexes,
+and the Centre (33) is Heaven and Hell, where moderation lives. Which
+spaces become which store app will change as we go (some will merge);
+the grid does not.
+
 **One account, one home, many apps.** Every app is a complete app on its
 own (install Ivy and nothing else, and Ivy works). Install two and they
 join up without asking: same account, same Kin, same storage, shared
@@ -32,7 +38,7 @@ people already understand:
 | **Melee** | Melee (3), Field (23) | game launchers | later |
 | **Aerial** | live TV (Android TV only) | TV apps | later |
 | **Road** | Road (28) | Maps | later |
-| **Macksie** | all 33, account, storage, settings | the launcher / hub | with Ivy |
+| **Macksie** | all 33, the Centre (Heaven and Hell), account, storage, settings | the launcher / hub | with Ivy |
 
 Smaller spaces (Gifts, Shops, Fair, Forge, Sentry, Meet, the sensing
 three) stay inside the Macksie app until they're big enough for their own.
@@ -264,6 +270,124 @@ All of it runs on the shared `:shared:design` module (and its web twin,
 the CSS tokens), so every app gets the same butterflies and the same Dù
 at the same moment.
 
+## The Centre: Heaven and Hell (moderation)
+
+Everything is public and open. To start, **Maxwell and Alyssa are the
+Round Table**: the two moderators.
+
+- **Where it lives.** The Centre hex (33), in the Macksie hub and on the
+  desktop. Every app's report button lands here. It's one queue for
+  Ivy, Plaza, Talk rooms, Harp, Herald and Library.
+- **Heaven.** Members in good standing, and the Round Table: knights and
+  dames by invite, who get the extras (phone number, more storage,
+  moderation seats).
+- **Hell.** Trolls and the demoted. Their posts are *held*: kept, shown
+  to their maker, and hidden from everyone else until the Table looks.
+  Nothing is deleted on a hunch, and nobody is shadowbanned: a maker
+  always sees that a post is held and why, and can appeal.
+- **The tools (built in Core today).** Hold, release, warn, demote to
+  troll, lift back, and appeals with a public record of every decision
+  (Table, space 13).
+- **Two people can't watch the world.** The first line is automatic:
+  - known-bad picture and video matching (hash lists)
+  - a slow-down on brand-new accounts (their first posts wait a moment
+    for the Table)
+  - word filters each person can set for their own feeds
+  - "3 reports from different saved accounts holds it until a
+    moderator looks"
+- **Growing the Table.** Seats open as Macksie grows: one Round Table
+  seat for about every 1,000 active people. Seats are filled by invite
+  from good-standing members, starting with the founding members.
+- **The legal floor (before Ivy goes public).**
+  - In the US, child sexual abuse material found on the service must be
+    reported to NCMEC. Hash matching plus a report path covers it.
+  - Register a DMCA agent (US Copyright Office, $6) so takedown notices
+    have somewhere to go, and keep the user-content safe harbor.
+  - Terms and community rules, linked from every app.
+
+## Desktop and MacksieOS: the same family
+
+- **The desktop is a family of apps too.** The Macksie desktop app stays
+  the butterfly hub. Each store app also gets its own desktop app:
+  Ivy, Talk, Plaza, Harp, Herald, Library, Vault and Melee, each with
+  its own icon and window in the taskbar.
+  - They're one program started as `macksie --app ivy`. Each opens its
+    own window on that space, sharing the same sign-in and Core.
+  - Install puts all of them in the app menu; you pin the ones you use.
+- **MacksieOS.** The operating system ships Core running at boot plus
+  every app as its own entry in the OS menu, all talking to the local
+  Core. The desktop (the butterfly) is the home screen. Each app also
+  works alone, exactly as on Android.
+- **Same rules everywhere.** One account, Share to Plaza, Kin, Tidings,
+  storage, and the Centre's moderation, on phone, TV, watch, desktop
+  and OS.
+
+## Marketing: how Macksie gets popular
+
+**The one-line pitch.** *The internet that's yours.* Free, no ads, no
+secret algorithm, your files on your own home server, and nobody
+watching.
+
+**The wedge is Ivy, aimed at creators.** People follow creators, so win
+the creators. Ivy's promises:
+1. **Your audience is yours.** Followers, videos and comments export in
+   one tap, and every creator has an open feed address. Leaving is easy,
+   which is why people stay.
+2. **No shadowbans.** If a video is held, you see that it's held and
+   why, and you can appeal in public.
+3. **"For you" explains itself.** Every video can answer "Why am I seeing
+   this?"
+4. **Tips go to the maker.** The three-butterfly Rise is free. Tips
+   (when credits switch on) go to creators, with Macksie taking only
+   what it costs to run.
+
+**Built-in loops (every share is an ad):**
+- **Shared Ivy links play on the web for anyone,** with no app and no
+  sign-in. They end with a short butterfly card: "Made on Ivy. Open in
+  Ivy."
+- **Cross-posting.** Export a clip with a small Ivy butterfly mark for
+  TikTok, Reels and Shorts. Creators post everywhere, and the curious
+  come home to Ivy.
+- **Share to Plaza** from every app, so one app fills the others.
+- **Invites (space 6).** Every saved account gets invites to hand out.
+  The first **10,000 founding members** get the founding perks already
+  planned (royalties, a path to a moderation seat). Scarcity plus
+  ownership is the hook.
+- **Dù stickers and reactions** travel in Talk and Plaza, and people ask
+  where they're from.
+
+**Launch moves:**
+- **The First 33.** Recruit 33 founding creators, one per hex of the
+  butterfly. Each gets their hex on the launch page, a founding badge
+  and early Round Table consideration.
+- **#Butterfly33.** 33 days, 33 challenges, one per space ("Day 9:
+  read us one page from the Library").
+- **The YouTube series** (your idea on file): a daughter secretly builds
+  Macksie to sell her plush, with AI avatar filters hiding faces. Each
+  episode shows a real feature, and each ends with the Ivy and Macksie
+  links.
+- **The Dù plush.** Sold on the Faire shop (print on demand, cards
+  taken). Merch people show off is marketing they pay for.
+- **The privacy crowd:** Show HN ("a social network that runs on my
+  home server"), r/selfhosted, r/privacy, Product Hunt and privacy
+  podcasts. They're early, loud adopters and they bring developers to
+  the Forge.
+- **Easter eggs** (medieval, and Dù's tricks) give people things to
+  discover and post about.
+
+**What to watch.** Watching starts per day, posts per creator per week,
+shares that come back as new installs, day-7 retention, and Table
+queue time (it has to stay fast with two moderators).
+
+**In order:**
+1. Closed test: friends and family as the 12 required testers.
+2. The First 33 creators seeded.
+3. Public Ivy launch on the Play Store and the web, with the first
+   YouTube episode.
+4. #Butterfly33 starts.
+5. Talk and Plaza follow about 4 to 6 weeks apart, each launched to the
+   Ivy crowd first.
+
 ## Decisions only Maxwell can make
 
 1. **Play developer account.**
@@ -274,12 +398,16 @@ at the same moment.
    existing machines.
 3. **The video cache.** Start on Cloudflare (free, risky at scale), or
    rent a cache server once Ivy has viewers.
-4. **Pushes through Google.** Wake-up only (recommended, no content
-   shared), or no Google at all (slower notifications).
+4. **Pushes.** The Android app already wakes through your own ntfy
+   server (wake.macksie.com), with no Google in the path. That stays the
+   default. Google push (wake-up only, no content) is an optional
+   backup for phones that kill background apps.
 5. **Credits on Android.** Google requires Play Billing (15 to 30% fee)
    for digital credits bought inside an app. Credits bought on the web
    are allowed, but the app can't link to the web purchase in most
    countries. Selling *physical* T-shirts from the Faire is outside
    that rule.
-6. **App names.** Is "Ivy" free to use on the store? (Many apps are
+6. **Starting moderators.** You and Alyssa as the Round Table (decided
+   2026-12-18). No bot ever acts as Alyssa's account.
+7. **App names.** Is "Ivy" free to use on the store? (Many apps are
    already called Ivy. "Ivy by Macksie" is the safe listing name.)
