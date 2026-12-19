@@ -1,17 +1,43 @@
-import { useEffect, useRef, useState } from "react";
-import { FiAlertTriangle, FiHeadphones, FiPlay, FiSearch } from "react-icons/fi";
+// The Harp (UI v2): music and podcasts in one player.
+//   Your music  the songs on this computer (the Library's music folder),
+//               your Harp tracks, and the queue.
+//   Podcasts    search every show (Podcast Index), save shows, play,
+//               download, pick up where you left off.
+//   Make        your own show: episodes from your audio, a public feed
+//               any podcast app can follow, comments, Share to Plaza.
+// One player bar stays at the bottom whatever you open.
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  FiAlertTriangle, FiCopy, FiDownload, FiFolder, FiHeadphones, FiList, FiMic, FiMusic,
+  FiPlay, FiPlus, FiSearch, FiShare2, FiStar,
+} from "react-icons/fi";
 import { coreBlobRequest, coreRequest } from "../api/coreClient";
 import { fetchBank, tipLineView } from "../api/bank";
 import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import ThreadComments from "../components/ThreadComments";
+import { shareToPlaza } from "../share";
 import "../styles/HarpPage.css";
 import XuEmpty from "../components/XuEmpty";
 
+const JSON_POST = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+function minutes(seconds) {
+  if (!seconds) return "";
+  const m = Math.round(seconds / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+function cleanText(html) {
+  return String(html || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export default function HarpPage() {
   const manor = useManorState();
+  const [tab, setTab] = useState(() => (window.location.hash.includes("podcasts") ? "podcasts" : window.location.hash.includes("make") ? "make" : "music"));
   const [term, setTerm] = useState("");
   const [feeds, setFeeds] = useState([]);
+  const [searched, setSearched] = useState(false);
   const [episodes, setEpisodes] = useState([]);
   const [selected, setSelected] = useState(null);
   const [playing, setPlaying] = useState(null);
@@ -39,6 +65,10 @@ export default function HarpPage() {
   const [busy, setBusy] = useState(false);
   const [bank, setBank] = useState(null);
   const [notice, setNotice] = useState("");
+  // The music folder on this computer (the Library's music shelf).
+  const [folder, setFolder] = useState("");
+  const [songs, setSongs] = useState(null);
+  const [songsError, setSongsError] = useState("");
 
   useEffect(() => { let live = true; fetchBank().then((view) => { if (live) setBank(view); }).catch(() => {}); return () => { live = false; }; }, []);
   useEffect(() => {
@@ -46,33 +76,46 @@ export default function HarpPage() {
     Promise.all([coreRequest("/api/v1/files"), coreRequest("/api/v1/harp/tracks"), coreRequest("/api/v1/harp/queue")])
       .then(([files, ownedTracks, currentQueue]) => {
         setLibrary(files.filter(file => file.visibility === "private" && file.content_type?.startsWith("audio/")));
+        setImages(files.filter(file => file.visibility === "private" && file.content_type?.startsWith("image/")));
         setTracks(ownedTracks);
         setQueue(currentQueue.tracks || []);
       })
-      .catch(error => setNotice(error.message));
+      .catch(() => { /* a visitor has no tracks; the music tab says so */ });
     coreRequest("/api/v1/treasury/blocks").then(setValueBlocks).catch(() => setValueBlocks([]));
     coreRequest("/api/v1/harp/saved-shows").then(setSavedShows).catch(() => setSavedShows([]));
     coreRequest("/api/v1/harp/downloads").then(setDownloads).catch(() => setDownloads([]));
     coreRequest("/api/v1/harp/my-shows").then(setMyShows).catch(() => setMyShows([]));
-    coreRequest("/api/v1/files").then(files => setImages(files.filter(file => file.visibility === "private" && file.content_type?.startsWith("image/")))).catch(() => setImages([]));
     coreRequest("/api/v1/harp/playback").then(all => { const withSpeed = Array.isArray(all) ? all.find(item => item.speed_milli) : null; if (withSpeed) { setSpeed(withSpeed.speed_milli / 1000); speedRef.current = withSpeed.speed_milli / 1000; } }).catch(() => {});
     return () => { if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current); };
   }, []);
 
-  async function search(event) {
-    event.preventDefault();
+  const loadSongs = useCallback(async (path) => {
+    setSongsError("");
+    try {
+      const r = await coreRequest(`/api/v1/library/music?folder=${encodeURIComponent(path)}`);
+      setSongs(r.items || []); setFolder(path);
+    } catch (error) {
+      setSongs([]);
+      setSongsError(/owner|sign in|not accepted|40[13]/i.test(error.message) ? "The music folder belongs to this computer's owner. Sign in as the owner to play it." : error.message);
+    }
+  }, []);
+  useEffect(() => { loadSongs(""); }, [loadSongs]);
+
+  function releaseBlob() {
     if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     audioUrlRef.current = "";
-    setBusy(true); setNotice(""); setSelected(null); setEpisodes([]);
+  }
+
+  async function search(event) {
+    event.preventDefault();
+    setBusy(true); setNotice(""); setSelected(null); setEpisodes([]); setSearched(true);
     try { setFeeds(await coreRequest(`/api/v1/harp/discover?q=${encodeURIComponent(term.trim())}`)); }
     catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
   }
 
   async function openFeed(feed) {
-    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
-    audioUrlRef.current = "";
-    setSelected(feed); setEpisodes([]); setPlaying(null); setNotice(""); setAudioUrl("");
+    setSelected(feed); setEpisodes([]); setNotice("");
     try { setEpisodes(await coreRequest(`/api/v1/harp/episodes?feed_id=${encodeURIComponent(feed.id)}`)); }
     catch (error) { setNotice(error.message); }
   }
@@ -84,7 +127,7 @@ export default function HarpPage() {
     const key = playingKeyRef.current;
     if (!element || !key) return;
     try {
-      await coreRequest("/api/v1/harp/playback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ episode_key: key, position_seconds: Math.floor(element.currentTime || 0), duration_seconds: Math.floor(element.duration || 0), finished: element.ended === true, speed_milli: Math.round(speedRef.current * 1000) }) });
+      await coreRequest("/api/v1/harp/playback", JSON_POST({ episode_key: key, position_seconds: Math.floor(element.currentTime || 0), duration_seconds: Math.floor(element.duration || 0), finished: element.ended === true, speed_milli: Math.round(speedRef.current * 1000) }));
     } catch { /* playback state is a convenience; failing to save it must not interrupt listening */ }
   }
 
@@ -114,11 +157,40 @@ export default function HarpPage() {
     await savePosition();
   }
 
+  async function playEpisode(feed, episode) {
+    releaseBlob(); setAudioUrl("");
+    await beginPlayback(episodeKey(feed, episode), true);
+    setPlaying({ ...episode, show: feed.title, source: "podcast" });
+  }
+
+  async function playBlob(key, title, path, source) {
+    setBusy(true); setNotice("");
+    try {
+      await beginPlayback(key, true);
+      const blob = await coreBlobRequest(path);
+      releaseBlob();
+      audioUrlRef.current = URL.createObjectURL(blob);
+      setAudioUrl(audioUrlRef.current);
+      setPlaying({ id: key, title, source });
+    } catch (error) { setNotice(error.message); }
+    finally { setBusy(false); }
+  }
+
+  function playSong(item) {
+    return playBlob(`music:${item.path}`, item.name.replace(/\.[a-z0-9]+$/i, ""), `/api/v1/library/bytes?shelf=music&path=${encodeURIComponent(item.path)}`, "music");
+  }
+
+  function playOwned(track) {
+    const fileId = track.audio_ref.startsWith("vault/") ? track.audio_ref.slice("vault/".length) : "";
+    if (!fileId) { setNotice("This track points to an outside source. Open it there."); return; }
+    return playBlob(track.track_id, track.title, `/api/v1/files/${encodeURIComponent(fileId)}/content`, "vault");
+  }
+
   async function saveShow(feed) {
     try {
-      const saved = await coreRequest("/api/v1/harp/saved-shows", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ feed_id: feed.id, title: feed.title, author: feed.author || "", description: feed.description || "", image: feed.artwork || feed.image || null, feed_url: feed.url || "" }) });
+      const saved = await coreRequest("/api/v1/harp/saved-shows", JSON_POST({ feed_id: feed.id, title: feed.title, author: feed.author || "", description: feed.description || "", image: feed.artwork || feed.image || null, feed_url: feed.url || "" }));
       setSavedShows(current => [saved, ...current.filter(item => item.feed_id !== saved.feed_id)]);
-      setNotice("Show saved to your Harp library.");
+      setNotice("Show saved.");
     } catch (error) { setNotice(error.message); }
   }
 
@@ -131,9 +203,9 @@ export default function HarpPage() {
 
   async function downloadEpisode(feed, episode) {
     try {
-      const record = await coreRequest("/api/v1/harp/downloads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ episode_key: episodeKey(feed, episode), title: episode.title, enclosure_url: episode.enclosureUrl }) });
+      const record = await coreRequest("/api/v1/harp/downloads", JSON_POST({ episode_key: episodeKey(feed, episode), title: episode.title, enclosure_url: episode.enclosureUrl }));
       setDownloads(current => [record, ...current.filter(item => item.download_id !== record.download_id)]);
-      setNotice("Download started. Progress shows in your downloads below.");
+      setNotice("Downloading. It shows under Downloads.");
     } catch (error) { setNotice(error.message); }
   }
 
@@ -141,11 +213,11 @@ export default function HarpPage() {
     event.preventDefault();
     setBusy(true); setNotice("");
     try {
-      const created = await coreRequest("/api/v1/harp/my-shows", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: showForm.title.trim(), description: showForm.description.trim(), author: showForm.author.trim(), language: showForm.language.trim() || "en", categories: showForm.categories.split(",").map(item => item.trim()).filter(Boolean), artwork_file_id: showForm.artwork_file_id || null }) });
+      const created = await coreRequest("/api/v1/harp/my-shows", JSON_POST({ title: showForm.title.trim(), description: showForm.description.trim(), author: showForm.author.trim(), language: showForm.language.trim() || "en", categories: showForm.categories.split(",").map(item => item.trim()).filter(Boolean), artwork_file_id: showForm.artwork_file_id || null }));
       setMyShows(current => [created, ...current]);
       setEpisodeForm(current => ({ ...current, show_id: created.show_id }));
       setShowForm({ title: "", description: "", author: "", language: "en", categories: "", artwork_file_id: "" });
-      setNotice("Your show is created. Add an episode below, then share its feed address.");
+      setNotice("Your show is made. Add its first episode below.");
     } catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
   }
@@ -155,9 +227,9 @@ export default function HarpPage() {
     if (!episodeForm.show_id || !episodeForm.audio_file_id) return;
     setBusy(true); setNotice("");
     try {
-      await coreRequest(`/api/v1/harp/my-shows/${encodeURIComponent(episodeForm.show_id)}/episodes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: episodeForm.title.trim(), description: "", audio_file_id: episodeForm.audio_file_id, duration_seconds: Number(episodeForm.duration_seconds) || 0 }) });
+      await coreRequest(`/api/v1/harp/my-shows/${encodeURIComponent(episodeForm.show_id)}/episodes`, JSON_POST({ title: episodeForm.title.trim(), description: "", audio_file_id: episodeForm.audio_file_id, duration_seconds: Number(episodeForm.duration_seconds) || 0 }));
       setEpisodeForm(current => ({ ...current, title: "", audio_file_id: "", duration_seconds: 0 }));
-      setNotice("Episode added. It is in your show's feed now.");
+      setNotice("Episode added. Anyone following your show's feed gets it.");
     } catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
   }
@@ -168,63 +240,158 @@ export default function HarpPage() {
     if (!file) return;
     setBusy(true); setNotice("");
     try {
-      const created = await coreRequest("/api/v1/harp/tracks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: trackTitle.trim() || file.file_name, audio_ref: `vault/${file.file_id}`, kind: "music", duration_seconds: Number(duration), value_block_id: valueBlockId || null }) });
-      setTracks(current => [created, ...current]); setTrackTitle(""); setValueBlockId(""); setNotice("Added to your private Harp library.");
-    } catch (error) { setNotice(error.message); }
-    finally { setBusy(false); }
-  }
-
-  async function playOwned(track) {
-    const fileId = track.audio_ref.startsWith("vault/") ? track.audio_ref.slice("vault/".length) : "";
-    if (!fileId) { setNotice("This track points to an external source. Open it from its original source."); return; }
-    setBusy(true); setNotice("");
-    try {
-      await beginPlayback(track.track_id, true);
-      const blob = await coreBlobRequest(`/api/v1/files/${encodeURIComponent(fileId)}/content`);
-      setPlaying({ id: track.track_id, title: track.title, source: "vault" });
-      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
-      audioUrlRef.current = URL.createObjectURL(blob);
-      setAudioUrl(audioUrlRef.current);
+      const created = await coreRequest("/api/v1/harp/tracks", JSON_POST({ title: trackTitle.trim() || file.file_name, audio_ref: `vault/${file.file_id}`, kind: "music", duration_seconds: Number(duration), value_block_id: valueBlockId || null }));
+      setTracks(current => [created, ...current]); setTrackTitle(""); setValueBlockId(""); setNotice("Added to your tracks.");
     } catch (error) { setNotice(error.message); }
     finally { setBusy(false); }
   }
 
   async function enqueue(track) {
-    try { const updated = await coreRequest("/api/v1/harp/queue", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ track_id: track.track_id }) }); setQueue(updated.tracks || []); }
+    try { const updated = await coreRequest("/api/v1/harp/queue", JSON_POST({ track_id: track.track_id })); setQueue(updated.tracks || []); setNotice(`${track.title} is up next.`); }
     catch (error) { setNotice(error.message); }
+  }
+
+  function feedAddress(show) {
+    const origin = window.location.origin.startsWith("http") ? window.location.origin : "";
+    return `${origin}/api/v1/harp/shows/${show.show_id}/feed.xml`;
+  }
+
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); setNotice("Copied."); } catch { setNotice(text); }
   }
 
   const online = manor.data.health?.status === "ok";
   const compatibleValueBlocks = valueBlocks.filter(block => block.content_id === `vault/${chosenFile}`);
-  return <MacksieShell activeWard="harp" className="harp-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={manor.refresh} title="Harp">
-    <header className="harp-heading"><div><span>LISTEN ON YOUR TERMS</span><h1>Harp</h1><p>Find independent shows, listen in your browser, and follow the work you love.</p></div><FiHeadphones aria-hidden="true" /></header>
-    <form className="harp-search" onSubmit={search}><FiSearch aria-hidden="true"/><input value={term} onChange={event => setTerm(event.target.value)} maxLength={160} placeholder="Search podcasts" aria-label="Search podcasts" required/><button disabled={busy}>{busy ? "Searching…" : "Discover"}</button></form>
-    {notice && <div className="harp-notice"><FiAlertTriangle/>{notice}</div>}
-    <div className="harp-layout">
-      <section className="harp-results"><h2>Shows {feeds.length > 0 && <small>{feeds.length} results</small>}</h2>{feeds.length ? feeds.map(feed => <button className={`harp-feed ${selected?.id === feed.id ? "is-selected" : ""}`} key={feed.id} onClick={() => openFeed(feed)}>
-        {(feed.artwork || feed.image) && <img src={feed.artwork || feed.image} alt="" loading="lazy"/>}<span><strong>{feed.title}</strong><small>{feed.author || "Independent show"} · {feed.episodeCount} episodes</small></span><FiPlay aria-hidden="true"/>
-      </button>) : <XuEmpty className="harp-empty" text="Search to discover shows from Podcast Index." />}</section>
-      <section className="harp-episodes"><h2>{selected ? selected.title : "Episodes"}</h2>{selected && (savedShows.some(item => item.feed_id === selected.id)
-        ? <button onClick={() => unsaveShow(selected.id)}>Saved. Remove from your library</button>
-        : <button onClick={() => saveShow(selected)}>Save show to your library</button>)}{episodes.length ? episodes.map(episode => {
-        const audioUrl = /^https:\/\//i.test(episode.enclosureUrl) ? episode.enclosureUrl : "";
-        return <article className="harp-episode" key={episode.id}><div><strong>{episode.title}</strong><small>{episode.datePublished ? new Date(episode.datePublished * 1000).toLocaleDateString() : "Date unavailable"}{episode.duration ? ` · ${Math.round(episode.duration / 60)} min` : ""}</small>{episode.description && <p>{episode.description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 260)}</p>}{episode.value?.destinations?.length > 0 && <details className="harp-value"><summary>Creator value recipients · informational</summary>{episode.value.destinations.map((recipient, index) => <small key={`${episode.id}-value-${index}`}>{recipient.name || recipient.type || "Recipient"}{recipient.split != null ? ` · ${recipient.split}% split` : ""}{recipient.address ? ` · ${recipient.address}` : ""}</small>)}<small>Payments are not enabled in Harp yet. Never send a payment without confirming recipient and amount in your wallet.</small></details>}</div><span><button disabled={!audioUrl} onClick={async () => { if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current); audioUrlRef.current = ""; setAudioUrl(""); await beginPlayback(episodeKey(selected, episode), true); setPlaying({ ...episode, source: "podcast" }); }} aria-label={`Play ${episode.title}`}><FiPlay/></button>{audioUrl && <button onClick={() => downloadEpisode(selected, episode)}>Download</button>}</span></article>;
-      }) : <XuEmpty className="harp-empty" text={selected ? "Loading episodes…" : "Choose a show to see its latest episodes."} />}</section>
-    </div>
-    <section className="harp-library"><div><span>YOUR CORE · PRIVATE BY DEFAULT</span><h2>Your music library</h2><p>Audio files stay in your Vault. Harp adds signed track details and a private listening queue.</p><p>Where your music lives: music you keep on this computer is listed in your <a href="#/library">Library</a>. Harp adds track details and a queue on top. The public shelf's sounds are on the Library page.</p></div>
-      {library.length ? <form className="harp-add-track" onSubmit={addLibraryTrack}><select value={chosenFile} onChange={event => { setChosenFile(event.target.value); setValueBlockId(""); }} aria-label="Choose an audio file"><option value="">Choose an audio file in Vault</option>{library.map(file => <option key={file.file_id} value={file.file_id}>{file.file_name}</option>)}</select><input value={trackTitle} onChange={event => setTrackTitle(event.target.value)} maxLength={256} placeholder="Track title (optional)" aria-label="Track title"/><label>Duration (seconds)<input type="number" min="1" max="86400" value={duration} onChange={event => setDuration(event.target.value)}/></label><label>Creator terms<select value={valueBlockId} onChange={event => setValueBlockId(event.target.value)}><option value="">No value block</option>{compatibleValueBlocks.map(block => <option key={block.block_id} value={block.block_id}>{block.visibility} · {block.block_id.slice(0, 8)}…</option>)}</select></label><button disabled={!chosenFile || busy}>Add to Harp</button><small className="harp-value-help">To attach creator splits, create a Treasury value block for content ID <code>vault/{chosenFile || "<file-id>"}</code>. The block records terms only; payments are not connected.</small></form> : <XuEmpty className="harp-empty" text="No audio files found in this computer's Vault yet. Add an audio file in Vault, then return here." />}
-      <div className="harp-owned-tracks">{tracks.map(track => <article key={track.track_id}><span><strong>{track.title}</strong><small>{track.kind} · {Math.floor(track.duration_seconds / 60)} min · signed on this computer</small></span><button onClick={() => playOwned(track)} disabled={busy}>Play</button><button onClick={() => enqueue(track)}>Queue</button></article>)}</div>
-      {!!queue.length && <div className="harp-queue"><strong>Up next</strong>{queue.map((track, index) => <span key={track.track_id}>{index + 1}. {track.title}</span>)}</div>}
+  const crumbs = folder ? folder.split("/") : [];
+
+  const musicTab = <>
+    <section className="harp-section">
+      <header className="harp-section__head"><h2><FiMusic /> On this computer</h2>
+        {crumbs.length > 0 && <nav className="harp-crumbs" aria-label="Folder"><button type="button" onClick={() => loadSongs("")}>Music</button>{crumbs.map((part, i) => <button type="button" key={i} onClick={() => loadSongs(crumbs.slice(0, i + 1).join("/"))}>{part}</button>)}</nav>}
+      </header>
+      {songsError ? <p className="harp-quiet">{songsError}</p>
+        : songs === null ? <p className="harp-quiet">Loading your music…</p>
+        : songs.length === 0 ? <XuEmpty className="harp-empty" text={folder ? "This folder is empty." : "No music found yet. Put songs in your Music folder and they show here."} />
+        : <ul className="harp-rows">{songs.map((item) => item.isFolder
+          ? <li key={item.path}><button type="button" className="harp-row" onClick={() => loadSongs(item.path)}><span className="harp-row__icon"><FiFolder /></span><span className="harp-row__words"><strong>{item.name}</strong><small>{item.size} {item.size === 1 ? "item" : "items"}</small></span></button></li>
+          : <li key={item.path}><div className={`harp-row${playing?.id === `music:${item.path}` ? " is-playing" : ""}`}>
+              <button type="button" className="harp-row__icon" disabled={!item.playable || busy} onClick={() => playSong(item)} aria-label={`Play ${item.name}`}><FiPlay /></button>
+              <span className="harp-row__words"><strong>{item.name.replace(/\.[a-z0-9]+$/i, "")}</strong><small>{item.playable ? (item.format || "").toUpperCase() : item.unplayableWords || "Cannot be played here"}</small></span>
+            </div></li>)}</ul>}
+      <p className="harp-quiet">Where your music lives: the songs in your Music folder, also listed in your <a href="#/library">Library</a>. The public shelf's sounds are on the Library page.</p>
     </section>
-    {playing && <aside className="harp-player"><div><small>NOW PLAYING · {playing.source === "podcast" ? "PODCAST" : "YOUR LIBRARY"}</small><strong>{playing.title}</strong></div>{playing.source === "vault" ? <audio ref={audioElementRef} key={audioUrl} controls autoPlay src={audioUrl} onLoadedMetadata={handleLoadedMetadata} onPause={savePosition} onEnded={savePosition} onError={() => setNotice("This Vault file could not be played by the browser.")}/> : <audio ref={audioElementRef} key={playing.id} controls autoPlay src={playing.enclosureUrl} onLoadedMetadata={handleLoadedMetadata} onPause={savePosition} onEnded={savePosition} onError={() => setNotice("This publisher's audio could not be played here. The feed may be offline or block browser playback.")}/>}<label>Speed<select value={speed} onChange={event => changeSpeed(event.target.value)} aria-label="Playback speed"><option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.25}>1.25×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select></label><button onClick={async () => { await savePosition(); setPlaying(null); setAudioUrl(""); if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current); audioUrlRef.current = ""; }}>Close</button></aside>}
-    {!!savedShows.length && <section className="harp-library"><div><span>YOUR PODCAST LIBRARY</span><h2>Saved shows</h2></div><div className="harp-owned-tracks">{savedShows.map(show => <article key={show.feed_id}><span><strong>{show.title}</strong><small>{show.author || "Independent show"}</small></span><button onClick={() => openFeed({ id: show.feed_id, title: show.title, author: show.author, description: show.description, artwork: show.image, image: show.image, url: show.feed_url })}>Episodes</button><button onClick={() => unsaveShow(show.feed_id)}>Remove</button></article>)}</div></section>}
-    {!!downloads.length && <section className="harp-library"><div><span>ON THIS CORE</span><h2>Downloads</h2></div><div className="harp-owned-tracks">{downloads.map(record => <article key={record.download_id}><span><strong>{record.title}</strong><small>{record.state}{record.bytes_total ? ` · ${Math.min(100, Math.round((record.bytes_downloaded / record.bytes_total) * 100))}%` : ""}{record.error ? ` · ${record.error}` : ""}</small></span></article>)}</div></section>}
-    <section className="harp-library"><div><span>YOUR OWN SHOW</span><h2>Create a podcast</h2><p>Make a show here, add episodes from audio in your Vault, and Harp hosts its feed from this Core. Share the feed address with any podcast app.</p></div>
-      <form className="harp-add-track" onSubmit={createShow}><input value={showForm.title} onChange={event => setShowForm(current => ({ ...current, title: event.target.value }))} maxLength={256} placeholder="Show title" aria-label="Show title" required/><input value={showForm.author} onChange={event => setShowForm(current => ({ ...current, author: event.target.value }))} maxLength={256} placeholder="Author" aria-label="Show author" required/><input value={showForm.description} onChange={event => setShowForm(current => ({ ...current, description: event.target.value }))} maxLength={4000} placeholder="What is the show about?" aria-label="Show description" required/><input value={showForm.language} onChange={event => setShowForm(current => ({ ...current, language: event.target.value }))} maxLength={35} placeholder="Language (en)" aria-label="Show language"/><input value={showForm.categories} onChange={event => setShowForm(current => ({ ...current, categories: event.target.value }))} placeholder="Categories, comma separated" aria-label="Show categories"/><label>Artwork<select value={showForm.artwork_file_id} onChange={event => setShowForm(current => ({ ...current, artwork_file_id: event.target.value }))} aria-label="Show artwork"><option value="">No artwork</option>{images.map(file => <option key={file.file_id} value={file.file_id}>{file.file_name}</option>)}</select></label><button disabled={busy}>Create show</button></form>
-      {!!myShows.length && <div className="harp-owned-tracks">{myShows.map(show => <article key={show.show_id}><span><strong>{show.title}</strong><small>Feed: /api/v1/harp/shows/{show.show_id}/feed.xml</small></span><ThreadComments surface="harp" first={show.show_id} /></article>)}</div>}
-      {!!myShows.length && <form className="harp-add-track" onSubmit={addShowEpisode}><select value={episodeForm.show_id} onChange={event => setEpisodeForm(current => ({ ...current, show_id: event.target.value }))} aria-label="Choose your show"><option value="">Choose your show</option>{myShows.map(show => <option key={show.show_id} value={show.show_id}>{show.title}</option>)}</select><select value={episodeForm.audio_file_id} onChange={event => setEpisodeForm(current => ({ ...current, audio_file_id: event.target.value }))} aria-label="Choose episode audio"><option value="">Choose an audio file in Vault</option>{library.map(file => <option key={file.file_id} value={file.file_id}>{file.file_name}</option>)}</select><input value={episodeForm.title} onChange={event => setEpisodeForm(current => ({ ...current, title: event.target.value }))} maxLength={256} placeholder="Episode title" aria-label="Episode title" required/><label>Duration (seconds)<input type="number" min="0" max="86400" value={episodeForm.duration_seconds} onChange={event => setEpisodeForm(current => ({ ...current, duration_seconds: event.target.value }))}/></label><button disabled={!episodeForm.show_id || !episodeForm.audio_file_id || busy}>Add episode</button></form>}
+
+    <section className="harp-section">
+      <header className="harp-section__head"><h2><FiStar /> Your tracks</h2></header>
+      <p className="harp-quiet">Harp adds track details and a queue on top.</p>
+      {tracks.length ? <ul className="harp-rows">{tracks.map(track => <li key={track.track_id}><div className={`harp-row${playing?.id === track.track_id ? " is-playing" : ""}`}>
+        <button type="button" className="harp-row__icon" disabled={busy} onClick={() => playOwned(track)} aria-label={`Play ${track.title}`}><FiPlay /></button>
+        <span className="harp-row__words"><strong>{track.title}</strong><small>{minutes(track.duration_seconds) || track.kind}</small></span>
+        <button type="button" className="harp-ghost" onClick={() => enqueue(track)}><FiList /> Queue</button>
+      </div></li>)}</ul> : <p className="harp-quiet">No tracks yet. Add one from your files below.</p>}
+      {!!queue.length && <div className="harp-queue"><strong>Up next</strong>{queue.map((track, index) => <span key={track.track_id}>{index + 1}. {track.title}</span>)}</div>}
+      <details className="harp-details"><summary><FiPlus /> Add a track from your files</summary>
+        {library.length ? <form className="harp-form" onSubmit={addLibraryTrack}>
+          <select value={chosenFile} onChange={event => { setChosenFile(event.target.value); setValueBlockId(""); }} aria-label="Choose an audio file"><option value="">Choose an audio file</option>{library.map(file => <option key={file.file_id} value={file.file_id}>{file.file_name}</option>)}</select>
+          <input value={trackTitle} onChange={event => setTrackTitle(event.target.value)} maxLength={256} placeholder="Title (optional)" aria-label="Track title" />
+          <label>Length in seconds<input type="number" min="1" max="86400" value={duration} onChange={event => setDuration(event.target.value)} /></label>
+          {compatibleValueBlocks.length > 0 && <label>Creator terms<select value={valueBlockId} onChange={event => setValueBlockId(event.target.value)}><option value="">None</option>{compatibleValueBlocks.map(block => <option key={block.block_id} value={block.block_id}>{block.visibility} · {block.block_id.slice(0, 8)}</option>)}</select></label>}
+          <button className="harp-solid" disabled={!chosenFile || busy}>Add track</button>
+        </form> : <p className="harp-quiet">No audio in your files yet. Add an audio file in Files, then come back.</p>}
+      </details>
+    </section>
+  </>;
+
+  const showGrid = (list, savedView) => <div className="harp-grid">{list.map(feed => {
+    const art = feed.artwork || feed.image;
+    return <button type="button" key={feed.id || feed.feed_id} className={`harp-tile${selected?.id === (feed.id || feed.feed_id) ? " is-selected" : ""}`}
+      onClick={() => openFeed(savedView ? { id: feed.feed_id, title: feed.title, author: feed.author, description: feed.description, artwork: feed.image, image: feed.image, url: feed.feed_url } : feed)}>
+      {art ? <img src={art} alt="" loading="lazy" /> : <span className="harp-tile__blank"><FiMic /></span>}
+      <strong>{feed.title}</strong><small>{feed.author || "Independent show"}</small>
+    </button>;
+  })}</div>;
+
+  const podcastsTab = <>
+    <form className="harp-search" onSubmit={search}><FiSearch aria-hidden="true" /><input value={term} onChange={event => setTerm(event.target.value)} maxLength={160} placeholder="Search every podcast" aria-label="Search podcasts" required /><button disabled={busy}>{busy ? "Searching…" : "Search"}</button></form>
+    {selected ? <section className="harp-section harp-show">
+      <header className="harp-show__head">
+        {(selected.artwork || selected.image) && <img src={selected.artwork || selected.image} alt="" />}
+        <div><button type="button" className="harp-ghost" onClick={() => setSelected(null)}>Back</button><h2>{selected.title}</h2><p className="harp-quiet">{selected.author || "Independent show"}</p>
+          <div className="harp-actions">{savedShows.some(item => item.feed_id === selected.id)
+            ? <button type="button" className="harp-ghost" onClick={() => unsaveShow(selected.id)}>Saved. Remove from your library</button>
+            : <button type="button" className="harp-solid" onClick={() => saveShow(selected)}><FiStar /> Save show</button>}
+            {selected.url && <button type="button" className="harp-ghost" onClick={() => shareToPlaza({ kind: "track", url: selected.url, title: selected.title, image: selected.artwork || selected.image || "", note: selected.author || "" })}><FiShare2 /> Share to Plaza</button>}
+          </div></div>
+      </header>
+      {episodes.length ? <ul className="harp-rows">{episodes.map(episode => {
+        const audio = /^https:\/\//i.test(episode.enclosureUrl) ? episode.enclosureUrl : "";
+        return <li key={episode.id}><div className={`harp-row harp-row--tall${playing?.id === episode.id ? " is-playing" : ""}`}>
+          <button type="button" className="harp-row__icon" disabled={!audio} onClick={() => playEpisode(selected, episode)} aria-label={`Play ${episode.title}`}><FiPlay /></button>
+          <span className="harp-row__words"><strong>{episode.title}</strong>
+            <small>{episode.datePublished ? new Date(episode.datePublished * 1000).toLocaleDateString() : ""}{episode.duration ? ` · ${minutes(episode.duration)}` : ""}</small>
+            {episode.description && <p>{cleanText(episode.description).slice(0, 220)}</p>}
+            {episode.value?.destinations?.length > 0 && <details className="harp-value"><summary>Who this creator asks tips to go to</summary>{episode.value.destinations.map((recipient, index) => <small key={`${episode.id}-value-${index}`}>{recipient.name || recipient.type || "Recipient"}{recipient.split != null ? ` · ${recipient.split}%` : ""}</small>)}<small>Tipping from Harp is not switched on yet.</small></details>}
+          </span>
+          {audio && <button type="button" className="harp-ghost" onClick={() => downloadEpisode(selected, episode)} aria-label={`Download ${episode.title}`}><FiDownload /></button>}
+        </div></li>;
+      })}</ul> : <XuEmpty className="harp-empty" text="Loading episodes…" />}
+    </section> : <>
+      {searched && <section className="harp-section"><header className="harp-section__head"><h2>Shows {feeds.length > 0 && <small>{feeds.length} found</small>}</h2></header>
+        {feeds.length ? showGrid(feeds, false) : <p className="harp-quiet">{busy ? "Searching…" : "Nothing found. Try other words."}</p>}</section>}
+      <section className="harp-section"><header className="harp-section__head"><h2><FiStar /> Your shows</h2></header>
+        {savedShows.length ? showGrid(savedShows, true) : <XuEmpty className="harp-empty" text="Search to discover shows from Podcast Index." />}</section>
+      {!!downloads.length && <section className="harp-section"><header className="harp-section__head"><h2><FiDownload /> Downloads</h2></header>
+        <ul className="harp-rows">{downloads.map(record => <li key={record.download_id}><div className="harp-row"><span className="harp-row__icon"><FiDownload /></span><span className="harp-row__words"><strong>{record.title}</strong><small>{record.state}{record.bytes_total ? ` · ${Math.min(100, Math.round((record.bytes_downloaded / record.bytes_total) * 100))}%` : ""}{record.error ? ` · ${record.error}` : ""}</small></span></div></li>)}</ul></section>}
+    </>}
+  </>;
+
+  const makeTab = <>
+    <section className="harp-section"><header className="harp-section__head"><h2><FiMic /> Your own show</h2></header>
+      <p className="harp-quiet">Make a podcast or an album here. Harp gives it a public feed that any podcast app can follow, and you can share it to the Plaza.</p>
+      {myShows.length > 0 && <ul className="harp-rows">{myShows.map(show => <li key={show.show_id}><div className="harp-row harp-row--tall">
+        <span className="harp-row__icon"><FiMic /></span>
+        <span className="harp-row__words"><strong>{show.title}</strong><small>{show.author}</small>
+          <span className="harp-actions">
+            <button type="button" className="harp-ghost" onClick={() => copy(feedAddress(show))}><FiCopy /> Copy feed address</button>
+            <button type="button" className="harp-ghost" onClick={() => shareToPlaza({ kind: "track", url: feedAddress(show), title: show.title, note: show.author || "" })}><FiShare2 /> Share to Plaza</button>
+          </span>
+          <ThreadComments surface="harp" first={show.show_id} />
+        </span>
+      </div></li>)}</ul>}
+      <details className="harp-details" open={!myShows.length}><summary><FiPlus /> Make a new show</summary>
+        <form className="harp-form" onSubmit={createShow}>
+          <input value={showForm.title} onChange={event => setShowForm(current => ({ ...current, title: event.target.value }))} maxLength={256} placeholder="Show name" aria-label="Show title" required />
+          <input value={showForm.author} onChange={event => setShowForm(current => ({ ...current, author: event.target.value }))} maxLength={256} placeholder="Your name as the maker" aria-label="Show author" required />
+          <textarea value={showForm.description} onChange={event => setShowForm(current => ({ ...current, description: event.target.value }))} maxLength={4000} placeholder="What is it about?" aria-label="Show description" rows={3} required />
+          <input value={showForm.categories} onChange={event => setShowForm(current => ({ ...current, categories: event.target.value }))} placeholder="Kinds, with commas (Music, Comedy...)" aria-label="Show categories" />
+          <label>Language<input value={showForm.language} onChange={event => setShowForm(current => ({ ...current, language: event.target.value }))} maxLength={35} aria-label="Show language" /></label>
+          {images.length > 0 && <label>Cover picture<select value={showForm.artwork_file_id} onChange={event => setShowForm(current => ({ ...current, artwork_file_id: event.target.value }))} aria-label="Show artwork"><option value="">None</option>{images.map(file => <option key={file.file_id} value={file.file_id}>{file.file_name}</option>)}</select></label>}
+          <button className="harp-solid" disabled={busy}>Make the show</button>
+        </form>
+      </details>
+      {myShows.length > 0 && <details className="harp-details"><summary><FiPlus /> Add an episode or song</summary>
+        <form className="harp-form" onSubmit={addShowEpisode}>
+          <select value={episodeForm.show_id} onChange={event => setEpisodeForm(current => ({ ...current, show_id: event.target.value }))} aria-label="Choose your show"><option value="">Which show</option>{myShows.map(show => <option key={show.show_id} value={show.show_id}>{show.title}</option>)}</select>
+          <select value={episodeForm.audio_file_id} onChange={event => setEpisodeForm(current => ({ ...current, audio_file_id: event.target.value }))} aria-label="Choose episode audio"><option value="">Choose the audio from your files</option>{library.map(file => <option key={file.file_id} value={file.file_id}>{file.file_name}</option>)}</select>
+          <input value={episodeForm.title} onChange={event => setEpisodeForm(current => ({ ...current, title: event.target.value }))} maxLength={256} placeholder="Title" aria-label="Episode title" required />
+          <label>Length in seconds<input type="number" min="0" max="86400" value={episodeForm.duration_seconds} onChange={event => setEpisodeForm(current => ({ ...current, duration_seconds: event.target.value }))} /></label>
+          <button className="harp-solid" disabled={!episodeForm.show_id || !episodeForm.audio_file_id || busy}>Add it</button>
+        </form>
+      </details>}
     </section>
     {bank && <p className="harp-tip">{bank.state === "set" ? tipLineView(bank.address).text : <a href="/treasury">{tipLineView(null).text}</a>}</p>}
-    <footer className="harp-boundary">Podcast discovery is provided by Podcast Index. Shows and audio belong to their publishers; availability and browser playback depend on each publisher's feed and server. Paid listening is not connected yet; tips go through the Bank, above.</footer>
+  </>;
+
+  return <MacksieShell activeWard="harp" className={`harp-page${playing ? " harp-page--playing" : ""}`} identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={manor.refresh} title="Harp">
+    <header className="harp-heading"><div><h1>Harp</h1><p>Your music, every podcast, and the shows you make.</p></div>
+      <div className="harp-switch" role="tablist" aria-label="Harp">
+        {[["music", "Your music", FiMusic], ["podcasts", "Podcasts", FiHeadphones], ["make", "Make", FiMic]].map(([id, word, Icon]) =>
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}><Icon /> {word}</button>)}
+      </div>
+    </header>
+    {notice && <div className="harp-notice" role="status"><FiAlertTriangle />{notice}<button type="button" className="harp-ghost" onClick={() => setNotice("")}>OK</button></div>}
+    {tab === "music" ? musicTab : tab === "podcasts" ? podcastsTab : makeTab}
+    <footer className="harp-boundary">Podcast search comes from Podcast Index. Shows belong to the people who make them.</footer>
+    {playing && <aside className="harp-player"><div><small>NOW PLAYING · {playing.source === "podcast" ? (playing.show || "PODCAST").toUpperCase() : "YOUR MUSIC"}</small><strong>{playing.title}</strong></div>{playing.source === "podcast" ? <audio ref={audioElementRef} key={playing.id} controls autoPlay src={playing.enclosureUrl} onLoadedMetadata={handleLoadedMetadata} onPause={savePosition} onEnded={savePosition} onError={() => setNotice("This show's audio could not be played here. Its server may be offline.")} /> : <audio ref={audioElementRef} key={audioUrl} controls autoPlay src={audioUrl} onLoadedMetadata={handleLoadedMetadata} onPause={savePosition} onEnded={savePosition} onError={() => setNotice("This file could not be played here.")} />}<label>Speed<select value={speed} onChange={event => changeSpeed(event.target.value)} aria-label="Playback speed"><option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.25}>1.25×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select></label><button onClick={async () => { await savePosition(); setPlaying(null); setAudioUrl(""); releaseBlob(); }}>Close</button></aside>}
   </MacksieShell>;
 }

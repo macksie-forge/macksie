@@ -30,7 +30,7 @@ export function memberToken() {
 }
 
 function wantsMember(message, status) {
-  return status === 401 || status === 403 || /sign in|name or word not accepted|belongs to the owner|save your account/i.test(String(message || ""));
+  return status === 401 || status === 403 || /HTTP 40[13]\b|sign in|name or word not accepted|belongs to the owner|save your account/i.test(String(message || ""));
 }
 
 export async function coreRequest(path, options = {}) {
@@ -84,12 +84,24 @@ export async function coreBlobRequest(path, options = {}) {
     try {
       const response = await invoke("core_binary_request", { path });
       return new Blob([new Uint8Array(response.bytes)], { type: response.content_type });
-    } catch (error) { throw new Error(String(error)); }
+    } catch (error) {
+      const member = memberToken();
+      if (!member || !wantsMember(error)) throw new Error(String(error));
+      try {
+        const response = await invoke("session_binary_request", { method: "GET", path, body: null, token: member });
+        return new Blob([new Uint8Array(response.bytes)], { type: response.content_type });
+      } catch (second) { throw new Error(String(second)); }
+    }
   }
   const token = window.MACKSIE_AUTH_TOKEN;
   const headers = new Headers(options.headers || {});
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+  let response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+  const member = memberToken();
+  if ((response.status === 401 || response.status === 403) && member && member !== token) {
+    headers.set("Authorization", `Bearer ${member}`);
+    response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+  }
   if (!response.ok) {
     let message = `Core request failed: HTTP ${response.status}`;
     try { message = (await response.json())?.error || message; } catch { /* binary or empty error */ }
