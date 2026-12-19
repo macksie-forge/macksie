@@ -46,7 +46,7 @@ const WARDS = [
   ["chronicle", "Chronicle", "A private timeline of the people and things you keep.", "▤", "News & Ranking"],
   ["forge", "Forge", "An open home for apps, extensions, and themes.", "⚒", "Code & Repos"],
   ["kingdom", "Kingdom", "A living world, built from Veloren, joined through Macksie.", "♞", "The Living World"],
-  ["kingdom-kart", "Kingdom Kart", "Open-world social racing where your identity travels with you.", "⚑", "The Racing Universe"],
+  ["kingdom-kart", "Macksie Kart", "Open-world social racing where your identity travels with you.", "⚑", "The Racing Universe"],
 ];
 
 /* What's actually functioning today. Everything else in WARDS is real
@@ -1509,7 +1509,7 @@ function renderModules() {
  * the API's shape (play.js builds the request); RetroDECK remains
  * the invisible engine under that road in DP1, as the plan says.
  *
- * Kingdom Kart is a citizen here: its page (and the Kart shelf
+ * Macksie Kart is a citizen here: its page (and the Kart shelf
  * entry's page) carries host/join over the house's own launcher and
  * session note, through the Rust bridge in src/kart.rs.
  */
@@ -1747,7 +1747,7 @@ function bindSavesSection(repainted = false) {
 /** Melee is one app (founder 2026-12-16: "melee arcade and melee can be
  *  under the same app"): your library, the in-app Arcade, the online
  *  games and your saves, one tab each. */
-const PLAY_TABS = [["games", "Library"], ["games/arcade", "Arcade"], ["games/online", "Online"], ["games/saves", "Saves"]];
+const PLAY_TABS = [["games", "Library"], ["games/arcade", "Arcade"], ["games/online", "Online"], ["ward/teddy", "Teddy Quest"], ["games/saves", "Saves"]];
 function playTabsHtml(active) {
   return `<nav class="play-tabs" aria-label="Melee">${PLAY_TABS.map(([route, word]) =>
     `<a href="#/${route}" class="${route === active ? "on" : ""}"${route === active ? ' aria-current="page"' : ""}>${word}</a>`).join("")}</nav>`;
@@ -1758,8 +1758,8 @@ function playHead(active, sub) {
 function renderPlayOnline() {
   const kartEntry = findKartEntry();
   return `${playHead("games/online", "Race, fight and keep score with friends.")}
-    <div class="play-online"><section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>Macksie's own kart racing. Host a race night, join one, and see the board.</p></div><a class="btn" href="#/games/kart">Open Kingdom Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>
-    <section class="play-kart-card"><div><h2>Kingdom Clash</h2><p>Macksie's own arena game. Host a match, join one, and see the board.</p></div><a class="btn" href="#/games/arena">Open Kingdom Clash &rarr;</a></section>
+    <div class="play-online"><section class="play-kart-card"><div><h2>Macksie Kart</h2><p>Macksie's own kart racing. Host a race night, join one, and see the board.</p></div><a class="btn" href="#/games/kart">Open Macksie Kart &rarr;</a>${kartEntry ? `<a class="btn secondary" href="#/games/game/${encodeURIComponent(kartEntry.id)}">Its shelf page</a>` : ""}</section>
+    <section class="play-kart-card"><div><h2>Macksie Clash</h2><p>Macksie's own arena game. Host a match, join one, and see the board.</p></div><a class="btn" href="#/games/arena">Open Macksie Clash &rarr;</a></section>
     <section class="play-kart-card"><div><h2>The Boards</h2><p>Every race and match from both games, in one place.</p></div><a class="btn" href="#/games/board">Read the boards &rarr;</a></section>
     <section class="play-kart-card"><div><h2>Game Night</h2><p>One act starts the night on both games. The boards stand between rounds.</p></div><a class="btn" href="#/games/night">Open Game Night &rarr;</a></section>
     </div>`;
@@ -1828,9 +1828,9 @@ function renderPlayGame(entryId) {
        <div class="bp-dialog-actions"><button type="button" class="bp-primary play-launch" id="play-launch" data-entry="${escapeHtml(entry.id)}">&#9654; PLAY</button></div>
        <p id="play-launch-status" class="hint">${escapeHtml(playState.launchStatus || "")}</p>`;
   const kartBox = PlayLib.isKartEntry(entry)
-    ? `<section class="play-kart-card"><div><h2>Kingdom Kart</h2><p>Host or join from its own page: race nights, the join note and the board.</p></div><a class="btn" href="#/games/kart">Host / Join &rarr;</a></section>`
+    ? `<section class="play-kart-card"><div><h2>Macksie Kart</h2><p>Host or join from its own page: race nights, the join note and the board.</p></div><a class="btn" href="#/games/kart">Host / Join &rarr;</a></section>`
     : PlayLib.isArenaEntry(entry)
-      ? `<section class="play-kart-card"><div><h2>Kingdom Clash</h2><p>Host or join from its own page: matches, the join note and the board.</p></div><a class="btn" href="#/games/arena">Host / Join &rarr;</a></section>`
+      ? `<section class="play-kart-card"><div><h2>Macksie Clash</h2><p>Host or join from its own page: matches, the join note and the board.</p></div><a class="btn" href="#/games/arena">Host / Join &rarr;</a></section>`
       : "";
   const art = entry.hasMedia
     ? `<div class="play-page-art" data-media-id="${escapeHtml(entry.id)}"><span class="play-art-name">${escapeHtml(entry.title)}</span></div>`
@@ -1841,13 +1841,13 @@ function renderPlayGame(entryId) {
     ${stateBlock}</div></section>${kartBox}`;
 }
 
-/* ---------------- Kingdom Kart's citizen page ---------------- */
+/* ---------------- Macksie Kart's citizen page ---------------- */
 
 function kartFactsHtml() {
   if (!playState.kart) return `<p class="hint">Reading the session note&hellip;</p>`;
   const facts = PlayLib.kartSessionFacts(playState.kart.noteText);
   if (!playState.kart.kartHome) {
-    return `<p class="hint">Kingdom Kart's folder does not stand on this desk, so there is no session note to read and nothing to host from here.</p>`;
+    return `<p class="hint">Macksie Kart's folder does not stand on this desk, so there is no session note to read and nothing to host from here.</p>`;
   }
   if (!facts.hosting) {
     return `<p class="play-ready">Nobody is hosting right now. Host a session or a race night below, and the facts a joiner needs will stand here.</p>`;
@@ -1930,7 +1930,7 @@ function kartBoardHtml() {
 
 function renderKartPage() {
   return `<p class="hint"><a href="#/games">&larr; Play</a></p>
-    <header class="module-head"><div><h1 class="page-title">Kingdom Kart</h1><p class="page-sub">Macksie's own kart racing. The host shares an address and a join word with friends. There is no public server list.</p></div></header>
+    <header class="module-head"><div><h1 class="page-title">Macksie Kart</h1><p class="page-sub">Macksie's own kart racing. The host shares an address and a join word with friends. There is no public server list.</p></div></header>
     <section class="play-section"><h2>The session, as it stands</h2><div id="kart-facts">${kartFactsHtml()}</div></section>
     <section class="play-section"><h2>Host</h2>
       <div class="bp-dialog-actions">
@@ -2021,13 +2021,13 @@ async function kartClose(mode) {
   kartLoadSession();
 }
 
-/* ---------------- Kingdom Clash's citizen page (DP4) ---------------- */
+/* ---------------- Macksie Clash's citizen page (DP4) ---------------- */
 
 function arenaFactsHtml() {
   if (!playState.arena) return `<p class="hint">Reading the session note&hellip;</p>`;
   const facts = PlayLib.arenaSessionFacts(playState.arena.noteText);
   if (!playState.arena.arenaHome) {
-    return `<p class="hint">Kingdom Clash's folder does not stand on this desk, so there is no session note to read and nothing to host from here.</p>`;
+    return `<p class="hint">Macksie Clash's folder does not stand on this desk, so there is no session note to read and nothing to host from here.</p>`;
   }
   if (!facts.hosting) {
     return `<p class="play-ready">Nobody is hosting right now. Host a session below, and the facts a joiner needs will stand here.</p>`;
@@ -2050,7 +2050,7 @@ function arenaBoardHtml() {
 
 function renderArenaPage() {
   return `<p class="hint"><a href="#/games">&larr; Play</a></p>
-    <header class="module-head"><div><h1 class="page-title">Kingdom Clash</h1><p class="page-sub">Host or join Macksie's arena game and see the board. Joining needs only the address below.</p></div></header>
+    <header class="module-head"><div><h1 class="page-title">Macksie Clash</h1><p class="page-sub">Host or join Macksie's arena game and see the board. Joining needs only the address below.</p></div></header>
     <section class="play-section"><h2>The session, as it stands</h2><div id="arena-facts">${arenaFactsHtml()}</div></section>
     <section class="play-section"><h2>Host</h2>
       <div class="bp-dialog-actions">
@@ -2113,8 +2113,8 @@ function renderBoardPage() {
     <header class="module-head"><div><span class="eyebrow">PLAY &mdash; THE BOARDS</span><h1 class="page-title">The Boards</h1><p class="page-sub">This room shows every race and match the two kingdom games have recorded. The game servers write the results; this room only reads them.</p></div></header>
     <div class="bp-dialog-actions"><button type="button" id="board-refresh">READ THE BOARDS AGAIN</button></div>
     <p class="hint">The boards are read again each time you come back to this room, and when you press the button.</p>
-    <section class="play-section"><h2>Kingdom Kart</h2><div id="kart-board">${kartBoardHtml()}</div></section>
-    <section class="play-section"><h2>Kingdom Clash</h2><div id="arena-board">${arenaBoardHtml()}</div></section>`;
+    <section class="play-section"><h2>Macksie Kart</h2><div id="kart-board">${kartBoardHtml()}</div></section>
+    <section class="play-section"><h2>Macksie Clash</h2><div id="arena-board">${arenaBoardHtml()}</div></section>`;
 }
 
 /* ---------------- Game Night (DP4) ---------------- */
@@ -2122,15 +2122,15 @@ function renderBoardPage() {
 function nightKartHtml() {
   if (!playState.kart) return `<p class="hint">Reading the Kart session note&hellip;</p>`;
   const facts = PlayLib.kartSessionFacts(playState.kart.noteText);
-  if (!facts.hosting) return `<p class="play-ready">Kingdom Kart: nobody is hosting right now.</p>`;
-  return `<p class="play-ready">Kingdom Kart is served by this desk. Join at ${escapeHtml(facts.address)}${facts.tailnetAddress ? ` (tailnet ${escapeHtml(facts.tailnetAddress)})` : ""} with the session word ${escapeHtml(facts.password || "")}${facts.mode === "night" ? ` — a race night${facts.night ? ` (${escapeHtml(facts.night)})` : ""}` : ""}.</p>`;
+  if (!facts.hosting) return `<p class="play-ready">Macksie Kart: nobody is hosting right now.</p>`;
+  return `<p class="play-ready">Macksie Kart is served by this desk. Join at ${escapeHtml(facts.address)}${facts.tailnetAddress ? ` (tailnet ${escapeHtml(facts.tailnetAddress)})` : ""} with the session word ${escapeHtml(facts.password || "")}${facts.mode === "night" ? ` — a race night${facts.night ? ` (${escapeHtml(facts.night)})` : ""}` : ""}.</p>`;
 }
 
 function nightArenaHtml() {
   if (!playState.arena) return `<p class="hint">Reading the Clash session note&hellip;</p>`;
   const facts = PlayLib.arenaSessionFacts(playState.arena.noteText);
-  if (!facts.hosting) return `<p class="play-ready">Kingdom Clash: nobody is hosting right now.</p>`;
-  return `<p class="play-ready">Kingdom Clash is served by this desk. Join at ${escapeHtml(facts.address)}${facts.tailnetAddress ? ` (tailnet ${escapeHtml(facts.tailnetAddress)})` : ""}. This game has no session word.</p>`;
+  if (!facts.hosting) return `<p class="play-ready">Macksie Clash: nobody is hosting right now.</p>`;
+  return `<p class="play-ready">Macksie Clash is served by this desk. Join at ${escapeHtml(facts.address)}${facts.tailnetAddress ? ` (tailnet ${escapeHtml(facts.tailnetAddress)})` : ""}. This game has no session word.</p>`;
 }
 
 function renderNightPage() {

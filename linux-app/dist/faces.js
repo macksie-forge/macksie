@@ -3079,7 +3079,7 @@ function butterflyCells(spaces) {
 
 const INTEGRATED_WARDS = [
   "patronage", "herald", "chronicle", "court", "forge", "treasury",
-  "sanctuary", "sentinel", "plaza", "harp", "ivy", "melee", "notes", "calls", "passwords", "texts",
+  "sanctuary", "sentinel", "plaza", "harp", "ivy", "melee", "notes", "calls", "passwords", "texts", "teddy",
 ];
 
 /** The slug when a shell route names one of the framed (React-room)

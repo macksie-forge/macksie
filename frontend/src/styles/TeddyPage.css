@@ -1,0 +1,33 @@
+.teddy-page { max-width: 1100px; margin: 0 auto; padding: 24px; color: var(--text, #F2ECFA); font-family: Inter, system-ui, sans-serif; }
+.teddy-head span { font-size: .75rem; letter-spacing: .1em; opacity: .7; }
+.teddy-head h1 { margin: 4px 0; font-size: 2rem; font-weight: 700; }
+.teddy-head p { margin: 0 0 14px; opacity: .8; max-width: 66ch; }
+.teddy-page h2 { font-size: 1.15rem; margin: 22px 0 10px; }
+.teddy-page button { border: 1px solid rgba(179,145,240,.3); background: rgba(94,43,151,.16); color: inherit; border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer; transition: background 160ms, border-color 160ms, transform 160ms; }
+.teddy-page button:hover:not(:disabled) { background: rgba(94,43,151,.34); border-color: #B391F0; }
+.teddy-page button.primary, .teddy-page button.on { background: #5E2B97; border-color: #B391F0; color: #fff; }
+.teddy-page button:disabled { opacity: .45; }
+.teddy-card { border-radius: 20px; padding: 16px; background: rgba(94,43,151,.12); border: 1px solid rgba(179,145,240,.22); }
+.teddy-catalog { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.teddy-catalog h2 { margin: 0; }
+.teddy-catalog label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.teddy-page input, .teddy-page textarea { border-radius: 12px; border: 1px solid rgba(179,145,240,.3); background: rgba(0,0,0,.25); color: inherit; padding: 9px 12px; font: inherit; }
+.teddy-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; max-height: 300px; overflow-y: auto; }
+.teddy-picks button { padding: 0 !important; border-radius: 12px !important; overflow: hidden; aspect-ratio: 1; }
+.teddy-picks button.on { outline: 3px solid #B391F0; }
+.teddy-picks img, .teddy-specimen img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.teddy-blank { display: grid; place-items: center; width: 100%; aspect-ratio: 1; font-size: 2rem; background: rgba(0,0,0,.2); }
+.teddy-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.teddy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.teddy-specimen { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.teddy-specimen img, .teddy-specimen .teddy-blank { aspect-ratio: 4 / 3; height: auto; }
+.teddy-specimen h3 { margin: 12px 14px 4px; font-size: 1.05rem; }
+.teddy-specimen p { margin: 0 14px; opacity: .82; font-size: .9rem; line-height: 1.4; }
+.teddy-specimen footer { margin: auto 14px 14px; padding-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.teddy-specimen footer button { font-size: .8rem; padding: 6px 10px; }
+.teddy-quest { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.04); margin-bottom: 8px; }
+.teddy-quest p { margin: 0; } .teddy-quest small { opacity: .6; }
+.teddy-answer { display: flex; flex-wrap: wrap; gap: 6px; }
+.teddy-offer { display: flex; gap: 8px; margin-top: 8px; }
+.teddy-offer input { flex: 1; }
+.teddy-quiet, .teddy-note { opacity: .7; }
