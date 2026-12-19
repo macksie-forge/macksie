@@ -79,7 +79,7 @@ test('forge git token mint can carry a per-repo scope', async () => {
 
 test('the Forge page offers repo scoping in the mint flow and shows it on tokens', () => {
   const page = readFileSync(new URL('../src/pages/ForgePage.jsx', import.meta.url), 'utf8');
-  assert.ok(page.includes('Limit to repositories'), 'the mint form offers a repo scope');
+  assert.ok(page.includes('Limit to some repos'), 'the mint form offers a repo scope');
   assert.ok(page.includes('tokenRepos'), 'the mint form tracks the chosen repos');
   assert.ok(page.includes('Only for'), 'a scoped token shows its repos in the list');
   assert.ok(page.includes('For all your repositories'), 'an unscoped token says so plainly');

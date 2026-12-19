@@ -17,7 +17,7 @@ export default function PatronagePage() {
     try { setCampaigns(await coreRequest("/api/v1/patronage/campaigns")); }
     catch (error) { setNotice(error.message); }
   }, []);
-  useEffect(() => { document.title = "Patronage — Macksie"; refresh(); }, [refresh]);
+  useEffect(() => { document.title = "Patronage · Macksie"; refresh(); }, [refresh]);
   async function mutate(path, body, method = "POST") {
     setBusy(true); setNotice("");
     try {
@@ -51,11 +51,11 @@ export default function PatronagePage() {
   const act = (campaign, status) => mutate(`/api/v1/patronage/campaigns/${campaign.campaign_id}/status`, { status });
   return <MacksieShell activeWard="patronage" title="Patronage" identity={manor.data.identity} online={manor.data.health?.status === "ok"} onRefresh={() => { manor.refresh(); refresh(); }}>
     <main className="patronage-page">
-    <header className="patronage-heading"><div><span>PEOPLE SUPPORT PEOPLE</span><h1>Patronage</h1><p>Plan a campaign, publish its terms to your network, and keep supporters updated. Payments are not connected; no funds are collected.</p></div>
+    <header className="patronage-heading"><div><span>PEOPLE SUPPORT PEOPLE</span><h1>Patronage</h1><p>Plan a campaign, share its terms, and keep supporters updated. Payments are not connected; no funds are collected.</p></div>
       <div className="patronage-actions"><button type="button" className="secondary" onClick={exportCampaigns}>Export campaigns</button><button type="button" className="secondary" onClick={refresh}>Refresh</button></div></header>
     {notice && <p className="patronage-notice" role="alert">{notice}</p>}
     <div className="patronage-layout">
-    <section className="patronage-card patronage-editor"><header className="patronage-card-head"><h2>{editing ? "Edit draft" : "New campaign"}</h2><small>Saved privately until you publish</small></header><form onSubmit={save}>
+    <section className="patronage-card patronage-editor"><header className="patronage-card-head"><h2>{editing ? "Edit draft" : "New campaign"}</h2><small>Saved privately until you share it</small></header><form onSubmit={save}>
       <label>Title<input {...field("title")} required maxLength={256} placeholder="A short name for the campaign"/></label>
       <label>What are you building?<textarea {...field("description")} required maxLength={65536} placeholder="Say what it is, who it is for and what the money would do"/></label>
       <div className="patronage-row">
@@ -71,8 +71,8 @@ export default function PatronagePage() {
       <p className="patronage-goal">{campaign.goal_sats ? <><strong>{campaign.goal_sats.toLocaleString()} sats</strong> goal · no payments collected</> : "No goal set"}</p><p className="patronage-terms"><b>Terms</b>{campaign.refund_terms}</p>
       <div className="patronage-card-actions">
       {campaign.status === "draft" && <button className="secondary" disabled={busy} onClick={() => edit(campaign)}>Edit draft</button>}
-      {(campaign.status === "draft" || campaign.status === "paused") && <button disabled={busy} onClick={() => act(campaign, "open")}>Publish to your network</button>}
-      {campaign.status === "open" && <button className="secondary" disabled={busy} onClick={() => act(campaign, "paused")}>Pause publishing</button>}
+      {(campaign.status === "draft" || campaign.status === "paused") && <button disabled={busy} onClick={() => act(campaign, "open")}>Share it</button>}
+      {campaign.status === "open" && <button className="secondary" disabled={busy} onClick={() => act(campaign, "paused")}>Stop sharing</button>}
       {["open", "paused"].includes(campaign.status) && <button className="secondary patronage-danger" disabled={busy} onClick={() => { if (window.confirm("Close this campaign permanently?")) act(campaign, "closed"); }}>Close campaign</button>}
       </div>
       {["open", "paused"].includes(campaign.status) && <form className="patronage-update-form" onSubmit={async event => { event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); if (await mutate(`/api/v1/patronage/campaigns/${campaign.campaign_id}/updates`, { title: data.get("title"), body: data.get("body") })) form.reset(); }}><label>Update title<input name="title" required maxLength={256} placeholder="A short headline for this update"/></label><label>Campaign update<textarea name="body" required maxLength={32768} placeholder="Tell backers what has changed or what comes next"/></label><button className="secondary" disabled={busy}>Post update</button></form>}

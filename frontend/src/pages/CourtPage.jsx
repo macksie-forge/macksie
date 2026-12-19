@@ -7,7 +7,7 @@ import "../styles/CourtPage.css";
 import XuEmpty, { XuMark } from "../components/XuEmpty";
 
 function CourtEmpty({ available }) {
-  return <div className="court-empty"><XuMark /><strong>{available ? "No proposals yet" : "Court state unavailable"}</strong><p>{available ? "A signed local proposal can begin here." : "Reconnect Core to read signed governance state."}</p></div>;
+  return <div className="court-empty"><XuMark /><strong>{available ? "No proposals yet" : "The Court did not load"}</strong><p>{available ? "Start the first proposal." : "Try again in a moment."}</p></div>;
 }
 
 export default function CourtPage() {
@@ -51,7 +51,7 @@ export default function CourtPage() {
   }, []);
 
   useEffect(() => {
-    document.title = "Court — Macksie";
+    document.title = "Court · Macksie";
     refresh();
   }, [refresh]);
 
@@ -79,7 +79,7 @@ export default function CourtPage() {
       });
       setCreating(false);
       setSelected(created.ballot_id);
-      setNotice({ type: "ok", text: "Proposal signed and stored by this Core." });
+      setNotice({ type: "ok", text: "Your proposal is up." });
       await refresh();
     } catch (error) {
       setNotice({ type: "error", text: error.message });
@@ -97,7 +97,7 @@ export default function CourtPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ballot_id: active.ballot_id, choice }),
       });
-      setNotice({ type: "ok", text: "Vote signed by this device and recorded locally." });
+      setNotice({ type: "ok", text: "Your vote is in." });
       await refresh();
     } catch (error) {
       setNotice({ type: "error", text: error.message });
@@ -117,7 +117,7 @@ export default function CourtPage() {
         body: JSON.stringify({ event_id: eventId, statement }),
       });
       setAppealDrafts((drafts) => ({ ...drafts, [eventId]: "" }));
-      setNotice({ type: "ok", text: "Appeal submitted to this Core." });
+      setNotice({ type: "ok", text: "Your appeal is in." });
       await refreshAppeals();
     } catch (error) {
       setNotice({ type: "error", text: error.message });
@@ -128,17 +128,17 @@ export default function CourtPage() {
 
   return (
     <MacksieShell activeWard="court" className="court-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={() => { manor.refresh(); refresh(); }} title="Court">
-      <div className="court-heading"><div><span>Signed local governance</span><h1>Court</h1><p>Proposals, ballots, results, and appeals—recorded as evidence, never platform decree.</p></div><button type="button" onClick={() => setCreating((value) => !value)}><FiPlus />New proposal</button></div>
+      <div className="court-heading"><div><h1>Court</h1><p>Proposals, votes, results and appeals, all on the record.</p></div><button type="button" onClick={() => setCreating((value) => !value)}><FiPlus />New proposal</button></div>
       {notice && <div className={`court-notice ${notice.type}`}>{notice.type === "ok" ? <FiCheck /> : <FiAlertCircle />}{notice.text}</div>}
       {creating && <form className="court-create" onSubmit={createBallot}><header><strong>Create signed proposal</strong><small>Stored on this computer</small></header><label>Title<input required maxLength={180} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label><label>Proposal body<textarea required rows={5} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} /></label><label>Choices, one per line<textarea required rows={3} value={draft.choices} onChange={(event) => setDraft({ ...draft, choices: event.target.value })} /></label><label>Duration in hours<input required type="number" min="1" max="8760" value={draft.durationHours} onChange={(event) => setDraft({ ...draft, durationHours: event.target.value })} /></label><label className="court-secret"><input type="checkbox" checked={draft.secret} onChange={(event) => setDraft({ ...draft, secret: event.target.checked })} /><span>Secret ballot (fails closed unless commitments exist)</span></label><button type="submit" disabled={busy}>Sign proposal</button></form>}
       <div className="court-layout">
         <aside className="court-list"><header><strong>Proposals</strong><small>{Array.isArray(ballots) ? ballots.length : "Unknown"}</small></header>{ballots?.length ? ballots.map((ballot) => <button type="button" className={selected === ballot.ballot_id ? "active" : ""} onClick={() => setSelected(ballot.ballot_id)} key={ballot.ballot_id}><span><b>{ballot.status}</b>{ballot.secret && <i>Secret</i>}</span><strong>{ballot.title}</strong><small>{ballot.author_identity}</small></button>) : <CourtEmpty available={Array.isArray(ballots)} />}</aside>
         <main className="court-detail">{active ? <><header><div><span>{active.status} · {active.secret ? "Secret ballot" : "Public tally"}</span><h2>{active.title}</h2><p>{active.body}</p></div><small><FiClock />Closes {new Date(active.closes_at_unix * 1000).toLocaleString()}</small></header><section className="court-choices"><h3><FiUsers />Cast a signed vote</h3>{active.choices.map((choice) => <button type="button" disabled={active.status !== "open" || busy} onClick={() => castVote(choice)} key={choice}><span>{choice}</span><b>{result?.choices?.[choice] == null ? "—" : `${result.choices[choice]} ${result.choices[choice] === 1 ? "vote" : "votes"}`}</b></button>)}<p>A signed vote is bound to your identity and device. Eligibility, quorum, and threshold are not claimed unless the ballot supplies and Core evaluates them.</p></section></> : <CourtEmpty available={Array.isArray(ballots)} />}</main>
-        <aside className="court-evidence"><header><strong><FiShield />Evidence</strong><small>Live result</small></header><div className="court-result"><FiBarChart2 /><span>Total votes</span><strong>{result?.total_votes ?? "—"}</strong></div><dl><div><dt>Status</dt><dd>{result?.status || "Unknown"}</dd></div><div><dt>Outcome</dt><dd>{result?.outcome || "Not decided"}</dd></div><div><dt>Signature</dt><dd>{active?.signature ? `${active.signature.slice(0, 12)}…` : "Unavailable"}</dd></div><div><dt>Appeals</dt><dd>Separate signed record</dd></div></dl></aside>
+        <aside className="court-evidence"><header><strong><FiShield />Evidence</strong><small>Live result</small></header><div className="court-result"><FiBarChart2 /><span>Total votes</span><strong>{result?.total_votes ?? "—"}</strong></div><dl><div><dt>Status</dt><dd>{result?.status || "No proposal picked"}</dd></div><div><dt>Outcome</dt><dd>{result?.outcome || "Not decided"}</dd></div><div><dt>Signature</dt><dd>{active?.signature ? `${active.signature.slice(0, 12)}…` : "None yet"}</dd></div><div><dt>Appeals</dt><dd>Kept on their own record</dd></div></dl></aside>
       </div>
       <section className="court-appeals">
         <header><div><span>Private to this Core</span><h2>Your moderation notices</h2><p>File an appeal against a notice addressed to your identity. Submission is stored locally; it does not automatically suspend or reverse an action.</p></div><button type="button" onClick={refreshAppeals}>Refresh</button></header>
-        {!myNotices.length && <XuEmpty className="xu-empty--compact" text="No moderation notices are recorded for this identity on this computer." />}
+        {!myNotices.length && <XuEmpty className="xu-empty--compact" text="You have no notices." />}
         {myNotices.map((item) => {
           const filed = myAppeals.find((appeal) => appeal.event_id === item.event_id);
           return <article key={item.event_id}>

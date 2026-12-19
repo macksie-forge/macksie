@@ -62,7 +62,7 @@ export default function TreasuryPage() {
     catch (error) { setBlocks(null); setNotice({ kind: "error", text: error.message }); }
   }, []);
 
-  useEffect(() => { document.title = "Treasury — Macksie"; refresh(); }, [refresh]);
+  useEffect(() => { document.title = "Treasury · Macksie"; refresh(); }, [refresh]);
 
   async function save(event) {
     event.preventDefault(); setBusy(true); setNotice(null);
@@ -93,7 +93,7 @@ export default function TreasuryPage() {
     <header className="treasury-heading"><div><span>VALUE TERMS · CREATOR CONTROL</span><h1>Treasury</h1><p>Write signed creator terms and collaborator splits for work across Macksie.</p></div><FiZap aria-hidden="true"/></header>
     <section className="treasury-honesty"><FiLock/><p><strong>This Treasury slice records terms only.</strong> It does not connect to a wallet, request or verify payments, unlock content, or hold funds. Each manifest is signed by this Core’s device key; identity-to-key certification remains a separate step.</p></section>
     {notice && <div className={`treasury-notice ${notice.kind}`}>{notice.kind === "ok" ? <FiCheck/> : <FiAlertTriangle/>}{notice.text}</div>}
-    <section className="treasury-bank" aria-label="The Bank — Bitcoin tips">
+    <section className="treasury-bank" aria-label="The Bank: Bitcoin tips">
       <header className="treasury-section-heading"><div><span>THE BANK</span><h2>Bitcoin tips</h2></div></header>
       {bank === undefined ? <p>Loading…</p> : bank === null ? <p>The Bank could not be read from this Core. Reconnect and try again.</p> : <>
         <p>{bank.intro}</p>

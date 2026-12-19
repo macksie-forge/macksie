@@ -143,7 +143,7 @@ function MyFiles({ onNotice }) {
         <span>YOUR PRIVATE FILES</span>
         <h2>Share one of your files with a member</h2>
       </header>
-      <p>Sharing gives one named member their own key to one file. The file stays private — it is never published, and nobody else can open it.</p>
+      <p>Sharing gives one named member their own key to one file. The file stays private. Nobody else can open it.</p>
       {!files ? (
         <p>Loading…</p>
       ) : privateFiles.length === 0 ? (
@@ -206,7 +206,7 @@ function MyFiles({ onNotice }) {
 
 export default function VaultPage() {
   const manor = useManorState();
-  useEffect(() => { document.title = "Vault sharing — Macksie"; }, []);
+  useEffect(() => { document.title = "Vault sharing · Macksie"; }, []);
   const online = manor.data.health?.status === "ok";
   const [notice, setNotice] = useState("");
   const onNotice = useCallback((message) => setNotice(message), []);

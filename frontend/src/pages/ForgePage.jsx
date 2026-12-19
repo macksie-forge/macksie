@@ -78,7 +78,7 @@ function RepoBrowser({ repo, onNotice }) {
           : <pre>{file.text}</pre>}
       </div>
     ) : entries === null ? <p>Loading files…</p> : entries.length === 0 ? (
-      <XuEmpty className="xu-empty--compact" text="No files yet — this repo has no commits. Push to it with git and they will stand here." />
+      <XuEmpty className="xu-empty--compact" text="No files yet. Push to this repo with git and they will show here." />
     ) : (
       <ul className="forge-tree">
         {entries.map((entry) => (
@@ -105,7 +105,7 @@ function RepoBrowser({ repo, onNotice }) {
 
 export default function ForgePage() {
   const manor = useManorState();
-  useEffect(() => { document.title = "Forge — Macksie"; }, []);
+  useEffect(() => { document.title = "Forge · Macksie"; }, []);
   const online = manor.data.health?.status === "ok";
 
   const [repos, setRepos] = useState(null);
@@ -190,9 +190,9 @@ export default function ForgePage() {
     <section className="forge-build"><header><span>WHAT A TRUSTWORTHY CATALOG NEEDS</span><h2>Built for tools you can inspect and leave.</h2></header><div>{BUILD_STEPS.map(({ icon: Icon, title, text }) => <article key={title}><Icon/><strong>{title}</strong><p>{text}</p></article>)}</div></section>
     <section className="forge-repos">
       <header><div><span>CODE HOSTING · ON THIS CORE</span><h2>Repositories</h2></div><FiCode aria-hidden="true"/></header>
-      <p>Your repos live in this Core, under your own name — browse them here, or clone and push with ordinary git. Nothing about a repo sends you to another service.</p>
+      <p>Your repos live on your own Macksie, under your name. Browse them here, or clone and push with ordinary git. Nothing about a repo sends you to another service.</p>
       {notice ? <p className="forge-notice" role="alert">{notice}</p> : null}
-      {repos === null ? <p>Repositories are not answering right now — sign in and make sure your Core is online, then refresh.</p> : <>
+      {repos === null ? <p>Your repos did not load. Sign in, then try again.</p> : <>
         <h3>Your repositories</h3>
         {repos.mine?.length ? <ul className="forge-repo-list">{repos.mine.map(repoRow)}</ul> : <p>You keep no repos yet. Found one below.</p>}
         <h3>Public repositories</h3>
@@ -202,7 +202,7 @@ export default function ForgePage() {
           <h3>Found a repository</h3>
           <label>Name<input value={repoForm.name} onChange={(event) => setRepoForm({ ...repoForm, name: event.target.value })} required maxLength={64} placeholder="my-project" /></label>
           <label>Description<input value={repoForm.description} onChange={(event) => setRepoForm({ ...repoForm, description: event.target.value })} maxLength={500} placeholder="What this repo is for" /></label>
-          <label>Visibility<select value={repoForm.visibility} onChange={(event) => setRepoForm({ ...repoForm, visibility: event.target.value })}><option value="private">Private — only you can see it</option><option value="public">Public — any member may read and clone it</option></select></label>
+          <label>Visibility<select value={repoForm.visibility} onChange={(event) => setRepoForm({ ...repoForm, visibility: event.target.value })}><option value="private">Private: only you can see it</option><option value="public">Public: any member can read and clone it</option></select></label>
           <button type="submit">Create repository</button>
         </form>
       </>}
@@ -210,7 +210,7 @@ export default function ForgePage() {
     <section className="forge-repos">
       <header><div><span>GIT ACCESS · THIS CORE ONLY</span><h2>Git tokens</h2></div><FiKey aria-hidden="true"/></header>
       <p>A git token is a long-lived password for git alone: use your member name and the token when git asks. It opens nothing else in Macksie, and revoking it stops git access at once — your session and password are untouched. You may also limit a token to named repositories below; outside those it does not work at all.</p>
-      {freshToken ? <div className="forge-fresh-token"><strong>Your new git token — copy it now, it is shown only once:</strong><code>{freshToken}</code></div> : null}
+      {freshToken ? <div className="forge-fresh-token"><strong>Your new git token. Copy it now; it is shown only once:</strong><code>{freshToken}</code></div> : null}
       {tokens === null ? <p>Git tokens are not answering right now.</p> : tokens.length === 0 ? <XuEmpty className="xu-empty--compact" text="No git tokens yet." /> : (
         <ul className="forge-repo-list">{tokens.map((token) => (
           <li key={token.id} className="forge-token-row">
@@ -223,7 +223,7 @@ export default function ForgePage() {
         <label>Label<input value={tokenLabel} onChange={(event) => setTokenLabel(event.target.value)} maxLength={80} placeholder="e.g. Laptop git" /></label>
         {repos?.mine?.length ? (
           <fieldset className="forge-token-scope">
-            <legend>Limit to repositories — optional; leave every box unticked and the token works on all your repositories</legend>
+            <legend>Limit to some repos (optional). Leave every box unticked and the token works on all of them</legend>
             {repos.mine.map((repo) => (
               <label key={repo.id}>
                 <input type="checkbox" checked={tokenRepos.includes(repo.name)} onChange={(event) => setTokenRepos(event.target.checked ? [...tokenRepos, repo.name] : tokenRepos.filter((name) => name !== repo.name))} />

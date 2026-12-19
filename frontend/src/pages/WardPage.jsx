@@ -42,18 +42,18 @@ const CONTRACTS = {
     missing: ["Personal timeline editor", "Selective memory publication", "Full portable Chronicle archive"],
   },
   harp: {
-    eyebrow: "MUSIC · COLLECTION · PUBLISHING",
+    eyebrow: "MUSIC · COLLECTION · SHARING",
     summary: "A local music world whose creator and provenance records are signed.",
     facts: () => [["Track model", "Signed"], ["Queue", "Local"], ["Streaming UI", "Not connected"]],
     available: ["Signed track metadata", "Persistent local catalog", "Bounded radio queue"],
-    missing: ["Audio upload and playback surface", "Kin audience controls", "Creator publishing workflow"],
+    missing: ["Audio upload and playback surface", "Kin audience controls", "Share what you make"],
   },
   ivy: {
     eyebrow: "SHORT VIDEO · SHARE · DISCOVER",
     summary: "Short video without an opaque global recommendation machine.",
     facts: () => [["Upload and stream", "Local prototype"], ["Audience", "Private by default; LAN opt-in"], ["Moderation", "Not connected"]],
-    available: ["Signed video metadata", "Private-by-default local library", "Explicit LAN publishing", "64 MiB upload and duration limits"],
-    missing: ["Transcoding and captions", "Rights and takedown flow", "Community moderation, configurable storage policy, and federation"],
+    available: ["Signed video metadata", "Private-by-default local library", "Share on your home network", "64 MiB upload and duration limits"],
+    missing: ["Transcoding and captions", "Rights and takedown flow", "Community moderation and storage choices"],
   },
   treasury: {
     eyebrow: "VALUE · CREATOR TERMS · ATTRIBUTION",
@@ -99,7 +99,7 @@ export default function WardPage({ ward }) {
   const online = data.health?.status === "ok";
   const facts = contract ? contract.facts(data) : [];
 
-  useEffect(() => { document.title = `${ward.name} — Macksie`; }, [ward.name]);
+  useEffect(() => { document.title = `${ward.name} · Macksie`; }, [ward.name]);
 
   return (
     <MacksieShell activeWard={ward.slug} className={`ward-page ward-${ward.slug}`} identity={data.identity} nodeName={data.identity?.node_name || data.device?.device_name} online={online} peerCount={Array.isArray(data.mesh) ? data.mesh.length : 0} onRefresh={refresh} title={ward.name}>

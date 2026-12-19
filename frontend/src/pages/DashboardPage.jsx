@@ -116,7 +116,7 @@ export default function DashboardPage() {
   }, [fetchAll]);
 
   useEffect(() => {
-    document.title = "Macksie Dashboard — Core Status";
+    document.title = "Macksie · This computer";
   }, []);
 
   async function startPairing() {
@@ -348,7 +348,7 @@ export default function DashboardPage() {
             ) : !comKeys ? (
               <div className="dash-loader">Loading…</div>
             ) : comKeys.length === 0 ? (
-              <XuEmpty className="xu-empty--compact" text="No exchange keys published yet." />
+              <XuEmpty className="xu-empty--compact" text="No keys shared yet." />
             ) : (
               [...comKeys].reverse().map((k) => (
                 <div className="dash-item" key={k.publication_id}>
@@ -376,7 +376,7 @@ export default function DashboardPage() {
                     });
                     fetchAll();
                   } catch (e) {
-                    alert(`Publish failed: ${e.message}`);
+                    alert(`Sharing failed: ${e.message}`);
                   }
                 }}
               >

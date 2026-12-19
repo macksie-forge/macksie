@@ -35,7 +35,7 @@ export default function GuildPage() {
     if (memberResult.status === "rejected" || taskResult.status === "rejected") setNotice({ kind: "error", text: "Some Guild state could not be read." });
   }, []);
 
-  useEffect(() => { document.title = "Guild — Macksie"; refreshGuilds(); }, [refreshGuilds]);
+  useEffect(() => { document.title = "Guild · Macksie"; refreshGuilds(); }, [refreshGuilds]);
   useEffect(() => { refreshGuild(guildId); }, [guildId, refreshGuild]);
 
   async function submit(event) {

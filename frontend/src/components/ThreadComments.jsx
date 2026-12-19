@@ -45,7 +45,7 @@ export default function ThreadComments({ surface, first, second = "" }) {
     event.preventDefault();
     if (busy) return;
     if (!draft.trim()) {
-      setNote("Write a comment first — the comment box is empty.");
+      setNote("Write a comment first.");
       return;
     }
     setBusy(true);
@@ -70,7 +70,7 @@ export default function ThreadComments({ surface, first, second = "" }) {
       const placed = await placeThreadComment(surface, first, second, comment.comment_id, placeIt);
       setHeld((current) => (current || []).filter((entry) => entry.comment_id !== comment.comment_id));
       if (placeIt) setComments((current) => [...(current || []), placed]);
-      setNote(placeIt ? "Released — the comment now stands for every reader." : "Refused — the comment is gone.");
+      setNote(placeIt ? "Released. Everyone can read it now." : "Refused. The comment is gone.");
     } catch (error) {
       setNote(error.message);
     } finally {
@@ -85,7 +85,7 @@ export default function ThreadComments({ surface, first, second = "" }) {
       </button>
       {open && (
         <div className="thread-comments__panel">
-          <p className="thread-comments__intro">Comments — what members have said about this, in the order they said it.</p>
+          <p className="thread-comments__intro">Comments, oldest first.</p>
           {comments === null ? <p>Loading…</p>
             : comments.length === 0 ? <XuEmpty className="xu-empty--compact" text="No words yet. Speak the first one." />
               : comments.map((comment) => (
@@ -97,15 +97,15 @@ export default function ThreadComments({ surface, first, second = "" }) {
               ))}
           {held && held.length > 0 && (
             <div className="thread-comments__held">
-              <strong>Held comments — waiting for you</strong>
-              <p>Moderation held these words back. Release one to publish it for every reader, or refuse it to remove it.</p>
+              <strong>Held comments waiting for you</strong>
+              <p>Moderation held these words back. Release one to show it to everyone, or refuse it to remove it.</p>
               {held.map((comment) => (
                 <article className="thread-comments__comment" key={comment.comment_id}>
                   <strong>{comment.author_identity}</strong>
                   <p>{comment.body}</p>
                   <span className="thread-comments__actions">
-                    <button type="button" disabled={busy} onClick={() => place(comment, true)}>Release — publish this comment</button>
-                    <button type="button" disabled={busy} onClick={() => place(comment, false)}>Refuse — remove this comment</button>
+                    <button type="button" disabled={busy} onClick={() => place(comment, true)}>Release this comment</button>
+                    <button type="button" disabled={busy} onClick={() => place(comment, false)}>Refuse and remove this comment</button>
                   </span>
                 </article>
               ))}

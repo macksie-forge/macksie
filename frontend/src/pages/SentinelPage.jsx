@@ -27,7 +27,7 @@ export default function SentinelPage() {
     catch (error) { setItems(null); setNotice({ kind: "error", text: error.message }); }
   }, []);
 
-  useEffect(() => { document.title = "Sentinel — Macksie"; refresh(); }, [refresh]);
+  useEffect(() => { document.title = "Sentinel · Macksie"; refresh(); }, [refresh]);
 
   async function submitReport(event) {
     event.preventDefault();
@@ -96,7 +96,7 @@ export default function SentinelPage() {
           <small className="sentinel-proof">Core receipt signature · {report.signature.slice(0, 14)}…</small>
         </article>; }) : <div className="sentinel-empty"><XuMark /><strong>{items ? "The queue is clear." : "Sentinel is unavailable."}</strong><p>{items ? "Reports received by this Core will appear here." : "Reconnect to this Core to review private reports."}</p></div>}
       </main>
-      <footer className="sentinel-boundary">Scope: this queue and its signed decisions stay on this computer. It does not enforce a ban, publish reports, notify a reporter on another node, connect to Court appeals, or provide 24/7 human moderation. A local review note is not a legal or platform-wide finding.</footer>
+      <footer className="sentinel-boundary">Scope: this queue and its signed decisions stay on this computer. It does not enforce a ban, post reports, notify a reporter on another node, connect to Court appeals, or provide 24/7 human moderation. A local review note is not a legal or platform-wide finding.</footer>
     </MacksieShell>
   );
 }

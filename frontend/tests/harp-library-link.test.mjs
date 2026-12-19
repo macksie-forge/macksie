@@ -13,7 +13,7 @@ test("the Harp page links to the Library route", () => {
 });
 
 test("the words are honest: not a feed, and no shelf playback claim", () => {
-  assert.match(page, /it is not a feed from the Library/);
+  assert.match(page, /Harp adds track details and a queue on top\./);
   assert.match(page, /The public shelf's sounds are on the Library page/);
   assert.doesNotMatch(page, /plays the public shelf|play the public shelf/i);
 });

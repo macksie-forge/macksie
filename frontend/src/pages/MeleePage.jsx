@@ -20,7 +20,7 @@ export default function MeleePage() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    document.title = "Melee Arcade — Macksie";
+    document.title = "Melee Arcade · Macksie";
     function receive(event) {
       if (event.origin !== "null" || event.source !== gameHost.current?.contentWindow) return;
       if (["melee-error", "melee-ready"].includes(event.data?.type)) setMessage(event.data.message);

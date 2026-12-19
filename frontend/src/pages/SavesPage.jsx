@@ -32,7 +32,7 @@ export default function SavesPage() {
     } catch { setFailed(true); }
   }, []);
 
-  useEffect(() => { document.title = "Game saves — Macksie"; refresh(); }, [refresh]);
+  useEffect(() => { document.title = "Game saves · Macksie"; refresh(); }, [refresh]);
 
   async function onSyncNow() {
     try { const answer = await syncNow(); if (answer && answer.note) setNote(answer.note); } catch { /* refresh shows the state */ }

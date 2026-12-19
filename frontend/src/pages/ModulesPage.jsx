@@ -15,7 +15,7 @@ export default function ModulesPage() {
   const embedded = isEmbedded();
   const open = (m) => m.status === "live" || wardStateLabel(m, embedded) === "Open";
   const online = data.health?.status === "ok";
-  useEffect(() => { document.title = "Your Apps — Macksie"; }, []);
+  useEffect(() => { document.title = "Your Apps · Macksie"; }, []);
 
   return (
     <MacksieShell activeWard="modules" className="modules-page" identity={data.identity} nodeName={data.identity?.node_name || data.device?.device_name} online={online} peerCount={Array.isArray(data.mesh) ? data.mesh.length : 0} onRefresh={refresh} title="Your Apps">

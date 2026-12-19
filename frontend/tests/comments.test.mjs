@@ -64,9 +64,9 @@ test('thread roads: read, speak, held, and the valve stay on the Core', async ()
 test('the panel stands on the Herald, Harp, and Forge faces with a labelled box', () => {
   const panel = readFileSync(new URL('../src/components/ThreadComments.jsx', import.meta.url), 'utf8');
   assert.ok(panel.includes('Add a comment'), 'the box carries a visible label');
-  assert.ok(panel.includes('Write a comment first — the comment box is empty.'), 'an empty box is refused in plain words');
-  assert.ok(panel.includes('Release — publish this comment') && panel.includes('Refuse — remove this comment'));
-  assert.ok(panel.includes('Held comments — waiting for you'));
+  assert.ok(panel.includes('Write a comment first.'), 'an empty box is refused in plain words');
+  assert.ok(panel.includes('Release this comment') && panel.includes('Refuse and remove this comment'));
+  assert.ok(panel.includes('Held comments waiting for you'));
   for (const page of ['HeraldPage.jsx', 'HarpPage.jsx', 'ForgePage.jsx']) {
     const source = readFileSync(new URL(`../src/pages/${page}`, import.meta.url), 'utf8');
     assert.ok(source.includes('ThreadComments'), `${page} renders the panel`);

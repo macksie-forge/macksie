@@ -26,9 +26,9 @@ const modes = {
   },
   WEB: {
     eyebrow: "MACKSIE WEB",
-    title: "Publish from a place you own.",
+    title: "Share from a place you own.",
     description:
-      "Your profile, work, media and services live at your address—not inside someone else’s closed platform.",
+      "Your profile, work, media and services live at your address, not inside someone else’s closed platform.",
     items: [
       ["maxwell.macksie.com", "Public profile", "LIVE"],
       ["maxwell.macksie.com/music", "Music library", "SYNC"],

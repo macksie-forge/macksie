@@ -35,7 +35,7 @@ export default function SanctuaryPage() {
   }, []);
 
   useEffect(() => {
-    document.title = "Sanctuary — Macksie";
+    document.title = "Sanctuary · Macksie";
     refresh();
   }, [refresh]);
 

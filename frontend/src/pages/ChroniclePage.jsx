@@ -41,7 +41,7 @@ export default function ChroniclePage() {
     catch (error) { setNotice({ kind: "error", text: error.message }); }
   }, []);
 
-  useEffect(() => { document.title = "Chronicle — Macksie"; refresh(); }, [refresh]);
+  useEffect(() => { document.title = "Chronicle · Macksie"; refresh(); }, [refresh]);
 
   async function saveMemory(event) {
     event.preventDefault();

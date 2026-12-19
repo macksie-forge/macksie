@@ -65,17 +65,17 @@ function GalleryPanel({ gallery }) {
       await gallery.upload(selection, visibility);
       setSelection(null);
       event.currentTarget.reset();
-      setNotice({ kind: "ok", text: visibility === "public" ? "Published on this Portrait." : "Stored privately in Vault; not published." });
+      setNotice({ kind: "ok", text: visibility === "public" ? "Shown on your Portrait." : "Kept privately in Vault; not shown." });
     } catch (error) {
       setNotice({ kind: "error", text: error.message });
     }
   }
 
   return (
-    <PortraitPanel icon={FiImage} title="Gallery" meta={gallery.files == null ? "State unknown" : `${gallery.published.length} published`} className="portrait-gallery">
-      {gallery.published.length > 0 ? <div className="portrait-gallery-grid">{gallery.published.map((file) => gallery.images[file.file_id] ? <figure key={file.file_id}><img src={gallery.images[file.file_id]} alt={file.file_name} /><figcaption>{file.file_name}</figcaption></figure> : <div className="portrait-image-unavailable" key={file.file_id}><FiImage /><span>{file.file_name}</span></div>)}</div> : <div className="portrait-empty"><XuMark /><strong>{gallery.files == null ? "Gallery unavailable" : "No pictures published"}</strong><p>{gallery.error || "Private Vault images remain hidden until you explicitly publish them."}</p></div>}
-      <form className="portrait-upload" onSubmit={submit}><label><FiCamera /><span>{selection?.name || "Choose an image"}</span><input type="file" accept="image/*" onChange={(event) => setSelection(event.target.files?.[0] || null)} /></label><select value={visibility} onChange={(event) => setVisibility(event.target.value)} aria-label="Image visibility"><option value="private">Keep private in Vault</option><option value="public">Publish on Portrait</option></select><button type="submit" disabled={!selection || gallery.uploading}>{gallery.uploading ? "Storing…" : visibility === "public" ? "Publish" : "Store privately"}</button>{notice && <p className={notice.kind}>{notice.text}</p>}</form>
-      <small className="portrait-gallery-boundary"><FiLock />Publishing is separate from private Kin album grants. No private Vault image appears here automatically.</small>
+    <PortraitPanel icon={FiImage} title="Gallery" meta={gallery.files == null ? "State unknown" : `${gallery.published.length} shown`} className="portrait-gallery">
+      {gallery.published.length > 0 ? <div className="portrait-gallery-grid">{gallery.published.map((file) => gallery.images[file.file_id] ? <figure key={file.file_id}><img src={gallery.images[file.file_id]} alt={file.file_name} /><figcaption>{file.file_name}</figcaption></figure> : <div className="portrait-image-unavailable" key={file.file_id}><FiImage /><span>{file.file_name}</span></div>)}</div> : <div className="portrait-empty"><XuMark /><strong>{gallery.files == null ? "Gallery unavailable" : "No pictures shown yet"}</strong><p>{gallery.error || "Private pictures stay hidden until you choose to show them."}</p></div>}
+      <form className="portrait-upload" onSubmit={submit}><label><FiCamera /><span>{selection?.name || "Choose an image"}</span><input type="file" accept="image/*" onChange={(event) => setSelection(event.target.files?.[0] || null)} /></label><select value={visibility} onChange={(event) => setVisibility(event.target.value)} aria-label="Image visibility"><option value="private">Keep private in Vault</option><option value="public">Show on Portrait</option></select><button type="submit" disabled={!selection || gallery.uploading}>{gallery.uploading ? "Storing…" : visibility === "public" ? "Show" : "Store privately"}</button>{notice && <p className={notice.kind}>{notice.text}</p>}</form>
+      <small className="portrait-gallery-boundary"><FiLock />Nothing private appears here unless you choose it.</small>
     </PortraitPanel>
   );
 }
@@ -153,7 +153,7 @@ function BackupPanel() {
 
   const words = backupWords(status);
   return (
-    <PortraitPanel icon={FiShield} title="Backup" meta="Automatic — once a day" className="portrait-backup">
+    <PortraitPanel icon={FiShield} title="Backup" meta="Automatic, once a day" className="portrait-backup">
       {failed || status == null ? (
         <div className="portrait-empty compact"><XuMark /><strong>{failed ? "Backup state unavailable" : "Reading backup state…"}</strong><p>Your Core keeps this standing; reconnect to read it.</p></div>
       ) : (
@@ -165,7 +165,7 @@ function BackupPanel() {
             <li><span>Held copy</span><b>{status.holder_copy_current ? "Current" : status.last_run_at ? "Still catching up" : "None yet"}</b></li>
           </ul>
           <p>{words.last}. {words.next}.</p>
-          <small className="portrait-gallery-boundary"><FiLock />Backups run on their own, a little each day. The copy is sealed — the member who holds it cannot read it.</small>
+          <small className="portrait-gallery-boundary"><FiLock />Backups run on their own, a little each day. The copy is sealed: whoever holds it cannot read it.</small>
         </>
       )}
     </PortraitPanel>
@@ -262,11 +262,11 @@ function PhonePanel() {
         {view.state === "pending" && <>
           <label className="phone-label" htmlFor="portrait-phone-code">Code from the text</label>
           <input id="portrait-phone-code" type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value)} placeholder="The code in the text message" />
-          <small className="phone-hint">Type the code exactly as it arrived. Codes go stale — if it does not work, add the number again to get a fresh one.</small>
+          <small className="phone-hint">Type the code exactly as it arrived. Codes expire. If it does not work, add the number again for a fresh one.</small>
           <button type="button" onClick={async () => { if (!code.trim()) { setNote("Type the code from the text first."); return; } setNote(""); setView(await verifyPhone(code)); }}>Prove this number is mine</button>
         </>}
         {(view.state === "verified" || view.state === "pending") && <button type="button" onClick={async () => { setNote(""); setView(await removePhone()); }}>Remove my number</button>}
-        {view.state === "off" && <small className="phone-hint">The boxes stay shut until phone numbers are switched on — there is nowhere for a code to come from yet.</small>}
+        {view.state === "off" && <small className="phone-hint">Phone numbers are not switched on yet, so no code can arrive.</small>}
         {note && <small role="alert" className="phone-hint">{note}</small>}
       </>}
     </PortraitPanel>
@@ -282,7 +282,7 @@ export default function PortraitPage() {
   const relationships = Array.isArray(data.relationships) ? data.relationships : null;
   const activeRelationships = relationships?.filter((item) => item.state === "Active").length;
 
-  useEffect(() => { document.title = "Portrait — Macksie"; }, []);
+  useEffect(() => { document.title = "Portrait · Macksie"; }, []);
 
   return (
     <MacksieShell activeWard="portrait" className="portrait-page" identity={data.identity} nodeName={data.identity?.node_name || data.device?.device_name} online={online} peerCount={Array.isArray(data.mesh) ? data.mesh.length : 0} onRefresh={refresh} title="Portrait">
@@ -328,7 +328,7 @@ export default function PortraitPage() {
         </PortraitPanel>
 
         <PortraitPanel icon={FiMusic} title="Now playing" meta="Harp">
-          <div className="portrait-empty compact"><XuMark /><strong>Nothing playing</strong><p>Portrait will only show music you explicitly publish.</p></div>
+          <div className="portrait-empty compact"><XuMark /><strong>Nothing playing</strong><p>Portrait only shows music you choose to show.</p></div>
         </PortraitPanel>
 
         <PortraitPanel icon={FiShield} title="Identity state" meta="Honest local evidence">

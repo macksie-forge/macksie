@@ -8,9 +8,10 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  FiArrowLeft, FiCheck, FiExternalLink, FiPlus, FiRefreshCw, FiSearch, FiSliders, FiX,
+  FiArrowLeft, FiCheck, FiExternalLink, FiPlus, FiRefreshCw, FiSearch, FiShare2, FiSliders, FiX,
 } from "react-icons/fi";
 import { coreRequest } from "../api/coreClient";
+import { shareToPlaza } from "../share";
 import XuEmpty from "../components/XuEmpty";
 
 const PREFS_KEY = "macksie.herald.v2";
@@ -70,6 +71,7 @@ function StoryCard({ story, onRead, big }) {
           {lead.summary && <p>{lead.summary}</p>}
         </div>
       </button>
+      <button type="button" className="news-card__share" aria-label="Share to Plaza" title="Share to Plaza" onClick={() => shareToPlaza({ kind: "story", url: lead.link, title: lead.title, image: lead.image, note: lead.source })}><FiShare2 /></button>
       {also.length > 0 && (
         <div className="news-card__also">
           <button type="button" className="news-card__more" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -124,6 +126,7 @@ function Reader({ item, size, setSize, onClose }) {
           <button type="button" aria-label="Smaller text" onClick={() => setSize(Math.max(14, size - 2))}>A−</button>
           <button type="button" aria-label="Bigger text" onClick={() => setSize(Math.min(30, size + 2))}>A+</button>
         </span>
+        {link && <button type="button" onClick={() => shareToPlaza({ kind: "story", url: link, title: item.title, image: item.image, note: item.source })}><FiShare2 />Share to Plaza</button>}
         {link && <a href={link} target="_blank" rel="noopener noreferrer"><FiExternalLink />Open the original</a>}
       </div>
       <article className="news-reader__page" style={{ fontSize: `${size}px` }}>

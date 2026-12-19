@@ -91,3 +91,9 @@ html[data-theme="light"] .news-reader, html[data-theme="light"] .news-custom { b
 .news-mute .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .news-mute .chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--m-line-strong); border-radius: 999px; background: var(--m-panel); color: var(--m-ink); cursor: pointer; }
 .news-empty { margin-top: 30px; }
+
+.news-card { position: relative; }
+.news-card__share { position: absolute; top: 10px; right: 10px; display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--m-line); border-radius: 50%; background: var(--m-panel); color: var(--m-muted); cursor: pointer; opacity: 0; transition: opacity 160ms; }
+.news-card:hover .news-card__share, .news-card__share:focus-visible { opacity: 1; }
+.news-card__share:hover { color: var(--m-ink); border-color: var(--m-gold); }
+@media (hover: none) { .news-card__share { opacity: 1; } }

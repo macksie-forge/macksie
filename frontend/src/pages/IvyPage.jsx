@@ -44,7 +44,7 @@ function HeldComments({ video }) {
         },
       );
       setHeld((current) => (current || []).filter((c) => c.comment_id !== comment.comment_id));
-      setNote(placeIt ? "Done — your comment is now on your video." : "That did not work — the comment was not added.");
+      setNote(placeIt ? "Done. Your comment is on your video." : "That did not work. The comment was not added.");
     } catch (error) {
       setNote(error.message);
     } finally {
@@ -55,8 +55,8 @@ function HeldComments({ video }) {
   if (!held || held.length === 0) return null;
   return (
     <div className="ivy-held">
-      <strong>Held comments — waiting for you</strong>
-      <p>Moderation held these words back. Release one to publish it on your video, or refuse it to remove it.</p>
+      <strong>Held comments waiting for you</strong>
+      <p>Moderation held these words back. Release one to show it on your video, or refuse it to remove it.</p>
       {held.map((comment) => (
         <div className="ivy-held-row" key={comment.comment_id}>
           <span>
@@ -118,7 +118,7 @@ export default function IvyPage() {
   }, []);
 
   useEffect(() => {
-    document.title = "Ivy — Macksie";
+    document.title = "Ivy · Macksie";
     refresh();
     return () => { if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current); };
   }, [refresh]);
@@ -151,7 +151,7 @@ export default function IvyPage() {
       });
       setSelectedFile(null); setTitle(""); setDescription(""); setRightsAttested(false); setAdultContent(false); setAudience("private");
       event.target.reset();
-      setNotice({ kind: "ok", text: audience === "private" ? "Video saved privately on this computer." : "Video published to the public LAN feed." });
+      setNotice({ kind: "ok", text: audience === "private" ? "Video saved privately on this computer." : "Your video is up." });
       await refresh();
     } catch (error) { setNotice({ kind: "error", text: error.message }); }
     finally { setBusy(false); }

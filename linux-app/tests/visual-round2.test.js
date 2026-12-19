@@ -38,7 +38,7 @@ test("Herald, Harp, Plaza and Ivy empty states are designed (Xu + the room's sen
   assert.doesNotMatch(read(frontend, "pages", "IvyPage.jsx"), /<div className="ivy-empty">/);
   // the room's own sentences stand unchanged
   assert.match(read(frontend, "pages", "HarpPage.jsx"), /Search to discover shows from Podcast Index\./);
-  assert.match(read(frontend, "pages", "PlazaPage.jsx"), /Found the first signed local topic\./);
+  assert.match(read(frontend, "pages", "PlazaPage.jsx"), /Start the first topic\./);
 });
 
 test("Xu in the React rooms is the shell's drawing, brass only on him", () => {

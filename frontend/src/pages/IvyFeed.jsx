@@ -225,7 +225,7 @@ export default function IvyFeed() {
 
   async function postComment() {
     if (!commentsFor) return;
-    if (!draft.trim()) { setError("Write a comment first — the comment box is empty."); return; }
+    if (!draft.trim()) { setError("Write a comment first."); return; }
     try {
       const comment = await coreRequest(
         `/api/v1/ivy/videos/${encodeURIComponent(commentsFor.video_id)}/comments`,

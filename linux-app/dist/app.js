@@ -8664,7 +8664,19 @@ function bindSentryFace() {
  *  boot
  * ------------------------------------------------------------------ */
 
+/** A shared book's address (#/library/book/<id>) opens it in the Library. */
+function libraryBookFromHash() {
+  const m = /^#\/library\/book\/([^/?#]+)$/.exec(window.location.hash);
+  if (!m) return false;
+  const id = decodeURIComponent(m[1]);
+  history.replaceState(null, "", "#/library");
+  const known = libraryRecent().find((b) => String(b.id) === id);
+  render();
+  libraryOpen(id, known || { title: "", authors: [] });
+  return true;
+}
 window.addEventListener("hashchange", () => {
+  if (libraryBookFromHash()) return;
   // De-klunk: this used to paint a "Loading…" frame that render()
   // replaced in the same task — a visible flash on every walk between
   // rooms, for a load that never happens (render is synchronous and
@@ -8679,6 +8691,7 @@ bindShell();
 dp0Init();
 refreshAll();
 setInterval(refreshAll, 10000);
+libraryBookFromHash();
 // The "Watching" pip lives outside every face: it is on the page on every
 // route, and it asks the Core (never a camera) who is being watched.
 sentryPipTick();
@@ -9626,6 +9639,11 @@ function libraryBookCard(book) {
     <span class="lib-book-by">${escapeHtml(by)}</span>
   </button>`;
 }
+/** Share to the Plaza (see frontend/src/share.js: same key). */
+function shareToPlaza(item) {
+  try { sessionStorage.setItem("macksie.share.pending", JSON.stringify(item)); } catch { /* storage refused */ }
+  window.location.hash = "#/ward/plaza";
+}
 function renderLibraryReader() {
   const r = libraryState.reading;
   const size = Number(localStorage.getItem("macksie.library.size")) || 19;
@@ -9639,7 +9657,8 @@ function renderLibraryReader() {
       <div class="lib-reader-title"><b>${escapeHtml(r.title)}</b><small>${escapeHtml((r.authors || []).join(", "))}</small></div>
       <div class="lib-reader-tools"><span class="lib-progress" id="lib-progress"></span>
         <button class="btn secondary" id="lib-smaller" aria-label="Smaller text">A&minus;</button>
-        <button class="btn secondary" id="lib-bigger" aria-label="Bigger text">A+</button></div>
+        <button class="btn secondary" id="lib-bigger" aria-label="Bigger text">A+</button>
+        <button class="btn secondary" id="lib-share">Share to Plaza</button></div>
     </header>
     ${body}
   </section>`;
@@ -9722,6 +9741,10 @@ function bindLibraryReader() {
   };
   document.getElementById("lib-smaller")?.addEventListener("click", () => resize(-1));
   document.getElementById("lib-bigger")?.addEventListener("click", () => resize(1));
+  document.getElementById("lib-share")?.addEventListener("click", () => {
+    const r = libraryState.reading;
+    if (r) shareToPlaza({ kind: "book", url: `#/library/book/${encodeURIComponent(r.id)}`, title: r.title, note: (r.authors || []).join(", ") });
+  });
   const text = document.getElementById("lib-text");
   if (!text || !r.paras) return;
   // more of the book is appended in place, never redrawn, so the

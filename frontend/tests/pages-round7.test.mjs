@@ -31,8 +31,8 @@ test('Patronage: purple only — no brass, no green hex, no white hairlines', ()
 test('Patronage: secondary actions are quiet, only the main action is solid purple, words are plain', () => {
   assert.match(patronageCss, /button\.secondary\s*\{[^}]*var\(--m-panel\)/);
   assert.match(patronageJsx, /className="secondary"[^>]*>Export campaigns/);
-  assert.match(patronageJsx, /Publish to your network/);
-  assert.match(patronageJsx, /Pause publishing/);
+  assert.match(patronageJsx, /Share it/);
+  assert.match(patronageJsx, /Stop sharing/);
   assert.match(patronageJsx, /Post update/);
   assert.doesNotMatch(patronageJsx, /Publish to LAN|Pause publication|Post signed update/);
 });

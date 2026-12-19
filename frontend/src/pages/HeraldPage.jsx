@@ -48,7 +48,7 @@ export default function HeraldPage() {
   }, []);
 
   useEffect(() => {
-    document.title = "Herald — Macksie";
+    document.title = "Herald · Macksie";
     refresh();
   }, [refresh]);
 

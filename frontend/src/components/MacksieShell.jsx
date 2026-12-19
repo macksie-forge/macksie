@@ -213,8 +213,8 @@ function ShellTopbar({ identity, nodeName, online, peerCount, onRefresh, title }
         )}
         <button
           type="button"
-          aria-label="Search — coming soon"
-          title="Search — coming soon"
+          aria-label="Search is coming soon"
+          title="Search is coming soon"
           disabled
         >
           <FiSearch aria-hidden="true" />

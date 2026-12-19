@@ -203,7 +203,7 @@ export default function LauncherPage() {
             <h1>{data.identity?.display_name || ""}</h1>
             <strong>Your internet. Your people. Your rules.</strong>
             <p className="hero-what">Manor is your home page: your messages, files, devices and apps in one place, kept on your own computer.</p>
-            <div className={`hero-state ${online ? "online" : "offline"}`}><i />{online ? "Everything begins locally" : "Macksie is not running on this computer — this page still works"}</div>
+            <div className={`hero-state ${online ? "online" : "offline"}`}><i />{online ? "Everything begins locally" : "Macksie is not running on this computer. This page still works"}</div>
           </section>
           {layout.visible.map((id) => (
             <WidgetFrame key={id} id={id} customizing={customizing} onMove={layout.move} onHide={layout.hide}>
