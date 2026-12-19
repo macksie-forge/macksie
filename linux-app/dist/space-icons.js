@@ -99,7 +99,7 @@ if (typeof module !== "undefined" && module.exports) {
 const SPACE_BLURBS = {
   1: "Message one person, with text and voice notes.",
   2: "Your own email inbox.",
-  3: "Games, from Kingdom Kart to the classics.",
+  3: "Games, from Macksie Kart to the classics.",
   4: "Browse the web and the boards.",
   5: "Offer and ask for time, talent and treasure.",
   6: "Invite your people in.",

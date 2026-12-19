@@ -47,7 +47,9 @@ export async function coreRequest(path, options = {}) {
       } catch (second) { throw new Error(String(second)); }
     }
   }
-  const token = window.MACKSIE_AUTH_TOKEN;
+  // No house key here (a visitor's browser): a signed-in member goes
+  // straight in with their own session instead of knocking twice.
+  const token = window.MACKSIE_AUTH_TOKEN || memberToken();
   const headers = new Headers(options.headers || {});
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
@@ -93,7 +95,9 @@ export async function coreBlobRequest(path, options = {}) {
       } catch (second) { throw new Error(String(second)); }
     }
   }
-  const token = window.MACKSIE_AUTH_TOKEN;
+  // No house key here (a visitor's browser): a signed-in member goes
+  // straight in with their own session instead of knocking twice.
+  const token = window.MACKSIE_AUTH_TOKEN || memberToken();
   const headers = new Headers(options.headers || {});
   if (token) headers.set("Authorization", `Bearer ${token}`);
   let response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });

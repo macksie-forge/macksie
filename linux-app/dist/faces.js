@@ -2305,7 +2305,7 @@ const TALK_FAMILY_VANISH_WORDS =
 const SPACES = [
   { n: 1, name: "Talk", line: "Message one person: text, voice notes and calls.", route: "#/talk", face: "Talk" },
   { n: 2, name: "Mail", line: "Your own email inbox at macksie.com.", route: "#/mail", face: "Mail" },
-  { n: 3, name: "Melee", line: "Games: Kingdom Kart, Kingdom Clash, the Arcade and your own game shelf.", route: "#/games", face: "Melee — shelves, Kart and Clash" },
+  { n: 3, name: "Melee", line: "Games: Macksie Kart, Macksie Clash, the Arcade and your own game shelf.", route: "#/games", face: "Melee — shelves, Kart and Clash" },
   { n: 4, name: "Lantern", line: "Browse the web and the boards, in your own private browser.", route: "#/know", face: "Lantern — the boards: read a board, speak on it" },
   { n: 5, name: "Gifts", line: "Offer and ask for time, talent and treasure. Standing is earned here.", route: "#/ward/patronage", face: "Patronage — campaigns and support, the Gifts' treasure side", also: [{ name: "Benevolence", route: "#/ward/benevolence", face: "Benevolence — the boards: offers and asks by place" }] },
   { n: 6, name: "Invite", line: "Invite your people in.", route: "#/invite", face: "Invite — your invites: make one, see its state" },
