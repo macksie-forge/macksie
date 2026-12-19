@@ -80,12 +80,12 @@ const FUNCTIONING_NODES = [
   ["library", "Library", "Free books, sounds and films", "\u25A4", "#/library", false],
   ["portrait", "Photos", "Your pictures", "\u263A", "#/photos", false],
   ["filesync", "Vault", "Your files", "\u27F2", "#/files", false],
-  ["workbench", "Studio", "Make and edit", "\u2692", "#/workbench", false],
+  ["studio", "Studio", "Edit video, sound and pictures", "\u2692", "#/ward/studio", false],
   ["office", "Office", "Docs, sheets, slides, lists", "\u25A4", "#/office", false],
   ["games", "Melee", "Your games", "\u25B6", "#/games", false],
   ["treasury", "Bank", "Tips, credits and your Score", "\u26A1", "#/ward/treasury", false],
   ["forge", "Forge", "Get apps", "\u2692", "#/ward/forge", false],
-  ["lantern", "Lantern", "The web and maps", "\u2600", "#/know", false],
+  ["lantern", "Lantern", "The web and maps", "\u2600", "#/lantern", false],
 ];
 
 /* The nine doors the Home app leads with. The other Wards stay reachable

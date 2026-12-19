@@ -2926,13 +2926,13 @@ const HOME16 = [
   // The Keep: your things
   { wing: 2, n: 7, name: "Photos", title: "The Portrait Hall", line: "Your photos and albums, kept at home.", folds: [] },
   { wing: 2, n: 32, name: "Vault", title: "The Strongroom", line: "Your files and your passwords, kept at home and synced to your devices.", folds: [] },
-  { wing: 2, n: 18, name: "Studio", title: "The Workshop", line: "Edit video and sound, add filters, and keep your work.", folds: [] },
+  { wing: 2, n: 18, name: "Studio", title: "The Workshop", line: "Edit video and sound, add filters, and keep your work.", folds: [], route: "#/ward/studio" },
   { wing: 2, n: 24, name: "Office", title: "The Chancery", line: "Documents, spreadsheets, slides, notes, lists and your calendar. Opens Word, Excel and PowerPoint files.", folds: [] },
   // The Lists: play, money, tools
   { wing: 3, n: 3, name: "Melee", title: "The Tiltyard", line: "Games: your shelf, the Arcade, and games outside.", folds: [23] },
   { wing: 3, n: 19, name: "Bank", title: "The Treasury", line: "Tips, credits, Bitcoin, and your Score.", folds: [] },
   { wing: 3, n: 17, name: "Forge", title: "The Smithy", line: "Get apps and games, and build your own.", folds: [30] },
-  { wing: 3, n: 4, name: "Lantern", title: "The Lantern Road", line: "Find your way: the web, search, maps and directions.", folds: [28] },
+  { wing: 3, n: 4, name: "Lantern", title: "The Lantern Road", line: "Find your way: the web, search, maps and directions.", folds: [28], route: "#/lantern" },
 ];
 /** The four wings' Round Table names. */
 const HOME16_WINGS = ["The Court", "The Gallery", "The Keep", "The Lists"];
@@ -2968,8 +2968,10 @@ function butterfly16Cells(spaces) {
     const space = byNumber.get(cell.n) || spaceByNumber(cell.n) || {};
     return {
       ...cell,
-      route: space.route || null,
-      door: !!space.route,
+      // A home app may open its own room rather than its old space's
+      // (Studio is not the work board; Lantern is the browser, not the boards).
+      route: cell.route || space.route || null,
+      door: !!(cell.route || space.route),
       quiet: !!space.quiet,
       pinned: !!space.pinned,
       hungKitName: space.hungKit ? space.hungKit.name : null,
@@ -3079,7 +3081,7 @@ function butterflyCells(spaces) {
 
 const INTEGRATED_WARDS = [
   "patronage", "herald", "chronicle", "court", "forge", "treasury",
-  "sanctuary", "sentinel", "plaza", "harp", "ivy", "melee", "notes", "calls", "passwords", "texts", "teddy", "docs", "sheets", "slides",
+  "sanctuary", "sentinel", "plaza", "harp", "ivy", "melee", "notes", "calls", "passwords", "texts", "teddy", "docs", "sheets", "slides", "studio",
 ];
 
 /** The slug when a shell route names one of the framed (React-room)
