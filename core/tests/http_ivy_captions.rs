@@ -150,12 +150,17 @@ const VTT: &str = "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nGood morrow, all.\n"
 const REFUSAL: &str = "Captions must be a WebVTT file, up to 256 KB.";
 
 async fn upload(client: &reqwest::Client, base: &str, node: &str, audience: &str) -> String {
+    upload_on(client, base, "/api/v1/ivy/videos", node, audience).await
+}
+
+/// Upload on a chosen road: the node's, or a member's own ("/api/v1/ivy/mine").
+async fn upload_on(client: &reqwest::Client, base: &str, road: &str, token: &str, audience: &str) -> String {
     let (status, value) = call(
         client,
         base,
         "POST",
-        "/api/v1/ivy/videos",
-        Some(node),
+        road,
+        Some(token),
         Some(json!({
             "title": "a lab clip",
             "description": "synthetic",
@@ -362,7 +367,8 @@ async fn only_the_owner_writes_captions_and_private_or_held_ones_stay_private() 
     let client = reqwest::Client::new();
     let base = &core.url;
     let node = node_token(dir.path());
-    let id = upload(&client, base, &node, "private").await;
+    // The demoted member's own clip: only a clip's maker publishes it.
+    let id = upload_on(&client, base, "/api/v1/ivy/mine", &demoted, "private").await;
 
     // A visitor is asked to sign in; a signed-in member is told the
     // road is the owner's (403, never counted as a wrong key).

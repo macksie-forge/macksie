@@ -104,7 +104,7 @@ async fn ivy_member_roads_unknown_ids_and_cross_member_rules() {
     let dame = seed_member(dir.path(), "dame-lab", now);
     let core = common::TestCore::spawn_in_dir(dir.path().to_path_buf()).await;
     let base = &core.url;
-    let node = core.token();
+    let _node = core.token();
     let client = reqwest::Client::new();
     let ghost = "00000000-0000-0000-0000-000000000000";
 
@@ -139,14 +139,14 @@ async fn ivy_member_roads_unknown_ids_and_cross_member_rules() {
     .await;
     assert_eq!(status, 404, "comments of an unknown clip");
 
-    // A real public clip, uploaded on the node road and
-    // published by knight (the established publish shape).
+    // A real public clip, uploaded by knight on their own road and
+    // published by knight (only a clip's maker publishes it).
     let (status, draft) = call(
         &client,
         base,
         "POST",
-        "/api/v1/ivy/videos",
-        Some(&node),
+        "/api/v1/ivy/mine",
+        Some(&knight),
         Some(json!({
             "title": "commons clip", "description": "", "format": "short",
             "duration_seconds": 5, "audience": "private", "rights_attested": true,
