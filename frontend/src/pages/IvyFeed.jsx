@@ -22,8 +22,16 @@ import { shareToPlaza } from "../share";
  */
 
 const FEEDS = [
-  { key: "following", label: "Following", path: "/api/v1/ivy/feed/following" },
-  { key: "latest", label: "Latest", path: "/api/v1/ivy/feed/latest" },
+  { key: "following", label: "Fellowship", hint: "The makers you follow", path: "/api/v1/ivy/feed/following" },
+  { key: "latest", label: "Newest", hint: "Everyone, newest first", path: "/api/v1/ivy/feed/latest" },
+];
+/* Ivy's three modes (founder 2026-12-18: "three modes short medium long
+ * and medieval themed language"). */
+const MODES = [
+  { key: "", label: "All", hint: "Every length" },
+  { key: "short", label: "Glimpses", hint: "Up to 30 seconds" },
+  { key: "medium", label: "Tales", hint: "Up to 5 minutes" },
+  { key: "long", label: "Sagas", hint: "Up to 30 minutes" },
 ];
 const RANGE_HEADER = "bytes=0-262143";
 
@@ -79,6 +87,8 @@ async function prefetchHead(videoId) {
 
 export default function IvyFeed() {
   const [kind, setKind] = useState("following");
+  const [mode, setMode] = useState("");
+  const [summoned, setSummoned] = useState(() => new Set());
   const [items, setItems] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -100,7 +110,7 @@ export default function IvyFeed() {
     loadingRef.current = true;
     try {
       const feed = FEEDS.find((f) => f.key === feedKind) || FEEDS[0];
-      const query = `?limit=20${usedCursor ? `&cursor=${encodeURIComponent(usedCursor)}` : ""}`;
+      const query = `?limit=20${mode ? `&format=${mode}` : ""}${usedCursor ? `&cursor=${encodeURIComponent(usedCursor)}` : ""}`;
       const page = await coreRequest(`${feed.path}${query}`);
       const fresh = (page.items || []).filter(
         (clip) => !items.some((held) => held.video_id === clip.video_id),
@@ -124,7 +134,7 @@ export default function IvyFeed() {
     } finally {
       loadingRef.current = false;
     }
-  }, [items]);
+  }, [items, mode]);
 
   useEffect(() => {
     setItems([]);
@@ -135,7 +145,7 @@ export default function IvyFeed() {
     coreRequest("/api/v1/ivy/follows")
       .then((json) => setFollows(json.follows || []))
       .catch(() => {});
-  }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The slide standing mostly in view is the one that plays.
   useEffect(() => {
@@ -189,6 +199,47 @@ export default function IvyFeed() {
     if (event.key === "ArrowUp" || event.key === "k") { interactedRef.current = true; goTo(Math.max(active - 1, 0)); }
   }
 
+  // Ivy's signature (docs/APPS-PLAN.md): a Rise lifts three small purple
+  // butterflies off the spot, once. Quiet when the person asks for less motion.
+  function butterflyBurst(host, x, y) {
+    if (!host || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    [-1, 0, 1].forEach((side, i) => {
+      const fly = document.createElement("span");
+      fly.className = "ivy-fly";
+      fly.setAttribute("aria-hidden", "true");
+      fly.style.left = `${x}px`;
+      fly.style.top = `${y}px`;
+      fly.style.setProperty("--dx", `${side * 46}px`);
+      fly.style.setProperty("--delay", `${i * 70}ms`);
+      fly.innerHTML = '<svg viewBox="0 0 40 32"><path d="M20 15 L16 5 Q14 1 9 2 L4 3 Q1 4 2 7 L5 13 Q7 16 12 16 Z M20 15 L24 5 Q26 1 31 2 L36 3 Q39 4 38 7 L35 13 Q33 16 28 16 Z M20 18 L12 19 Q8 21 9 25 L10 28 Q12 30 15 28 L19 23 Z M20 18 L28 19 Q32 21 31 25 L30 28 Q28 30 25 28 L21 23 Z"/></svg>';
+      host.appendChild(fly);
+      setTimeout(() => fly.remove(), 1300);
+    });
+  }
+
+  const tapRef = useRef(null);
+  function onVideoTap(event, clip) {
+    interactedRef.current = true;
+    const video = event.currentTarget;
+    const slide = video.closest(".ivy-feed-slide");
+    const box = slide?.getBoundingClientRect();
+    const x = box ? event.clientX - box.left : 0;
+    const y = box ? event.clientY - box.top : 0;
+    if (tapRef.current) {
+      // Second tap: Rise (never un-Rise on a double tap), and the butterflies.
+      clearTimeout(tapRef.current);
+      tapRef.current = null;
+      butterflyBurst(slide, x, y);
+      if (!risen.has(clip.video_id)) toggleRise(clip);
+      return;
+    }
+    tapRef.current = setTimeout(() => {
+      tapRef.current = null;
+      if (video.paused) { video.muted = false; video.play().catch(() => {}); }
+      else video.pause();
+    }, 240);
+  }
+
   async function toggleRise(clip) {
     const id = clip.video_id;
     setRisen((held) => {
@@ -210,6 +261,21 @@ export default function IvyFeed() {
       });
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  // Report: a Flag mark lands the clip in the Round Table's queue.
+  async function summonTable(clip) {
+    if (!window.confirm(`Summon the Round Table to look at "${clip.title}"? They'll see your report, not your name, unless they need to ask.`)) return;
+    try {
+      await coreRequest(`/api/v1/ivy/videos/${encodeURIComponent(clip.video_id)}/mark`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mark: "flag" }),
+      });
+      setSummoned((held) => new Set(held).add(clip.video_id));
+    } catch (failure) {
+      setError(`The Table could not be summoned: ${failure.message || failure}`);
     }
   }
 
@@ -291,11 +357,25 @@ export default function IvyFeed() {
           <button
             key={feed.key}
             type="button"
+            title={feed.hint}
             className={kind === feed.key ? "active" : ""}
             onClick={() => { interactedRef.current = true; setKind(feed.key); }}
           >{feed.label}</button>
         ))}
-        <span>Newest first. No ranking, no recommendations.</span>
+        <span>Newest first. No secret algorithm.</span>
+      </div>
+      <div className="ivy-modes" role="tablist" aria-label="Lengths">
+        {MODES.map((m) => (
+          <button
+            key={m.key || "all"}
+            type="button"
+            role="tab"
+            aria-selected={mode === m.key}
+            title={m.hint}
+            className={mode === m.key ? "active" : ""}
+            onClick={() => { interactedRef.current = true; setMode(m.key); }}
+          >{m.label}</button>
+        ))}
       </div>
       {error && <div className="ivy-notice error">{error}</div>}
       {!loaded ? <p>Loading…</p>
@@ -319,12 +399,7 @@ export default function IvyFeed() {
                   loop
                   playsInline
                   preload={index <= active + 1 ? "auto" : "metadata"}
-                  onClick={(event) => {
-                    interactedRef.current = true;
-                    const video = event.currentTarget;
-                    if (video.paused) { video.muted = false; video.play().catch(() => {}); }
-                    else video.pause();
-                  }}
+                  onClick={(event) => onVideoTap(event, clip)}
                 >
                   {clip.captions_file_name && (
                     <CaptionTrack videoId={clip.video_id} on={captionsOn && index === active} onFail={setError} />
@@ -342,15 +417,30 @@ export default function IvyFeed() {
                       {captionsOn ? "Captions on" : "Captions off"}
                     </button>
                   )}
-                  <button type="button" onClick={() => toggleRise(clip)}>
-                    {risen.has(clip.video_id) ? "👍 Risen" : "👍 Rise"} · {clip.mark_counts?.rise || 0}
+                  <button type="button" onClick={(event) => {
+                    if (!risen.has(clip.video_id)) {
+                      const slide = event.currentTarget.closest(".ivy-feed-slide");
+                      const b = event.currentTarget.getBoundingClientRect();
+                      const s0 = slide?.getBoundingClientRect();
+                      if (s0) butterflyBurst(slide, b.left - s0.left + b.width / 2, b.top - s0.top);
+                    }
+                    toggleRise(clip);
+                  }}>
+                    {risen.has(clip.video_id) ? "Risen" : "Rise"} · {clip.mark_counts?.rise || 0}
                   </button>
                   <button type="button" onClick={() => openComments(clip)}>
                     💬 {clip.comment_count || 0}
                   </button>
-                  <button type="button" onClick={() => shareToPlaza({ kind: "video", url: "#/ward/ivy", title: clip.title, note: clip.author_identity })}>
-                    Share
+                  <button type="button" title="Share to the Plaza" onClick={() => shareToPlaza({ kind: "video", url: "#/ward/ivy", title: clip.title, note: clip.author_identity })}>
+                    Herald it
                   </button>
+                  <button
+                    type="button"
+                    className="ivy-summon"
+                    disabled={summoned.has(clip.video_id)}
+                    title="Report this to the Round Table"
+                    onClick={() => summonTable(clip)}
+                  >{summoned.has(clip.video_id) ? "Table summoned" : "Summon the Table"}</button>
                 </div>
               </article>
             ))}
@@ -359,7 +449,7 @@ export default function IvyFeed() {
       {commentsFor && (
         <div className="ivy-feed-comments">
           <div>
-            <strong>Comments — {commentsFor.title}</strong>
+            <strong>Murmurs · {commentsFor.title}</strong>
             <button type="button" onClick={() => setCommentsFor(null)}>Close</button>
           </div>
           {comments === null ? <p>Loading…</p>

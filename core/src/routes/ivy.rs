@@ -80,6 +80,7 @@ pub fn router(state: Arc<AppState>) -> Router {
             post(place_held_ivy_comment),
         )
         .route("/api/v1/ivy/videos/{video_id}/mark", post(mark_ivy_video))
+        .route("/api/v1/ivy/table/queue", get(ivy_table_queue))
         .route("/api/v1/ivy/videos/{video_id}/like", post(like_ivy_video))
         .route("/api/v1/ivy/feed/latest", get(feed_latest))
         .route("/api/v1/ivy/feed/following", get(feed_following))
@@ -794,6 +795,30 @@ struct PlaceRequest {
 /// Place a held clip, or refuse it: a seated Table member's act, and
 /// no one else's — the seat is checked against the Table's own roll,
 /// exactly as on the boards road.
+/// The Round Table's Ivy queue: reported and held clips, for the seated only.
+async fn ivy_table_queue(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let seated = state
+        .table
+        .is_seated(&member)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if !seated {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the Round Table sees the queue of reported clips",
+        ));
+    }
+    let queue = state
+        .ivy
+        .table_queue()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    Ok(Json(json!({ "items": queue })))
+}
+
 async fn place_ivy_video(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,

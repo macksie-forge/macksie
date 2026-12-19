@@ -5,6 +5,7 @@ import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/CourtPage.css";
 import XuEmpty, { XuMark } from "../components/XuEmpty";
+import IvyTableQueue from "../components/IvyTableQueue";
 
 function CourtEmpty({ available }) {
   return <div className="court-empty"><XuMark /><strong>{available ? "No proposals yet" : "The Court did not load"}</strong><p>{available ? "Start the first proposal." : "Try again in a moment."}</p></div>;
@@ -136,6 +137,7 @@ export default function CourtPage() {
         <main className="court-detail">{active ? <><header><div><span>{active.status} · {active.secret ? "Secret ballot" : "Public tally"}</span><h2>{active.title}</h2><p>{active.body}</p></div><small><FiClock />Closes {new Date(active.closes_at_unix * 1000).toLocaleString()}</small></header><section className="court-choices"><h3><FiUsers />Cast a signed vote</h3>{active.choices.map((choice) => <button type="button" disabled={active.status !== "open" || busy} onClick={() => castVote(choice)} key={choice}><span>{choice}</span><b>{result?.choices?.[choice] == null ? "—" : `${result.choices[choice]} ${result.choices[choice] === 1 ? "vote" : "votes"}`}</b></button>)}<p>A signed vote is bound to your identity and device. Eligibility, quorum, and threshold are not claimed unless the ballot supplies and Core evaluates them.</p></section></> : <CourtEmpty available={Array.isArray(ballots)} />}</main>
         <aside className="court-evidence"><header><strong><FiShield />Evidence</strong><small>Live result</small></header><div className="court-result"><FiBarChart2 /><span>Total votes</span><strong>{result?.total_votes ?? "—"}</strong></div><dl><div><dt>Status</dt><dd>{result?.status || "No proposal picked"}</dd></div><div><dt>Outcome</dt><dd>{result?.outcome || "Not decided"}</dd></div><div><dt>Signature</dt><dd>{active?.signature ? `${active.signature.slice(0, 12)}…` : "None yet"}</dd></div><div><dt>Appeals</dt><dd>Kept on their own record</dd></div></dl></aside>
       </div>
+      <IvyTableQueue />
       <section className="court-appeals">
         <header><div><span>Private to this Core</span><h2>Your moderation notices</h2><p>File an appeal against a notice addressed to your identity. Submission is stored locally; it does not automatically suspend or reverse an action.</p></div><button type="button" onClick={refreshAppeals}>Refresh</button></header>
         {!myNotices.length && <XuEmpty className="xu-empty--compact" text="You have no notices." />}

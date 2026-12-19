@@ -62,6 +62,8 @@ const MAX_VIDEO_COUNT: usize = 20_000;
 const MAX_VIDEO_LIBRARY_BYTES: u64 = 64 * 1024 * 1024 * 1024;
 /// One person's share of that shelf, so nobody can fill the house.
 pub const MAX_VIDEO_BYTES_PER_PERSON: u64 = 1024 * 1024 * 1024;
+/// Reports (Flag marks, one per person) that hold a clip for the Table.
+pub const FLAG_HOLD_LINE: usize = 3;
 /// The Plaza comment bound, kept for Ivy comments (plaza.rs speaks the
 /// same sentence about comment bodies).
 const MAX_COMMENT_BODY_BYTES: usize = 4 * 1024;
@@ -1026,8 +1028,45 @@ impl IvyStore {
             }
         };
         let counts = counts_of(&data, video_id);
+        // Three reports from different people hold a clip until the Round
+        // Table looks (docs/APPS-PLAN.md). A clip the Table already placed
+        // stays placed: the Table has spoken, and its record stands.
+        if mark == Mark::Flag && placed && counts.flag >= FLAG_HOLD_LINE {
+            if let Some(video) = data.items.iter_mut().find(|v| v.video_id == video_id) {
+                if !video.held && video.placed_by.is_none() {
+                    video.held = true;
+                }
+            }
+        }
         self.save(&data)?;
         Ok((placed, counts))
+    }
+
+    /// The Round Table's Ivy queue: every clip someone reported or that
+    /// stands held, most reported first. Seen only by the seated.
+    pub fn table_queue(&self) -> AppResult<Vec<FeedClip>> {
+        let data = self.lock()?;
+        let mut queue: Vec<FeedClip> = data
+            .items
+            .iter()
+            .filter(|video| video.held || counts_of(&data, &video.video_id).flag > 0)
+            .map(|video| FeedClip {
+                mark_counts: counts_of(&data, &video.video_id),
+                comment_count: data
+                    .comments
+                    .iter()
+                    .filter(|c| c.video_id == video.video_id && !c.held)
+                    .count(),
+                video: video.clone(),
+            })
+            .collect();
+        queue.sort_by(|a, b| {
+            b.mark_counts
+                .flag
+                .cmp(&a.mark_counts.flag)
+                .then_with(|| b.video.created_at_unix.cmp(&a.video.created_at_unix))
+        });
+        Ok(queue)
     }
 
     /// The whole count of the marks standing on one clip.
@@ -2749,6 +2788,25 @@ mod tests {
         assert!(long.items.is_empty());
         let mixed = store.feed_latest_of(Some("nonsense"), None, 20, true).expect("any");
         assert_eq!(mixed.items.len(), 2);
+    }
+
+    #[test]
+    fn three_reports_hold_a_clip_for_the_table() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let video = public_clip(&store, &keys, "maker", 100);
+        let id = video.video_id.clone();
+        store.toggle_mark("a", &id, Mark::Flag, 101).expect("a");
+        store.toggle_mark("b", &id, Mark::Flag, 102).expect("b");
+        assert!(!store.get_video(&id).unwrap().held, "two reports do not hold");
+        assert_eq!(store.table_queue().unwrap()[0].mark_counts.flag, 2);
+        store.toggle_mark("c", &id, Mark::Flag, 103).expect("c");
+        assert!(store.get_video(&id).unwrap().held, "the third report holds it");
+        assert!(store.feed_latest(None, 20, true).unwrap().items.is_empty(), "held clips leave the feed");
+        // The Table places it; more reports don't hold it again.
+        store.place_video(&id, "maxwell", true).expect("placed");
+        store.toggle_mark("d", &id, Mark::Flag, 104).expect("d");
+        assert!(!store.get_video(&id).unwrap().held);
     }
 
     #[test]
