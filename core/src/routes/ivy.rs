@@ -86,6 +86,20 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/feed/foryou", get(feed_for_you))
         .route("/api/v1/ivy/mine", get(list_my_ivy_videos).post(create_my_ivy_video).layer(axum::extract::DefaultBodyLimit::max(MAX_VIDEO_BYTES * 4 / 3 + 4 * 1024 * 1024)))
         .route("/api/v1/ivy/mine/{video_id}", axum::routing::delete(delete_my_ivy_video))
+        .route("/api/v1/ivy/mine/uploads", post(begin_upload))
+        .route(
+            "/api/v1/ivy/mine/uploads/{upload_id}",
+            get(upload_status)
+                .put(put_chunk)
+                // POST too: the desktop's raw-bytes bridge speaks only POST.
+                .post(put_chunk)
+                .delete(cancel_upload)
+                .layer(DefaultBodyLimit::max(crate::ivy::UPLOAD_CHUNK_BYTES + 64 * 1024)),
+        )
+        .route(
+            "/api/v1/ivy/mine/uploads/{upload_id}/finish",
+            post(finish_upload).layer(DefaultBodyLimit::max(4 * 1024 * 1024)),
+        )
         .route("/api/v1/ivy/mine/{video_id}/stream", get(stream_my_ivy_video))
         .route("/api/v1/ivy/feed/following", get(feed_following))
         .route("/api/v1/ivy/creators/{creator}", get(creator_page))
@@ -1304,4 +1318,137 @@ fn guess_image_content_type(file_name: &str) -> &'static str {
     } else {
         "image/jpeg"
     }
+}
+
+// ---- Chunked uploads (Tales and Sagas: up to 256 MB and 512 MB) ----
+
+#[derive(Deserialize)]
+struct BeginUpload {
+    file_name: String,
+    format: String,
+    size_bytes: u64,
+}
+
+fn upload_json(u: &crate::ivy::Upload) -> Value {
+    json!({
+        "upload_id": u.id,
+        "received": u.received,
+        "size_bytes": u.size_bytes,
+        "chunk_bytes": crate::ivy::UPLOAD_CHUNK_BYTES,
+        "format": u.format,
+    })
+}
+
+fn upload_error(error: String) -> crate::server::util::ApiError {
+    if error.contains("not here") {
+        api_error(StatusCode::NOT_FOUND, error)
+    } else if error.starts_with("Expected the chunk") {
+        api_error(StatusCode::CONFLICT, error)
+    } else {
+        api_error(StatusCode::BAD_REQUEST, error)
+    }
+}
+
+async fn begin_upload(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(r): Json<BeginUpload>) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
+    let upload = state.ivy.begin_upload(&member, &r.file_name, &r.format, r.size_bytes, now).map_err(upload_error)?;
+    Ok(Json(upload_json(&upload)))
+}
+
+async fn upload_status(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(upload_id): Path<String>) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let upload = state.ivy.upload_of(&member, &upload_id).ok_or_else(|| upload_error("That upload is not here.".to_string()))?;
+    Ok(Json(upload_json(&upload)))
+}
+
+#[derive(Deserialize)]
+struct ChunkQuery {
+    offset: u64,
+}
+
+async fn put_chunk(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(upload_id): Path<String>,
+    Query(q): Query<ChunkQuery>,
+    body: axum::body::Bytes,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let upload = state.ivy.add_chunk(&member, &upload_id, q.offset, &body).map_err(upload_error)?;
+    Ok(Json(upload_json(&upload)))
+}
+
+async fn cancel_upload(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(upload_id): Path<String>) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    state.ivy.cancel_upload(&member, &upload_id).map_err(upload_error)?;
+    Ok(Json(json!({ "cancelled": upload_id })))
+}
+
+#[derive(Deserialize)]
+struct FinishUpload {
+    title: String,
+    #[serde(default)]
+    description: String,
+    duration_seconds: u64,
+    #[serde(default)]
+    audience: VideoAudience,
+    #[serde(default)]
+    rights_attested: bool,
+    #[serde(default)]
+    adult_content: bool,
+    #[serde(default)]
+    width: u32,
+    #[serde(default)]
+    height: u32,
+    #[serde(default)]
+    cover_base64: Option<String>,
+    #[serde(default)]
+    cover_file_name: Option<String>,
+}
+
+/// The last chunk is in: the clip is stripped, checked and shelved like
+/// any other, private until its maker publishes it.
+async fn finish_upload(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(upload_id): Path<String>,
+    Json(r): Json<FinishUpload>,
+) -> ApiResult<SignedVideo> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
+    let cover = match (r.cover_base64, r.cover_file_name) {
+        (Some(base64), Some(name)) => Some((
+            STANDARD.decode(&base64).map_err(|error| api_error(StatusCode::BAD_REQUEST, format!("Invalid cover base64: {error}")))?,
+            name,
+        )),
+        (None, None) => None,
+        _ => return Err(api_error(StatusCode::BAD_REQUEST, "A cover frame needs both its bytes and its file name")),
+    };
+    let (upload, bytes) = state.ivy.take_upload(&member, &upload_id).map_err(upload_error)?;
+    let ivy = &state.ivy;
+    let keys = &state.device_keys;
+    let video = ivy
+        .create_video_with_meta(
+            r.title,
+            r.description,
+            upload.format.clone(),
+            r.duration_seconds,
+            r.audience,
+            r.rights_attested,
+            r.adult_content,
+            bytes,
+            &upload.file_name,
+            &member,
+            now,
+            keys,
+            NewVideoMeta { width: r.width, height: r.height, cover },
+        )
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    Ok(Json(video))
 }

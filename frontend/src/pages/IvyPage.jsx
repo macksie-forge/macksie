@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FiAlertTriangle, FiCheck, FiFilm, FiLock, FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
-import { coreBlobRequest, coreRequest } from "../api/coreClient";
+import { coreBlobRequest, coreRawPost, coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import IvyFeed, { CaptionTrack } from "./IvyFeed";
 import IvyEditor from "../components/IvyEditor";
@@ -9,6 +9,8 @@ import "../styles/IvyPage.css";
 import XuEmpty from "../components/XuEmpty";
 
 const MAX_VIDEO_BYTES = 64 * 1024 * 1024;
+/* A clip's size limit follows its format; Tales and Sagas go up in chunks. */
+const MAX_BYTES = { short: 64 * 1024 * 1024, medium: 256 * 1024 * 1024, long: 512 * 1024 * 1024 };
 const MAX_CAPTION_BYTES = 256 * 1024;
 const CAPTION_REFUSAL = "Captions must be a WebVTT file, up to 256 KB.";
 
@@ -142,15 +144,37 @@ export default function IvyPage() {
   async function upload(event) {
     event.preventDefault();
     if (!selectedFile || busy) return;
-    if (selectedFile.size > MAX_VIDEO_BYTES) { setNotice({ kind: "error", text: "Choose a video under 64 MiB." }); return; }
+    if (selectedFile.size > MAX_BYTES[format]) { setNotice({ kind: "error", text: `A ${format === "short" ? "Glimpse" : format === "medium" ? "Tale" : "Saga"} can be up to ${MAX_BYTES[format] / (1024 * 1024)} MB.` }); return; }
     if (duration < 1 || duration > MAX_SECONDS[format]) { setNotice({ kind: "error", text: `${format} videos must be ${MAX_SECONDS[format]} seconds or shorter.` }); return; }
     setBusy(true); setNotice(null);
     try {
-      const file_base64 = await fileToBase64(selectedFile);
-      await coreRequest("/api/v1/ivy/mine", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description, format, duration_seconds: Number(duration), audience, rights_attested: rightsAttested, adult_content: adultContent, file_name: selectedFile.name, file_base64 }),
-      });
+      const meta = { title, description, format, duration_seconds: Number(duration), audience, rights_attested: rightsAttested, adult_content: adultContent };
+      if (selectedFile.size <= 16 * 1024 * 1024 || format === "short") {
+        const file_base64 = await fileToBase64(selectedFile);
+        await coreRequest("/api/v1/ivy/mine", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...meta, file_name: selectedFile.name, file_base64 }),
+        });
+      } else {
+        // Big clips go up in chunks, so a slow line or a dropped one can carry on.
+        const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        let up = await coreRequest("/api/v1/ivy/mine/uploads", json({ file_name: selectedFile.name, format, size_bytes: selectedFile.size }));
+        const id = encodeURIComponent(up.upload_id);
+        let tries = 0;
+        while (up.received < up.size_bytes) {
+          const end = Math.min(up.received + up.chunk_bytes, up.size_bytes);
+          try {
+            up = await coreRawPost(`/api/v1/ivy/mine/uploads/${id}?offset=${up.received}`, selectedFile.slice(up.received, end));
+            tries = 0;
+            setNotice({ kind: "ok", text: `Sending: ${Math.round((up.received * 100) / up.size_bytes)}%` });
+          } catch (error) {
+            if (++tries > 4) throw error;
+            await new Promise((r) => setTimeout(r, 1500 * tries));
+            up = await coreRequest(`/api/v1/ivy/mine/uploads/${id}`);
+          }
+        }
+        await coreRequest(`/api/v1/ivy/mine/uploads/${id}/finish`, json(meta));
+      }
       setSelectedFile(null); setTitle(""); setDescription(""); setRightsAttested(false); setAdultContent(false); setAudience("private");
       event.target.reset();
       setNotice({ kind: "ok", text: audience === "private" ? "Video saved privately on this computer." : "Your video is up." });
@@ -221,6 +245,6 @@ export default function IvyPage() {
       <label className="ivy-adult-filter"><input type="checkbox" checked={showAdult} onChange={event => setShowAdult(event.target.checked)}/><span>Show adult-labeled and unlabeled videos</span></label>
       {visibleVideos.length ? <div className="ivy-grid">{visibleVideos.map(video => <article key={video.video_id}><button className="ivy-card-play" onClick={() => play(video)} disabled={busy}><span><FiFilm/></span><strong>{video.title}</strong><small>{video.format} · {video.duration_seconds}s · {formatSize(video.file_size_bytes)}{video.adult_content ? " · ADULT" : video.adult_content === false ? "" : " · UNLABELED"}</small></button><div className="ivy-card-footer"><span>{video.audience === "public" && video.rights_attested ? "PUBLIC · LAN" : video.audience === "public" ? "LEGACY · LOCAL ONLY" : "PRIVATE"}</span><button onClick={() => remove(video)} disabled={busy} aria-label={`Delete ${video.title}`}><FiTrash2/></button></div><div className="ivy-captions-row"><label>{video.captions_file_name ? "Replace captions (WebVTT file)" : "Add captions (WebVTT file)"}<input type="file" accept=".vtt,text/vtt" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) changeCaptions(video, file); }}/></label>{video.captions_file_name && <button type="button" disabled={busy} onClick={() => changeCaptions(video, null)}>Remove captions</button>}</div>{video.description && <p>{video.description}</p>}<HeldComments video={video} /></article>)}</div> : <XuEmpty className="ivy-empty" title={videos ? videos.length && !showAdult ? "Adult-labeled and unclassified videos are hidden." : "Your video library is ready." : "Ivy could not reach this Core."} text={videos ? videos.length && !showAdult ? "Use the filter above to reveal them on this device." : "Add a video above. New uploads start private unless you choose LAN sharing." : "Reconnect to load your videos."} />}
     </section>
-    <footer className="ivy-boundary">Video files are stored on this computer, with a 64 MiB per-file limit and a 500-video/4 GiB library cap. Ivy does not transcode or moderate video yet, and it does not write captions for you — you can add your own WebVTT file. Public means reachable on this node's LAN, not internet publishing.</footer>
+    <footer className="ivy-boundary">Your videos are kept on Macksie's own home servers: up to 64 MB for a Glimpse, 256 MB for a Tale and 512 MB for a Saga, and 1 GB in all for each person. Captions are your own WebVTT file. Public clips can be found by everyone; the Round Table looks at anything reported.</footer>
   </MacksieShell>;
 }

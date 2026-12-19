@@ -123,3 +123,25 @@ export async function coreSnapshot() {
   ]);
   return { protocol, identity, announce, mesh };
 }
+
+/** Send raw bytes (a file chunk) as the signed-in member: the desktop's
+ *  raw bridge when inside the app, a plain fetch in a browser. */
+export async function coreRawPost(path, blob) {
+  const token = memberToken();
+  if (!token) throw new Error("Sign in first.");
+  const invoke = tauriInvoke();
+  if (invoke) {
+    const bodyBase64 = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(",")[1] || "");
+      r.onerror = () => reject(new Error("That file could not be read."));
+      r.readAsDataURL(blob);
+    });
+    try { return await invoke("session_raw_request", { method: "POST", path, bodyBase64, token, uploadHeaders: {} }); }
+    catch (error) { throw new Error(String(error)); }
+  }
+  const response = await fetch(`${coreBaseUrl()}${path}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", Authorization: `Bearer ${token}` }, body: blob });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(data?.error || `Core request failed: HTTP ${response.status}`);
+  return data;
+}

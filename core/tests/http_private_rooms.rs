@@ -194,6 +194,29 @@ async fn notes_passwords_and_texts_belong_to_their_member_alone() {
     assert_eq!(s, 200, "{feed}");
     assert!(feed["items"].as_array().is_some_and(|items| items.iter().any(|i| i["video_id"] == clip_id.as_str() || i["video"]["video_id"] == clip_id.as_str())), "For You shows it: {feed}");
 
+    // A Saga comes up in chunks, resumable, and only its owner can touch it.
+    let big = mp4("ann-saga");
+    let (s, up) = call(&c, &url, "POST", "/api/v1/ivy/mine/uploads", Some(&ann), Some(json!({ "file_name": "saga.mp4", "format": "long", "size_bytes": big.len() }))).await;
+    assert_eq!(s, 200, "{up}");
+    let uid = up["upload_id"].as_str().expect("upload id").to_string();
+    let (s, _) = call(&c, &url, "POST", "/api/v1/ivy/mine/uploads", Some(&ann), Some(json!({ "file_name": "huge.mp4", "format": "short", "size_bytes": 200u64 * 1024 * 1024 }))).await;
+    assert_eq!(s, 400, "a Glimpse is not 200 MB");
+    let half = big.len() / 2;
+    let put = |token: &str, offset: usize, bytes: Vec<u8>| {
+        c.put(format!("{url}/api/v1/ivy/mine/uploads/{uid}?offset={offset}")).bearer_auth(token.to_string()).body(bytes).send()
+    };
+    assert_eq!(put(&bob, 0, big[..half].to_vec()).await.unwrap().status().as_u16(), 404, "Bob cannot add to Ann's upload");
+    assert_eq!(put(&ann, 0, big[..half].to_vec()).await.unwrap().status().as_u16(), 200);
+    assert_eq!(put(&ann, 0, big[..half].to_vec()).await.unwrap().status().as_u16(), 409, "a replayed chunk is refused");
+    let (_, st) = call(&c, &url, "GET", &format!("/api/v1/ivy/mine/uploads/{uid}"), Some(&ann), None).await;
+    assert_eq!(st["received"], half as u64, "a resumed upload learns how far it got");
+    let (s, _) = call(&c, &url, "POST", &format!("/api/v1/ivy/mine/uploads/{uid}/finish"), Some(&ann), Some(json!({ "title": "Too soon", "duration_seconds": 600 }))).await;
+    assert_eq!(s, 400, "an unfinished upload cannot be shelved");
+    assert_eq!(put(&ann, half, big[half..].to_vec()).await.unwrap().status().as_u16(), 200);
+    let (s, saga) = call(&c, &url, "POST", &format!("/api/v1/ivy/mine/uploads/{uid}/finish"), Some(&ann), Some(json!({ "title": "Ann's saga", "duration_seconds": 600 }))).await;
+    assert_eq!(s, 200, "{saga}");
+    assert_eq!((saga["format"].clone(), saga["author_identity"].clone()), (json!("long"), json!("ann")));
+
     // The Score board is open to everyone.
     let (s, board) = call(&c, &url, "GET", "/api/v1/score/board", None, None).await;
     assert_eq!(s, 200, "{board}");

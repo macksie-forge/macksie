@@ -95,6 +95,35 @@ fn legacy_public() -> VideoAudience {
 }
 
 /// Maximum duration in seconds per format.
+/// The largest file one clip of each format may be: a Glimpse travels
+/// in one piece; Tales and Sagas come up in chunks (the upload roads).
+pub fn max_bytes_for_format(format: &str) -> usize {
+    match format {
+        "medium" => 256 * 1024 * 1024,
+        "long" => 512 * 1024 * 1024,
+        _ => MAX_VIDEO_BYTES,
+    }
+}
+
+/// One chunk of a resumable upload.
+pub const UPLOAD_CHUNK_BYTES: usize = 8 * 1024 * 1024;
+const MAX_OPEN_UPLOADS_PER_PERSON: usize = 3;
+const UPLOAD_STALE_SECS: u64 = 24 * 3600;
+
+/// A clip coming up in chunks: bytes land in `uploads/<id>.part` in
+/// order; a gap or a replay is refused, so a resumed upload asks how
+/// far it got and carries on from there.
+#[derive(Clone, Debug)]
+pub struct Upload {
+    pub id: String,
+    pub owner: String,
+    pub file_name: String,
+    pub format: String,
+    pub size_bytes: u64,
+    pub received: u64,
+    pub started_at_unix: u64,
+}
+
 pub fn max_duration_for_format(format: &str) -> Option<u64> {
     match format {
         "short" => Some(30),
@@ -425,6 +454,7 @@ pub struct IvyStore {
     metadata_path: PathBuf,
     videos_dir: PathBuf,
     data: Mutex<IvyFile>,
+    uploads: Mutex<std::collections::HashMap<String, Upload>>,
 }
 
 impl IvyStore {
@@ -434,11 +464,107 @@ impl IvyStore {
             fs::create_dir_all(&videos_dir)
                 .map_err(|error| format!("Could not create videos dir: {error}"))?;
         }
+        // Half-finished uploads do not outlive a restart.
+        let _ = fs::remove_dir_all(videos_dir.join("uploads"));
         Ok(Self {
             metadata_path,
             videos_dir,
             data: Mutex::new(data),
+            uploads: Mutex::new(std::collections::HashMap::new()),
         })
+    }
+
+    fn upload_path(&self, id: &str) -> PathBuf {
+        self.videos_dir.join("uploads").join(format!("{id}.part"))
+    }
+
+    /// The bytes a person's clips already take on the shelf.
+    pub fn bytes_of(&self, person: &str) -> u64 {
+        self.lock()
+            .map(|d| d.items.iter().filter(|v| v.author_identity == person).map(|v| v.file_size_bytes).sum())
+            .unwrap_or(0)
+    }
+
+    /// Open a chunked upload for a clip of `size_bytes`.
+    pub fn begin_upload(&self, owner: &str, file_name: &str, format: &str, size_bytes: u64, now: u64) -> AppResult<Upload> {
+        if max_duration_for_format(format).is_none() {
+            return Err(format!("Invalid format '{format}' — must be short, medium, or long"));
+        }
+        let max = max_bytes_for_format(format) as u64;
+        if size_bytes == 0 || size_bytes > max {
+            return Err(format!("A {} clip can be up to {} MB.", match format { "short" => "Glimpse", "medium" => "Tale", _ => "Saga" }, max / (1024 * 1024)));
+        }
+        let extension = Path::new(file_name).extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
+        if !matches!(extension.as_str(), "mp4" | "webm" | "ogv" | "ogg") {
+            return Err("Video format must be MP4, WebM, or Ogg video".to_string());
+        }
+        if self.bytes_of(owner).saturating_add(size_bytes) > MAX_VIDEO_BYTES_PER_PERSON {
+            return Err("Your Ivy shelf is full (1 GB). Remove an old clip to make room.".to_string());
+        }
+        let mut uploads = self.uploads.lock().map_err(|_| "Ivy is busy.".to_string())?;
+        let stale: Vec<String> = uploads.values().filter(|u| now.saturating_sub(u.started_at_unix) > UPLOAD_STALE_SECS).map(|u| u.id.clone()).collect();
+        for id in stale {
+            uploads.remove(&id);
+            let _ = fs::remove_file(self.upload_path(&id));
+        }
+        if uploads.values().filter(|u| u.owner == owner).count() >= MAX_OPEN_UPLOADS_PER_PERSON {
+            return Err("Finish or cancel one of your uploads first.".to_string());
+        }
+        let id = Uuid::new_v4().simple().to_string();
+        fs::create_dir_all(self.videos_dir.join("uploads")).map_err(|e| format!("Could not start the upload: {e}"))?;
+        write_new_file(&self.upload_path(&id), &[])?;
+        let upload = Upload { id: id.clone(), owner: owner.to_string(), file_name: file_name.to_string(), format: format.to_string(), size_bytes, received: 0, started_at_unix: now };
+        uploads.insert(id, upload.clone());
+        Ok(upload)
+    }
+
+    /// The upload, if it is the owner's.
+    pub fn upload_of(&self, owner: &str, id: &str) -> Option<Upload> {
+        self.uploads.lock().ok()?.get(id).filter(|u| u.owner == owner).cloned()
+    }
+
+    /// Add the next chunk; it must start exactly where the last one ended.
+    pub fn add_chunk(&self, owner: &str, id: &str, offset: u64, bytes: &[u8]) -> AppResult<Upload> {
+        use std::io::Write as _;
+        if bytes.is_empty() || bytes.len() > UPLOAD_CHUNK_BYTES {
+            return Err(format!("A chunk is 1 byte to {} MB.", UPLOAD_CHUNK_BYTES / (1024 * 1024)));
+        }
+        let mut uploads = self.uploads.lock().map_err(|_| "Ivy is busy.".to_string())?;
+        let upload = uploads.get_mut(id).filter(|u| u.owner == owner).ok_or("That upload is not here.".to_string())?;
+        if offset != upload.received {
+            return Err(format!("Expected the chunk at {}, not {offset}.", upload.received));
+        }
+        if upload.received + bytes.len() as u64 > upload.size_bytes {
+            return Err("That is more than the size you said.".to_string());
+        }
+        let mut file = fs::OpenOptions::new().append(true).open(self.upload_path(id)).map_err(|e| format!("Could not keep the chunk: {e}"))?;
+        file.write_all(bytes).and_then(|_| file.sync_data()).map_err(|e| format!("Could not keep the chunk: {e}"))?;
+        upload.received += bytes.len() as u64;
+        Ok(upload.clone())
+    }
+
+    /// Take the whole upload's bytes (it must be complete) and close it.
+    pub fn take_upload(&self, owner: &str, id: &str) -> AppResult<(Upload, Vec<u8>)> {
+        let mut uploads = self.uploads.lock().map_err(|_| "Ivy is busy.".to_string())?;
+        let upload = uploads.get(id).filter(|u| u.owner == owner).cloned().ok_or("That upload is not here.".to_string())?;
+        if upload.received != upload.size_bytes {
+            return Err(format!("The upload is not finished ({} of {} bytes).", upload.received, upload.size_bytes));
+        }
+        let bytes = fs::read(self.upload_path(id)).map_err(|e| format!("Could not read the upload: {e}"))?;
+        uploads.remove(id);
+        let _ = fs::remove_file(self.upload_path(id));
+        Ok((upload, bytes))
+    }
+
+    pub fn cancel_upload(&self, owner: &str, id: &str) -> AppResult<()> {
+        let mut uploads = self.uploads.lock().map_err(|_| "Ivy is busy.".to_string())?;
+        if uploads.get(id).is_some_and(|u| u.owner == owner) {
+            uploads.remove(id);
+            let _ = fs::remove_file(self.upload_path(id));
+            Ok(())
+        } else {
+            Err("That upload is not here.".to_string())
+        }
     }
 
     fn lock(&self) -> AppResult<std::sync::MutexGuard<'_, IvyFile>> {
@@ -642,9 +768,10 @@ impl IvyStore {
                 "Duration {duration_seconds}s exceeds {format} limit of {max}s"
             ));
         }
-        if file_bytes.is_empty() || file_bytes.len() > MAX_VIDEO_BYTES {
+        let max_bytes = max_bytes_for_format(&format);
+        if file_bytes.is_empty() || file_bytes.len() > max_bytes {
             return Err(format!(
-                "Video must be between 1 byte and {MAX_VIDEO_BYTES} bytes"
+                "Video must be between 1 byte and {max_bytes} bytes"
             ));
         }
         let extension = Path::new(original_file_name)
