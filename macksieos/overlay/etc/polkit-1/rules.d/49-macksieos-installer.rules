@@ -1,0 +1,14 @@
+// MacksieOS: let wheel users launch the Calamares installer from the
+// desktop icon without a password prompt (the live session autologins,
+// so there is nothing to type a password into anyway). Calamares is
+// removed from the installed system, so this rule is inert there.
+// VERIFY-AT-BUILD: confirm pkexec accepts this rule for the calamares
+// binary path on the live session; the fallback is launching
+// `sudo calamares` from a terminal.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.policykit.exec" &&
+        action.lookup("program") == "/usr/bin/calamares" &&
+        subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});

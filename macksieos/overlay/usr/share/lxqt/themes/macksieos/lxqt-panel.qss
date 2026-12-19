@@ -1,0 +1,110 @@
+/* MacksieOS — LXQt panel stylesheet.
+ *
+ * Part of the "macksieos" LXQt theme (selected in
+ * ~/.config/lxqt/lxqt.conf). Colours are the Macksie desktop app's
+ * design tokens (linux-app/dist/styles.css, the Midnight Garden
+ * system): paper #FFFFFF, ink #0A0A10, dim #54505F, accent purple
+ * #5E2B97, darker purple #4B2078, lavender wash #F5F0FC, hairline
+ * #E8E3F0. Brass is reserved for the butterfly/Xu art and never
+ * appears in chrome like this.
+ *
+ * VERIFY-AT-BUILD: LXQt theme stylesheets are applied per component
+ * (this file for lxqt-panel), but the exact widget object names the
+ * installed LXQt version exposes should be confirmed in the VM test;
+ * selectors below use the names the stock LXQt themes use.
+ */
+
+#lxqt-panel {
+    background: #FFFFFF;
+    color: #0A0A10;
+    border-top: 1px solid #E8E3F0;
+}
+
+#lxqt-panel QToolButton,
+#lxqt-panel QPushButton {
+    background: transparent;
+    color: #0A0A10;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 2px 6px;
+}
+
+#lxqt-panel QToolButton:hover,
+#lxqt-panel QPushButton:hover {
+    background: #F5F0FC;
+    border-color: #DED2F0;
+}
+
+#lxqt-panel QToolButton:pressed,
+#lxqt-panel QPushButton:pressed,
+#lxqt-panel QToolButton:checked {
+    background: #5E2B97;
+    color: #FFFFFF;
+}
+
+/* Task buttons: quiet on paper, lavender when hovered, purple when
+ * the window is the active one. */
+#taskbar QToolButton {
+    background: transparent;
+    color: #0A0A10;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+
+#taskbar QToolButton:hover {
+    background: #F5F0FC;
+    border-color: #DED2F0;
+}
+
+#taskbar QToolButton:checked {
+    background: #5E2B97;
+    color: #FFFFFF;
+    border-color: #4B2078;
+}
+
+#taskbar QToolButton:urgent {
+    background: #B3261E;
+    color: #FFFFFF;
+}
+
+/* The main menu button wears the accent, like the app's primary
+ * actions. */
+#mainmenu QToolButton,
+QToolButton#mainmenu {
+    color: #5E2B97;
+    font-weight: bold;
+}
+
+#lxqt-panel QLineEdit {
+    background: #FFFFFF;
+    color: #0A0A10;
+    border: 1px solid #CFC5DF;
+    border-radius: 6px;
+    selection-background-color: #5E2B97;
+    selection-color: #FFFFFF;
+}
+
+#lxqt-panel QLabel {
+    color: #0A0A10;
+}
+
+QMenu {
+    background: #FFFFFF;
+    color: #0A0A10;
+    border: 1px solid #E8E3F0;
+}
+
+QMenu::item:selected {
+    background: #5E2B97;
+    color: #FFFFFF;
+}
+
+QMenu::item:disabled {
+    color: #54505F;
+}
+
+QToolTip {
+    background: #FFFFFF;
+    color: #0A0A10;
+    border: 1px solid #E8E3F0;
+}

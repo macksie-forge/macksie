@@ -1,0 +1,41 @@
+# MacksieOS branding for Calamares. Purple, black, white: #5E2B97 accent,
+# true-black sidebar #0A0A10, lavender wash #F5F0FC, clean white, ink #0A0A10.
+---
+componentName: macksieos
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+
+windowExpanding: normal
+windowSize: 800px,520px
+windowPlacement: center
+
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         "MacksieOS"
+    shortProductName:    "MacksieOS"
+    version:             "1"
+    shortVersion:        "1"
+    versionedName:       "MacksieOS 1"
+    shortVersionedName:  "MacksieOS 1"
+    bootloaderEntryName: "MacksieOS"
+    productUrl:          "https://macksie.com"
+    supportUrl:          "https://macksie.com"
+    releaseNotesUrl:     "https://macksie.com"
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "logo.png"
+    productWelcome:      "logo.png"
+
+# No slideshow key at all: the 2026-12-08 research pass found no upstream
+# support for an empty slideshow list; omitting the key is the documented
+# way to have no slideshow.
+
+style:
+    SidebarBackground:  "#0A0A10"
+    SidebarText:        "#FFFFFF"
+    SidebarTextSelect:  "#FFFFFF"
+    SidebarTextHighlight: "#5E2B97"

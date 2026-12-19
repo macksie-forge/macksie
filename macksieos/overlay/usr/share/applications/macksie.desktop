@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Macksie
+GenericName=Your corner of the internet
+Comment=Talk, Plaza, Ivy, Harp and every Macksie app
+Exec=/home/maxwell/.local/bin/macksie
+Icon=macksie
+StartupWMClass=macksie
+Categories=Network;Chat;AudioVideo;Office;
+Terminal=false

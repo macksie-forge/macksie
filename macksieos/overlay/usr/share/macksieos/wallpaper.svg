@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  MacksieOS desktop wallpaper (1920x1080), UI v2 (2026-12-19): the
+  Macksie app's dark glass look. A violet glow on near-black, the
+  sixteen hexes of the home butterfly drawn as faint glass outlines,
+  and the clean Xu mark (art/xu-v2/xu-mark.svg) at the body, where the
+  Round Table sits. The build renders this to wallpaper.png.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <radialGradient id="stage" cx="50%" cy="48%" r="70%"><stop offset="0" stop-color="#24113F"/><stop offset="0.5" stop-color="#110A1C"/><stop offset="1" stop-color="#06040A"/></radialGradient>
+    <radialGradient id="aura" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7B3FD0" stop-opacity="0.42"/><stop offset="1" stop-color="#5E2B97" stop-opacity="0"/></radialGradient>
+    <linearGradient id="xu-up" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C9A8FF"/><stop offset="1" stop-color="#7B3FD0"/></linearGradient>
+    <linearGradient id="xu-low" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8C55DD"/><stop offset="1" stop-color="#4A1E86"/></linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#stage)"/>
+  <circle cx="960" cy="516" r="520" fill="url(#aura)"/>
+  <g fill="#B391F0" fill-opacity="0.035" stroke="#B391F0" stroke-opacity="0.22" stroke-width="1.5">
+    <polygon points="757.0,289.3 717.9,357.2 639.5,357.2 600.4,289.3 639.5,221.4 717.9,221.4"/>
+    <polygon points="874.5,357.2 835.3,424.9 757.0,424.9 717.9,357.2 757.0,289.3 835.3,289.3"/>
+    <polygon points="757.0,424.9 717.9,492.7 639.5,492.7 600.4,424.9 639.5,357.2 717.9,357.2"/>
+    <polygon points="874.5,492.7 835.3,560.6 757.0,560.6 717.9,492.7 757.0,424.9 835.3,424.9"/>
+    <polygon points="1319.6,289.3 1280.5,357.2 1202.2,357.2 1163.0,289.3 1202.2,221.4 1280.5,221.4"/>
+    <polygon points="1202.2,357.2 1163.0,424.9 1084.7,424.9 1045.5,357.2 1084.7,289.3 1163.0,289.3"/>
+    <polygon points="1319.6,424.9 1280.5,492.7 1202.2,492.7 1163.0,424.9 1202.2,357.2 1280.5,357.2"/>
+    <polygon points="1202.2,492.7 1163.0,560.6 1084.7,560.6 1045.5,492.7 1084.7,424.9 1163.0,424.9"/>
+    <polygon points="757.0,608.3 717.9,676.2 639.5,676.2 600.4,608.3 639.5,540.4 717.9,540.4"/>
+    <polygon points="874.5,676.2 835.3,743.9 757.0,743.9 717.9,676.2 757.0,608.3 835.3,608.3"/>
+    <polygon points="757.0,743.9 717.9,811.7 639.5,811.7 600.4,743.9 639.5,676.2 717.9,676.2"/>
+    <polygon points="874.5,811.7 835.3,879.6 757.0,879.6 717.9,811.7 757.0,743.9 835.3,743.9"/>
+    <polygon points="1319.6,608.3 1280.5,676.2 1202.2,676.2 1163.0,608.3 1202.2,540.4 1280.5,540.4"/>
+    <polygon points="1202.2,676.2 1163.0,743.9 1084.7,743.9 1045.5,676.2 1084.7,608.3 1163.0,608.3"/>
+    <polygon points="1319.6,743.9 1280.5,811.7 1202.2,811.7 1163.0,743.9 1202.2,676.2 1280.5,676.2"/>
+    <polygon points="1202.2,811.7 1163.0,879.6 1084.7,879.6 1045.5,811.7 1084.7,743.9 1163.0,743.9"/>
+  </g>
+  <svg x="880" y="450" width="160" height="160" viewBox="0 0 100 100">
+    <g id="half">
+      <path fill="url(#xu-up)" d="M47 47 L44 24 Q42 12 30 13 L14 16 Q6 18 8 27 L14 41 Q17 47 25 48 Z"/>
+      <path fill="url(#xu-low)" d="M47 53 L28 56 Q20 57.5 19 65 L18.5 76 Q19 84 27 82.5 L35 79 Q42 75.5 44 67 Z"/>
+    </g>
+    <use href="#half" transform="matrix(-1 0 0 1 100 0)"/>
+  </svg>
+  <text x="960" y="1000" text-anchor="middle" font-family="Inter, sans-serif" font-size="22" letter-spacing="9" fill="#B391F0" fill-opacity="0.55">MACKSIE</text>
+</svg>

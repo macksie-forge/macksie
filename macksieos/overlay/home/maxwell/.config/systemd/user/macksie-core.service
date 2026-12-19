@@ -1,0 +1,18 @@
+# Macksie Core — serves the house node on 127.0.0.1:7331.
+# The current binary ships baked into the image at
+# ~/.local/bin/macksie-core (re-baked 2026-12-13); if it is ever
+# missing, this unit simply fails and retries quietly.
+[Unit]
+Description=Macksie Core
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/home/maxwell/.local/bin/macksie-core
+WorkingDirectory=/home/maxwell
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

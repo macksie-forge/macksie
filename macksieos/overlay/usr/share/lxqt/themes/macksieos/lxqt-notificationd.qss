@@ -1,0 +1,49 @@
+/* MacksieOS — LXQt notification daemon stylesheet.
+ * Same tokens as lxqt-panel.qss (see its header): notifications are
+ * white cards on the paper desktop, ink text, purple for the app
+ * name/close hover, hairline borders — the way the desktop app's
+ * own cards look.
+ *
+ * VERIFY-AT-BUILD: confirm the installed lxqt-notificationd reads
+ * lxqt-notificationd.qss from the theme directory and check the
+ * widget names in the VM test.
+ */
+
+QWidget {
+    background: #FFFFFF;
+    color: #0A0A10;
+    border: 1px solid #E8E3F0;
+    border-radius: 8px;
+}
+
+QLabel {
+    border: none;
+    color: #0A0A10;
+}
+
+QToolButton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+}
+
+QToolButton:hover {
+    background: #F5F0FC;
+}
+
+QPushButton {
+    background: #FFFFFF;
+    color: #5E2B97;
+    border: 1px solid #DED2F0;
+    border-radius: 6px;
+    padding: 3px 10px;
+}
+
+QPushButton:hover {
+    background: #F5F0FC;
+}
+
+QPushButton:pressed {
+    background: #5E2B97;
+    color: #FFFFFF;
+}
