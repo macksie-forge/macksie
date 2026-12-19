@@ -516,8 +516,10 @@ async fn ivy_publish_and_cover_over_http() {
         &client,
         base,
         "POST",
-        "/api/v1/ivy/videos",
-        Some(&node),
+        // The creator uploads their own draft: only a clip's maker may
+        // publish it (2026-12-19).
+        "/api/v1/ivy/mine",
+        Some(&member),
         Some(json!({
             "title": "draft", "description": "not yet public", "format": "short",
             "duration_seconds": 8, "audience": "private", "rights_attested": false,
