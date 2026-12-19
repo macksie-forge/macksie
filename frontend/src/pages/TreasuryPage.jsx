@@ -7,6 +7,7 @@ import MacksieShell from "../components/MacksieShell";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/TreasuryPage.css";
 import XuEmpty, { XuMark } from "../components/XuEmpty";
+import ScoreCard from "../components/ScoreCard";
 
 const EMPTY = { content_id: "", collaborators: "", suggested_sats: "", visibility: "private" };
 
@@ -90,7 +91,8 @@ export default function TreasuryPage() {
 
   const online = manor.data.health?.status === "ok";
   return <MacksieShell activeWard="treasury" className="treasury-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={() => { manor.refresh(); refresh(); }} title="Treasury">
-    <header className="treasury-heading"><div><span>VALUE TERMS · CREATOR CONTROL</span><h1>Treasury</h1><p>Write signed creator terms and collaborator splits for work across Macksie.</p></div><FiZap aria-hidden="true"/></header>
+    <header className="treasury-heading"><div><span>THE TREASURY · SCORE · TIPS · SPLITS</span><h1>Bank</h1><p>Your Score, your tips, and fair splits for work you make with others.</p></div><FiZap aria-hidden="true"/></header>
+    <ScoreCard />
     <section className="treasury-honesty"><FiLock/><p><strong>This Treasury slice records terms only.</strong> It does not connect to a wallet, request or verify payments, unlock content, or hold funds. Each manifest is signed by this Core’s device key; identity-to-key certification remains a separate step.</p></section>
     {notice && <div className={`treasury-notice ${notice.kind}`}>{notice.kind === "ok" ? <FiCheck/> : <FiAlertTriangle/>}{notice.text}</div>}
     <section className="treasury-bank" aria-label="The Bank: Bitcoin tips">

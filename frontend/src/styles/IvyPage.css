@@ -50,3 +50,6 @@
 .ivy-modes button.active { background: #5E2B97; border-color: #8A5BD0; color: #fff; }
 .ivy-summon { opacity: .8; }
 .ivy-summon:disabled { opacity: .5; cursor: default; }
+.ivy-make, .ivy-edit-btn { border: 1px solid #B391F0; background: #5E2B97; color: #fff; border-radius: 999px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: transform 160ms, background 160ms; }
+.ivy-make:hover, .ivy-edit-btn:hover { background: #6d36ad; transform: translateY(-1px); }
+.ivy-edit-btn { margin-top: 8px; font-weight: 500; background: rgba(94,43,151,.35); }

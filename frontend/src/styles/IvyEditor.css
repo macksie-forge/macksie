@@ -1,0 +1,39 @@
+.ivy-editor { border-radius: 20px; padding: 18px; background: rgba(94,43,151,.1); border: 1px solid rgba(179,145,240,.22); margin: 14px 0; color: var(--text, #F2ECFA); }
+.ivy-editor header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ivy-editor header h2 { margin: 0; font-size: 1.2rem; font-weight: 600; }
+.ivy-editor button, .ivy-editor-pick { border: 1px solid rgba(179,145,240,.35); background: rgba(94,43,151,.18); color: inherit; border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer; transition: background 160ms, border-color 160ms; }
+.ivy-editor button:hover:not(:disabled), .ivy-editor-pick:hover { background: rgba(94,43,151,.38); border-color: #B391F0; }
+.ivy-editor button.on { border-color: #B391F0; background: rgba(94,43,151,.45); }
+.ivy-editor button.primary { background: #5E2B97; border-color: #B391F0; font-weight: 600; }
+.ivy-editor button:disabled { opacity: .5; cursor: default; }
+.ivy-editor-body { display: grid; grid-template-columns: minmax(220px, 360px) 1fr; gap: 18px; }
+@media (max-width: 760px) { .ivy-editor-body { grid-template-columns: 1fr; } }
+.ivy-editor-preview { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 9 / 16; max-height: 70vh; }
+.ivy-editor-preview video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ivy-editor-tint { position: absolute; inset: 0; pointer-events: none; }
+.ivy-editor-words { position: absolute; left: 4%; right: 4%; text-align: center; color: #fff; font-weight: 700; font-size: clamp(1rem, 4.5vw, 1.8rem); white-space: pre-line; text-shadow: 0 0 6px rgba(20,8,36,.9), 0 2px 2px rgba(20,8,36,.9); pointer-events: none; }
+.ivy-editor-words.top { top: 6%; } .ivy-editor-words.middle { top: 50%; transform: translateY(-50%); } .ivy-editor-words.bottom { bottom: 7%; }
+.ivy-editor-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.15); }
+.ivy-editor-progress span { display: block; height: 100%; background: #B391F0; transition: width 160ms; }
+.ivy-editor-tools { display: flex; flex-direction: column; gap: 12px; }
+.ivy-editor fieldset { border: 1px solid rgba(179,145,240,.18); border-radius: 14px; padding: 10px 14px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.ivy-editor legend { padding: 0 6px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+.ivy-editor label { display: flex; flex-direction: column; gap: 4px; font-size: .88rem; }
+.ivy-editor input[type="range"] { accent-color: #B391F0; }
+.ivy-editor textarea { border-radius: 10px; border: 1px solid rgba(179,145,240,.3); background: rgba(0,0,0,.25); color: inherit; padding: 8px 10px; font: inherit; resize: vertical; }
+.ivy-editor small.warn { color: #ff9db3; }
+.ivy-looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.ivy-looks button { border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; font-size: .8rem; }
+.ivy-looks .swatch { width: 100%; aspect-ratio: 4 / 3; border-radius: 8px; background: linear-gradient(135deg, #8a6bb8, #f3c6a5 55%, #6fb0d8); }
+.ivy-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ivy-check { flex-direction: row !important; align-items: center; gap: 8px !important; }
+.ivy-editor-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.ivy-editor-note { opacity: .85; font-size: .9rem; }
+.ivy-editor-start { display: flex; flex-wrap: wrap; gap: 12px; padding: 30px; justify-content: center; }
+.ivy-editor-pick { position: relative; overflow: hidden; }
+.ivy-editor-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.ivy-editor-cam { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.ivy-editor-cam video { width: min(360px, 100%); aspect-ratio: 9 / 16; object-fit: cover; border-radius: 16px; background: #000; transform: scaleX(-1); }
+.ivy-rec { width: 74px; height: 74px; border-radius: 50% !important; background: #C0274C !important; border: 4px solid #fff !important; font-weight: 700; }
+.ivy-rec.on { animation: live-pulse 1.4s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: .65; } }

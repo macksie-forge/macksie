@@ -1,0 +1,14 @@
+.score-card { border-radius: 20px; padding: 18px 20px; margin: 16px 0; background: linear-gradient(135deg, rgba(94,43,151,.22), rgba(20,12,32,.5)); border: 1px solid rgba(179,145,240,.25); }
+.score-card header span { font-size: .75rem; letter-spacing: .1em; opacity: .75; }
+.score-card h2 { margin: 4px 0 6px; font-size: 2.2rem; font-weight: 700; }
+.score-card h2 small { font-size: 1rem; font-weight: 500; opacity: .8; margin-left: 8px; }
+.score-card p { margin: 0; opacity: .8; max-width: 70ch; }
+.score-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 16px; }
+@media (max-width: 760px) { .score-cols { grid-template-columns: 1fr; } }
+.score-cols h3 { margin: 0 0 8px; font-size: .95rem; font-weight: 600; }
+.score-lines, .score-board { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.score-lines li, .score-board li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 10px; background: rgba(255,255,255,.03); }
+.score-lines b.up { color: #B391F0; } .score-lines b.down { color: #ff9db3; }
+.score-lines small, .score-board small { opacity: .6; }
+.score-board li { grid-template-columns: 1fr auto auto; counter-increment: board; }
+.score-quiet { opacity: .65; font-size: .88rem; margin-top: 10px !important; }

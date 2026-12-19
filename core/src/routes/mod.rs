@@ -51,6 +51,8 @@ pub mod lantern;
 pub mod ledger;
 pub mod books;
 pub mod news;
+pub mod notes;
+pub mod score;
 pub mod square;
 pub mod library;
 pub mod location;

@@ -46,3 +46,7 @@
 .live-card:hover, .live-card:focus-visible { border-color: #B391F0; transform: translateY(-2px); }
 .live-card h3 { margin: 6px 0 4px; font-size: 1.05rem; }
 .live-card p { margin: 0; opacity: .7; font-size: .85rem; }
+.calls-page { max-width: 1100px; margin: 0 auto; padding: 24px; color: var(--text, #F2ECFA); font-family: Inter, system-ui, sans-serif; }
+.calls-page h1 { margin: 4px 0; font-size: 2rem; }
+.calls-kicker { font-size: .75rem; letter-spacing: .1em; opacity: .7; }
+.talk-tabs { display: flex; gap: 6px; margin: 0 0 14px; }

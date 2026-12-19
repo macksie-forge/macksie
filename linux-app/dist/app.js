@@ -5574,6 +5574,13 @@ let mailState = {
   draftBody: "",
 };
 
+/* Talk is one app: messages, mail and calls (founder 2026-12-18: "talk
+ * and mail should be the same"). One tab strip on each of the three. */
+function talkTabsHtml(active) {
+  const tab = (key, href, label) => `<a class="talk-tab${active === key ? " on" : ""}" href="${href}"${active === key ? ' aria-current="page"' : ""}>${escapeHtml(tr(label))}</a>`;
+  return `<nav class="talk-tabs" aria-label="Talk">${tab("talk", "#/talk", "Messages")}${tab("mail", "#/mail", "Mail")}${tab("calls", "#/ward/calls", "Calls")}</nav>`;
+}
+
 function renderMailFace() {
   const inbox = mailState.inbox;
   const letter = mailState.letter;
@@ -5622,7 +5629,7 @@ function renderMailFace() {
         <button class="btn" id="mail-send">Send the letter</button>
       </div>`;
   }
-  return `
+  return `${talkTabsHtml("mail")}
     <h1 class="page-title">Mail</h1>
     <p class="page-sub">Your letters, read and written through your home Core. The letters live on the Macksie mail server (mail.macksie.com), not on this computer — and any mail app can read them too, over IMAP. This face is one road to them, not the only one.</p>
     <p class="hint">${escapeHtml(FacesLib.MAIL_INTRO)}</p>
@@ -7246,7 +7253,7 @@ function renderTalkFace() {
     const waiting = talkState.failed
       ? `<p class="hint fetch-fail">Your words could not be fetched.</p>`
       : `<p class="hint">Your words are being fetched&hellip;</p>`;
-    return `<div class="talk-app talk-app-empty"><header class="module-head"><div><h1 class="page-title">Talk</h1><p class="page-sub">${escapeHtml(FacesLib.TALK_INTRO)}</p></div></header>${renderCoreBanner()}${talkState.error ? roomErrorHtml(talkState.error) : ""}${waiting}</div>`;
+    return `${talkTabsHtml("talk")}<div class="talk-app talk-app-empty"><header class="module-head"><div><h1 class="page-title">Talk</h1><p class="page-sub">${escapeHtml(FacesLib.TALK_INTRO)}</p></div></header>${renderCoreBanner()}${talkState.error ? roomErrorHtml(talkState.error) : ""}${waiting}</div>`;
   }
   const threads = FacesLib.talkThreadsView(thread, me);
   const composingNew = !!talkState.composingNew || threads.length === 0;
@@ -7275,7 +7282,7 @@ function renderTalkFace() {
     : "";
   const attach = talkState.attachment ? "" : `<label class="talk-icon-btn talk-voice-file" title="Choose a recording (m4a or ogg)">${icon("attach")}<input type="file" id="talk-voice-file" accept="audio/mp4,audio/ogg,.m4a,.ogg" /></label>`;
   const fuse = `<details class="talk-fuse-pop"${talkState.vanish !== null && talkState.vanish !== undefined ? " data-on" : ""}><summary class="talk-icon-btn" title="Disappearing messages" aria-label="How long these words stand">${icon("timer")}</summary><div class="talk-fuse-sheet">${talkFusePickerHtml()}</div></details>`;
-  return `
+  return `${talkTabsHtml("talk")}
     <div class="talk-app">
       <aside class="talk-list" aria-label="Conversations">
         <div class="talk-list-head">
@@ -8985,7 +8992,7 @@ function renderOfficeFace() {
       ${tile("#/office/docs", "doc", "Docs", "Letters, reports and stories.", true)}
       ${tile("#/office/sheets", "grid", "Sheets", "Budgets, lists and numbers that add themselves up.", true)}
       ${tile("#/office/slides", "slides", "Slides", "Talks and shows.", true)}
-      ${tile("#/office/notes", "note", "Notes", "Quick notes and checklists.", true)}
+      ${tile("#/ward/notes", "note", "Notes", "Quick notes and checklists.", false)}
       ${tile("#/mylists", "list", "Lists and reminders", "To-dos, habits and reminders.", false)}
       ${tile("#/mylists", "calendar", "Calendar", "Days, events and deadlines.", false)}
     </div>

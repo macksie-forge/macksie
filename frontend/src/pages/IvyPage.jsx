@@ -3,6 +3,7 @@ import { FiAlertTriangle, FiCheck, FiFilm, FiLock, FiPlus, FiTrash2, FiUpload } 
 import { coreBlobRequest, coreRequest } from "../api/coreClient";
 import MacksieShell from "../components/MacksieShell";
 import IvyFeed, { CaptionTrack } from "./IvyFeed";
+import IvyEditor from "../components/IvyEditor";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/IvyPage.css";
 import XuEmpty from "../components/XuEmpty";
@@ -93,6 +94,7 @@ function formatSize(bytes) {
 }
 
 export default function IvyPage() {
+  const [editing, setEditing] = useState(null);
   const manor = useManorState();
   const [videos, setVideos] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
@@ -199,13 +201,14 @@ export default function IvyPage() {
     .filter(video => showAdult || video.adult_content === false)
     .sort((a, b) => b.created_at_unix - a.created_at_unix) : [];
   return <MacksieShell activeWard="ivy" className="ivy-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={() => { manor.refresh(); refresh(); }} title="Ivy">
-    <header className="ivy-heading"><div><span>VIDEO · CREATOR CONTROL · YOUR FEED</span><h1>Ivy</h1><p>Share a video with your LAN, or keep it in your private library. No global recommendation feed.</p></div><FiFilm aria-hidden="true"/></header>
+    <header className="ivy-heading"><div><span>THE PAGEANT · GLIMPSES · TALES · SAGAS · LIVE</span><h1>Ivy</h1><p>Watch, make and go live. Your videos live on your own home server. Newest first; no secret algorithm.</p></div><button type="button" className="ivy-make" onClick={() => setEditing({ file: null })}><FiPlus/> Make a clip</button></header>
+    {editing && <IvyEditor file={editing.file} maxSeconds={MAX_SECONDS[format]} onCancel={() => setEditing(null)} onDone={(made, seconds) => { selectFile(made); if (seconds) setDuration(Math.max(1, Math.round(seconds))); setEditing(null); setNotice({ kind: "ok", text: "Your clip is ready below. Give it a title and post it." }); }} />}
     <IvyFeed/>
     {notice && <div className={`ivy-notice ${notice.kind}`}>{notice.kind === "ok" ? <FiCheck/> : <FiAlertTriangle/>}{notice.text}</div>}
-    <section className="ivy-upload-card"><header><div><FiUpload/><span><strong>Add a video</strong><small>MP4, WebM, or Ogg · up to 64 MiB</small></span></div><FiLock title="Private by default"/></header>
+    <section className="ivy-upload-card"><header><div><FiUpload/><span><strong>Post a video</strong><small>MP4, WebM, or Ogg · up to 64 MB each · 1 GB of Ivy per person</small></span></div><FiLock title="Private by default"/></header>
       <form onSubmit={upload}>
-        <label className="ivy-file-picker">Choose video<input type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv,.ogg" onChange={event => selectFile(event.target.files?.[0] || null)} required/><small>{selectedFile ? `${selectedFile.name} · ${formatSize(selectedFile.size)}` : "Nothing selected"}</small></label>
-        <div className="ivy-form-row"><label>Title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={256} required/></label><label>Format<select value={format} onChange={event => setFormat(event.target.value)}><option value="short">Short · up to 30 sec</option><option value="medium">Medium · up to 5 min</option><option value="long">Long · up to 30 min</option></select></label><label>Duration (seconds)<input type="number" min="1" max={MAX_SECONDS[format]} value={duration} onChange={event => setDuration(Number(event.target.value))} required/></label></div>
+        <label className="ivy-file-picker">Choose video<input type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv,.ogg" onChange={event => selectFile(event.target.files?.[0] || null)} required/><small>{selectedFile ? `${selectedFile.name} · ${formatSize(selectedFile.size)}` : "Nothing selected"}</small></label>{selectedFile && <button type="button" className="ivy-edit-btn" onClick={() => setEditing({ file: selectedFile })}>Edit: trim, looks, words</button>}
+        <div className="ivy-form-row"><label>Title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={256} required/></label><label>Format<select value={format} onChange={event => setFormat(event.target.value)}><option value="short">Glimpse · up to 30 sec</option><option value="medium">Tale · up to 5 min</option><option value="long">Saga · up to 30 min</option></select></label><label>Duration (seconds)<input type="number" min="1" max={MAX_SECONDS[format]} value={duration} onChange={event => setDuration(Number(event.target.value))} required/></label></div>
         <label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} rows={3} maxLength={4096}/></label>
         <label>Who can see this?<select value={audience} onChange={event => setAudience(event.target.value)}><option value="private">Only me · private on this computer</option><option value="public">Public to people on my LAN</option></select></label>
         {audience === "public" && <label className="ivy-check"><input type="checkbox" checked={rightsAttested} onChange={event => setRightsAttested(event.target.checked)} required/><span>I have the rights or permission to share this video publicly.</span></label>}

@@ -19,7 +19,7 @@ function initials(name) {
   return String(name || "?").slice(0, 2).toUpperCase();
 }
 
-function Tile({ participant, audioOnly, tick }) {
+export function Tile({ participant, audioOnly, tick }) {
   const videoRef = useRef(null);
   const audioRef = useRef(null);
   const camera = participant.getTrackPublication(Track.Source.Camera);

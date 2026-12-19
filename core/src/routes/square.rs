@@ -181,6 +181,9 @@ async fn create(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(r):
     // sees them, as on the boards.
     let held = state.accounts.demotion(&name).is_some();
     let p = state.square.post(&name, &r.body, &r.attachments, audience, held, now()?).map_err(bad)?;
+    if !p.held {
+        state.score.record(&p.author, crate::score::Kind::Posted, Some(&p.id));
+    }
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
 
@@ -197,6 +200,7 @@ async fn cheer(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id):
     member(&c)?;
     let family = |n: &str| state.accounts.family_circle(n);
     let p = state.square.cheer(&id, &who(&state, &c, &family)).map_err(bad)?;
+    score_rise(&state, &c, &p);
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
 
@@ -218,6 +222,11 @@ async fn comment(
     }
     let family = |n: &str| state.accounts.family_circle(n);
     let p = state.square.comment(&id, &who(&state, &c, &family), &r.body, now()?).map_err(bad)?;
+    if let Some(me) = c.name.as_deref() {
+        if me != p.author {
+            state.score.record(me, crate::score::Kind::Answered, Some(&p.id));
+        }
+    }
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
 
@@ -284,6 +293,9 @@ async fn mark(
     let c = caller(&state, &headers)?;
     let family = |n: &str| state.accounts.family_circle(n);
     let p = state.square.mark(&id, &who(&state, &c, &family), &body.mark).map_err(bad)?;
+    if body.mark.trim().eq_ignore_ascii_case("rise") {
+        score_rise(&state, &c, &p);
+    }
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
 
@@ -334,5 +346,24 @@ async fn place(
         _ => return Err(bad("A post is placed 'stand' or 'hold'.".to_string())),
     };
     let p = state.square.place(&id, stand).map_err(bad)?;
+    if !stand {
+        state.score.record(&p.author, crate::score::Kind::HeldByTable, Some(&p.id));
+    }
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
+}
+
+/// A Rise placed on someone else's post lifts the author's Score; taking
+/// it back takes the point back. Nobody lifts their own Score.
+fn score_rise(state: &AppState, c: &Caller, p: &Post) {
+    let Some(me) = c.name.as_deref() else { return };
+    let me = me.trim().to_lowercase();
+    if me == p.author {
+        return;
+    }
+    let kind = if p.cheers.contains(&me) {
+        crate::score::Kind::Cheered
+    } else {
+        crate::score::Kind::Uncheered
+    };
+    state.score.record(&p.author, kind, Some(&p.id));
 }
