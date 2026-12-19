@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FiAlertTriangle, FiCheck, FiFilm, FiLock, FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
-import { coreBlobRequest, coreRawPost, coreRequest } from "../api/coreClient";
+import { coreBlobRequest, coreRequest } from "../api/coreClient";
+import { uploadIvyClip } from "../api/ivyUpload";
 import MacksieShell from "../components/MacksieShell";
 import IvyFeed, { CaptionTrack } from "./IvyFeed";
 import IvyEditor from "../components/IvyEditor";
@@ -149,32 +150,8 @@ export default function IvyPage() {
     setBusy(true); setNotice(null);
     try {
       const meta = { title, description, format, duration_seconds: Number(duration), audience, rights_attested: rightsAttested, adult_content: adultContent };
-      if (selectedFile.size <= 16 * 1024 * 1024 || format === "short") {
-        const file_base64 = await fileToBase64(selectedFile);
-        await coreRequest("/api/v1/ivy/mine", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...meta, file_name: selectedFile.name, file_base64 }),
-        });
-      } else {
-        // Big clips go up in chunks, so a slow line or a dropped one can carry on.
-        const json = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-        let up = await coreRequest("/api/v1/ivy/mine/uploads", json({ file_name: selectedFile.name, format, size_bytes: selectedFile.size }));
-        const id = encodeURIComponent(up.upload_id);
-        let tries = 0;
-        while (up.received < up.size_bytes) {
-          const end = Math.min(up.received + up.chunk_bytes, up.size_bytes);
-          try {
-            up = await coreRawPost(`/api/v1/ivy/mine/uploads/${id}?offset=${up.received}`, selectedFile.slice(up.received, end));
-            tries = 0;
-            setNotice({ kind: "ok", text: `Sending: ${Math.round((up.received * 100) / up.size_bytes)}%` });
-          } catch (error) {
-            if (++tries > 4) throw error;
-            await new Promise((r) => setTimeout(r, 1500 * tries));
-            up = await coreRequest(`/api/v1/ivy/mine/uploads/${id}`);
-          }
-        }
-        await coreRequest(`/api/v1/ivy/mine/uploads/${id}/finish`, json(meta));
-      }
+      // Big clips go up in chunks, so a slow line or a dropped one can carry on.
+      await uploadIvyClip(selectedFile, selectedFile.name, meta, (pct) => setNotice({ kind: "ok", text: `Sending: ${pct}%` }));
       setSelectedFile(null); setTitle(""); setDescription(""); setRightsAttested(false); setAdultContent(false); setAudience("private");
       event.target.reset();
       setNotice({ kind: "ok", text: audience === "private" ? "Video saved privately on this computer." : "Your video is up." });

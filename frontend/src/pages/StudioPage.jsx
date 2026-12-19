@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { coreRequest } from "../api/coreClient";
 import IvyEditor, { LOOKS, lookCss } from "../components/IvyEditor";
+import { uploadIvyClip } from "../api/ivyUpload";
 import "../styles/StudioPage.css";
 
 /* Studio, the Workshop (the Keep): make and mend video, sound and pictures,
@@ -41,7 +42,7 @@ function Keep({ blob, name, kind, seconds, onDone }) {
     setBusy(true); setNote("");
     try {
       const format = seconds <= 60 ? "short" : seconds <= 600 ? "medium" : "long";
-      const made = await coreRequest("/api/v1/ivy/mine", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: title.trim(), description: "", format, duration_seconds: Math.max(1, Math.round(seconds || 1)), audience: "private", rights_attested: true, file_name: name, file_base64: await toBase64(blob) }) });
+      const made = await uploadIvyClip(blob, name, { title: title.trim(), description: "", format, duration_seconds: Math.max(1, Math.round(seconds || 1)), audience: "private", rights_attested: true }, (pct) => setNote(`Sending: ${pct}%`));
       setNote(`On your Ivy shelf as “${made.title}”, private until you publish it from Ivy.`);
     } catch (e) { setNote(String(e.message || e)); }
     finally { setBusy(false); }
