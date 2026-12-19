@@ -4598,7 +4598,14 @@ pub fn year_of_unix(now: u64) -> u32 {
     let era = if days >= 0 { days } else { days - 146_096 } / 146_097;
     let doe = (days - era * 146_097) as u64;
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    (yoe as i64 + era * 400) as u32
+    // The era arithmetic counts years from March 1; January and February
+    // belong to the next civil year (found 2026-12-19: early-year dates read
+    // a year short, so ages were a year young and a child born this year was
+    // refused in January and February).
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let march_based = yoe as i64 + era * 400;
+    (if mp >= 10 { march_based + 1 } else { march_based }) as u32
 }
 
 /// Account names are case-insensitive and trimmed, everywhere, always —
@@ -6667,6 +6674,17 @@ mod tests {
     }
 
     #[test]
+    fn year_of_unix_is_the_civil_year_all_year_round() {
+        assert_eq!(year_of_unix(0), 1970);
+        assert_eq!(year_of_unix(1_798_761_600), 2027, "2027-01-01 00:00 UTC");
+        assert_eq!(year_of_unix(1_798_761_599), 2026, "2026-12-31 23:59:59 UTC");
+        assert_eq!(year_of_unix(1_800_500_000), 2027, "2027-01-21");
+        assert_eq!(year_of_unix(1_803_859_200), 2027, "2027-03-01");
+        assert_eq!(year_of_unix(951_782_400), 2000, "2000-02-29");
+        assert_eq!(year_of_unix(1_767_225_599), 2025, "2025-12-31 23:59:59");
+    }
+
+    #[test]
     fn age_bands_pick_the_kids_teens_or_grown_up_butterfly() {
         let (_dir, store) = temp_store();
         let now = 1_800_500_000; // 2027
@@ -6678,7 +6696,8 @@ mod tests {
         assert_eq!(store.age_band("teen", year), "teen");
         assert_eq!(store.age_band("knight", year), "adult");
         assert_eq!(store.age_band("nobody", year), "adult");
-        assert_eq!(store.age_band("teen", year + 3), "adult", "a teen grows up");
+        assert_eq!(store.age_band("teen", 2012 + 18), "adult", "a teen grows up");
+        assert_eq!(store.age_band("teen", 2012 + 17), "teen");
     }
 
     #[test]
