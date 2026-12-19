@@ -122,7 +122,7 @@ test("benevolence: the boards list names itself, shows the Core's counts, and ha
   assert.doesNotMatch(h.page.html, /SPACE \d+/, "no numbered space labels (UI v2)");
   assert.match(h.page.html, /<h1 class="page-title ward-title">Gifts<\/h1>/);
   assert.match(h.page.html, /offers and asks of time, talent, and treasure, sorted by place/);
-  assert.match(h.page.html, /being fetched/, "loading is said in words");
+  assert.match(h.page.html, /are loading/, "loading is said in words");
   await h.run("loadBenevolenceFace()");
   assert.match(h.page.html, /Riverside/);
   assert.match(h.page.html, /2 open · 3 cards in all · 1 unmet need\b/);
@@ -165,7 +165,7 @@ test("benevolence: failures are spoken, never a dead end", async () => {
   const down = harness({ failList: true });
   await down.run("loadBenevolenceFace()");
   assert.match(down.page.html, /The boards could not be read just now\. the store is down/);
-  assert.match(down.page.html, /The boards could not be fetched\./);
+  assert.doesNotMatch(down.page.html, /could not be fetched/, "the Core's reason is said once, not twice");
   assert.match(down.page.html, /href="#\/ward\/patronage"/, "a way onward stays on the page");
   const bad = harness({ failBoard: true });
   await bad.run("loadBenevolenceFace()");

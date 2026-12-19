@@ -2766,7 +2766,8 @@ function ivyLogic() {
 
 function ivyToken() {
   try {
-    return window.dp0 && dp0.session ? dp0.session.accessToken() : null;
+    // dp0 is a top-level const: never a property of window.
+    return typeof dp0 !== "undefined" && dp0.session ? dp0.session.accessToken() : null;
   } catch {
     return null;
   }
@@ -8267,6 +8268,11 @@ function dp0Init() {
   // The member session over the Core's accounts door. Tokens ride the
   // platform Secret Service through the Rust bridge; the access token
   // itself never leaves memory.
+  // The rooms framed inside the shell (same origin) ask for the
+  // member's session here when a road needs the member, not the house.
+  window.macksieMemberToken = () => {
+    try { return dp0.session ? dp0.session.accessToken() : null; } catch { return null; }
+  };
   if (window.MacksieSession) {
     dp0.session = window.MacksieSession.createSession({
       request: dp0SessionRequest,
@@ -8713,7 +8719,9 @@ function bbHead(title, sub, intro, state) {
     ${state.note ? `<div class="form-note ${escapeHtml(state.noteTone || "")}">${escapeHtml(state.note)}</div>` : ""}`;
 }
 function bbLoading(state, what) {
-  return state.failed ? `<p class="hint fetch-fail">${escapeHtml(what)} could not be fetched.</p>` : `<p class="hint">${escapeHtml(what)} are being fetched&hellip;</p>`;
+  // When the Core said why (bbHead shows its sentence), say nothing more.
+  if (state.failed && state.error) return "";
+  return state.failed ? `<p class="hint fetch-fail">${escapeHtml(what)} did not load. Try again in a moment.</p>` : `<p class="hint">${escapeHtml(what)} are loading&hellip;</p>`;
 }
 
 /* ---------------- Know — space 4 ---------------- */

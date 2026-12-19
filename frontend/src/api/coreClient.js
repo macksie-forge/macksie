@@ -18,21 +18,45 @@ export function tauriInvoke() {
   return null;
 }
 
+// The member's own session, from the desktop shell around a framed
+// room (same origin). Roads that act as a member (Ivy follows, Forge
+// repos, Talk...) refuse the house key; they get this instead.
+export function memberToken() {
+  try {
+    const own = window.macksieMemberToken?.();
+    if (own) return own;
+    return window.parent !== window ? window.parent.macksieMemberToken?.() || null : null;
+  } catch { return null; }
+}
+
+function wantsMember(message, status) {
+  return status === 401 || status === 403 || /sign in|name or word not accepted|belongs to the owner|save your account/i.test(String(message || ""));
+}
+
 export async function coreRequest(path, options = {}) {
   const invoke = tauriInvoke();
+  const body = options.body ? JSON.parse(options.body) : null;
   if (invoke) {
     try {
-      return await invoke("core_request", {
-        method: options.method || "GET", path,
-        body: options.body ? JSON.parse(options.body) : null,
-      });
-    } catch (error) { throw new Error(String(error)); }
+      return await invoke("core_request", { method: options.method || "GET", path, body });
+    } catch (error) {
+      const member = memberToken();
+      if (!member || !wantsMember(error)) throw new Error(String(error));
+      try {
+        return await invoke("session_request", { method: options.method || "GET", path, body, token: member });
+      } catch (second) { throw new Error(String(second)); }
+    }
   }
   const token = window.MACKSIE_AUTH_TOKEN;
   const headers = new Headers(options.headers || {});
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  const response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+  let response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+  const member = memberToken();
+  if ((response.status === 401 || response.status === 403) && member && member !== token) {
+    headers.set("Authorization", `Bearer ${member}`);
+    response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+  }
   const text = await response.text();
   let data = null;
   try {
