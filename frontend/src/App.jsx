@@ -26,6 +26,7 @@ import CallsPage from "./pages/CallsPage";
 import PasswordsPage from "./pages/PasswordsPage";
 import TextsPage from "./pages/TextsPage";
 import TeddyPage from "./pages/TeddyPage";
+import OfficePage from "./pages/OfficePage";
 import SavesPage from "./pages/SavesPage";
 import WardPage from "./pages/WardPage";
 import VaultPage from "./pages/VaultPage";
@@ -220,6 +221,9 @@ export default function App() {
   if (path === "/passwords") return <PasswordsPage />;
   if (path === "/texts") return <TextsPage />;
   if (path === "/teddy") return <TeddyPage />;
+  if (path === "/docs") return <OfficePage key="doc" kind="doc" />;
+  if (path === "/sheets") return <OfficePage key="sheet" kind="sheet" />;
+  if (path === "/slides") return <OfficePage key="slides" kind="slides" />;
   if (path === "/saves") return <SavesPage />;
   if (path === "/game-saves") return <SavesPage />;
   if (path === "/portrait") return <PortraitPage />;

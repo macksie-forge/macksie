@@ -105,6 +105,23 @@ async fn notes_passwords_and_texts_belong_to_their_member_alone() {
     let (s, _) = call(&c, &url, "GET", "/api/v1/notes", None, None).await;
     assert_eq!(s, 401, "no session, no notes");
 
+    // Office: Ann's doc is Ann's until she shares it.
+    let (s, made) = call(&c, &url, "POST", "/api/v1/office", Some(&ann), Some(json!({ "kind": "doc", "title": "Budget", "body": "<p>hi</p>" }))).await;
+    assert_eq!(s, 200, "{made}");
+    let doc = made["paper"]["id"].as_str().expect("id").to_string();
+    let (s, _) = call(&c, &url, "GET", &format!("/api/v1/office/{doc}"), Some(&bob), None).await;
+    assert_eq!(s, 404, "Bob cannot open Ann's doc");
+    let (s, _) = call(&c, &url, "POST", &format!("/api/v1/office/{doc}/share"), Some(&ann), Some(json!({ "with": "bob", "level": "read" }))).await;
+    assert_eq!(s, 200);
+    let (s, opened) = call(&c, &url, "GET", &format!("/api/v1/office/{doc}"), Some(&bob), None).await;
+    assert_eq!((s, opened["body"].as_str()), (200, Some("<p>hi</p>")));
+    let (s, _) = call(&c, &url, "PUT", &format!("/api/v1/office/{doc}"), Some(&bob), Some(json!({ "body": "mine", "version": 1 }))).await;
+    assert_eq!(s, 403, "a reader cannot change it");
+    let (s, _) = call(&c, &url, "PUT", &format!("/api/v1/office/{doc}"), Some(&ann), Some(json!({ "body": "<p>v2</p>", "version": 1 }))).await;
+    assert_eq!(s, 200);
+    let (s, _) = call(&c, &url, "PUT", &format!("/api/v1/office/{doc}"), Some(&ann), Some(json!({ "body": "<p>stale</p>", "version": 1 }))).await;
+    assert_eq!(s, 409, "a stale save is refused, not lost silently");
+
     // Passwords: Ann's vault, Ann's token.
     let (s, made) = call(&c, &url, "POST", "/api/v1/passwords", Some(&ann), Some(setup("a"))).await;
     assert_eq!(s, 200, "{made}");

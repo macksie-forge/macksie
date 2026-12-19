@@ -9009,9 +9009,9 @@ function renderOfficeFace() {
       <h1>${escapeHtml(tr("Write it, count it, show it."))}</h1>
       <p class="du-sub">${escapeHtml(tr("Your documents live on your home server, open Word, Excel and PowerPoint files, and can be edited together."))}</p></header>
     <div class="office-grid">
-      ${tile("#/office/docs", "doc", "Docs", "Letters, reports and stories.", true)}
-      ${tile("#/office/sheets", "grid", "Sheets", "Budgets, lists and numbers that add themselves up.", true)}
-      ${tile("#/office/slides", "slides", "Slides", "Talks and shows.", true)}
+      ${tile("#/ward/docs", "doc", "Docs", "Letters, reports and stories.", false)}
+      ${tile("#/ward/sheets", "grid", "Sheets", "Budgets, lists and numbers that add themselves up.", false)}
+      ${tile("#/ward/slides", "slides", "Slides", "Talks and shows.", false)}
       ${tile("#/ward/notes", "note", "Notes", "Quick notes and checklists.", false)}
       ${tile("#/mylists", "list", "Lists and reminders", "To-dos, habits and reminders.", false)}
       ${tile("#/mylists", "calendar", "Calendar", "Days, events and deadlines.", false)}

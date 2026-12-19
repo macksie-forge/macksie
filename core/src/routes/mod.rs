@@ -52,6 +52,7 @@ pub mod ledger;
 pub mod books;
 pub mod news;
 pub mod notes;
+pub mod office;
 pub mod passwords;
 pub mod score;
 pub mod sms;

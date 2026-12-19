@@ -385,6 +385,8 @@ pub(crate) struct AppState {
     pub(crate) score: crate::score::ScoreStore,
     /// Notes, Office's first room (notes.rs).
     pub(crate) notes: crate::notes::NotesStore,
+    /// Office's Docs, Sheets and Slides (office.rs).
+    pub(crate) office: crate::office::OfficeStore,
     /// Passwords, zero knowledge (passwords.rs).
     pub(crate) passwords: crate::passwords::PasswordStore,
     /// Texts through Telnyx (sms.rs).
@@ -879,6 +881,7 @@ pub async fn bind(
         square: crate::square::SquareStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("square.json"))),
         score: crate::score::ScoreStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("score.json"))),
         notes: crate::notes::NotesStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("notes.json"))),
+        office: crate::office::OfficeStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("office"))),
         passwords: crate::passwords::PasswordStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("passwords.json"))),
         sms: crate::sms::SmsDesk::new(
             crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("texts.json")),
@@ -1254,6 +1257,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::square::router(state.clone()))
         .merge(routes::score::router(state.clone()))
         .merge(routes::notes::router(state.clone()))
+        .merge(routes::office::router(state.clone()))
         .merge(routes::passwords::router(state.clone()))
         .merge(routes::sms::router(state.clone()))
         .merge(routes::copies::router(state.clone()))
@@ -1796,6 +1800,8 @@ fn is_auth_exempt(path: &str) -> bool {
         || path == "/api/v1/score/me"
         || path == "/api/v1/notes"
         || path.starts_with("/api/v1/notes/")
+        || path == "/api/v1/office"
+        || path.starts_with("/api/v1/office/")
         || path == "/api/v1/passwords"
         || path.starts_with("/api/v1/passwords/")
         || path == "/api/v1/sms"
@@ -2219,6 +2225,8 @@ fn troll_may_read(path: &str) -> bool {
         || path == "/api/v1/score/me"
         || path == "/api/v1/notes"
         || path.starts_with("/api/v1/notes/")
+        || path == "/api/v1/office"
+        || path.starts_with("/api/v1/office/")
         || path == "/api/v1/passwords"
         || path.starts_with("/api/v1/passwords/")
         || path == "/api/v1/sms"
@@ -2712,6 +2720,7 @@ mod tests {
             square: crate::square::SquareStore::load(None),
             score: crate::score::ScoreStore::load(None),
             notes: crate::notes::NotesStore::load(None),
+            office: crate::office::OfficeStore::load(None),
             passwords: crate::passwords::PasswordStore::load(None),
             sms: crate::sms::SmsDesk::new(None, &std::collections::BTreeMap::new(), None, None, reqwest::Client::new()),
             aerial: crate::aerial::AerialHouse::new(),
