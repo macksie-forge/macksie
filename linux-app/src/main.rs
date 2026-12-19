@@ -702,8 +702,54 @@ async fn poll_notifications(
     }
 }
 
+/// The desktop is a family of apps too (docs/APPS-PLAN.md): the hub is
+/// the butterfly, and `macksie --app ivy` opens one space as its own
+/// app, with its own window, taskbar entry and launcher icon. Same
+/// program, same sign-in, same Core. (name, title, route, width, height)
+const DESKTOP_APPS: &[(&str, &str, &str, f64, f64)] = &[
+    ("ivy", "Ivy", "#/ward/ivy", 480.0, 860.0),
+    ("talk", "Talk", "#/talk", 1100.0, 780.0),
+    ("plaza", "Plaza", "#/ward/plaza", 900.0, 900.0),
+    ("harp", "Harp", "#/ward/harp", 1100.0, 820.0),
+    ("herald", "Herald", "#/ward/herald", 1240.0, 880.0),
+    ("library", "Library", "#/library", 1100.0, 880.0),
+    ("vault", "Vault", "#/photos", 1240.0, 840.0),
+    ("melee", "Melee", "#/games", 1280.0, 820.0),
+    ("mail", "Mail", "#/mail", 1160.0, 820.0),
+];
+
+/// `--app <name>` (or `--app=<name>`) from the command line, if it names one of ours.
+fn desktop_app_from_args() -> Option<&'static (&'static str, &'static str, &'static str, f64, f64)> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut wanted = None;
+    for (i, arg) in args.iter().enumerate() {
+        if let Some(name) = arg.strip_prefix("--app=") {
+            wanted = Some(name.to_string());
+        } else if arg == "--app" {
+            wanted = args.get(i + 1).cloned();
+        }
+    }
+    let wanted = wanted?.to_ascii_lowercase();
+    DESKTOP_APPS.iter().find(|(name, ..)| *name == wanted)
+}
+
+/// The sandboxed arcade frame gets runtime-only CDN/WASM permissions;
+/// the desktop shell keeps its stricter policy.
+fn arcade_csp(request: tauri::http::Request<Vec<u8>>, response: &mut tauri::http::Response<std::borrow::Cow<'static, [u8]>>) {
+    if request.uri().path() == "/ui/melee-runtime.html" {
+        response.headers_mut().insert("Content-Security-Policy", "default-src 'self' blob: data: https://cdn.emulatorjs.org; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.emulatorjs.org; style-src 'self' 'unsafe-inline' https://cdn.emulatorjs.org; connect-src 'self' blob: https://cdn.emulatorjs.org; worker-src blob:; media-src blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'".parse().expect("static arcade CSP"));
+    }
+}
+
 #[tokio::main]
 async fn main() {
+    let desktop_app = desktop_app_from_args();
+    // Each app is its own program to the desktop (its own Wayland app_id
+    // / X11 class), so the taskbar shows Ivy as Ivy, not as Macksie.
+    #[cfg(target_os = "linux")]
+    if let Some((name, ..)) = desktop_app {
+        glib::set_prgname(Some(format!("macksie-{name}").as_str()));
+    }
     // UI v2 (2026-12-16): WebKitGTK's DMA-BUF renderer flickers on KDE
     // Wayland with AMD (megadesk's RX 580). Turn it off unless the person
     // set it themselves.
@@ -745,7 +791,7 @@ async fn main() {
     let builder = builder.plugin(tauri_plugin_notification::init());
 
     builder
-        .setup(|app| {
+        .setup(move |app| {
             let base_dir = app
                 .path()
                 .app_data_dir()
@@ -817,6 +863,24 @@ async fn main() {
                 }
             });
 
+            if let Some((name, title, route, width, height)) = desktop_app {
+                // One space as its own app: an ordinary window, no tray and no
+                // second alert poller (the hub does those).
+                let mut config = app.config().app.windows[0].clone();
+                config.title = (*title).to_string();
+                config.fullscreen = false;
+                config.decorations = true;
+                config.width = *width;
+                config.height = *height;
+                tauri::WebviewWindowBuilder::from_config(app, &config)?
+                    .initialization_script(format!(
+                        "window.MACKSIE_APP = {{ name: {name:?}, title: {title:?}, route: {route:?} }};"
+                    ))
+                    .on_web_resource_request(arcade_csp)
+                    .build()?;
+                return Ok(());
+            }
+
             // Background alerts even when the window is hidden to the tray.
             let seen = Arc::new(Mutex::new(HashSet::<String>::new()));
             let handle = app.handle().clone();
@@ -826,13 +890,7 @@ async fn main() {
             });
 
             tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
-                .on_web_resource_request(|request, response| {
-                    if request.uri().path() == "/ui/melee-runtime.html" {
-                        // The sandboxed arcade frame gets runtime-only CDN/WASM
-                        // permissions. The desktop shell retains its stricter policy.
-                        response.headers_mut().insert("Content-Security-Policy", "default-src 'self' blob: data: https://cdn.emulatorjs.org; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.emulatorjs.org; style-src 'self' 'unsafe-inline' https://cdn.emulatorjs.org; connect-src 'self' blob: https://cdn.emulatorjs.org; worker-src blob:; media-src blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'".parse().expect("static arcade CSP"));
-                    }
-                })
+                .on_web_resource_request(arcade_csp)
                 .build()?;
 
             // UI v2 tray (founder 2026-12-16: "give it more options").
@@ -883,8 +941,13 @@ async fn main() {
 
             Ok(())
         })
-        .on_window_event(|window, event| {
+        .on_window_event(move |window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                // A single-space app closes like any app; only the hub
+                // hides to the tray.
+                if desktop_app.is_some() {
+                    return;
+                }
                 // Closing the window hides it to the tray instead of quitting —
                 // Core keeps running in the background, matching the
                 // "always-on node" model rather than a one-shot desktop app.

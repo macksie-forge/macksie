@@ -550,3 +550,10 @@ html[data-theme="light"] .bfly-wing-glow { opacity: .08; }
 .play-arcade { width: 100%; height: calc(100vh - 220px); min-height: 480px; border: 1px solid var(--m-line, rgba(255,255,255,.14)); border-radius: 18px; background: #000; }
 .play-add { margin-top: 22px; border: 1px solid var(--m-line, rgba(255,255,255,.14)); border-radius: 16px; padding: 4px 16px; }
 .play-add > summary { cursor: pointer; padding: 12px 0; font-weight: 600; }
+
+/* One space as its own desktop app (macksie --app <name>): no rail, no dock,
+   just the app. The menu (top right) still offers Theme, Language and Quit. */
+html.app-mode .ward-sidebar,
+html.app-mode .bottom-dock,
+html.app-mode #ward-drawer { display: none !important; }
+html.app-mode .page { max-width: none; }

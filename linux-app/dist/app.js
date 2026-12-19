@@ -508,7 +508,22 @@ function personSync(personIdentity) {
  *  render dispatcher
  * ------------------------------------------------------------------ */
 
+/* One space as its own desktop app (macksie --app ivy, docs/APPS-PLAN.md):
+ * the window is that app alone, and its "home" is its own space. */
+const DESKTOP_APP = (typeof window !== "undefined" && window.MACKSIE_APP) || null;
+if (DESKTOP_APP) {
+  document.documentElement.classList.add("app-mode");
+  document.documentElement.dataset.app = DESKTOP_APP.name;
+  document.title = DESKTOP_APP.title;
+  if (!window.location.hash || window.location.hash === "#/" || window.location.hash === "#") {
+    history.replaceState(null, "", DESKTOP_APP.route);
+  }
+}
+
 function currentPage() {
+  if (DESKTOP_APP && (window.location.hash === "" || window.location.hash === "#/" || window.location.hash === "#")) {
+    history.replaceState(null, "", DESKTOP_APP.route);
+  }
   return window.location.hash.replace(/^#\/?/, "") || "home";
 }
 

@@ -388,6 +388,79 @@ queue time (it has to stay fast with two moderators).
 5. Talk and Plaza follow about 4 to 6 weeks apart, each launched to the
    Ivy crowd first.
 
+## Money, the Score, and members as owners
+
+Maxwell, 2026-12-18: "one app could get popular leading to the whole
+ecosystem getting popular... maybe we'll sell phone numbers for cheap...
+i do want to make some money and maybe try to use real currency but also
+everybody gets a score throughout the ecosystem that will eventually have
+profit sharing... i want the users to be owners based on their score.
+scores can go up and down".
+
+**Any app can be the door.** Each app is complete alone, and each quietly
+shows the others: Share to Plaza, "Get the Talk app" when you tap a Kin's
+name, Ivy sounds coming from Harp. Whichever app gets popular first pulls
+people into the rest. Plaza is its own social app *and* the place every
+app shares into. Talk is its own messenger *and* the phone line for all
+of them.
+
+**How Macksie makes money (real currency, simple, honest):**
+| What | Who pays | Notes |
+|---|---|---|
+| Phone numbers in Talk | anyone who wants one | A real number for calls and texts, sold cheap (cost plus a little, e.g. $2 to $3 a month; Telnyx costs about $1). The Round Table gets one included. |
+| More storage | anyone over the free 1 GB | Cost plus a little, like the business plan says ("heavy near cost"). |
+| Credits | anyone | Bought with a card on the web. Used for tips, Library books, Harp releases, Faire goods. Makers cash out; Macksie keeps a small, posted cut. |
+| The Faire shop | buyers | Print-on-demand shirts and the Dù plush. Physical goods, so cards work even inside the Android apps. |
+| Dame Studio | studios | Separate, paid (already decided). |
+
+Nothing about watching, reading, talking or posting ever costs money. No
+ads, ever.
+
+**The Score: one number across every app.** Everybody has a Score.
+- **It goes up** for things that make Macksie better:
+  - posting things people Rise and keep
+  - bringing in people who stay (not just sign-ups)
+  - helpful reports the Table agrees with
+  - answering in Plaza
+  - making a Harp show, a book or a game
+  - keeping your account in good standing
+- **It goes down** for:
+  - reports the Table upholds
+  - spam
+  - held posts
+  - invited accounts that turn out to be bad
+  - going quiet for a long time (slowly, never below what you earned
+    as a founder)
+- **Everyone can see how it's made.** Your Score page lists every gain
+  and loss with the reason. There are no hidden factors, matching "For
+  you".
+- **It's per person, not per app,** so being great at Ivy counts in Plaza.
+- **What it does now:** a badge level on your hex, who gets invites, and
+  who's offered Round Table seats.
+- **What it does later:** the profit share.
+
+**Members as owners: the profit share.** Each quarter, a posted part of
+Macksie's profit (say 50%) goes to members in proportion to their Score.
+The founding 10,000 get a floor. This is the "crazy awesome" part, and
+it's also the part with real legal weight:
+- **The risk.** Paying people a share of profits because of their part in
+  a company can count as selling *securities* in the US (and
+  elsewhere), which brings SEC rules. A Score that's earned by work,
+  can't be bought, and can't be traded is much safer than anything
+  bought. Calling it "rewards for contribution" rather than "ownership"
+  also matters.
+- **The safer routes, to pick from with a lawyer before any money
+  moves:**
+  - a **co-operative** (members legally own it, one way platforms like
+    Stocksy work)
+  - **contributor rewards** paid like royalties for content and
+    moderation work (taxed as income; Macksie sends 1099s)
+  - **Reg CF / Reg A+** later, if members should own real shares
+- **Until then.** The Score is built and shown now. A "Founders' Pot"
+  ledger records what each quarter *would* pay, publicly, so the promise
+  is visible from day one. Money moves only after the legal shape is
+  chosen.
+
 ## Decisions only Maxwell can make
 
 1. **Play developer account.**
@@ -402,12 +475,16 @@ queue time (it has to stay fast with two moderators).
    server (wake.macksie.com), with no Google in the path. That stays the
    default. Google push (wake-up only, no content) is an optional
    backup for phones that kill background apps.
-5. **Credits on Android.** Google requires Play Billing (15 to 30% fee)
+5. **The profit share's legal shape** (co-op, contributor royalties, or
+   shares later). This needs a lawyer before any money moves; the Score
+   and the public "would pay" ledger can be built now.
+6. **Phone number price.** For example $2 or $3 a month.
+7. **Credits on Android.** Google requires Play Billing (15 to 30% fee)
    for digital credits bought inside an app. Credits bought on the web
    are allowed, but the app can't link to the web purchase in most
    countries. Selling *physical* T-shirts from the Faire is outside
    that rule.
-6. **Starting moderators.** You and Alyssa as the Round Table (decided
+8. **Starting moderators.** You and Alyssa as the Round Table (decided
    2026-12-18). No bot ever acts as Alyssa's account.
-7. **App names.** Is "Ivy" free to use on the store? (Many apps are
+9. **App names.** Is "Ivy" free to use on the store? (Many apps are
    already called Ivy. "Ivy by Macksie" is the safe listing name.)
