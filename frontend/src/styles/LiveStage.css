@@ -1,0 +1,48 @@
+.live-stage { display: flex; flex-direction: column; gap: 14px; min-height: 70vh; color: var(--text, #F2ECFA); }
+.live-head { display: flex; align-items: center; gap: 14px; }
+.live-head h2 { margin: 2px 0; font-size: 1.35rem; font-weight: 600; }
+.live-head p { margin: 0; opacity: .7; font-size: .9rem; }
+.live-head > div { flex: 1; }
+.live-back, .live-bar button, .live-say button, .live-table-end, .live-pick button {
+  border: 1px solid rgba(179, 145, 240, .35); background: rgba(94, 43, 151, .18); color: inherit;
+  border-radius: 999px; padding: 8px 14px; font: inherit; cursor: pointer; transition: background 160ms, border-color 160ms;
+}
+.live-bar button:hover, .live-back:hover, .live-say button:hover, .live-pick button:hover { background: rgba(94, 43, 151, .38); border-color: #B391F0; }
+.live-bar button.on { border-color: #B391F0; }
+.live-badge { display: inline-block; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; background: rgba(255,255,255,.08); }
+.live-badge.on { background: #C0274C; color: #fff; animation: live-pulse 2s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: .65; } }
+.live-table-end, .live-end, .live-summon { border-color: rgba(230, 90, 120, .6) !important; }
+.live-body { display: grid; grid-template-columns: 1fr 320px; gap: 14px; flex: 1; min-height: 0; }
+@media (max-width: 860px) { .live-body { grid-template-columns: 1fr; } }
+.live-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-content: start; }
+.live-grid[data-count="1"] { grid-template-columns: 1fr; }
+.live-tile { position: relative; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; background: rgba(20, 12, 32, .8); border: 1px solid rgba(179, 145, 240, .18); transition: box-shadow 160ms, border-color 160ms; }
+.live-stage.audio .live-tile { aspect-ratio: 1 / 1; max-width: 260px; }
+.live-tile.speaking { border-color: #B391F0; box-shadow: 0 0 0 3px rgba(179, 145, 240, .35); }
+.live-tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.live-tile-face { width: 100%; height: 100%; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, rgba(94,43,151,.55), rgba(20,12,32,.9)); }
+.live-tile-face span { width: 38%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; font-weight: 600; background: rgba(179,145,240,.22); }
+.live-tile.speaking .live-tile-face span { animation: live-speak 1s ease-in-out infinite; }
+@keyframes live-speak { 50% { transform: scale(1.06); } }
+.live-tile-name { position: absolute; left: 10px; bottom: 8px; font-size: .85rem; padding: 2px 8px; border-radius: 8px; background: rgba(0,0,0,.45); }
+.live-empty { padding: 60px 20px; text-align: center; opacity: .6; border-radius: 16px; border: 1px dashed rgba(179,145,240,.3); }
+.live-side { display: flex; flex-direction: column; border-radius: 16px; background: rgba(255,255,255,.03); border: 1px solid rgba(179,145,240,.15); min-height: 320px; max-height: 70vh; }
+.live-thread { flex: 1; overflow-y: auto; padding: 12px; font-size: .92rem; }
+.live-thread p { margin: 0 0 8px; line-height: 1.35; }
+.live-thread p.system { opacity: .6; font-style: italic; }
+.live-say { display: flex; gap: 8px; padding: 10px; border-top: 1px solid rgba(179,145,240,.15); }
+.live-say input { flex: 1; min-width: 0; border-radius: 999px; border: 1px solid rgba(179,145,240,.3); background: rgba(0,0,0,.25); color: inherit; padding: 8px 12px; font: inherit; }
+.live-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.live-note { opacity: .8; font-size: .9rem; }
+/* The list of lives and the go-live form, shared by Ivy and Harp. */
+.live-pick { display: flex; flex-direction: column; gap: 14px; }
+.live-pick form { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; padding: 16px; border-radius: 16px; background: rgba(94,43,151,.12); border: 1px solid rgba(179,145,240,.2); }
+.live-pick form label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; opacity: .9; }
+.live-pick form input, .live-pick form select { border-radius: 10px; border: 1px solid rgba(179,145,240,.3); background: rgba(0,0,0,.25); color: inherit; padding: 8px 10px; font: inherit; }
+.live-pick form .wide { grid-column: 1 / -1; }
+.live-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.live-card { text-align: left; padding: 14px; border-radius: 16px; border: 1px solid rgba(179,145,240,.2); background: rgba(255,255,255,.03); color: inherit; font: inherit; cursor: pointer; transition: border-color 160ms, transform 160ms; }
+.live-card:hover, .live-card:focus-visible { border-color: #B391F0; transform: translateY(-2px); }
+.live-card h3 { margin: 6px 0 4px; font-size: 1.05rem; }
+.live-card p { margin: 0; opacity: .7; font-size: .85rem; }

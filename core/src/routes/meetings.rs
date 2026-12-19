@@ -56,12 +56,15 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/meetings/{id}/host", post(host_action))
         .route("/api/v1/meetings/{id}/leave", post(leave_room))
         .route("/api/v1/meetings/{id}/move", post(move_room))
+        .route("/api/v1/meetings/{id}/golive", post(golive_from_room))
         .route("/api/v1/lives", get(list_lives).post(create_live))
         .route("/api/v1/lives/{id}", get(live_detail))
         .route("/api/v1/lives/{id}/posts", post(post_to_live))
         .route("/api/v1/lives/{id}/marks", post(mark_live))
         .route("/api/v1/lives/{id}/join", post(join_live))
         .route("/api/v1/lives/{id}/host", post(live_host_action))
+        .route("/api/v1/lives/table/queue", get(lives_table_queue))
+        .route("/api/v1/lives/{id}/table", post(live_table_action))
         .with_state(state)
 }
 
@@ -605,6 +608,15 @@ struct CreateLiveRequest {
     door: String,
     #[serde(default)]
     members: Vec<String>,
+    /// "video" (default) or "audio".
+    #[serde(default)]
+    kind: String,
+    /// "ivy" (default) or "harp".
+    #[serde(default)]
+    app: String,
+    /// Members who share the stage from the start.
+    #[serde(default)]
+    cohosts: Vec<String>,
 }
 
 async fn create_live(
@@ -628,6 +640,10 @@ async fn create_live(
             &request.members,
             now,
         )
+        .map_err(bad_request)?;
+    let live = state
+        .meetings
+        .style_live(&live.id, &member, &request.kind, &request.app, &request.cohosts)
         .map_err(bad_request)?;
     announce(&state, &live).await;
     Ok(Json(live_json(&live, Some(0))))
@@ -843,4 +859,150 @@ async fn live_host_action(
     }
     let watchers = watchers(&state, &live.id, now).await;
     Ok(Json(live_detail_json(&live, watchers)))
+}
+
+// ---- The Round Table over lives ----
+
+fn seated_or_refuse(state: &AppState, member: &str) -> Result<(), ApiError> {
+    let seated = state
+        .table
+        .is_seated(member)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    if seated {
+        Ok(())
+    } else {
+        Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the Round Table may do that.".to_string(),
+        ))
+    }
+}
+
+/// Lives on air that viewers reported, for the Round Table.
+async fn lives_table_queue(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Value> {
+    let now = now()?;
+    let member = session_member(&state, &headers, now)?;
+    seated_or_refuse(&state, &member)?;
+    let lives = state
+        .meetings
+        .reported_lives()
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let mut items = Vec::new();
+    for live in &lives {
+        items.push(live_json(live, watchers(&state, &live.id, now).await));
+    }
+    Ok(Json(json!({ "items": items })))
+}
+
+#[derive(Deserialize)]
+struct LiveTableRequest {
+    action: String,
+    #[serde(default)]
+    reason: String,
+}
+
+/// The Round Table ends a live, whoever hosts it. The relay room
+/// closes first (media truth), then the record, with the reason in
+/// the thread for all to read.
+async fn live_table_action(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(request): Json<LiveTableRequest>,
+) -> ApiResult<Value> {
+    let now = now()?;
+    let member = session_member(&state, &headers, now)?;
+    seated_or_refuse(&state, &member)?;
+    if request.action != "end" {
+        return Err(bad_request("The Table may only end a live.".to_string()));
+    }
+    let live = state
+        .meetings
+        .live_by_id(&id)
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .ok_or_else(no_such_live)?;
+    if live.ended_at.is_none() {
+        if let Ok(relay) = relay_lit(&state) {
+            let _ = relay.delete_room(&live.id, now).await;
+        }
+    }
+    let live = state
+        .meetings
+        .table_end_live(&id, &member, &request.reason, now)
+        .map_err(bad_request)?;
+    announce(&state, &live).await;
+    let watchers = watchers(&state, &live.id, now).await;
+    Ok(Json(live_detail_json(&live, watchers)))
+}
+
+// ---- A call goes live ----
+
+#[derive(Deserialize)]
+struct GoLiveFromRoomRequest {
+    /// "ivy" (a video live) or "harp" (an audio live, a podcast).
+    #[serde(default)]
+    app: String,
+    #[serde(default)]
+    title: String,
+    /// "public" (default) or "members".
+    #[serde(default)]
+    door: String,
+}
+
+/// The call's host takes it live: a new live opens, the call's
+/// members share its stage (the stage holds 9, first come), and the
+/// call itself stays as it was. Harp lives are audio; Ivy lives are
+/// video. Everyone on the call is told in the call's thread.
+async fn golive_from_room(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(request): Json<GoLiveFromRoomRequest>,
+) -> ApiResult<Value> {
+    let now = now()?;
+    let member = session_member(&state, &headers, now)?;
+    relay_lit(&state)?;
+    let room = member_room(&state.meetings, &id, &member)?;
+    if room.host != member {
+        return Err(bad_request("Only the call's host may take it live.".to_string()));
+    }
+    let app = if request.app.trim() == "harp" { "harp" } else { "ivy" };
+    let kind = if app == "harp" { "audio" } else { "video" };
+    let door_word = if request.door.trim().is_empty() { "public" } else { request.door.trim() };
+    let door = LiveDoor::parse(door_word)
+        .ok_or_else(|| bad_request("a live's door is 'public' or 'members'".to_string()))?;
+    if matches!(door, LiveDoor::Invited) {
+        return Err(bad_request("A call goes live to 'public' or 'members'.".to_string()));
+    }
+    let title = if request.title.trim().is_empty() {
+        room.name.clone()
+    } else {
+        request.title.trim().to_string()
+    };
+    let cohosts: Vec<String> = room
+        .members
+        .iter()
+        .filter(|held| **held != member)
+        .take(8)
+        .cloned()
+        .collect();
+    let live = state
+        .meetings
+        .create_live(&state.accounts, &member, &title, door, &[], now)
+        .map_err(bad_request)?;
+    let live = state
+        .meetings
+        .style_live(&live.id, &member, kind, app, &cohosts)
+        .map_err(bad_request)?;
+    let _ = state.meetings.post(
+        &room.id,
+        &member,
+        &format!("This call is live on {}: \"{}\"", if app == "harp" { "Harp" } else { "Ivy" }, live.title),
+        now,
+    );
+    announce(&state, &live).await;
+    Ok(Json(live_json(&live, Some(0))))
 }

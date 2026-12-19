@@ -735,6 +735,44 @@ fn desktop_app_from_args() -> Option<&'static (&'static str, &'static str, &'sta
 
 /// The sandboxed arcade frame gets runtime-only CDN/WASM permissions;
 /// the desktop shell keeps its stricter policy.
+/// Lives on Ivy and Harp need the camera and microphone. WebKitGTK keeps
+/// both off and refuses every request unless the app answers. Only media
+/// requests (camera, microphone, screen) are granted, and only to Macksie's
+/// own pages; every other permission keeps WebKit's default refusal.
+fn allow_media(window: &tauri::WebviewWindow) {
+    #[cfg(target_os = "linux")]
+    {
+        let _ = window.with_webview(|webview| {
+            use webkit2gtk::glib::object::Cast;
+            use webkit2gtk::{PermissionRequestExt, SettingsExt, WebViewExt};
+            let view = webview.inner();
+            if let Some(settings) = WebViewExt::settings(&view) {
+                settings.set_enable_media_stream(true);
+                settings.set_enable_webrtc(true);
+                settings.set_enable_mediasource(true);
+            }
+            view.connect_permission_request(|view, request| {
+                let ours = view
+                    .uri()
+                    .map(|uri| {
+                        uri.starts_with("tauri://localhost") || uri.starts_with("http://tauri.localhost")
+                    })
+                    .unwrap_or(false);
+                let media = request.is::<webkit2gtk::UserMediaPermissionRequest>()
+                    || request.is::<webkit2gtk::DeviceInfoPermissionRequest>();
+                if ours && media {
+                    request.allow();
+                    true
+                } else {
+                    false
+                }
+            });
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = window;
+}
+
 fn arcade_csp(request: tauri::http::Request<Vec<u8>>, response: &mut tauri::http::Response<std::borrow::Cow<'static, [u8]>>) {
     if request.uri().path() == "/ui/melee-runtime.html" {
         response.headers_mut().insert("Content-Security-Policy", "default-src 'self' blob: data: https://cdn.emulatorjs.org; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.emulatorjs.org; style-src 'self' 'unsafe-inline' https://cdn.emulatorjs.org; connect-src 'self' blob: https://cdn.emulatorjs.org; worker-src blob:; media-src blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'".parse().expect("static arcade CSP"));
@@ -878,6 +916,9 @@ async fn main() {
                     ))
                     .on_web_resource_request(arcade_csp)
                     .build()?;
+                if let Some(window) = app.get_webview_window("main") {
+                    allow_media(&window);
+                }
                 return Ok(());
             }
 
@@ -889,9 +930,11 @@ async fn main() {
                 poll_notifications(handle, seen, poll_api).await;
             });
 
-            tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
-                .on_web_resource_request(arcade_csp)
-                .build()?;
+            let main_window =
+                tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
+                    .on_web_resource_request(arcade_csp)
+                    .build()?;
+            allow_media(&main_window);
 
             // UI v2 tray (founder 2026-12-16: "give it more options").
             let open_item = MenuItem::with_id(app, "open", "Open Macksie", true, None::<&str>)?;

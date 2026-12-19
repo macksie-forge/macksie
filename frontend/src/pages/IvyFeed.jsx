@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { coreBaseUrl, coreBlobRequest, coreRequest, tauriInvoke } from "../api/coreClient";
 import XuEmpty from "../components/XuEmpty";
+import LivePicker from "../components/LivePicker";
 import { shareToPlaza } from "../share";
 
 /*
@@ -86,6 +87,7 @@ async function prefetchHead(videoId) {
 }
 
 export default function IvyFeed() {
+  const [showLive, setShowLive] = useState(() => window.location.hash.includes("live"));
   const [kind, setKind] = useState("following");
   const [mode, setMode] = useState("");
   const [summoned, setSummoned] = useState(() => new Set());
@@ -362,8 +364,15 @@ export default function IvyFeed() {
             onClick={() => { interactedRef.current = true; setKind(feed.key); }}
           >{feed.label}</button>
         ))}
+        <button
+          type="button"
+          title="Go live, or watch who is live now"
+          className={`ivy-live-tab${showLive ? " active" : ""}`}
+          onClick={() => setShowLive(!showLive)}
+        >Live</button>
         <span>Newest first. No secret algorithm.</span>
       </div>
+      {showLive ? <LivePicker app="ivy" /> : <>
       <div className="ivy-modes" role="tablist" aria-label="Lengths">
         {MODES.map((m) => (
           <button
@@ -471,6 +480,7 @@ export default function IvyFeed() {
           <button type="button" onClick={postComment}>Post comment</button>
         </div>
       )}
+      </>}
     </section>
   );
 }

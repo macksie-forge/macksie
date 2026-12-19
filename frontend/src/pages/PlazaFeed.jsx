@@ -12,6 +12,21 @@ import XuEmpty from "../components/XuEmpty";
 import { takePendingShare } from "../share";
 import "../styles/PlazaFeed.css";
 
+/* The Ten Marks (the Round Table's language): Rise is the cheer, Flag is
+ * the report. Counts are raw, never ranked. */
+const TEN_MARKS = [
+  ["rise", "Rise", "🦋", "Lift it up"],
+  ["witness", "Witness", "👀", "I saw this; it matters"],
+  ["protect", "Protect", "🛡️", "Stand by the person who posted"],
+  ["validate", "Validate", "✅", "This is true"],
+  ["dispute", "Dispute", "⚖️", "This is not right"],
+  ["sink", "Sink", "👎", "Push it down"],
+  ["appeal", "Appeal", "🔄", "Ask the Table to look again"],
+  ["redeem", "Redeem", "♻️", "They made it right"],
+  ["flag", "Flag", "🚩", "Report it to the Round Table"],
+  ["quarantine", "Quarantine", "🔥", "Danger: hide it now and summon the Table"],
+];
+
 const KIND_ICON = { link: FiLink, photo: FiImage, story: FiFileText, book: FiBookOpen, track: FiMusic, video: FiVideo, live: FiRadio, place: FiGlobe, app: FiGlobe };
 const KIND_WORD = { link: "Link", photo: "Photo", story: "Story", book: "Book", track: "Song", video: "Video", live: "Live", place: "Place", app: "App" };
 
@@ -144,6 +159,11 @@ function Post({ post, me, onChange, onRemove }) {
   const [open, setOpen] = useState(false);
   const [answer, setAnswer] = useState("");
   const [note, setNote] = useState(null);
+  const [marksOpen, setMarksOpen] = useState(false);
+  const [unfold, setUnfold] = useState(false);
+  const marks = post.marks || {};
+  const markTotal = Object.entries(marks).filter(([w]) => w !== "rise").reduce((n, [, v]) => n + (v || 0), 0);
+  const folded = post.collapsed && !unfold && !post.mine;
   const act = async (path, opts) => {
     try { const r = await coreRequest(path, opts); if (r.post) onChange(r.post); return r; }
     catch (e) { setNote(String(e.message || e)); return null; }
@@ -159,16 +179,33 @@ function Post({ post, me, onChange, onRemove }) {
           <small>{ago(post.createdAtUnix)} · <AudienceIcon a={post.audience} /> {audienceWord(post.audience)}</small>
         </div>
         {post.mayRemove && <button type="button" className="sq-icon" title="Take it down" onClick={async () => { if (window.confirm("Take this post down?")) { const r = await act(`/api/v1/square/posts/${id}`, { method: "DELETE" }); if (r) onRemove(post.id); } }}><FiTrash2 /></button>}
-        {me && !post.mine && <button type="button" className="sq-icon" title="Report to the Table" onClick={async () => { const r = await act(`/api/v1/square/posts/${id}/report`, json({})); if (r) setNote(r.words); }}><FiFlag /></button>}
+        {me && !post.mine && <button type="button" className="sq-icon" title="Report to the Round Table" onClick={async () => { if (!window.confirm("Report this to the Round Table?")) return; const r = await act(`/api/v1/square/posts/${id}/mark`, json({ mark: "flag" })); if (r) setNote("Thank you. The Round Table will look at it."); }}><FiFlag /></button>}
       </header>
       {post.held && <p className="sq-held">Only you can see this until the Table looks at it.</p>}
+      {folded ? <p className="sq-folded">The crowd folded this post ({marks.sink || 0} sinks). <button type="button" className="sq-link" onClick={() => setUnfold(true)}>Show anyway</button></p> : <>
       {post.body && <p className="sq-body">{post.body}</p>}
       {post.attachments?.length > 0 && <div className="sq-attachments">{post.attachments.map((a, i) => <Attachment key={i} a={a} />)}</div>}
+      </>}
       <footer>
-        <button type="button" className={`sq-act${post.cheered ? " on" : ""}`} disabled={!me} onClick={() => act(`/api/v1/square/posts/${id}/cheer`, json({}))}><FiHeart />{post.cheers || ""}<span>Cheer</span></button>
+        <button type="button" className={`sq-act${post.cheered ? " on" : ""}`} disabled={!me} title="Rise: lift it up" onClick={() => act(`/api/v1/square/posts/${id}/mark`, json({ mark: "rise" }))}><FiHeart />{post.cheers || ""}<span>Rise</span></button>
+        <button type="button" className={`sq-act${marksOpen ? " on" : ""}`} title="The Ten Marks" onClick={() => setMarksOpen((o) => !o)}><span aria-hidden="true">✦</span>{markTotal || ""}<span>Marks</span></button>
         <button type="button" className="sq-act" onClick={() => setOpen((o) => !o)}><FiMessageCircle />{post.comments.length || ""}<span>Answer</span></button>
         {post.reports != null && post.reports > 0 && <small className="sq-reports">{post.reports} report{post.reports === 1 ? "" : "s"}</small>}
       </footer>
+      {marksOpen && <div className="sq-marks" role="group" aria-label="The Ten Marks">
+        {TEN_MARKS.map(([word, label, glyph, hint]) => {
+          const mine = (post.myMarks || []).includes(word);
+          const own = post.mine && ["sink", "flag", "quarantine"].includes(word);
+          return <button key={word} type="button" className={`sq-mark${mine ? " on" : ""} sq-mark--${word}`} disabled={!me || own} title={hint}
+            onClick={async () => {
+              if ((word === "flag" || word === "quarantine") && !mine && !window.confirm(word === "flag" ? "Report this to the Round Table?" : "Quarantine summons the Round Table now. Use it only for real danger. Go ahead?")) return;
+              const r = await act(`/api/v1/square/posts/${id}/mark`, json({ mark: word }));
+              if (r && word === "flag" && !mine) setNote("Thank you. The Round Table will look at it.");
+            }}>
+            <span aria-hidden="true">{glyph}</span>{label}<b>{marks[word] || ""}</b>
+          </button>;
+        })}
+      </div>}
       {note && <p className="sq-note">{note}</p>}
       {open && <div className="sq-thread">
         {post.comments.map((c) => <div key={c.id} className="sq-comment">

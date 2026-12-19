@@ -93,3 +93,14 @@
   .sq-card img, .sq-card-icon { width: 72px; height: 72px; }
   .sq-act span { display: none; }
 }
+
+/* The Ten Marks */
+.sq-marks { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+.sq-mark { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(179,145,240,.28); background: rgba(94,43,151,.12); color: inherit; border-radius: 999px; padding: 5px 11px; font: inherit; font-size: .86rem; cursor: pointer; transition: background 160ms, border-color 160ms, transform 160ms; }
+.sq-mark:hover:not(:disabled) { background: rgba(94,43,151,.32); transform: translateY(-1px); }
+.sq-mark.on { border-color: #B391F0; background: rgba(94,43,151,.42); }
+.sq-mark:disabled { opacity: .4; cursor: default; }
+.sq-mark b { font-weight: 600; opacity: .85; }
+.sq-mark--flag, .sq-mark--quarantine { border-color: rgba(230,90,120,.45); }
+.sq-folded { opacity: .75; font-style: italic; }
+.sq-link { background: none; border: 0; color: #B391F0; cursor: pointer; font: inherit; text-decoration: underline; padding: 0; }

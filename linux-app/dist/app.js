@@ -1422,7 +1422,7 @@ function renderWardFrame(slug) {
   const ward = wardEntry(slug);
   const name = ward ? ward[1] : slug;
   return `${renderCoreBanner()}
-    <iframe class="ward-frame ward-frame--full" title="${escapeHtml(name)}" src="${escapeHtml(FacesLib.wardFrameSrc(slug))}"></iframe>`;
+    <iframe class="ward-frame ward-frame--full" title="${escapeHtml(name)}" src="${escapeHtml(FacesLib.wardFrameSrc(slug))}" allow="camera; microphone; display-capture; autoplay; fullscreen"></iframe>`;
 }
 
 /** Stand one space's line in the detail panel — the shared act

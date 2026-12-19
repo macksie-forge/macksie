@@ -24,7 +24,7 @@
 use crate::error::AppResult;
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     io::Write as _,
     os::unix::fs::OpenOptionsExt,
@@ -87,6 +87,55 @@ pub struct Post {
     pub held: bool,
     #[serde(default)]
     pub reports: BTreeSet<String>,
+    /// The Ten Marks beyond Rise (kept as `cheers`) and Flag (kept as
+    /// `reports`): mark word -> who placed it. One of each per member.
+    #[serde(default)]
+    pub marks: BTreeMap<String, BTreeSet<String>>,
+    /// The Round Table looked and let it stand: reports no longer hold it.
+    #[serde(default)]
+    pub table_kept: bool,
+}
+
+/// Three Flags hold a post until the Round Table looks (as on Ivy).
+pub const FLAG_HOLD_LINE: usize = 3;
+/// When Sinks outnumber Protects and Witnesses by this many, the post
+/// folds behind a line (a state, never a deletion).
+pub const COLLAPSE_LINE: i64 = 5;
+
+impl Post {
+    /// Raw counts of all ten marks, in the canon's order.
+    pub fn mark_counts(&self) -> BTreeMap<&'static str, usize> {
+        let mut out = BTreeMap::new();
+        for mark in crate::table::Mark::ALL {
+            let word = mark.as_str();
+            let n = match word {
+                "rise" => self.cheers.len(),
+                "flag" => self.reports.len(),
+                _ => self.marks.get(word).map(|set| set.len()).unwrap_or(0),
+            };
+            out.insert(word, n);
+        }
+        out
+    }
+
+    /// The marks this viewer holds on the post.
+    pub fn marks_of(&self, viewer: &str) -> Vec<&'static str> {
+        crate::table::Mark::ALL
+            .iter()
+            .map(|mark| mark.as_str())
+            .filter(|word| match *word {
+                "rise" => self.cheers.contains(viewer),
+                "flag" => self.reports.contains(viewer),
+                _ => self.marks.get(*word).map(|set| set.contains(viewer)).unwrap_or(false),
+            })
+            .collect()
+    }
+
+    /// Net Sink: sinks minus protects minus witnesses.
+    pub fn collapsed(&self) -> bool {
+        let count = |w: &str| self.marks.get(w).map(|set| set.len() as i64).unwrap_or(0);
+        count("sink") - count("protect") - count("witness") >= COLLAPSE_LINE
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -289,6 +338,8 @@ impl SquareStore {
             comments: Vec::new(),
             held,
             reports: BTreeSet::new(),
+            marks: BTreeMap::new(),
+            table_kept: false,
         };
         data.posts.push(post.clone());
         if data.posts.len() > MAX_POSTS {
@@ -333,6 +384,60 @@ impl SquareStore {
             p.comments.push(Comment { id: new_id(), author: viewer, body, created_at_unix: now });
             Ok(p.clone())
         })
+    }
+
+    /// Place or withdraw one of the Ten Marks. Rise is the old cheer and
+    /// Flag the old report. Nobody Sinks, Flags or Quarantines their own
+    /// post. Three Flags hold the post for the Table unless the Table
+    /// already let it stand.
+    pub fn mark(&self, id: &str, who: &Who, word: &str) -> Result<Post, String> {
+        let viewer = who.viewer.map(norm).ok_or("Sign in to mark a post.".to_string())?;
+        let mark = crate::table::Mark::parse(word).ok_or("That is not one of the Ten Marks.".to_string())?;
+        let word = mark.as_str();
+        self.with_visible_post(id, who, |p| {
+            if p.author == viewer && matches!(word, "sink" | "flag" | "quarantine") {
+                return Err("You cannot place that mark on your own post.".to_string());
+            }
+            let set = match word {
+                "rise" => &mut p.cheers,
+                "flag" => &mut p.reports,
+                _ => p.marks.entry(word.to_string()).or_default(),
+            };
+            if !set.remove(&viewer) {
+                set.insert(viewer.clone());
+            }
+            if word == "flag" && !p.table_kept && p.reports.len() >= FLAG_HOLD_LINE {
+                p.held = true;
+            }
+            Ok(p.clone())
+        })
+    }
+
+    /// The Round Table decides a reported post: let it stand (unheld, and
+    /// reports no longer hold it) or keep it held. The route checks the seat.
+    pub fn place(&self, id: &str, stand: bool) -> Result<Post, String> {
+        let mut data = self.data.lock().map_err(|_| "The Plaza is busy.".to_string())?;
+        let post = data.posts.iter_mut().find(|p| p.id == id).ok_or("That post is not here.".to_string())?;
+        post.held = !stand;
+        post.table_kept = stand;
+        let post = post.clone();
+        self.save(&data)?;
+        Ok(post)
+    }
+
+    /// Posts people reported, or that are held, most reported first: the
+    /// Round Table's Plaza queue.
+    pub fn table_queue(&self) -> Result<Vec<Post>, String> {
+        let data = self.data.lock().map_err(|_| "The Plaza is busy.".to_string())?;
+        let mut out: Vec<Post> = data
+            .posts
+            .iter()
+            .filter(|p| (!p.reports.is_empty() && !p.table_kept) || p.held || p.marks.get("quarantine").is_some_and(|set| !set.is_empty()))
+            .cloned()
+            .collect();
+        out.sort_by_key(|p| std::cmp::Reverse(p.reports.len()));
+        out.truncate(200);
+        Ok(out)
     }
 
     pub fn report(&self, id: &str, who: &Who) -> Result<(), String> {
@@ -485,6 +590,38 @@ mod tests {
         assert_eq!(kin, vec!["from bob"]);
         let kid = Who { viewer: Some("kid"), is_owner: false, family_of: &fam };
         assert!(s.feed(&kid, "everyone", None).0.iter().any(|p| p.body == "for kin"), "family sees kin posts");
+    }
+
+    #[test]
+    fn the_ten_marks_count_collapse_and_three_flags_hold() {
+        let s = SquareStore::load(None);
+        let p = s.post("ann", "hello", &[], Audience::Everyone, false, 1).unwrap();
+        let p2 = s.mark(&p.id, &who(Some("bob")), "rise").unwrap();
+        assert_eq!(p2.mark_counts()["rise"], 1);
+        assert_eq!(p2.cheers.len(), 1, "Rise is the old cheer");
+        assert!(s.mark(&p.id, &who(Some("ann")), "sink").is_err(), "no sinking your own post");
+        assert!(s.mark(&p.id, &who(Some("bob")), "shrug").is_err());
+        let again = s.mark(&p.id, &who(Some("bob")), "rise").unwrap();
+        assert_eq!(again.mark_counts()["rise"], 0, "placing a held mark again withdraws it");
+        for name in ["c1", "c2", "c3", "c4", "c5"] {
+            s.mark(&p.id, &who(Some(name)), "sink").unwrap();
+        }
+        let sunk = s.mark(&p.id, &who(Some("c6")), "sink").unwrap();
+        assert!(sunk.collapsed());
+        let saved = s.mark(&p.id, &who(Some("bob")), "protect").unwrap();
+        assert!(!saved.collapsed() || saved.mark_counts()["sink"] as i64 - 1 >= COLLAPSE_LINE);
+        assert_eq!(saved.marks_of("bob"), vec!["protect"]);
+        for name in ["f1", "f2"] {
+            s.mark(&p.id, &who(Some(name)), "flag").unwrap();
+        }
+        assert!(!s.mark(&p.id, &who(Some("f3")), "witness").unwrap().held);
+        let held = s.mark(&p.id, &who(Some("f3")), "flag").unwrap();
+        assert!(held.held, "three Flags hold the post");
+        assert_eq!(s.table_queue().unwrap().len(), 1);
+        let stood = s.place(&p.id, true).unwrap();
+        assert!(!stood.held && stood.table_kept);
+        assert!(s.table_queue().unwrap().is_empty());
+        assert!(!s.mark(&p.id, &who(Some("f4")), "flag").unwrap().held, "the Table let it stand");
     }
 
     #[test]

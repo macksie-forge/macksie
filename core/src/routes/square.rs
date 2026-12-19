@@ -26,6 +26,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/square/posts/{id}/comments", post(comment))
         .route("/api/v1/square/posts/{id}/comments/{comment}", delete(remove_comment))
         .route("/api/v1/square/posts/{id}/report", post(report))
+        .route("/api/v1/square/posts/{id}/mark", post(mark))
+        .route("/api/v1/square/posts/{id}/place", post(place))
+        .route("/api/v1/square/table/queue", get(table_queue))
         .route("/api/v1/square/circles", get(circles).post(save_circle))
         .route("/api/v1/square/circles/{id}", delete(remove_circle))
         .with_state(state)
@@ -104,6 +107,9 @@ fn shown(state: &AppState, p: &Post, c: &Caller) -> Value {
         "createdAtUnix": p.created_at_unix,
         "cheers": p.cheers.len(),
         "cheered": p.cheers.contains(me),
+        "marks": p.mark_counts(),
+        "myMarks": p.marks_of(me),
+        "collapsed": p.collapsed(),
         "comments": p.comments.iter().map(|x| json!({
             "id": x.id, "author": x.author, "body": x.body, "createdAtUnix": x.created_at_unix,
             "mayRemove": c.is_owner || x.author == me || mine,
@@ -261,4 +267,72 @@ async fn remove_circle(State(state): State<Arc<AppState>>, headers: HeaderMap, P
     let name = member(&c)?.to_string();
     state.square.delete_circle(&name, &id).map_err(bad)?;
     Ok(Json(json!({ "removed": id })))
+}
+
+#[derive(Deserialize)]
+struct MarkBody {
+    mark: String,
+}
+
+/// One of the Ten Marks on a post (placing it again withdraws it).
+async fn mark(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(body): Json<MarkBody>,
+) -> ApiResult<Value> {
+    let c = caller(&state, &headers)?;
+    let family = |n: &str| state.accounts.family_circle(n);
+    let p = state.square.mark(&id, &who(&state, &c, &family), &body.mark).map_err(bad)?;
+    Ok(Json(json!({ "post": shown(&state, &p, &c) })))
+}
+
+fn seated(state: &AppState, c: &Caller) -> Result<(), ApiError> {
+    if c.is_owner {
+        return Ok(());
+    }
+    let name = member(c)?;
+    match state.table.is_seated(name) {
+        Ok(true) => Ok(()),
+        _ => Err(api_error(StatusCode::FORBIDDEN, "Only the Round Table may do that.".to_string())),
+    }
+}
+
+/// Reported and held Plaza posts, for the Round Table.
+async fn table_queue(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
+    let c = caller(&state, &headers)?;
+    seated(&state, &c)?;
+    let posts = state.square.table_queue().map_err(bad)?;
+    let items: Vec<Value> = posts
+        .iter()
+        .map(|p| {
+            let mut view = shown(&state, p, &c);
+            view["reports"] = json!(p.reports.len());
+            view
+        })
+        .collect();
+    Ok(Json(json!({ "items": items })))
+}
+
+#[derive(Deserialize)]
+struct PlaceBody {
+    place: String,
+}
+
+/// The Round Table lets a post stand, or keeps it held.
+async fn place(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(body): Json<PlaceBody>,
+) -> ApiResult<Value> {
+    let c = caller(&state, &headers)?;
+    seated(&state, &c)?;
+    let stand = match body.place.as_str() {
+        "stand" => true,
+        "hold" => false,
+        _ => return Err(bad("A post is placed 'stand' or 'hold'.".to_string())),
+    };
+    let p = state.square.place(&id, stand).map_err(bad)?;
+    Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }

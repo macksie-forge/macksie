@@ -216,6 +216,22 @@ pub struct Live {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_at: Option<u64>,
     pub cap: u32,
+    /// "video" or "audio": an audio live (a podcast, a talk) asks
+    /// no one for a camera. Old records read as video.
+    #[serde(default = "live_kind_video")]
+    pub kind: String,
+    /// Which app it is shown in: "ivy" (video lives) or "harp"
+    /// (podcasts and music). Old records read as ivy.
+    #[serde(default = "live_app_ivy")]
+    pub app: String,
+}
+
+fn live_kind_video() -> String {
+    "video".to_string()
+}
+
+fn live_app_ivy() -> String {
+    "ivy".to_string()
 }
 
 pub fn live_mark_counts(live: &Live) -> MarkCounts {
@@ -289,6 +305,8 @@ pub fn live_json(live: &Live, watchers: Option<usize>) -> Value {
         "started_at": live.started_at,
         "ended_at": live.ended_at,
         "on_air": live.ended_at.is_none(),
+        "kind": live.kind,
+        "app": live.app,
     })
 }
 
@@ -866,6 +884,8 @@ impl MeetingStore {
             started_at: now,
             ended_at: None,
             cap: LIVE_CAP,
+            kind: live_kind_video(),
+            app: live_app_ivy(),
         };
         let mut data = self
             .data
@@ -1032,6 +1052,100 @@ impl MeetingStore {
         let live = live.clone();
         self.save(&data)?;
         Ok(live)
+    }
+
+    /// Set a fresh live's kind (video/audio), app (ivy/harp) and
+    /// co-hosts. Co-hosts join the stage at once (the stage holds
+    /// 9); only the host may do this.
+    pub fn style_live(
+        &self,
+        id: &str,
+        host: &str,
+        kind: &str,
+        app: &str,
+        cohosts: &[String],
+    ) -> AppResult<Live> {
+        let host = normalize(host);
+        let kind = match kind.trim() {
+            "" | "video" => "video",
+            "audio" => "audio",
+            _ => return Err("A live is 'video' or 'audio'.".to_string()),
+        };
+        let app = match app.trim() {
+            "" | "ivy" => "ivy",
+            "harp" => "harp",
+            _ => return Err("A live is shown in 'ivy' or 'harp'.".to_string()),
+        };
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "Meetings lock failed".to_string())?;
+        let live = Self::live_mut(&mut data, id)?;
+        if live.host != host {
+            return Err("Only the live's host may do that.".to_string());
+        }
+        live.kind = kind.to_string();
+        live.app = app.to_string();
+        for cohost in cohosts {
+            let cohost = normalize(cohost);
+            if cohost.is_empty() || live.stage.iter().any(|held| held == &cohost) {
+                continue;
+            }
+            if live.stage.len() >= STAGE_CAP {
+                return Err("The stage holds 9.".to_string());
+            }
+            live.stage.push(cohost);
+        }
+        let live = live.clone();
+        self.save(&data)?;
+        Ok(live)
+    }
+
+    /// The Round Table ends a live it judged harmful. Unlike the
+    /// host's end this needs no host match: the route checks the
+    /// caller is seated. The thread records who ended it and why,
+    /// so the ending is never secret.
+    pub fn table_end_live(&self, id: &str, by: &str, reason: &str, now: u64) -> AppResult<Live> {
+        let by = normalize(by);
+        let reason = reason.trim();
+        if reason.is_empty() {
+            return Err("The Table gives a reason when it ends a live.".to_string());
+        }
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "Meetings lock failed".to_string())?;
+        let live = Self::live_mut(&mut data, id)?;
+        if live.ended_at.is_none() {
+            live.ended_at = Some(now);
+            live.posts.push(RoomPost {
+                author: by,
+                body: format!("The Round Table ended this live: {reason}"),
+                at: now,
+                system: true,
+            });
+            Self::keep_live_posts_capped(live);
+        }
+        let live = live.clone();
+        self.save(&data)?;
+        Ok(live)
+    }
+
+    /// Lives on air that someone has reported (Flag), most reported
+    /// first: what the Round Table looks at during a broadcast.
+    pub fn reported_lives(&self) -> AppResult<Vec<Live>> {
+        let data = self
+            .data
+            .lock()
+            .map_err(|_| "Meetings lock failed".to_string())?;
+        let mut out: Vec<Live> = data
+            .lives
+            .iter()
+            .filter(|live| live.ended_at.is_none() && live_mark_counts(live).flag > 0)
+            .cloned()
+            .collect();
+        out.sort_by_key(|live| std::cmp::Reverse(live_mark_counts(live).flag));
+        Ok(out)
     }
 }
 
@@ -2023,6 +2137,49 @@ mod tests {
             back.posts.last().unwrap().body,
             "This room came home — it stands in the host's house now."
         );
+    }
+
+    #[test]
+    fn lives_go_live_together_and_the_table_can_end_them() {
+        let dir = tempdir().expect("tempdir");
+        let accounts = crate::accounts::load_accounts_store(Some(dir.path())).expect("accounts");
+        let now = 1_800_000_000;
+        for name in ["knight", "dame", "sage"] {
+            accounts.seed_account(name, now).expect("seed");
+        }
+        let (_dir, store) = store(12);
+        let live = store
+            .create_live(&accounts, "knight", "Our podcast", LiveDoor::Public, &[], 100)
+            .unwrap();
+        assert_eq!(live.kind, "video");
+        assert_eq!(live.app, "ivy");
+        let styled = store
+            .style_live(&live.id, "knight", "audio", "harp", &["dame".to_string()])
+            .unwrap();
+        assert_eq!(styled.kind, "audio");
+        assert_eq!(styled.app, "harp");
+        assert_eq!(styled.stage, vec!["knight".to_string(), "dame".to_string()]);
+        assert!(store.style_live(&live.id, "dame", "audio", "harp", &[]).is_err());
+        assert!(store.style_live(&live.id, "knight", "smell", "harp", &[]).is_err());
+
+        assert!(store.reported_lives().unwrap().is_empty());
+        store
+            .toggle_live_mark(&live.id, "sage", crate::table::Mark::Flag)
+            .unwrap();
+        assert_eq!(store.reported_lives().unwrap().len(), 1);
+
+        assert!(store.table_end_live(&live.id, "alyssa", "  ", 200).is_err());
+        let ended = store
+            .table_end_live(&live.id, "alyssa", "Not for this house", 200)
+            .unwrap();
+        assert_eq!(ended.ended_at, Some(200));
+        assert!(ended
+            .posts
+            .last()
+            .unwrap()
+            .body
+            .contains("The Round Table ended this live: Not for this house"));
+        assert!(store.reported_lives().unwrap().is_empty());
     }
 
     #[test]

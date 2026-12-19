@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FiAlertTriangle, FiCopy, FiDownload, FiFolder, FiHeadphones, FiList, FiMic, FiMusic,
-  FiPlay, FiPlus, FiSearch, FiShare2, FiStar,
+  FiPlay, FiPlus, FiRadio, FiSearch, FiShare2, FiStar,
 } from "react-icons/fi";
 import { coreBlobRequest, coreRequest } from "../api/coreClient";
 import { fetchBank, tipLineView } from "../api/bank";
@@ -19,6 +19,7 @@ import ThreadComments from "../components/ThreadComments";
 import { shareToPlaza } from "../share";
 import "../styles/HarpPage.css";
 import XuEmpty from "../components/XuEmpty";
+import LivePicker from "../components/LivePicker";
 
 const JSON_POST = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
@@ -34,7 +35,7 @@ function cleanText(html) {
 
 export default function HarpPage() {
   const manor = useManorState();
-  const [tab, setTab] = useState(() => (window.location.hash.includes("podcasts") ? "podcasts" : window.location.hash.includes("make") ? "make" : "music"));
+  const [tab, setTab] = useState(() => (window.location.hash.includes("podcasts") ? "podcasts" : window.location.hash.includes("make") ? "make" : window.location.hash.includes("live") ? "live" : "music"));
   const [term, setTerm] = useState("");
   const [feeds, setFeeds] = useState([]);
   const [searched, setSearched] = useState(false);
@@ -385,12 +386,12 @@ export default function HarpPage() {
   return <MacksieShell activeWard="harp" className={`harp-page${playing ? " harp-page--playing" : ""}`} identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={manor.refresh} title="Harp">
     <header className="harp-heading"><div><h1>Harp</h1><p>Your music, every podcast, and the shows you make.</p></div>
       <div className="harp-switch" role="tablist" aria-label="Harp">
-        {[["music", "Your music", FiMusic], ["podcasts", "Podcasts", FiHeadphones], ["make", "Make", FiMic]].map(([id, word, Icon]) =>
+        {[["music", "Your music", FiMusic], ["podcasts", "Podcasts", FiHeadphones], ["make", "Make", FiMic], ["live", "Live", FiRadio]].map(([id, word, Icon]) =>
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}><Icon /> {word}</button>)}
       </div>
     </header>
     {notice && <div className="harp-notice" role="status"><FiAlertTriangle />{notice}<button type="button" className="harp-ghost" onClick={() => setNotice("")}>OK</button></div>}
-    {tab === "music" ? musicTab : tab === "podcasts" ? podcastsTab : makeTab}
+    {tab === "music" ? musicTab : tab === "podcasts" ? podcastsTab : tab === "live" ? <LivePicker app="harp" /> : makeTab}
     <footer className="harp-boundary">Podcast search comes from Podcast Index. Shows belong to the people who make them.</footer>
     {playing && <aside className="harp-player"><div><small>NOW PLAYING · {playing.source === "podcast" ? (playing.show || "PODCAST").toUpperCase() : "YOUR MUSIC"}</small><strong>{playing.title}</strong></div>{playing.source === "podcast" ? <audio ref={audioElementRef} key={playing.id} controls autoPlay src={playing.enclosureUrl} onLoadedMetadata={handleLoadedMetadata} onPause={savePosition} onEnded={savePosition} onError={() => setNotice("This show's audio could not be played here. Its server may be offline.")} /> : <audio ref={audioElementRef} key={audioUrl} controls autoPlay src={audioUrl} onLoadedMetadata={handleLoadedMetadata} onPause={savePosition} onEnded={savePosition} onError={() => setNotice("This file could not be played here.")} />}<label>Speed<select value={speed} onChange={event => changeSpeed(event.target.value)} aria-label="Playback speed"><option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.25}>1.25×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select></label><button onClick={async () => { await savePosition(); setPlaying(null); setAudioUrl(""); releaseBlob(); }}>Close</button></aside>}
   </MacksieShell>;
