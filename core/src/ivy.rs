@@ -56,8 +56,12 @@ pub const IVY_PROTOCOL_VERSION: u8 = 3;
 const MAX_TITLE_BYTES: usize = 256;
 const MAX_DESCRIPTION_BYTES: usize = 4 * 1024;
 pub const MAX_VIDEO_BYTES: usize = 64 * 1024 * 1024;
-const MAX_VIDEO_COUNT: usize = 500;
-const MAX_VIDEO_LIBRARY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+const MAX_VIDEO_COUNT: usize = 20_000;
+/// The whole house's Ivy shelf (founder 2026-12-18: everything is kept
+/// on the home servers, size limited; bigger disks come as Macksie grows).
+const MAX_VIDEO_LIBRARY_BYTES: u64 = 64 * 1024 * 1024 * 1024;
+/// One person's share of that shelf, so nobody can fill the house.
+pub const MAX_VIDEO_BYTES_PER_PERSON: u64 = 1024 * 1024 * 1024;
 /// The Plaza comment bound, kept for Ivy comments (plaza.rs speaks the
 /// same sentence about comment bodies).
 const MAX_COMMENT_BODY_BYTES: usize = 4 * 1024;
@@ -744,6 +748,22 @@ impl IvyStore {
             .iter()
             .map(|item| item.file_size_bytes)
             .sum::<u64>();
+        let person_bytes = data
+            .items
+            .iter()
+            .filter(|item| item.author_identity == video.author_identity)
+            .map(|item| item.file_size_bytes)
+            .sum::<u64>();
+        if person_bytes.saturating_add(file_size_bytes) > MAX_VIDEO_BYTES_PER_PERSON {
+            drop(data);
+            let _ = fs::remove_file(&file_path);
+            if let Some(cover) = &video.cover_file_name {
+                let _ = fs::remove_file(self.videos_dir.join(cover));
+            }
+            return Err(
+                "Your Ivy shelf is full (1 GB). Remove an old clip to make room.".to_string(),
+            );
+        }
         if data.items.len() >= MAX_VIDEO_COUNT
             || library_bytes.saturating_add(file_size_bytes) > MAX_VIDEO_LIBRARY_BYTES
         {
@@ -753,7 +773,7 @@ impl IvyStore {
                 let _ = fs::remove_file(self.videos_dir.join(cover));
             }
             return Err(format!(
-                "Ivy library limit reached ({MAX_VIDEO_COUNT} videos or 4 GiB)"
+                "Ivy's shelf on this house is full ({MAX_VIDEO_COUNT} clips or 64 GB)."
             ));
         }
         let mut next = IvyFile {
@@ -907,8 +927,20 @@ impl IvyStore {
         limit: usize,
         adult_ok: bool,
     ) -> AppResult<FeedPage> {
+        self.feed_latest_of(None, cursor, limit, adult_ok)
+    }
+
+    /// Latest, of one length only: "short", "medium" or "long" (Ivy's
+    /// three modes). Any other word reads as every length.
+    pub fn feed_latest_of(
+        &self,
+        format: Option<&str>,
+        cursor: Option<&str>,
+        limit: usize,
+        adult_ok: bool,
+    ) -> AppResult<FeedPage> {
         let data = self.lock()?;
-        Ok(feed_page(&data, None, cursor, limit, adult_ok))
+        Ok(feed_page(&data, None, known_format(format), cursor, limit, adult_ok))
     }
 
     /// The Following feed: newest-first clips from exactly the creators
@@ -921,6 +953,19 @@ impl IvyStore {
         limit: usize,
         adult_ok: bool,
     ) -> AppResult<FeedPage> {
+        self.feed_following_of(member, None, cursor, limit, adult_ok)
+    }
+
+    /// Following, of one length only (see `feed_latest_of`).
+    pub fn feed_following_of(
+        &self,
+        member: &str,
+        format: Option<&str>,
+        cursor: Option<&str>,
+        limit: usize,
+        adult_ok: bool,
+    ) -> AppResult<FeedPage> {
+        let format = known_format(format);
         let data = self.lock()?;
         let creators: HashSet<&str> = data
             .follows
@@ -928,7 +973,7 @@ impl IvyStore {
             .filter(|follow| follow.member == member)
             .map(|follow| follow.creator.as_str())
             .collect();
-        Ok(feed_page(&data, Some(&creators), cursor, limit, adult_ok))
+        Ok(feed_page(&data, Some(&creators), format, cursor, limit, adult_ok))
     }
 
     /// A creator's page: their public clips, newest first, under the
@@ -942,7 +987,7 @@ impl IvyStore {
     ) -> AppResult<FeedPage> {
         let data = self.lock()?;
         let creators: HashSet<&str> = [creator].into_iter().collect();
-        Ok(feed_page(&data, Some(&creators), cursor, limit, adult_ok))
+        Ok(feed_page(&data, Some(&creators), None, cursor, limit, adult_ok))
     }
 
     // ---- The Ten Marks on clips ----
@@ -1341,9 +1386,20 @@ fn feed_visible(data: &IvyFile, video: &SignedVideo, adult_ok: bool) -> bool {
     counts_of(data, &video.video_id).net_sink() < COLLAPSE_NET_SINK
 }
 
+/// Ivy's three modes; anything else means every length.
+fn known_format(format: Option<&str>) -> Option<&'static str> {
+    match format? {
+        "short" => Some("short"),
+        "medium" => Some("medium"),
+        "long" => Some("long"),
+        _ => None,
+    }
+}
+
 fn feed_page(
     data: &IvyFile,
     creators: Option<&HashSet<&str>>,
+    format: Option<&str>,
     cursor: Option<&str>,
     limit: usize,
     adult_ok: bool,
@@ -1360,6 +1416,7 @@ fn feed_page(
             None => true,
             Some(set) => set.contains(video.author_identity.as_str()),
         })
+        .filter(|video| format.is_none_or(|f| video.format == f))
         .filter(|video| feed_visible(data, video, adult_ok))
         .collect();
     // Newest first; the video id breaks ties so the order is total and
@@ -2659,4 +2716,47 @@ mod tests {
             .verify_signature(&keys.public_key_base64())
             .expect("signature still stands");
     }
+
+    #[test]
+    fn feeds_filter_by_the_three_modes() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        public_clip(&store, &keys, "ada", 100);
+        store
+            .create_video(
+                "a tale".to_string(),
+                "longer".to_string(),
+                "medium".to_string(),
+                120,
+                VideoAudience::Public,
+                true,
+                false,
+                test_mp4("ada tale"),
+                "tale.mp4",
+                "ada",
+                200,
+                &keys,
+            )
+            .expect("medium clip");
+        let all = store.feed_latest(None, 20, true).expect("all");
+        assert_eq!(all.items.len(), 2);
+        let short = store.feed_latest_of(Some("short"), None, 20, true).expect("short");
+        assert_eq!(short.items.len(), 1);
+        assert_eq!(short.items[0].video.format, "short");
+        let medium = store.feed_latest_of(Some("medium"), None, 20, true).expect("medium");
+        assert_eq!(medium.items[0].video.title, "a tale");
+        let long = store.feed_latest_of(Some("long"), None, 20, true).expect("long");
+        assert!(long.items.is_empty());
+        let mixed = store.feed_latest_of(Some("nonsense"), None, 20, true).expect("any");
+        assert_eq!(mixed.items.len(), 2);
+    }
+
+    #[test]
+    fn known_format_reads_only_the_three_modes() {
+        assert_eq!(super::known_format(Some("short")), Some("short"));
+        assert_eq!(super::known_format(Some("long")), Some("long"));
+        assert_eq!(super::known_format(Some("epic")), None);
+        assert_eq!(super::known_format(None), None);
+    }
+
 }

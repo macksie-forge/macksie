@@ -61,6 +61,7 @@ pub mod ledger;
 pub mod library;
 pub mod books;
 pub mod news;
+pub mod score;
 pub mod square;
 pub mod library_public;
 pub mod location;

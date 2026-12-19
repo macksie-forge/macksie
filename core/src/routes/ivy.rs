@@ -203,6 +203,9 @@ struct ListQuery {
 struct FeedQuery {
     cursor: Option<String>,
     limit: Option<usize>,
+    /// Ivy's three modes: short, medium or long. Absent means every length.
+    #[serde(default)]
+    format: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -616,7 +619,8 @@ async fn feed_latest(
     };
     state
         .ivy
-        .feed_latest(
+        .feed_latest_of(
+            query.format.as_deref(),
             query.cursor.as_deref(),
             query.limit.unwrap_or(DEFAULT_FEED_PAGE),
             see_adult,
@@ -636,7 +640,8 @@ async fn feed_latest_lan(
 ) -> ApiResult<Value> {
     state
         .ivy
-        .feed_latest(
+        .feed_latest_of(
+            query.format.as_deref(),
             query.cursor.as_deref(),
             query.limit.unwrap_or(DEFAULT_FEED_PAGE),
             false,
@@ -660,8 +665,9 @@ async fn feed_following(
     let see_adult = adult_ok(&state, &member);
     state
         .ivy
-        .feed_following(
+        .feed_following_of(
             &member,
+            query.format.as_deref(),
             query.cursor.as_deref(),
             query.limit.unwrap_or(DEFAULT_FEED_PAGE),
             see_adult,

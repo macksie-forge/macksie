@@ -21,6 +21,35 @@ Plaza. The **Macksie** app is the launcher: the butterfly of 33 spaces,
 your account, your storage, your settings, and a one-tap way to get the
 other apps.
 
+## The butterfly is 16 (decided 2026-12-18)
+
+Maxwell, 2026-12-18: "i think 33 is too many... lets make it 16". The
+butterfly is four wings of four hexes, and its body is the Centre: Heaven
+and Hell (moderation, the Round Table, your own page). Each hex is one
+app. Every old space folds into one of the 16, and old links still land.
+
+| Wing | Hex | Folds in |
+|---|---|---|
+| Upper left (talking) | 1 Talk | Talk, Rooms, Meetings, phone number and SMS |
+| | 2 Mail | Mail |
+| | 3 Plaza | Plaza, Commons, Meet |
+| | 4 Dù | Dù, Invite, help |
+| Upper right (watching, listening) | 5 Ivy | Ivy |
+| | 6 Harp | Harp |
+| | 7 Herald | Herald, the Soapbox |
+| | 8 Library | Library, Wall |
+| Lower left (your stuff) | 9 Vault | Photos, Files |
+| | 10 Studio | Workbench, the video and audio editor |
+| | 11 Sentry | Sentry, Watchpost, Beacon, Wake |
+| | 12 Road | Road |
+| Lower right (play, money) | 13 Melee | Melee, Arcade, Field |
+| | 14 Market | Shops, Gifts, Fair, the Faire shop |
+| | 15 Bank | Bank, tips, credits, Bitcoin value for value, the Score |
+| | 16 Lantern | Lantern, Forge, All Apps |
+| Body | Centre | Heaven and Hell: Table, moderation, you |
+
+This replaces the "exactly 33 spaces" rule in the handoff.
+
 ## The apps
 
 The 33 spaces stay the map. In the store they're grouped into apps
