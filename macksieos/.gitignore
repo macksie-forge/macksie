@@ -3,3 +3,4 @@ out/
 *.bak-*
 overlay/home/maxwell/.local/bin/macksie
 overlay/home/maxwell/.local/bin/macksie-core
+work*/

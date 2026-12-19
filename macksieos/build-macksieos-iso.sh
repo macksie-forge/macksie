@@ -22,7 +22,7 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORK_DIR="${REPO_DIR}/work"
+WORK_DIR="${MACKSIEOS_WORK_DIR:-${REPO_DIR}/work}"
 PROFILE_DIR="${WORK_DIR}/profile"
 OUT_DIR="${REPO_DIR}/out"
 IMAGE="docker.io/library/archlinux:latest"
