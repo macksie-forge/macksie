@@ -2004,7 +2004,7 @@ async fn require_local_auth(
 
     if let crate::auth::RateLimit::Rejected { retry_after } = state.auth.check_rate_limit() {
         let mut response = Response::new(Body::from(
-            r#"{"error":"too many failed auth attempts — wait and retry"}"#,
+            r#"{"error":"Too many wrong keys in a row. Wait a minute and try again."}"#,
         ));
         *response.status_mut() = StatusCode::TOO_MANY_REQUESTS;
         response.headers_mut().insert(
@@ -2043,10 +2043,29 @@ async fn require_local_auth(
         return next.run(request).await;
     }
 
+    // A real member's session is not a wrong guess: it opened the
+    // wrong room, not the wrong lock. Answer 403 and do not count it,
+    // or a member browsing the owner's rooms trips the brute-force
+    // window and locks the whole house out (found 2026-12-18: a few
+    // member GETs on owner roads turned every road to 429).
+    if let Some(token) = header.and_then(|value| value.strip_prefix("Bearer ")) {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if state.accounts.authenticate_access(token, now).is_some() {
+            return json_error(
+                StatusCode::FORBIDDEN,
+                "This room belongs to the owner of this house.",
+                None,
+            );
+        }
+    }
+
     state.auth.record_failure();
 
     let mut response = Response::new(Body::from(
-        r#"{"error":"authentication required — include the Authorization: Bearer token from the dashboard"}"#,
+        r#"{"error":"Sign in to open this."}"#,
     ));
     *response.status_mut() = StatusCode::UNAUTHORIZED;
     response.headers_mut().insert(

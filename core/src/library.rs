@@ -836,6 +836,22 @@ impl LibraryStore {
         temp: &Path,
         now: u64,
     ) -> Result<(String, u64, &'static str), String> {
+        // A refused upload takes its temp with it, whoever called.
+        let landed = self.finish_upload_inner(shelf, name, folder, temp, now);
+        if landed.is_err() {
+            let _ = std::fs::remove_file(temp);
+        }
+        landed
+    }
+
+    fn finish_upload_inner(
+        &self,
+        shelf: Shelf,
+        name: &str,
+        folder: Option<&str>,
+        temp: &Path,
+        now: u64,
+    ) -> Result<(String, u64, &'static str), String> {
         let root = self.root(shelf).ok_or_else(|| UNLIT_WORDS.to_string())?;
         let name = clean_upload_name(name)?;
         // §1c: the name is a claim; the first bytes must wear
@@ -2600,7 +2616,10 @@ mod tests {
             library_files_dir: Some(files.to_string_lossy().into_owned()),
             ..CoreConfig::default()
         };
-        load_library_store(None, &config)
+        // State beside the roots, inside the test's own temp dir:
+        // never the real ~/.config/macksie (tests once left 222
+        // upload temps and could touch real keepings there).
+        load_library_store(pictures.parent(), &config)
     }
 
     #[test]
@@ -2638,7 +2657,7 @@ mod tests {
             library_music_dir: Some(music.to_string_lossy().into_owned()),
             ..CoreConfig::default()
         };
-        load_library_store(None, &config)
+        load_library_store(music.parent(), &config)
     }
 
     #[test]
@@ -2697,7 +2716,8 @@ mod tests {
     #[test]
     fn unlit_shelves_speak_plainly() {
         let config = CoreConfig::default();
-        let store = load_library_store(None, &config);
+        let dir = tempdir().expect("tempdir");
+        let store = load_library_store(Some(dir.path()), &config);
         let summary = store.summary_json();
         assert_eq!(summary["pictures"], json!({ "lit": false }));
         assert_eq!(summary["files"], json!({ "lit": false }));
@@ -2834,6 +2854,10 @@ mod tests {
         assert!(attempt(&store, Shelf::Files, "evil.png", &exe).is_err());
         // A script claiming to be a song.
         assert!(attempt(&store, Shelf::Files, "song.mp3", b"#!/bin/sh\necho hi\n").is_err());
+        // Refusals take their temp files with them.
+        let stray: Vec<_> = std::fs::read_dir(dir.path()).unwrap().flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with("library-upload-")).collect();
+        assert!(stray.is_empty(), "refused uploads left {} temp files", stray.len());
         // A truncated header is refused, not crashed on.
         assert!(attempt(&store, Shelf::Files, "half.jpg", &[0xFF, 0xD8]).is_err());
         assert!(attempt(&store, Shelf::Files, "half.png", &[137, 80, 78]).is_err());
