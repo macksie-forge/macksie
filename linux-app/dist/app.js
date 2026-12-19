@@ -1247,6 +1247,15 @@ function spaceDetailHtml() {
   if (space.quiet) standing += `<p class="hint">Quiet — this space sits quieter on your butterfly. It still opens.</p>`;
   // UI v2: the home speaks one plain sentence; the stack flip stays reachable.
   const blurb = window.MacksieIcons && window.MacksieIcons.SPACE_BLURBS && window.MacksieIcons.SPACE_BLURBS[space.n];
+  const app16 = currentPage() === "home" && FacesLib.home16For ? FacesLib.HOME16.find((a) => a.n === space.n) : null;
+  if (app16) {
+    const folded = app16.folds.map((n) => FacesLib.spaceByNumber(n)).filter((f) => f && f.route)
+      .map((f) => `<a href="${escapeHtml(f.route)}">${escapeHtml(f.name)}</a>`).join(" · ");
+    return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(app16.name)} <small class="detail-title">${escapeHtml(tr(app16.title))} · ${escapeHtml(tr(FacesLib.HOME16_WINGS[app16.wing]))}</small></h2><p>${escapeHtml(tr(app16.line))}</p>${folded ? `<p class="hint">Also inside: ${folded}</p>` : ""}</section>`;
+  }
+  if (space.centre && currentPage() === "home") {
+    return `<section class="space-detail" aria-live="polite"><h2 class="section-title">The Round Table <small class="detail-title">${escapeHtml(tr("Heaven and Hell"))}</small></h2><p>${escapeHtml(tr("The Round Table keeps Macksie fair: reports, holds and appeals, in the open. Your page, your Kin and your devices live here too."))}</p></section>`;
+  }
   if (blurb && currentPage() === "home") {
     const flip = space.stackCards && space.stackCards.length > 1 ? ` <button type="button" class="btn small" data-space-flip="1">Next card</button>` : "";
     return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(space.name)}</h2><p>${escapeHtml(tr(blurb))}</p>${flip}</section>`;
@@ -1309,10 +1318,11 @@ function butterflyIsNarrow() {
 }
 
 function renderButterflyHome() {
-  const lattice = FacesLib.butterflyCells(resolvedSpaces());
+  // The butterfly is 16 (founder 2026-12-18): four wings of four apps.
+  const lattice = FacesLib.butterfly16Cells(resolvedSpaces());
   const centre = lattice.centre;
   const narrow = butterflyIsNarrow();
-  const pull = narrow ? 60 : 0; // how far each wing is drawn in toward the centre
+  const pull = narrow ? 40 : 0; // how far each wing is drawn in toward the centre
   const r = narrow ? 36 : centre.r;
   const viewBox = narrow ? "70 72 740 462" : "-4 72 888 462";
   // UI v2 wing (founder 2026-12-16: "needs to look cooler and not overlap
@@ -1322,7 +1332,7 @@ function renderButterflyHome() {
   const half = (left) => lattice.cells.filter((cell) => (cell.x < centre.x) === left).map(butterflyCellHtml).join("");
   const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><g aria-hidden="true"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}><path class="bfly-wing-glow" d="${wing}" filter="url(#bfly-soft)"></path><path class="bfly-wing" d="${wing}"></path><path class="bfly-vein" d="M414 262C340 200 200 140 24 104M414 300C300 290 160 270 8 248M414 318C330 380 260 440 206 474"></path></g>${half(left)}</g>`;
   return `${pinnedRowHtml()}
-  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly: thirty-three spaces, thirty-two around the centre circle, which is the thirty-third. Xu, the butterfly, rests at the centre.">
+  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly: sixteen apps in four wings, around the Centre.">
     <defs>
       <linearGradient id="bfly-wing-grad" x1="0" y1="0" x2="1" y2="1"><stop class="wing-stop-a" offset="0"></stop><stop class="wing-stop-b" offset="1"></stop></linearGradient>
       <radialGradient id="bfly-glow" cx="0.5" cy="0.5" r="0.5"><stop class="glow-stop-a" offset="0"></stop><stop class="glow-stop-b" offset="1"></stop></radialGradient>
@@ -1337,7 +1347,7 @@ function renderButterflyHome() {
       <path d="M${centre.x - 8} ${centre.y - r - 2} Q${centre.x - 30} ${centre.y - 112} ${centre.x - 22} ${centre.y - 150}"></path>
       <path d="M${centre.x + 8} ${centre.y - r - 2} Q${centre.x + 30} ${centre.y - 112} ${centre.x + 22} ${centre.y - 150}"></path>
     </g>
-    <g class="bfly-centre" tabindex="0" role="button" data-space-detail="33" aria-pressed="${spaceDetailN === 33}" aria-label="The Centre: you, your page, your people.">
+    <g class="bfly-centre" tabindex="0" role="button" data-space-detail="33" aria-pressed="${spaceDetailN === 33}" aria-label="The Centre: Heaven and Hell. The Round Table, moderation, and you.">
       <circle class="bfly-centre-halo" cx="${centre.x}" cy="${centre.y}" r="${r + 10}"></circle>
       <circle class="bfly-centre-ring" cx="${centre.x}" cy="${centre.y}" r="${r}"></circle>
     </g>

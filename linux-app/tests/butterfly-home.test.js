@@ -143,7 +143,7 @@ test("Xu stands in the Crown and at the home's centre — one sleek mark (founde
     app.includes('href="#xu-symbol" width="100" height="100"'),
     "Xu rests at the home lattice's centre, at his own size — a <use> of a <symbol> defaults to 100% of the viewport, which threw him huge into the corner on his first night (seen live 2026-12-01)",
   );
-  assert.match(app, /Xu, the butterfly, rests at the centre/, "the home says who Xu is, in words (aria label)");
+  assert.match(app, /sixteen apps in four wings, around the Centre/, "the home says who Xu is, in words (aria label)");
 });
 
 test("wave 2 faces stand in the shell — the hand flip, the grouping manager, search, the picker", () => {

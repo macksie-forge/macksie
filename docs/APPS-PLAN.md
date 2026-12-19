@@ -21,32 +21,35 @@ Plaza. The **Macksie** app is the launcher: the butterfly of 33 spaces,
 your account, your storage, your settings, and a one-tap way to get the
 other apps.
 
-## The butterfly is 16 (decided 2026-12-18)
+## The butterfly is 16 (decided 2026-12-18, revised the same night)
 
-Maxwell, 2026-12-18: "i think 33 is too many... lets make it 16". The
-butterfly is four wings of four hexes, and its body is the Centre: Heaven
-and Hell (moderation, the Round Table, your own page). Each hex is one
-app. Every old space folds into one of the 16, and old links still land.
+Maxwell: "lets make it 16", then "talk and mail should be the same, du
+will basically be your settings, photos needs an independent app and
+forge needs its own app... reimagine with round table theming".
 
-| Wing | Hex | Folds in |
-|---|---|---|
-| Upper left (talking) | 1 Talk | Talk, Rooms, Meetings, phone number and SMS |
-| | 2 Mail | Mail |
-| | 3 Plaza | Plaza, Commons, Meet |
-| | 4 Dù | Dù, Invite, help |
-| Upper right (watching, listening) | 5 Ivy | Ivy |
-| | 6 Harp | Harp |
-| | 7 Herald | Herald, the Soapbox |
-| | 8 Library | Library, Wall |
-| Lower left (your stuff) | 9 Vault | Photos, Files |
-| | 10 Studio | Workbench, the video and audio editor |
-| | 11 Sentry | Sentry, Watchpost, Beacon, Wake |
-| | 12 Road | Road |
-| Lower right (play, money) | 13 Melee | Melee, Arcade, Field |
-| | 14 Market | Shops, Gifts, Fair, the Faire shop |
-| | 15 Bank | Bank, tips, credits, Bitcoin value for value, the Score |
-| | 16 Lantern | Lantern, Forge, All Apps |
-| Body | Centre | Heaven and Hell: Table, moderation, you |
+The hexes show plain names, so a stranger gets each in five seconds. The
+Round Table title shows beneath, in the detail line and the store
+listing. Four wings of four, and the Round Table as the body.
+
+| Wing | App | Round Table title | What it is | Folds in |
+|---|---|---|---|---|
+| **The Court** (people) | Talk | The Great Hall | Messages, calls, rooms, email, your phone number and SMS | Mail, Rooms, Meetings |
+| | Plaza | The Village Green | Social feed, circles, going live | Commons, Meet |
+| | Market | The Faire | Shops, gifts, trades, the Faire shop | Gifts, Fair |
+| | Dù | The Fairy's Glade | Settings, account, help, invites | Invite |
+| **The Gallery** (watch, listen, read) | Ivy | The Pageant | Videos: Glimpses, Tales, Sagas, live | |
+| | Harp | The Minstrels' Gallery | Music and podcasts | |
+| | Herald | The Town Crier | News and the Soapbox | |
+| | Library | The Scriptorium | Books, sounds, films | Wall |
+| **The Keep** (your things) | Photos | The Portrait Hall | Photos and albums | |
+| | Vault | The Strongroom | Files and folders | |
+| | Studio | The Workshop | Video and audio editor, filters | Workbench |
+| | Sentry | The Watchtower | Cameras and devices | Watchpost, Beacon, Wake |
+| **The Lists** (play, money, tools) | Melee | The Tiltyard | Games, the Arcade | Field |
+| | Bank | The Treasury | Tips, credits, Bitcoin, the Score | |
+| | Forge | The Smithy | App store, build your own | All Apps |
+| | Lantern | The Lantern Road | Web, search, maps, directions | Road |
+| **Body** | The Round Table | Heaven and Hell | Moderation, reports, appeals, the public record | Table, Centre |
 
 This replaces the "exactly 33 spaces" rule in the handoff.
 

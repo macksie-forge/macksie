@@ -2905,6 +2905,85 @@ const BUTTERFLY_COLNUMS = [
 const BUTTERFLY_PHASES = [0, 1, 0, 1, 1, 0, 1, 0];
 const BUTTERFLY_SHAPE = [30, 4, 0, 18, 18, 0, 4, 30];
 
+/* THE BUTTERFLY IS 16 (founder 2026-12-18: "33 is too many... lets make
+ * it 16"): four wings of four apps, and the Centre as the body (Heaven and
+ * Hell: moderation, the Round Table, you). Each hex opens its main space;
+ * the old spaces it folds in stay on their own routes, so every link and
+ * arrangement keeps working. docs/APPS-PLAN.md has the table.
+ * Wings: 0 upper left (talking), 1 upper right (watching, listening),
+ * 2 lower left (your stuff), 3 lower right (play, money). */
+const HOME16 = [
+  // The Court: people
+  { wing: 0, n: 1, name: "Talk", title: "The Great Hall", line: "Messages, calls, rooms and your macksie.com email, in one place. Your phone number lives here too.", folds: [2, 10, 16] },
+  { wing: 0, n: 12, name: "Plaza", title: "The Village Green", line: "The social feed. Post to everyone, your Kin or a circle, and go live.", folds: [14, 29] },
+  { wing: 0, n: 15, name: "Market", title: "The Faire", line: "Shops, gifts, trades, and the Faire shop.", folds: [5, 21] },
+  { wing: 0, n: 22, name: "Dù", title: "The Fairy's Glade", line: "Your settings, your account, help and invites. Dù looks after you here.", folds: [6] },
+  // The Gallery: watching, listening, reading
+  { wing: 1, n: 11, name: "Ivy", title: "The Pageant", line: "Videos: Glimpses, Tales and Sagas, and live.", folds: [] },
+  { wing: 1, n: 20, name: "Harp", title: "The Minstrels' Gallery", line: "Your music, every podcast, and the shows you make.", folds: [] },
+  { wing: 1, n: 8, name: "Herald", title: "The Town Crier", line: "The news from every source you choose, and the Soapbox.", folds: [] },
+  { wing: 1, n: 9, name: "Library", title: "The Scriptorium", line: "Free books, sounds and films to read and keep.", folds: [31] },
+  // The Keep: your things
+  { wing: 2, n: 7, name: "Photos", title: "The Portrait Hall", line: "Your photos and albums, kept at home.", folds: [] },
+  { wing: 2, n: 32, name: "Vault", title: "The Strongroom", line: "Your files and folders, kept at home and synced to your devices.", folds: [] },
+  { wing: 2, n: 18, name: "Studio", title: "The Workshop", line: "Edit video and sound, add filters, and keep your work.", folds: [] },
+  { wing: 2, n: 27, name: "Sentry", title: "The Watchtower", line: "Your cameras and devices, watched over.", folds: [24, 25, 26] },
+  // The Lists: play, money, tools
+  { wing: 3, n: 3, name: "Melee", title: "The Tiltyard", line: "Games: your shelf, the Arcade, and games outside.", folds: [23] },
+  { wing: 3, n: 19, name: "Bank", title: "The Treasury", line: "Tips, credits, Bitcoin, and your Score.", folds: [] },
+  { wing: 3, n: 17, name: "Forge", title: "The Smithy", line: "Get apps and games, and build your own.", folds: [30] },
+  { wing: 3, n: 4, name: "Lantern", title: "The Lantern Road", line: "Find your way: the web, search, maps and directions.", folds: [28] },
+];
+/** The four wings' Round Table names. */
+const HOME16_WINGS = ["The Court", "The Gallery", "The Keep", "The Lists"];
+
+/** The 16 laid out: each wing a 2 by 2 honeycomb, the inner column
+ *  dropped half a hex, upper wings flaring up and lower wings down. */
+function butterfly16Layout() {
+  const R = 54;
+  const H = Math.sqrt(3) * R;
+  const cx = 440;
+  const outerX = 246;
+  const innerX = outerX + 1.5 * R;
+  const rowY = [120, 120 + H, 340, 340 + H];
+  const cells = HOME16.map((app, i) => {
+    const slot = i % 4;
+    const right = app.wing === 1 || app.wing === 3;
+    const lower = app.wing >= 2;
+    const inner = slot % 2 === 1;
+    const row = (lower ? 2 : 0) + (slot >= 2 ? 1 : 0);
+    const x0 = inner ? innerX : outerX;
+    const x = right ? cx * 2 - x0 : x0;
+    const y = rowY[row] + (inner ? H / 2 : 0);
+    return { ...app, x, y, points: butterflyHexPoints(x, y, R) };
+  });
+  return { viewBox: BUTTERFLY_VIEWBOX, centre: { ...BUTTERFLY_CENTRE }, cells };
+}
+
+/** The 16, dressed with each main space's route and quiet/pinned marks. */
+function butterfly16Cells(spaces) {
+  const layout = butterfly16Layout();
+  const byNumber = new Map((spaces || []).map((space) => [space.n, space]));
+  const cells = layout.cells.map((cell) => {
+    const space = byNumber.get(cell.n) || spaceByNumber(cell.n) || {};
+    return {
+      ...cell,
+      route: space.route || null,
+      door: !!space.route,
+      quiet: !!space.quiet,
+      pinned: !!space.pinned,
+      hungKitName: space.hungKit ? space.hungKit.name : null,
+    };
+  });
+  const centreSpace = byNumber.get(33) || spaceByNumber(33) || { n: 33, name: "", line: "" };
+  return { viewBox: layout.viewBox, cells, centre: { ...layout.centre, name: centreSpace.name, line: centreSpace.line || "" } };
+}
+
+/** The home app a space now lives in (its hex in the 16), or null. */
+function home16For(n) {
+  return HOME16.find((app) => app.n === n || app.folds.includes(n)) || null;
+}
+
 /* THE GRID IS 33 (founder ruling 2026-12-14): thirty-two wing spaces and
  * the Centre. Tally (polls) and Proof (fact-checking) are apps attached to
  * the Plaza — they stay live on their own routes, listed in the rail and
@@ -3020,14 +3099,14 @@ function wardFrameSrc(slug) {
 if (typeof window !== "undefined" && window.MacksieFaces) {
   Object.assign(window.MacksieFaces, {
     BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS, ATTACHED_APPS,
-    butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells,
+    butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells, HOME16, HOME16_WINGS, butterfly16Layout, butterfly16Cells, home16For,
     INTEGRATED_WARDS, integratedWardSlug, wardFrameSrc,
   });
 }
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(module.exports, {
     BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS, ATTACHED_APPS,
-    butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells,
+    butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells, HOME16, HOME16_WINGS, butterfly16Layout, butterfly16Cells, home16For,
     INTEGRATED_WARDS, integratedWardSlug, wardFrameSrc,
   });
 }

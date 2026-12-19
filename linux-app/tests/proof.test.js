@@ -24,7 +24,11 @@ test("the grid is 33: Proof is an app attached to the Plaza, not grid space 35",
   assert.ok(Faces.ATTACHED_APPS.some((a) => a.name === "Proof" && a.route === "#/proof"));
   assert.ok(app.includes('href="#/proof">Proof'), "the Plaza links to Proof");
   assert.ok(!app.includes("Space 35") && !app.includes("lattice.tail2"));
-  assert.match(app, /thirty-three spaces, thirty-two around the centre circle/);
+  assert.match(app, /sixteen apps in four wings, around the Centre/);
+  // The home draws the 16 (founder 2026-12-18); the 33 stay beneath as routes.
+  const home = Faces.butterfly16Cells(Faces.resolveSpaces(null));
+  assert.equal(home.cells.length, 16);
+  assert.equal(new Set(home.cells.map((c) => c.n)).size, 16);
 });
 
 test("a claim needs words; a Plaza post carries itself in", () => {

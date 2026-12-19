@@ -557,3 +557,4 @@ html.app-mode .ward-sidebar,
 html.app-mode .bottom-dock,
 html.app-mode #ward-drawer { display: none !important; }
 html.app-mode .page { max-width: none; }
+.space-detail .detail-title { display: block; margin-top: 2px; font-size: .62em; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-soft, #B391F0); opacity: .85; }
