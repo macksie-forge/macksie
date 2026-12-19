@@ -597,3 +597,7 @@ html[data-theme="light"] .du-link { background: rgba(94,43,151,.05); }
 .talk-tab { padding: 7px 16px; border-radius: 999px; border: 1px solid var(--line, rgba(179,145,240,.28)); color: inherit; text-decoration: none; font-size: .92rem; transition: background 160ms, border-color 160ms; }
 .talk-tab:hover { background: rgba(94,43,151,.25); }
 .talk-tab.on { background: #5E2B97; border-color: #B391F0; color: #fff; }
+
+/* A kid's or teen's butterfly: grown-up hexes stay in place, folded. */
+.bfly-hex.folded .shape { fill: rgba(179,145,240,.04); stroke: rgba(179,145,240,.12); stroke-dasharray: 3 4; }
+.bfly-hex.folded { pointer-events: none; }

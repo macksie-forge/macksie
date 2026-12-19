@@ -2977,6 +2977,22 @@ impl AccountsStore {
 
     /// Whether the account is family/kid-class — the bond roads
     /// and the Meet pass refuse this class at every step (§§2, 6).
+    /// Which butterfly a member sees (founder 2026-12-18: "we need kids and
+    /// teens"): "kid" under 13, "teen" 13 to 17, else "adult". Only family
+    /// accounts carry a birth year; everyone else reads as an adult.
+    pub fn age_band(&self, name: &str, this_year: u32) -> &'static str {
+        let name = normalize_name(name);
+        let data = self.inner.lock().expect("accounts store lock");
+        let Some(link) = data.account(&name).and_then(|a| a.family_link.as_ref()) else {
+            return "adult";
+        };
+        match this_year.saturating_sub(link.birth_year) {
+            0..=12 => "kid",
+            13..=17 => "teen",
+            _ => "adult",
+        }
+    }
+
     pub fn is_family(&self, name: &str) -> bool {
         let name = normalize_name(name);
         let data = self.inner.lock().expect("accounts store lock");
@@ -4577,7 +4593,7 @@ fn issue_session(
 /// The civil year a Unix second falls in (Howard Hinnant's
 /// days-from-civil inverse): exact across leap years, unlike
 /// a seconds-per-year division.
-fn year_of_unix(now: u64) -> u32 {
+pub fn year_of_unix(now: u64) -> u32 {
     let days = (now / 86_400) as i64 + 719_468;
     let era = if days >= 0 { days } else { days - 146_096 } / 146_097;
     let doe = (days - era * 146_097) as u64;
@@ -6648,6 +6664,21 @@ mod tests {
             "ABCD2345",
             &other
         ));
+    }
+
+    #[test]
+    fn age_bands_pick_the_kids_teens_or_grown_up_butterfly() {
+        let (_dir, store) = temp_store();
+        let now = 1_800_500_000; // 2027
+        activate_named_key(&store, "knight", TEST_SPKI_B64, now);
+        store.bring_in_child("knight", "little", 2019, true, now).expect("bring in");
+        store.bring_in_child("knight", "teen", 2012, true, now).expect("bring in");
+        let year = year_of_unix(now);
+        assert_eq!(store.age_band("little", year), "kid");
+        assert_eq!(store.age_band("teen", year), "teen");
+        assert_eq!(store.age_band("knight", year), "adult");
+        assert_eq!(store.age_band("nobody", year), "adult");
+        assert_eq!(store.age_band("teen", year + 3), "adult", "a teen grows up");
     }
 
     #[test]

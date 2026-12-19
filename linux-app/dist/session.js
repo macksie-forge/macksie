@@ -141,7 +141,7 @@ function createSession(deps) {
 
   function publicMember() {
     return current
-      ? { accountName: current.accountName, familyId: current.familyId, deviceId: current.deviceId, joined: current.joined, ...troll_marks() }
+      ? { accountName: current.accountName, familyId: current.familyId, deviceId: current.deviceId, joined: current.joined, ageBand: current.ageBand || "adult", ...troll_marks() }
       : null;
   }
 
@@ -210,6 +210,7 @@ function createSession(deps) {
     current.accountName = me.account_name || current.accountName;
     current.displayName = me.display_name || current.accountName;
     current.troll = Boolean(me.troll);
+    current.ageBand = me.age_band || "adult";
   }
 
   return {

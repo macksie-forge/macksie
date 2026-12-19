@@ -33,7 +33,7 @@ test("login opens the shell as the member; the refresh token goes to the secret 
   const { session, secrets } = fakeWorld();
   const member = await session.login("knight", "correct horse battery");
   assert.equal(member.accountName, "knight");
-  assert.deepEqual(session.member(), { accountName: "knight", familyId: "fam-1", deviceId: null, joined: false });
+  assert.deepEqual(session.member(), { accountName: "knight", familyId: "fam-1", deviceId: null, joined: false, ageBand: "adult" });
   assert.equal(secrets.get(SESSION_SECRET_NAME), "ref-1");
   assert.equal(await session.hasStoredToken(), true);
   const me = await session.me();

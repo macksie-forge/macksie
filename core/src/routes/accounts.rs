@@ -523,6 +523,7 @@ async fn me(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult
         "account_name": account_name,
         "display_name": state.accounts.display_name(&account_name),
         "troll": state.accounts.is_unsaved_troll(&account_name),
+        "age_band": state.accounts.age_band(&account_name, crate::accounts::year_of_unix(now)),
         "family_id": family_id,
         "tongue": tongue,
         "invites_used": invites_used,

@@ -1299,8 +1299,28 @@ function renderSpaceGrid() {
  *  the home.
  * ------------------------------------------------------------------ */
 
+/* Kids and teens (founder 2026-12-18: "we need kids and teens"). A kid
+ * (under 13) sees a smaller butterfly: talking to Kin, watching, reading,
+ * making and playing. A teen sees everything but money. Grown-up hexes stay
+ * in place, folded, so the shape is still the butterfly. */
+const KID_APPS = new Set([1, 11, 20, 9, 7, 18, 3, 22, 24]);
+const TEEN_HIDDEN = new Set([19, 15]);
+function memberAgeBand() {
+  const m = window.MacksieSession && window.MacksieSession.member && window.MacksieSession.member();
+  return (m && m.ageBand) || "adult";
+}
+function folded(n) {
+  const band = memberAgeBand();
+  if (band === "kid") return !KID_APPS.has(n);
+  if (band === "teen") return TEEN_HIDDEN.has(n);
+  return false;
+}
+
 function butterflyCellHtml(cell) {
   // UI v2 (2026-12-16): a line icon over the space's name, no number.
+  if (folded(cell.n)) {
+    return `<g class="bfly-hex space folded" aria-hidden="true"><polygon class="shape" points="${cell.points}"></polygon></g>`;
+  }
   const classes = `bfly-hex${cell.door ? " door" : " space"}${cell.quiet ? " quiet" : ""}${cell.pinned ? " pinned" : ""}`;
   const icon = (window.MacksieIcons && window.MacksieIcons.SPACE_ICONS[cell.n]) || "";
   const label = String(cell.name || "");
