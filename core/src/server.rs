@@ -379,6 +379,8 @@ pub(crate) struct AppState {
     pub(crate) library_shelf: crate::library_public::PublicShelf,
     pub(crate) open_stacks: crate::books::OpenStacks,
     pub(crate) news_desk: crate::news::NewsDesk,
+    /// The Plaza feed: posts, circles, cheers, answers (square.rs).
+    pub(crate) square: crate::square::SquareStore,
     pub(crate) aerial: crate::aerial::AerialHouse,
     pub(crate) cameras: crate::camera::CameraStore,
     pub(crate) sentry: crate::camera_ingest::SentryRuntime,
@@ -863,7 +865,10 @@ pub async fn bind(
         scroll_waiting: crate::places::ScrollWaiting::new(),
         library_shelf: crate::library_public::PublicShelf::new(),
         open_stacks: crate::books::OpenStacks::default(),
-        news_desk: crate::news::NewsDesk::default(),
+        // Both live in the Core's own state folder (a test's temp dir
+        // included), never a guessed home folder.
+        news_desk: crate::news::NewsDesk::new(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("news-feeds.json"))),
+        square: crate::square::SquareStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("square.json"))),
         aerial: crate::aerial::AerialHouse::new(),
         cameras,
         sentry,
@@ -1228,6 +1233,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::library::router(state.clone()))
         .merge(routes::books::router(state.clone()))
         .merge(routes::news::router(state.clone()))
+        .merge(routes::square::router(state.clone()))
         .merge(routes::copies::router(state.clone()))
         .merge(routes::aerial::router(state.clone()))
         .merge(routes::sentry::router(state.clone()))
@@ -1757,6 +1763,9 @@ fn is_auth_exempt(path: &str) -> bool {
         || path == "/api/v1/news"
         || path == "/api/v1/news/directory"
         || path == "/api/v1/news/article"
+        // The Plaza feed resolves its caller itself (visitors read Everyone posts).
+        || path == "/api/v1/square"
+        || path.starts_with("/api/v1/square/")
         || path.starts_with("/api/v1/ivy/follows/")
         // Lantern proxy: the member session is resolved in the handler (the node token is also accepted there); the fetch itself forwards neither credential.
         || path == "/api/v1/lantern/proxy"
@@ -2165,6 +2174,8 @@ fn troll_may_read(path: &str) -> bool {
         || path == "/api/v1/news"
         || path == "/api/v1/news/directory"
         || path == "/api/v1/news/article"
+        || path == "/api/v1/square"
+        || path.starts_with("/api/v1/square/")
         || path == "/api/v1/proof/book"
         || path == "/api/v1/proof/checked-today"
         || PREFIXES.iter().any(|prefix| path.starts_with(prefix))
@@ -2650,6 +2661,7 @@ mod tests {
             library_shelf: crate::library_public::PublicShelf::new(),
             open_stacks: crate::books::OpenStacks::new(std::env::temp_dir().join("macksie-books-test")),
             news_desk: crate::news::NewsDesk::new(None),
+            square: crate::square::SquareStore::load(None),
             aerial: crate::aerial::AerialHouse::new(),
             cameras: crate::camera::load_camera_store(Some(
                 &std::env::temp_dir().join(format!("macksie-cameras-test-{suffix}")),

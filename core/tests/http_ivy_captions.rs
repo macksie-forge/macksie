@@ -364,25 +364,26 @@ async fn only_the_owner_writes_captions_and_private_or_held_ones_stay_private() 
     let node = node_token(dir.path());
     let id = upload(&client, base, &node, "private").await;
 
-    for token in [None, Some(member.as_str())] {
-        assert_eq!(add(&client, base, token, &id, VTT.as_bytes()).await.0, 401);
-    }
+    // A visitor is asked to sign in; a signed-in member is told the
+    // road is the owner's (403, never counted as a wrong key).
+    assert_eq!(add(&client, base, None, &id, VTT.as_bytes()).await.0, 401);
+    assert_eq!(add(&client, base, Some(member.as_str()), &id, VTT.as_bytes()).await.0, 403);
     assert_eq!(
         add(&client, base, Some(&node), &id, VTT.as_bytes()).await.0,
         200
     );
-    for token in [None, Some(member.as_str())] {
+    for (token, refused) in [(None, 401), (Some(member.as_str()), 403)] {
         assert_eq!(
             call(&client, base, "DELETE", &captions_path(&id), token, None)
                 .await
                 .0,
-            401
+            refused
         );
         assert_eq!(
             raw(&client, format!("{base}{}", captions_path(&id)), token)
                 .await
                 .0,
-            401
+            refused
         );
     }
     let lan = format!("{}{}", core.lan, captions_path(&id));
