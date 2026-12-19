@@ -1,6 +1,6 @@
 # Macksie status
 
-Last updated: 2026-12-16 (evening), by Claude. This file replaces the old STATUS/START-HERE notes in `~/macksie-dev` (which stop at 2026-11-07).
+Last updated: 2026-12-19, by Claude. This file replaces the old STATUS/START-HERE notes in `~/macksie-dev` (which stop at 2026-11-07).
 
 ## Who is driving
 Maxwell, 2026-12-16: "you do everything for a while and I want to see some results." Claude (megadesk session) leads the UI overhaul, merges and deploys. Muse's relay lanes are paused while it does. Muse can still verify.
@@ -67,6 +67,28 @@ Next:
 
 | Bug hunt (2026-12-18): signed-in walk of 41 screens | FIXED: members browsing the owner's rooms locked the house out (429); tests wrote into the real settings folder; framed rooms never acted as the member (Ivy, Forge); Ivy face always signed out; Photos showed a developer test album; Herald could never Proclaim; banned words on ~100 screens |
 
+## Built 2026-12-18 and 2026-12-19 (on `overhaul/ui-v2`)
+| What | Status |
+|---|---|
+| The butterfly is 16 apps in four wings plus the Round Table body | DONE (desktop home); website and Android still on the old grid |
+| Kids and teens butterfly | DONE: Core tells the app the age band; a kid sees 9 safe apps, a teen everything but Bank and Market |
+| Teddy Quest | DONE: its own screen and a Melee tab (catalog, shelf, family quests, ask the Table to show a photo) |
+| Office: Docs, Sheets, Slides | DONE: Macksie's own editors, autosave, share by name to read or edit, stale saves refused; Word, web, text, PDF, CSV and web-deck out |
+| Notes | DONE |
+| Passwords | DONE: zero knowledge (the house never sees a password), recovery key, five wrong tries lock it |
+| Texts (SMS) | BUILT, off until Telnyx is set up: `docs/TEXTS-SETUP.md` |
+| Calls, and a call that goes live on Ivy (video) or Harp (audio) | DONE (calls are not end-to-end encrypted yet) |
+| Live together on Ivy and Harp (up to 9 on stage) | DONE; the Round Table can end a live |
+| Ivy: For You feed | DONE: one public formula, no AI, two clips per maker per page |
+| Ivy: members post in their own name; only a clip's maker can publish it | DONE 2026-12-19 (before this only the house owner could upload, and any member who knew a private clip's id could publish it) |
+| Ivy editor (record, trim, looks, speed, words) | DONE |
+| Plaza's Ten Marks; three flags hold a post for the Table | DONE |
+| Score: posting and Rises move it; the Table can adjust it with a reason | DONE; profit share is a plan only |
+| Kart and Clash renamed Macksie Kart and Macksie Clash | DONE (display names) |
+| Tips and money | WAITING on Maxwell: no real money moves until he picks a payment company |
+| Known gaps | Members cannot preview a private Ivy clip before publishing; calls not end-to-end encrypted; lives need sign-in to watch |
+| Tests (2026-12-19) | Core lib 1,280, frontend 144, desktop 496, HTTP privacy test; full suite running |
+
 ## Access (founder 2026-12-16, handoff section on trolls)
 | | Visitor (automatic, no account) | Saved account (named troll) | Round Table (knight or dame, invite only) |
 |---|---|---|---|
@@ -84,5 +106,6 @@ Next:
 
 ## Waiting on Maxwell (one at a time)
 1. Activate knight with the fresh code before about Dec 19, 19:08 CST. This unlocks the content pack.
-2. Telnyx identity check and $10 top-up. SMS in Talk goes live after this.
-3. Cloudflare: delete the `*.macksie.com` wildcard rule and the `ssh` DNS record.
+2. Telnyx identity check and $10 top-up, then the key file and number (steps in `docs/TEXTS-SETUP.md`). Texts go live after this.
+3. Pick a payment company for tips, credits and the Faire shop (nothing moves money until then).
+4. Cloudflare: delete the `*.macksie.com` wildcard rule and the `ssh` DNS record.

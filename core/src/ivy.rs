@@ -945,6 +945,112 @@ impl IvyStore {
         Ok(feed_page(&data, None, known_format(format), cursor, limit, adult_ok))
     }
 
+    /// For You (founder 2026-12-18: "the most badass butterfly video
+    /// platform"): no hidden model, one formula anyone can read. A clip's
+    /// heat is what people did with it, cooled by age:
+    ///   (rise + 2 x witness + 1.5 x comments + 0.5 x protect - sink + 1)
+    ///   / (hours old + 2) ^ 1.5
+    /// and a page carries at most two clips from one creator, so new voices
+    /// are seen. Clips the member already marked fall to the back. Pages
+    /// are by position: the cursor is "fy:N".
+    pub fn feed_for_you(
+        &self,
+        member: Option<&str>,
+        format: Option<&str>,
+        cursor: Option<&str>,
+        limit: usize,
+        adult_ok: bool,
+        now: u64,
+    ) -> AppResult<FeedPage> {
+        let limit = limit.clamp(1, MAX_FEED_PAGE);
+        let data = self.lock()?;
+        let format = known_format(format);
+        let start: usize = cursor
+            .and_then(|c| c.strip_prefix("fy:"))
+            .and_then(|n| n.parse().ok())
+            .unwrap_or(0);
+        let seen: HashSet<&str> = member
+            .map(|m| {
+                data.marks
+                    .iter()
+                    .filter(|mk| mk.member == m)
+                    .map(|mk| mk.video_id.as_str())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let mut ranked: Vec<(f64, &SignedVideo)> = data
+            .items
+            .iter()
+            .filter(|v| format.is_none_or(|f| v.format == f))
+            .filter(|v| feed_visible(&data, v, adult_ok))
+            .map(|v| {
+                let c = counts_of(&data, &v.video_id);
+                let comments = data
+                    .comments
+                    .iter()
+                    .filter(|x| x.video_id == v.video_id && !x.held)
+                    .count() as f64;
+                let pull = c.rise as f64 + 2.0 * c.witness as f64 + 1.5 * comments
+                    + 0.5 * c.protect as f64
+                    - c.sink as f64
+                    + 1.0;
+                let hours = now.saturating_sub(v.created_at_unix) as f64 / 3600.0;
+                let mut heat = pull.max(0.05) / (hours + 2.0).powf(1.5);
+                if seen.contains(v.video_id.as_str()) {
+                    heat *= 0.05;
+                }
+                (heat, v)
+            })
+            .collect();
+        ranked.sort_by(|a, b| {
+            b.0.partial_cmp(&a.0)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| b.1.video_id.cmp(&a.1.video_id))
+        });
+        // Two per creator per page of `limit`, the rest held for later pages.
+        let mut ordered: Vec<&SignedVideo> = Vec::with_capacity(ranked.len());
+        let mut waiting: Vec<&SignedVideo> = ranked.into_iter().map(|(_, v)| v).collect();
+        while !waiting.is_empty() {
+            let mut per: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+            let mut page = Vec::new();
+            let mut later = Vec::new();
+            for v in waiting {
+                let n = per.entry(v.author_identity.as_str()).or_insert(0);
+                if *n < 2 && page.len() < limit {
+                    *n += 1;
+                    page.push(v);
+                } else {
+                    later.push(v);
+                }
+            }
+            if page.is_empty() {
+                ordered.extend(later);
+                break;
+            }
+            ordered.extend(page);
+            waiting = later;
+        }
+        let has_more = ordered.len() > start + limit;
+        let items: Vec<FeedClip> = ordered
+            .into_iter()
+            .skip(start)
+            .take(limit)
+            .map(|video| FeedClip {
+                mark_counts: counts_of(&data, &video.video_id),
+                comment_count: data
+                    .comments
+                    .iter()
+                    .filter(|c| c.video_id == video.video_id && !c.held)
+                    .count(),
+                video: video.clone(),
+            })
+            .collect();
+        Ok(FeedPage {
+            next_cursor: has_more.then(|| format!("fy:{}", start + limit)),
+            items,
+        })
+    }
+
     /// The Following feed: newest-first clips from exactly the creators
     /// `member` follows, read at the moment of asking — letting go takes
     /// effect at once (the Pulse's sentence).
@@ -2134,6 +2240,33 @@ mod tests {
             store.feed_latest(None, 20, true).expect("feed").items.len(),
             1
         );
+    }
+
+    #[test]
+    fn for_you_rises_what_people_love_and_keeps_two_per_creator() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let quiet = public_clip(&store, &keys, "ana.macksie.local", 1000);
+        let loved = public_clip(&store, &keys, "bo.macksie.local", 900);
+        let a2 = public_clip(&store, &keys, "ana.macksie.local", 1001);
+        let a3 = public_clip(&store, &keys, "ana.macksie.local", 1002);
+        for fan in ["f1", "f2", "f3", "f4"] {
+            store.toggle_mark(fan, &loved.video_id, Mark::Rise, 1100).expect("rise");
+        }
+        let now = 1000 + 3600;
+        let page = store.feed_for_you(None, None, None, 3, true, now).expect("feed");
+        let ids: Vec<&str> = page.items.iter().map(|c| c.video.video_id.as_str()).collect();
+        assert_eq!(ids[0], loved.video_id, "four rises beat being newest");
+        let ana_on_page = page.items.iter().filter(|c| c.video.author_identity == quiet.author_identity).count();
+        assert_eq!(ana_on_page, 2, "two per creator on a page");
+        assert_eq!(page.next_cursor.as_deref(), Some("fy:3"));
+        let rest = store.feed_for_you(None, None, page.next_cursor.as_deref(), 3, true, now).expect("page 2");
+        assert_eq!(rest.items.len(), 1);
+        let all: HashSet<String> = page.items.iter().chain(rest.items.iter()).map(|c| c.video.video_id.clone()).collect();
+        assert_eq!(all.len(), 4, "every clip once: {:?}", [&quiet.video_id, &a2.video_id, &a3.video_id]);
+        // What f1 already marked falls back for f1.
+        let mine = store.feed_for_you(Some("f1"), None, None, 4, true, now).expect("f1");
+        assert_ne!(mine.items[0].video.video_id, loved.video_id);
     }
 
     #[test]

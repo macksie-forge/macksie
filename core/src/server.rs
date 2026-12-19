@@ -1780,6 +1780,8 @@ fn is_auth_exempt(path: &str) -> bool {
             | "/api/v1/federation/kin/endings"
             | "/api/v1/federation/kin/pull"
             | "/api/v1/ivy/feed/latest"
+            | "/api/v1/ivy/feed/foryou"
+            | "/api/v1/ivy/mine"
             | "/api/v1/ivy/feed/following"
             | "/api/v1/ivy/follows"
     ) || path.starts_with("/api/v1/bridge/")
@@ -1802,6 +1804,8 @@ fn is_auth_exempt(path: &str) -> bool {
         || path.starts_with("/api/v1/notes/")
         || path == "/api/v1/office"
         || path.starts_with("/api/v1/office/")
+        || path == "/api/v1/ivy/mine"
+        || path.starts_with("/api/v1/ivy/mine/")
         || path == "/api/v1/passwords"
         || path.starts_with("/api/v1/passwords/")
         || path == "/api/v1/sms"
@@ -2227,6 +2231,8 @@ fn troll_may_read(path: &str) -> bool {
         || path.starts_with("/api/v1/notes/")
         || path == "/api/v1/office"
         || path.starts_with("/api/v1/office/")
+        || path == "/api/v1/ivy/mine"
+        || path.starts_with("/api/v1/ivy/mine/")
         || path == "/api/v1/passwords"
         || path.starts_with("/api/v1/passwords/")
         || path == "/api/v1/sms"

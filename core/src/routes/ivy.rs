@@ -83,6 +83,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/table/queue", get(ivy_table_queue))
         .route("/api/v1/ivy/videos/{video_id}/like", post(like_ivy_video))
         .route("/api/v1/ivy/feed/latest", get(feed_latest))
+        .route("/api/v1/ivy/feed/foryou", get(feed_for_you))
+        .route("/api/v1/ivy/mine", get(list_my_ivy_videos).post(create_my_ivy_video).layer(axum::extract::DefaultBodyLimit::max(MAX_VIDEO_BYTES * 4 / 3 + 4 * 1024 * 1024)))
+        .route("/api/v1/ivy/mine/{video_id}", axum::routing::delete(delete_my_ivy_video))
         .route("/api/v1/ivy/feed/following", get(feed_following))
         .route("/api/v1/ivy/creators/{creator}", get(creator_page))
         .route(
@@ -284,6 +287,65 @@ async fn create_ivy_video(
     State(state): State<Arc<AppState>>,
     Json(request): Json<CreateVideoRequest>,
 ) -> ApiResult<SignedVideo> {
+    let author = state.shelf_publisher_identity.clone();
+    make_video(&state, request, &author).await
+}
+
+/// A member's own upload (founder 2026-12-18: "users can post whatever
+/// the fuck they want but needs to be size limited and stored on my home
+/// servers"): the clip carries the member's own name, counts against their
+/// own 1 GB, and is private until they publish it.
+async fn create_my_ivy_video(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(request): Json<CreateVideoRequest>,
+) -> ApiResult<SignedVideo> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    require_unfrozen(&state, &member)?;
+    make_video(&state, request, &member).await
+}
+
+async fn list_my_ivy_videos(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> ApiResult<Vec<SignedVideo>> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    state
+        .ivy
+        .list_videos(None)
+        .map(|all| Json(all.into_iter().filter(|v| makes(&state, &member, v)).collect()))
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
+async fn delete_my_ivy_video(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(video_id): Path<String>,
+) -> ApiResult<SignedVideo> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let video = state.ivy.get_video(&video_id).map_err(|_| api_error(StatusCode::NOT_FOUND, "Unknown video"))?;
+    if !makes(&state, &member, &video) {
+        return Err(api_error(StatusCode::NOT_FOUND, "Unknown video"));
+    }
+    state
+        .ivy
+        .delete_video(&video_id, &state.device_keys)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+/// Is `member` this clip's maker? Their own clips, and for the house's
+/// owner the clips the house made before members uploaded in their name.
+fn makes(state: &AppState, member: &str, video: &SignedVideo) -> bool {
+    video.author_identity == member
+        || (state.library.plaza_publisher() == Some(member)
+            && video.author_identity == state.shelf_publisher_identity)
+}
+
+async fn make_video(state: &AppState, request: CreateVideoRequest, author: &str) -> ApiResult<SignedVideo> {
     if request.file_base64.len() > MAX_VIDEO_BYTES * 4 / 3 + 8 {
         return Err(api_error(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -325,7 +387,7 @@ async fn create_ivy_video(
             request.adult_content,
             file_bytes,
             &request.file_name,
-            &state.shelf_publisher_identity,
+            author,
             now,
             &state.device_keys,
             NewVideoMeta {
@@ -635,6 +697,30 @@ async fn feed_latest(
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
+/// For You: the formula in `IvyStore::feed_for_you`, open to anyone; a
+/// signed-in member's own marks push what they have already seen back.
+async fn feed_for_you(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<FeedQuery>,
+) -> ApiResult<Value> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now).ok();
+    let see_adult = member.as_deref().is_some_and(|m| adult_ok(&state, m));
+    state
+        .ivy
+        .feed_for_you(
+            member.as_deref(),
+            query.format.as_deref(),
+            query.cursor.as_deref(),
+            query.limit.unwrap_or(DEFAULT_FEED_PAGE),
+            see_adult,
+            now,
+        )
+        .map(|page| Json(feed_json(page, crate::bank::tip_json(state.bank.address().as_deref()))))
+        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
+}
+
 async fn feed_latest_lan(
     State(state): State<Arc<AppState>>,
     Query(query): Query<FeedQuery>,
@@ -753,6 +839,16 @@ async fn publish_ivy_video(
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     require_unfrozen(&state, &member)?;
+    // Only the clip's maker publishes it: a member their own clips, the
+    // house's owner the house's (found 2026-12-19: any member who knew a
+    // private clip's id could publish it).
+    let standing = state
+        .ivy
+        .get_video(&video_id)
+        .map_err(|_| api_error(StatusCode::NOT_FOUND, "Unknown video"))?;
+    if !makes(&state, &member, &standing) {
+        return Err(api_error(StatusCode::NOT_FOUND, "Unknown video"));
+    }
     let held = state.accounts.demotion(&member).is_some();
     let video = state
         .ivy
@@ -783,6 +879,9 @@ async fn publish_ivy_video(
         )
     {
         eprintln!("ivy: the Centre's intake of a held clip failed: {error}");
+    }
+    if !video.held && video.audience == crate::ivy::VideoAudience::Public {
+        state.score.record(&member, crate::score::Kind::Posted, Some(&video.video_id));
     }
     Ok(Json(video))
 }
@@ -1014,6 +1113,11 @@ fn mark_response(
         .ivy
         .toggle_mark(member, video_id, mark, now)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
+    // A Rise on a member's clip moves the maker's Score, both ways.
+    if mark == Mark::Rise && video.author_identity != member && state.accounts.member_exists(&video.author_identity) {
+        let kind = if placed { crate::score::Kind::Cheered } else { crate::score::Kind::Uncheered };
+        state.score.record(&video.author_identity, kind, Some(video_id));
+    }
     // Marks toggle: only a placement is an event. A second call
     // with the same mark withdraws it and notifies no one; the
     // dedupe key names the placement, so a re-placement after a

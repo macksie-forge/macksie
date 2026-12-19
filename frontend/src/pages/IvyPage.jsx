@@ -115,7 +115,7 @@ export default function IvyPage() {
   const streamUrlRef = useRef("");
 
   const refresh = useCallback(async () => {
-    try { setVideos(await coreRequest("/api/v1/ivy/videos")); }
+    try { setVideos(await coreRequest("/api/v1/ivy/mine")); }
     catch (error) { setVideos(null); setNotice({ kind: "error", text: error.message }); }
   }, []);
 
@@ -147,7 +147,7 @@ export default function IvyPage() {
     setBusy(true); setNotice(null);
     try {
       const file_base64 = await fileToBase64(selectedFile);
-      await coreRequest("/api/v1/ivy/videos", {
+      await coreRequest("/api/v1/ivy/mine", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, description, format, duration_seconds: Number(duration), audience, rights_attested: rightsAttested, adult_content: adultContent, file_name: selectedFile.name, file_base64 }),
       });
@@ -189,7 +189,7 @@ export default function IvyPage() {
     if (!window.confirm(`Delete “${video.title}” and its local video file?`)) return;
     setBusy(true);
     try {
-      await coreRequest(`/api/v1/ivy/videos/${encodeURIComponent(video.video_id)}`, { method: "DELETE" });
+      await coreRequest(`/api/v1/ivy/mine/${encodeURIComponent(video.video_id)}`, { method: "DELETE" });
       if (playing?.video_id === video.video_id) { setPlaying(null); setStreamUrl(""); if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current); streamUrlRef.current = ""; }
       await refresh(); setNotice({ kind: "ok", text: "Video and its local file were deleted." });
     } catch (error) { setNotice({ kind: "error", text: error.message }); }

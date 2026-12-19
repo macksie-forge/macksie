@@ -23,6 +23,7 @@ import { shareToPlaza } from "../share";
  */
 
 const FEEDS = [
+  { key: "foryou", label: "For You", hint: "What people are loving, cooled by age, two per maker", path: "/api/v1/ivy/feed/foryou" },
   { key: "following", label: "Fellowship", hint: "The makers you follow", path: "/api/v1/ivy/feed/following" },
   { key: "latest", label: "Newest", hint: "Everyone, newest first", path: "/api/v1/ivy/feed/latest" },
 ];
@@ -88,7 +89,7 @@ async function prefetchHead(videoId) {
 
 export default function IvyFeed() {
   const [showLive, setShowLive] = useState(() => window.location.hash.includes("live"));
-  const [kind, setKind] = useState("following");
+  const [kind, setKind] = useState("foryou");
   const [mode, setMode] = useState("");
   const [summoned, setSummoned] = useState(() => new Set());
   const [items, setItems] = useState([]);

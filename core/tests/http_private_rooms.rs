@@ -73,6 +73,25 @@ async fn call(c: &reqwest::Client, base: &str, method: &str, path: &str, token: 
     (status, response.json().await.unwrap_or(Value::Null))
 }
 
+fn b64(bytes: &[u8]) -> String {
+    base64::Engine::encode(&base64::engine::general_purpose::STANDARD, bytes)
+}
+
+/// A minimal whole MP4 (ftyp, moov, mdat), as the Ivy door requires.
+fn mp4(tag: &str) -> Vec<u8> {
+    fn bx(kind: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut b = Vec::with_capacity(payload.len() + 8);
+        b.extend_from_slice(&((payload.len() + 8) as u32).to_be_bytes());
+        b.extend_from_slice(kind);
+        b.extend_from_slice(payload);
+        b
+    }
+    let mut v = bx(b"ftyp", b"isom\x00\x00\x02\x00isomiso2");
+    v.extend_from_slice(&bx(b"moov", &bx(b"mvhd", &[0u8; 100])));
+    v.extend_from_slice(&bx(b"mdat", tag.as_bytes()));
+    v
+}
+
 fn setup(proof: &str) -> Value {
     json!({
         "kdf": { "algorithm": "argon2id", "memory_kib": 65536, "iterations": 3, "parallelism": 1, "salt": "c2FsdHNhbHRzYWx0c2FsdA==" },
@@ -152,6 +171,28 @@ async fn notes_passwords_and_texts_belong_to_their_member_alone() {
     assert_eq!(s, 400);
     let (s, _) = call(&c, &url, "POST", "/api/v1/sms/telnyx", None, Some(json!({ "data": { "event_type": "message.received" } }))).await;
     assert_eq!(s, 401, "an unsigned webhook is refused");
+
+    // Ivy: a member uploads in their own name; only the maker publishes.
+    let (s, clip) = call(&c, &url, "POST", "/api/v1/ivy/mine", Some(&ann), Some(json!({
+        "title": "Ann's glimpse", "description": "", "format": "short", "duration_seconds": 9,
+        "audience": "public", "rights_attested": true, "file_name": "clip.mp4", "file_base64": b64(&mp4("ann")),
+    }))).await;
+    assert_eq!(s, 200, "{clip}");
+    let clip_id = clip["video_id"].as_str().expect("id").to_string();
+    assert_eq!(clip["author_identity"], "ann");
+    let (_, bobs) = call(&c, &url, "GET", "/api/v1/ivy/mine", Some(&bob), None).await;
+    assert_eq!(bobs.as_array().map(Vec::len), Some(0), "Bob's shelf holds none of Ann's clips");
+    let (s, _) = call(&c, &url, "POST", &format!("/api/v1/ivy/videos/{clip_id}/publish"), Some(&bob), Some(json!({ "rights_attested": true }))).await;
+    assert_eq!(s, 404, "Bob cannot publish Ann's clip");
+    let (s, _) = call(&c, &url, "DELETE", &format!("/api/v1/ivy/mine/{clip_id}"), Some(&bob), None).await;
+    assert_eq!(s, 404, "Bob cannot remove Ann's clip");
+    let (s, out) = call(&c, &url, "POST", &format!("/api/v1/ivy/videos/{clip_id}/publish"), Some(&ann), Some(json!({ "rights_attested": true }))).await;
+    assert_eq!(s, 200, "{out}");
+    let (_, me) = call(&c, &url, "GET", "/api/v1/score/me", Some(&ann), None).await;
+    assert!(me["total"].as_i64().unwrap_or(0) >= 2, "publishing feeds Ann's Score: {me}");
+    let (s, feed) = call(&c, &url, "GET", "/api/v1/ivy/feed/foryou", None, None).await;
+    assert_eq!(s, 200, "{feed}");
+    assert!(feed["items"].as_array().is_some_and(|items| items.iter().any(|i| i["video_id"] == clip_id.as_str() || i["video"]["video_id"] == clip_id.as_str())), "For You shows it: {feed}");
 
     // The Score board is open to everyone.
     let (s, board) = call(&c, &url, "GET", "/api/v1/score/board", None, None).await;
