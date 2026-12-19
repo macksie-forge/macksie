@@ -162,7 +162,7 @@ export default function IvyPage() {
   async function play(video) {
     setBusy(true); setNotice(null);
     try {
-      const blob = await coreBlobRequest(`/api/v1/ivy/videos/${encodeURIComponent(video.video_id)}/stream`);
+      const blob = await coreBlobRequest(`/api/v1/ivy/mine/${encodeURIComponent(video.video_id)}/stream`);
       if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current);
       streamUrlRef.current = URL.createObjectURL(blob);
       setStreamUrl(streamUrlRef.current); setPlaying(video); setCaptionsOn(false);

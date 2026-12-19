@@ -69,3 +69,18 @@ span.harp-row__icon { cursor: default; }
   .harp-show__head img { width: 110px; height: 110px; }
   .harp-switch button { padding: 8px 12px; }
 }
+
+/* Playlists and the play order (2026-12-19). */
+.harp-add { position: relative; margin-left: auto; }
+.harp-add > button, .harp-runbar button, .harp-list-open header button, .harp-steps button, .harp-section__head > button { border: 1px solid rgba(179,145,240,.3); background: rgba(94,43,151,.16); color: inherit; border-radius: 999px; padding: 5px 11px; font: inherit; font-size: .82rem; cursor: pointer; }
+.harp-add > button:hover, .harp-runbar button:hover { background: rgba(94,43,151,.34); }
+.harp-add__menu { position: absolute; right: 0; top: 110%; z-index: 5; display: flex; flex-direction: column; min-width: 180px; padding: 6px; border-radius: 14px; background: #1E1530; border: 1px solid rgba(179,145,240,.35); box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+.harp-add__menu button { text-align: left; border: 0; background: transparent; color: inherit; padding: 7px 10px; border-radius: 9px; font: inherit; cursor: pointer; }
+.harp-add__menu button:hover { background: rgba(94,43,151,.34); }
+.harp-runbar { display: flex; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
+.harp-runbar .on { background: #5E2B97; border-color: #B391F0; }
+.harp-primary { background: #5E2B97 !important; border-color: #B391F0 !important; color: #fff; display: inline-flex; gap: 6px; align-items: center; }
+.harp-list-open header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.harp-list-open h3 { margin: 0; } .harp-list-open small { opacity: .6; margin-right: auto; }
+.harp-steps { display: inline-flex; gap: 6px; align-items: center; }
+.harp-section__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

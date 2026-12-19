@@ -70,6 +70,14 @@ export default function HarpPage() {
   const [folder, setFolder] = useState("");
   const [songs, setSongs] = useState(null);
   const [songsError, setSongsError] = useState("");
+  // Playlists (kept on the house) and the play order: a run of songs that
+  // plays on by itself, with shuffle and repeat.
+  const [lists, setLists] = useState([]);
+  const [openList, setOpenList] = useState(null);
+  const [run, setRun] = useState({ items: [], at: -1 });
+  const [shuffle, setShuffle] = useState(false);
+  const [repeat, setRepeat] = useState("off"); // off | all | one
+  const [adding, setAdding] = useState(null);
 
   useEffect(() => { let live = true; fetchBank().then((view) => { if (live) setBank(view); }).catch(() => {}); return () => { live = false; }; }, []);
   useEffect(() => {
@@ -101,6 +109,66 @@ export default function HarpPage() {
     }
   }, []);
   useEffect(() => { loadSongs(""); }, [loadSongs]);
+  const loadLists = useCallback(() => coreRequest("/api/v1/harp/lists").then((r) => setLists(r.lists || [])).catch(() => setLists([])), []);
+  useEffect(() => { loadLists(); }, [loadLists]);
+
+  const itemOfSong = (song) => ({ source: "music", key: song.path, title: song.name.replace(/\.[a-z0-9]+$/i, ""), by: "" });
+  function playItem(item) {
+    if (item.source === "music") return playBlob(`music:${item.key}`, item.title, `/api/v1/library/bytes?shelf=music&path=${encodeURIComponent(item.key)}`, "music");
+    if (item.source === "vault") return playBlob(`vault:${item.key}`, item.title, `/api/v1/files/${encodeURIComponent(item.key)}/content`, "vault");
+    return undefined;
+  }
+  function startRun(items, from = 0) {
+    const playable = items.filter((i) => i.source !== "episode");
+    if (!playable.length) return;
+    let order = playable;
+    if (shuffle) { order = [...playable]; for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } from = 0; }
+    setRun({ items: order, at: from });
+    playItem(order[from]);
+  }
+  function step(d) {
+    if (!run.items.length) return;
+    let next = run.at + d;
+    if (next >= run.items.length) { if (repeat !== "all") { setRun({ ...run, at: -1 }); return; } next = 0; }
+    if (next < 0) next = 0;
+    setRun({ ...run, at: next });
+    playItem(run.items[next]);
+  }
+  async function songEnded() {
+    await savePosition();
+    if (repeat === "one" && audioElementRef.current) { audioElementRef.current.currentTime = 0; audioElementRef.current.play().catch(() => {}); return; }
+    if (run.at >= 0) step(1);
+  }
+  async function saveList(list) {
+    try {
+      const r = list.id
+        ? await coreRequest(`/api/v1/harp/lists/${list.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: list.name, items: list.items }) })
+        : await coreRequest("/api/v1/harp/lists", JSON_POST({ name: list.name, items: list.items }));
+      await loadLists();
+      return r.list;
+    } catch (error) { setNotice(error.message); return null; }
+  }
+  async function newList(firstItem) {
+    const name = window.prompt("Name your new list", "My list");
+    if (!name) return;
+    const made = await saveList({ name, items: firstItem ? [firstItem] : [] });
+    if (made) setNotice(`Made “${made.name}”.`);
+    setAdding(null);
+  }
+  async function addTo(list, item) {
+    await saveList({ ...list, items: [...list.items, item] });
+    setNotice(`Added to “${list.name}”.`);
+    setAdding(null);
+  }
+  async function dropFrom(list, index) {
+    const next = await saveList({ ...list, items: list.items.filter((_, i) => i !== index) });
+    if (next) setOpenList(next);
+  }
+  async function removeList(list) {
+    if (!window.confirm(`Remove the list “${list.name}”? The songs stay where they are.`)) return;
+    try { await coreRequest(`/api/v1/harp/lists/${list.id}`, { method: "DELETE" }); setOpenList(null); loadLists(); }
+    catch (error) { setNotice(error.message); }
+  }
 
   function releaseBlob() {
     if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
@@ -278,8 +346,32 @@ export default function HarpPage() {
           : <li key={item.path}><div className={`harp-row${playing?.id === `music:${item.path}` ? " is-playing" : ""}`}>
               <button type="button" className="harp-row__icon" disabled={!item.playable || busy} onClick={() => playSong(item)} aria-label={`Play ${item.name}`}><FiPlay /></button>
               <span className="harp-row__words"><strong>{item.name.replace(/\.[a-z0-9]+$/i, "")}</strong><small>{item.playable ? (item.format || "").toUpperCase() : item.unplayableWords || "Cannot be played here"}</small></span>
+              {item.playable ? <span className="harp-add">
+                <button type="button" onClick={() => setAdding(adding === item.path ? null : item.path)} aria-label={`Add ${item.name} to a list`}>+ List</button>
+                {adding === item.path ? <span className="harp-add__menu">{lists.map((l) => <button type="button" key={l.id} onClick={() => addTo(l, itemOfSong(item))}>{l.name}</button>)}<button type="button" onClick={() => newList(itemOfSong(item))}>New list…</button></span> : null}
+              </span> : null}
             </div></li>)}</ul>}
+      {songs && songs.some((i) => !i.isFolder && i.playable) ? <div className="harp-runbar">
+        <button type="button" className="harp-primary" onClick={() => startRun(songs.filter((i) => !i.isFolder && i.playable).map(itemOfSong))}><FiPlay /> Play all</button>
+        <button type="button" className={shuffle ? "on" : ""} aria-pressed={shuffle} onClick={() => setShuffle(!shuffle)}>Shuffle</button>
+        <button type="button" onClick={() => setRepeat(repeat === "off" ? "all" : repeat === "all" ? "one" : "off")}>Repeat: {repeat === "off" ? "off" : repeat === "all" ? "all" : "one song"}</button>
+      </div> : null}
       <p className="harp-quiet">Where your music lives: the songs in your Music folder, also listed in your <a href="#/library">Library</a>. The public shelf's sounds are on the Library page.</p>
+    </section>
+    <section className="harp-section">
+      <header className="harp-section__head"><h2>Your lists</h2><button type="button" onClick={() => newList(null)}>+ New list</button></header>
+      {lists.length === 0 ? <p className="harp-quiet">No lists yet. Press “+ List” beside a song to start one.</p> : null}
+      {openList ? <div className="harp-list-open">
+        <header><button type="button" onClick={() => setOpenList(null)}>← Lists</button><h3>{openList.name}</h3><small>{openList.items.length} songs</small>
+          <button type="button" className="harp-primary" disabled={!openList.items.length} onClick={() => startRun(openList.items)}><FiPlay /> Play</button>
+          <button type="button" onClick={() => { const n = window.prompt("Rename the list", openList.name); if (n) saveList({ ...openList, name: n }).then((l) => l && setOpenList(l)); }}>Rename</button>
+          <button type="button" onClick={() => removeList(openList)}>Remove list</button></header>
+        <ol className="harp-rows">{openList.items.map((it, i) => <li key={`${it.key}-${i}`}><div className="harp-row">
+          <button type="button" className="harp-row__icon" onClick={() => startRun(openList.items, i)} aria-label={`Play ${it.title}`}><FiPlay /></button>
+          <span className="harp-row__words"><strong>{it.title}</strong><small>{it.source === "music" ? "Your music" : it.source === "vault" ? "Your vault" : "Podcast"}</small></span>
+          <span className="harp-add"><button type="button" onClick={() => dropFrom(openList, i)} aria-label={`Take ${it.title} off the list`}>Take off</button></span>
+        </div></li>)}</ol>
+      </div> : <ul className="harp-rows">{lists.map((l) => <li key={l.id}><button type="button" className="harp-row" onClick={() => setOpenList(l)}><span className="harp-row__icon"><FiMusic /></span><span className="harp-row__words"><strong>{l.name}</strong><small>{l.items.length} {l.items.length === 1 ? "song" : "songs"}</small></span></button></li>)}</ul>}
     </section>
 
     <section className="harp-section">
@@ -393,6 +485,6 @@ export default function HarpPage() {
     {notice && <div className="harp-notice" role="status"><FiAlertTriangle />{notice}<button type="button" className="harp-ghost" onClick={() => setNotice("")}>OK</button></div>}
     {tab === "music" ? musicTab : tab === "podcasts" ? podcastsTab : tab === "live" ? <LivePicker app="harp" /> : makeTab}
     <footer className="harp-boundary">Podcast search comes from Podcast Index. Shows belong to the people who make them.</footer>
-    {playing && <aside className="harp-player"><div><small>NOW PLAYING · {playing.source === "podcast" ? (playing.show || "PODCAST").toUpperCase() : "YOUR MUSIC"}</small><strong>{playing.title}</strong></div>{playing.source === "podcast" ? <audio ref={audioElementRef} key={playing.id} controls autoPlay src={playing.enclosureUrl} onLoadedMetadata={handleLoadedMetadata} onPause={savePosition} onEnded={savePosition} onError={() => setNotice("This show's audio could not be played here. Its server may be offline.")} /> : <audio ref={audioElementRef} key={audioUrl} controls autoPlay src={audioUrl} onLoadedMetadata={handleLoadedMetadata} onPause={savePosition} onEnded={savePosition} onError={() => setNotice("This file could not be played here.")} />}<label>Speed<select value={speed} onChange={event => changeSpeed(event.target.value)} aria-label="Playback speed"><option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.25}>1.25×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select></label><button onClick={async () => { await savePosition(); setPlaying(null); setAudioUrl(""); releaseBlob(); }}>Close</button></aside>}
+    {playing && <aside className="harp-player"><div><small>NOW PLAYING · {playing.source === "podcast" ? (playing.show || "PODCAST").toUpperCase() : "YOUR MUSIC"}</small><strong>{playing.title}</strong></div>{playing.source === "podcast" ? <audio ref={audioElementRef} key={playing.id} controls autoPlay src={playing.enclosureUrl} onLoadedMetadata={handleLoadedMetadata} onPause={savePosition} onEnded={savePosition} onError={() => setNotice("This show's audio could not be played here. Its server may be offline.")} /> : <audio ref={audioElementRef} key={audioUrl} controls autoPlay src={audioUrl} onLoadedMetadata={handleLoadedMetadata} onPause={savePosition} onEnded={songEnded} onError={() => setNotice("This file could not be played here.")} />}{run.at >= 0 && playing.source !== "podcast" ? <span className="harp-steps"><button type="button" onClick={() => step(-1)} aria-label="Previous song">⏮</button><small>{run.at + 1} of {run.items.length}</small><button type="button" onClick={() => step(1)} aria-label="Next song">⏭</button></span> : null}<label>Speed<select value={speed} onChange={event => changeSpeed(event.target.value)} aria-label="Playback speed"><option value={0.75}>0.75×</option><option value={1}>1×</option><option value={1.25}>1.25×</option><option value={1.5}>1.5×</option><option value={2}>2×</option></select></label><button onClick={async () => { await savePosition(); setPlaying(null); setAudioUrl(""); releaseBlob(); }}>Close</button></aside>}
   </MacksieShell>;
 }

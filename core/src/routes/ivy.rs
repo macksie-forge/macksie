@@ -86,6 +86,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/feed/foryou", get(feed_for_you))
         .route("/api/v1/ivy/mine", get(list_my_ivy_videos).post(create_my_ivy_video).layer(axum::extract::DefaultBodyLimit::max(MAX_VIDEO_BYTES * 4 / 3 + 4 * 1024 * 1024)))
         .route("/api/v1/ivy/mine/{video_id}", axum::routing::delete(delete_my_ivy_video))
+        .route("/api/v1/ivy/mine/{video_id}/stream", get(stream_my_ivy_video))
         .route("/api/v1/ivy/feed/following", get(feed_following))
         .route("/api/v1/ivy/creators/{creator}", get(creator_page))
         .route(
@@ -406,6 +407,25 @@ async fn stream_ivy_video(
     Path(video_id): Path<String>,
 ) -> Response {
     stream_video_bytes(&state, &video_id, &headers)
+}
+
+/// A member watches their own clip before they publish it.
+async fn stream_my_ivy_video(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(video_id): Path<String>,
+) -> Response {
+    let Ok(now) = now_unix() else {
+        return api_error(StatusCode::INTERNAL_SERVER_ERROR, "clock").into_response();
+    };
+    let member = match session_member(&state, &headers, now) {
+        Ok(m) => m,
+        Err(e) => return e.into_response(),
+    };
+    match state.ivy.get_video(&video_id) {
+        Ok(v) if makes(&state, &member, &v) => stream_video_bytes(&state, &video_id, &headers),
+        _ => api_error(StatusCode::NOT_FOUND, "Unknown video").into_response(),
+    }
 }
 
 fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> Response {
