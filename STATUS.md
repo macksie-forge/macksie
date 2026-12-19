@@ -92,7 +92,9 @@ Next:
 | Lives: anyone can watch a public live without an account (crowd only) | DONE 2026-12-19 |
 | Tip jars: Lightning, Bitcoin and pay links per person; Tip on Ivy and Plaza; set in the Bank; Macksie never touches the money | DONE 2026-12-19 |
 | Android `ivy-app` branch pushed to GitHub as `android/ivy-app` | DONE 2026-12-19 (secret scan clean) |
-| Tests (2026-12-19) | Core lib 1,286, frontend 144, desktop 496, HTTP privacy + Plaza + tip jar walk, HTTP lives with visitors |
+| Ivy: long clips upload in resumable 8 MB chunks (Glimpse 64 MB, Tale 256 MB, Saga 512 MB; 1 GB per person); Studio uses it too | DONE 2026-12-19, installed on megadesk |
+| MacksieOS in the repo (`macksieos/`), new wallpaper, logo, icon, app drop-in | DONE 2026-12-19; the USB image needs Maxwell to run `ssh -t scarlett@minidesk.local sudo bash /mnt/sdb/build/macksieos-iso/build-as-root.sh` |
+| Tests (2026-12-19) | Full Core suite 1,606 with only the long-known demo_two_node_fixture failing; lib 1,286, frontend 144, desktop 496 |
 
 ## Access (founder 2026-12-16, handoff section on trolls)
 | | Visitor (automatic, no account) | Saved account (named troll) | Round Table (knight or dame, invite only) |
