@@ -230,4 +230,19 @@ async fn notes_passwords_and_texts_belong_to_their_member_alone() {
     let (s, tags) = call(&c, &url, "GET", "/api/v1/square/tags", None, None).await;
     assert_eq!(s, 200);
     assert_eq!(tags["tags"][0]["tag"], "butterflies", "{tags}");
+
+    // Tip jars: Ann opens hers; anyone reads it; Bob cannot set hers.
+    let (s, _) = call(&c, &url, "PUT", "/api/v1/tips/me", None, Some(json!({ "lightning": "ann@getalby.com" }))).await;
+    assert_eq!(s, 401, "a visitor has no jar to set");
+    let (s, jar) = call(&c, &url, "PUT", "/api/v1/tips/me", Some(&ann), Some(json!({ "lightning": "Ann@getalby.com", "links": [{ "label": "Ko-fi", "url": "https://ko-fi.com/ann" }] }))).await;
+    assert_eq!(s, 200, "{jar}");
+    let (s, seen) = call(&c, &url, "GET", "/api/v1/tips/ann", None, None).await;
+    assert_eq!((s, seen["lightning"].clone(), seen["open"].clone()), (200, json!("ann@getalby.com"), json!(true)), "{seen}");
+    let (_, bobs) = call(&c, &url, "GET", "/api/v1/tips/me", Some(&bob), None).await;
+    assert_eq!(bobs["name"], "bob");
+    assert_eq!(bobs["open"], false, "Bob's own jar is his, and empty");
+    let (s, _) = call(&c, &url, "PUT", "/api/v1/tips/me", Some(&ann), Some(json!({ "links": [{ "label": "x", "url": "javascript:alert(1)" }] }))).await;
+    assert_eq!(s, 400, "only https pay links");
+    let (s, _) = call(&c, &url, "GET", "/api/v1/tips/nobody-here", None, None).await;
+    assert_eq!(s, 404);
 }

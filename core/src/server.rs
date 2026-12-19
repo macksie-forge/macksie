@@ -387,6 +387,7 @@ pub(crate) struct AppState {
     pub(crate) notes: crate::notes::NotesStore,
     /// Office's Docs, Sheets and Slides (office.rs).
     pub(crate) office: crate::office::OfficeStore,
+    pub(crate) tipjars: crate::tipjar::TipJars,
     /// Harp's playlists (playlists.rs).
     pub(crate) playlists: crate::playlists::PlaylistStore,
     /// Passwords, zero knowledge (passwords.rs).
@@ -884,6 +885,7 @@ pub async fn bind(
         score: crate::score::ScoreStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("score.json"))),
         notes: crate::notes::NotesStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("notes.json"))),
         office: crate::office::OfficeStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("office"))),
+        tipjars: crate::tipjar::TipJars::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("tipjars.json"))),
         playlists: crate::playlists::PlaylistStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("playlists.json"))),
         passwords: crate::passwords::PasswordStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("passwords.json"))),
         sms: crate::sms::SmsDesk::new(
@@ -1261,6 +1263,7 @@ fn build_local_router(state: Arc<AppState>) -> Router {
         .merge(routes::score::router(state.clone()))
         .merge(routes::notes::router(state.clone()))
         .merge(routes::office::router(state.clone()))
+        .merge(routes::tipjar::router(state.clone()))
         .merge(routes::playlists::router(state.clone()))
         .merge(routes::passwords::router(state.clone()))
         .merge(routes::sms::router(state.clone()))
@@ -1804,6 +1807,8 @@ fn is_auth_exempt(path: &str) -> bool {
         // Members' own rooms: each handler resolves the member itself
         // (member_or_owner) and answers only for that member.
         || path == "/api/v1/score/me"
+        // Tip jars: anyone reads a person's jar; only a member sets their own.
+        || path.starts_with("/api/v1/tips/")
         || path == "/api/v1/notes"
         || path.starts_with("/api/v1/notes/")
         || path == "/api/v1/office"
@@ -2233,6 +2238,8 @@ fn troll_may_read(path: &str) -> bool {
         // Members' own rooms: each handler resolves the member itself
         // (member_or_owner) and answers only for that member.
         || path == "/api/v1/score/me"
+        // Tip jars: anyone reads a person's jar; only a member sets their own.
+        || path.starts_with("/api/v1/tips/")
         || path == "/api/v1/notes"
         || path.starts_with("/api/v1/notes/")
         || path == "/api/v1/office"
@@ -2735,6 +2742,7 @@ mod tests {
             score: crate::score::ScoreStore::load(None),
             notes: crate::notes::NotesStore::load(None),
             office: crate::office::OfficeStore::load(None),
+            tipjars: crate::tipjar::TipJars::load(None),
             playlists: crate::playlists::PlaylistStore::load(None),
             passwords: crate::passwords::PasswordStore::load(None),
             sms: crate::sms::SmsDesk::new(None, &std::collections::BTreeMap::new(), None, None, reqwest::Client::new()),

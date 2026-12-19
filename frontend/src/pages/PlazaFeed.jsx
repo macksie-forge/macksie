@@ -11,6 +11,7 @@ import {
 import { coreRequest } from "../api/coreClient";
 import XuEmpty from "../components/XuEmpty";
 import LivePicker from "../components/LivePicker";
+import { TipButton } from "../components/TipJar";
 import { takePendingShare } from "../share";
 import "../styles/PlazaFeed.css";
 
@@ -311,6 +312,7 @@ function PersonHeader({ name, me, go }) {
         <small>{p.posts} post{p.posts === 1 ? "" : "s"} · {p.followers} follower{p.followers === 1 ? "" : "s"} · following {p.following}</small>
         {p.mine && p.follows?.length > 0 && <div className="sq-follows">{p.follows.map((f) => <button key={f} type="button" className="sq-tag" onClick={() => go(`author:${f}`)}>@{f}</button>)}</div>}
       </div>
+      {!p.mine && <TipButton name={p.name} />}
       {me && !p.mine && <button type="button" className={`sq-btn${p.followed ? "" : " sq-btn--accent"}`} onClick={toggle}>{p.followed ? <><FiUserCheck /> Following</> : <><FiUserPlus /> Follow</>}</button>}
       <button type="button" className="sq-icon" aria-label="Back to everyone" onClick={() => go("everyone")}><FiX /></button>
     </section>

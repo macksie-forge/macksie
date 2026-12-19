@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { coreBaseUrl, coreBlobRequest, coreRequest, tauriInvoke } from "../api/coreClient";
 import XuEmpty from "../components/XuEmpty";
 import LivePicker from "../components/LivePicker";
+import { TipButton } from "../components/TipJar";
 import { shareToPlaza } from "../share";
 
 /*
@@ -344,6 +345,7 @@ export default function IvyFeed() {
         <h2>{creator.creator}</h2>
         <p>{creator.follower_count} following · {creator.items.length} clips in hand</p>
         <button type="button" onClick={toggleFollow}>{following ? "Unfollow" : "Follow"}</button>
+        <TipButton name={creator.creator} label={`Tip ${creator.creator}`} />
         <div className="ivy-feed-creator-clips">
           {creator.items.map((clip) => (
             <p key={clip.video_id}>{clip.title} · 👍 {clip.mark_counts?.rise || 0} · 💬 {clip.comment_count || 0}</p>
@@ -419,6 +421,7 @@ export default function IvyFeed() {
                   <button type="button" onClick={() => openCreator(clip.author_identity)}>
                     {clip.author_identity}
                   </button>
+                  {index === active && <TipButton name={clip.author_identity} className="ivy-tip" />}
                   <p>{clip.description ? `${clip.title}: ${clip.description}` : clip.title}</p>
                 </div>
                 <div className="ivy-feed-hands">
