@@ -1074,7 +1074,8 @@ impl MeetingStore {
         let app = match app.trim() {
             "" | "ivy" => "ivy",
             "harp" => "harp",
-            _ => return Err("A live is shown in 'ivy' or 'harp'.".to_string()),
+            "plaza" => "plaza",
+            _ => return Err("A live is shown in 'ivy', 'harp' or 'plaza'.".to_string()),
         };
         let mut data = self
             .data

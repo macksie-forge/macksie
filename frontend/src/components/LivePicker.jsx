@@ -3,7 +3,7 @@ import { coreRequest } from "../api/coreClient";
 import LiveStage from "./LiveStage";
 import "../styles/LiveStage.css";
 
-/* Lives in one app (Ivy or Harp): who is on air now, and a form to go live
+/* Lives in one app (Ivy, Harp or the Plaza): who is on air now, and a form to go live
  * yourself, alone or with up to 8 others on the stage. Harp defaults to audio
  * (a podcast); Ivy to video. Either can be either. */
 
@@ -21,6 +21,13 @@ const WORDS = {
     placeholder: "Name your show",
     none: "No one is live on Harp right now. Start a show.",
     kind: "audio",
+  },
+  plaza: {
+    title: "Live on the Plaza",
+    lead: "Go live to everyone on the Plaza: a town meeting, a show-and-tell, a hangout. Up to nine on stage.",
+    placeholder: "What is happening?",
+    none: "No one is live on the Plaza right now. Start something.",
+    kind: "video",
   },
 };
 

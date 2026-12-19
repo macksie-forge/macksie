@@ -969,7 +969,7 @@ async fn golive_from_room(
     if room.host != member {
         return Err(bad_request("Only the call's host may take it live.".to_string()));
     }
-    let app = if request.app.trim() == "harp" { "harp" } else { "ivy" };
+    let app = match request.app.trim() { "harp" => "harp", "plaza" => "plaza", _ => "ivy" };
     let kind = if app == "harp" { "audio" } else { "video" };
     let door_word = if request.door.trim().is_empty() { "public" } else { request.door.trim() };
     let door = LiveDoor::parse(door_word)
@@ -1000,7 +1000,7 @@ async fn golive_from_room(
     let _ = state.meetings.post(
         &room.id,
         &member,
-        &format!("This call is live on {}: \"{}\"", if app == "harp" { "Harp" } else { "Ivy" }, live.title),
+        &format!("This call is live on {}: \"{}\"", match app { "harp" => "Harp", "plaza" => "the Plaza", _ => "Ivy" }, live.title),
         now,
     );
     announce(&state, &live).await;

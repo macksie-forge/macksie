@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Room, RoomEvent } from "livekit-client";
+import { ExternalE2EEKeyProvider, Room, RoomEvent, isE2EESupported } from "livekit-client";
+import E2EEWorker from "livekit-client/e2ee-worker?worker";
 import { coreRequest } from "../api/coreClient";
 import { Tile } from "../components/LiveStage";
 import "../styles/LiveStage.css";
@@ -7,7 +8,14 @@ import "../styles/LiveStage.css";
 /* Calls (Talk · The Great Hall): video and voice calls with your Kin, on
  * your own relay. The host can take a call live: on Ivy as video, or on
  * Harp as an audio show (founder 2026-12-19: "make a video call you are
- * having go live to ivy or just audio on harp"). */
+ * having go live to ivy or just audio on harp").
+ *
+ * Calls are sealed end to end where this device can do it: the house mints
+ * a room key and speaks it only in a member's join answer, every sound and
+ * picture is encrypted with it before it leaves the device, and the relay in
+ * the middle carries only what it cannot read. */
+
+const canSeal = () => { try { return isE2EESupported(); } catch { return false; } };
 
 const send = (body) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
 
@@ -25,9 +33,18 @@ function InCall({ room, me, onLeave }) {
     let cancelled = false;
     (async () => {
       try {
-        const { url, token } = await coreRequest(`/api/v1/meetings/${encodeURIComponent(room.id)}/join`, send({}));
+        const answer = await coreRequest(`/api/v1/meetings/${encodeURIComponent(room.id)}/join`, send({}));
+        const { url, token } = answer;
         if (cancelled) return;
-        const next = new Room({ adaptiveStream: true, dynacast: true });
+        let e2ee;
+        if (answer.e2ee_key) {
+          if (!canSeal()) { setNote("This call is sealed end to end, and this device cannot seal a call. Join from the Macksie phone app or a current browser."); return; }
+          const keyProvider = new ExternalE2EEKeyProvider();
+          await keyProvider.setKey(answer.e2ee_key);
+          e2ee = { keyProvider, worker: new E2EEWorker() };
+        }
+        const next = new Room({ adaptiveStream: true, dynacast: true, ...(e2ee ? { e2ee } : {}) });
+        if (e2ee) await next.setE2EEEnabled(true);
         const bump = () => setTick((t) => t + 1);
         Object.values(RoomEvent).forEach((ev) => { if (typeof ev === "string" && /Participant|Track|Speaker/.test(ev)) next.on(ev, bump); });
         await next.connect(url, token);
@@ -45,7 +62,7 @@ function InCall({ room, me, onLeave }) {
   }, [room.id]);
 
   async function goLive(app) {
-    const title = window.prompt(app === "harp" ? "Name the show (Harp, audio)" : "Name the live (Ivy, video)", room.name);
+    const title = window.prompt(app === "harp" ? "Name the show (Harp, audio)" : app === "plaza" ? "Name the live (the Plaza, video)" : "Name the live (Ivy, video)", room.name);
     if (title === null) return;
     try {
       const made = await coreRequest(`/api/v1/meetings/${encodeURIComponent(room.id)}/golive`, send({ app, title, door: "public" }));
@@ -73,6 +90,7 @@ function InCall({ room, me, onLeave }) {
         {isHost && !live ? <>
           <button type="button" onClick={() => goLive("ivy")}>Go live on Ivy</button>
           <button type="button" onClick={() => goLive("harp")}>Go live on Harp</button>
+          <button type="button" onClick={() => goLive("plaza")}>Go live on the Plaza</button>
         </> : null}
       </footer>
       {note ? <p className="live-note" role="status">{note}</p> : null}
@@ -110,7 +128,7 @@ export default function CallsPage() {
     const members = form.members.split(/[\s,]+/).map((m) => m.trim()).filter(Boolean);
     if (!name) { setNote("Give the call a name."); return; }
     try {
-      const made = await coreRequest("/api/v1/meetings", send({ name, members, placement: "relay", sealed: false }));
+      const made = await coreRequest("/api/v1/meetings", send({ name, members, placement: "relay", sealed: canSeal() }));
       setForm({ name: "", members: "" });
       setOpen(made);
       load();
@@ -139,7 +157,7 @@ export default function CallsPage() {
             <button key={r.id} type="button" className="live-card" onClick={() => setOpen(r)}>
               <span className={`live-badge${r.present ? " on" : ""}`}>{r.present ? `${r.present} in it` : "Quiet"}</span>
               <h3>{r.name}</h3>
-              <p>{r.host} · {(r.members || []).length} in the call{r.sealed ? " · sealed" : ""}</p>
+              <p>{r.host} · {(r.members || []).length} in the call{r.sealed ? " · sealed end to end" : ""}</p>
             </button>
           ))}
         </div>

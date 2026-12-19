@@ -9,6 +9,7 @@ import {
 } from "react-icons/fi";
 import { coreRequest } from "../api/coreClient";
 import XuEmpty from "../components/XuEmpty";
+import LivePicker from "../components/LivePicker";
 import { takePendingShare } from "../share";
 import "../styles/PlazaFeed.css";
 
@@ -270,6 +271,7 @@ export default function PlazaFeed() {
   const [shared, setShared] = useState(() => takePendingShare());
 
   const load = useCallback(async (before) => {
+    if (view === "live") return;
     setLoading(true);
     try {
       const q = new URLSearchParams({ view });
@@ -293,6 +295,7 @@ export default function PlazaFeed() {
   const tabs = useMemo(() => [
     ["everyone", "Everyone"],
     ...(me ? [["kin", "Kin"], ...circles.map((c) => [`circle:${c.id}`, c.name]), ["mine", "Mine"]] : []),
+    ["live", "● Live"],
   ], [me, circles]);
 
   const replace = (p) => setPosts((list) => list.map((x) => (x.id === p.id ? p : x)));
@@ -309,10 +312,12 @@ export default function PlazaFeed() {
           <button type="button" className="sq-tabtool" aria-label="Refresh" onClick={() => load()}><FiRefreshCw className={loading ? "spin" : ""} /></button>
         </nav>
         {circlesOpen && <Circles circles={circles} onSaved={() => load()} onClose={() => setCirclesOpen(false)} />}
+        {view === "live" ? <LivePicker app="plaza" /> : <>
         {error && <p className="sq-error">{error}</p>}
         {posts.map((p) => <Post key={p.id} post={p} me={me} onChange={replace} onRemove={remove} />)}
         {!posts.length && !loading && !error && <XuEmpty className="sq-empty" title={view === "everyone" ? "Nothing posted yet" : "Nothing here yet"} text={view === "kin" ? "Posts from the people in your circles land here." : "Be the first to post."} />}
         {data?.next && <button type="button" className="sq-btn sq-more" disabled={loading} onClick={() => load(data.next)}>Show older posts</button>}
+        </>}
       </div>
     </div>
   );
