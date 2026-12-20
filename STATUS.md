@@ -141,7 +141,7 @@ Not done as asked:
 - Make no longer embeds the clip editor; trimming happens in Studio.
 
 ## Ivy encryption at rest (2026-12-20, branch `ivy-new-look`, not installed)
-Maxwell, Dec 20: "yes, encrypt private clips, and encrypt everything that's private." Built in the Core (`core/src/ivy_crypto.rs`, wired into `core/src/ivy.rs`), with tests. Not installed on megadesk yet: the first start converts his real clips (77 files, 1.8 GB), so that waits for his yes.
+Maxwell, Dec 20: "yes, encrypt private clips, and encrypt everything that's private." Built in the Core (`core/src/ivy_crypto.rs`, wired into `core/src/ivy.rs`), with tests. Installed on megadesk 2026-12-20 13:42 on Maxwell's yes ("Copy and install"). The first start sealed 54 clips, 23 covers and the record file; all 54 clips and 23 covers were then read back through the Core and match the plain copy by SHA-256. Plain copy (with `keys.json`, needed to open the sealed files): `~/macksie-ivy-backup-20261220-pre-seal/` (0700, 1.8 GB). It holds the clips unencrypted, so delete it once Maxwell has watched a few. Rollback binaries: `*.bak-20261220-1345-pre-seal` beside the Core and desktop binaries (the older Core can't read sealed clips, so a rollback also needs the plain copy put back).
 
 What is sealed on disk (AES-256-GCM):
 | What | File | Key |
