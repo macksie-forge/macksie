@@ -172,6 +172,12 @@ pub struct SignedVideo {
     /// the record, exactly as the Plaza keeps it.
     #[serde(default)]
     pub held: bool,
+    /// The maker turned comments off for this clip (Ivy, 2026-12-20).
+    /// Not part of the signed proof: a setting the maker may change at
+    /// any time, like captions. Off refuses new comments; the words
+    /// already standing stay on the record.
+    #[serde(default)]
+    pub comments_off: bool,
     /// The seated member who placed a held clip, named on the record.
     #[serde(default)]
     pub placed_by: Option<String>,
@@ -673,6 +679,20 @@ impl IvyStore {
         Ok(data.items[pos].clone())
     }
 
+    /// Turn comments on or off for one clip (the maker's choice; the
+    /// route checks who is asking).
+    pub fn set_comments_on(&self, video_id: &str, on: bool) -> AppResult<SignedVideo> {
+        let mut data = self.lock()?;
+        let pos = data
+            .items
+            .iter()
+            .position(|v| v.video_id == video_id)
+            .ok_or_else(|| "Unknown video".to_string())?;
+        data.items[pos].comments_off = !on;
+        self.save(&data)?;
+        Ok(data.items[pos].clone())
+    }
+
     pub fn remove_captions(&self, video_id: &str) -> AppResult<SignedVideo> {
         let mut data = self.lock()?;
         let pos = data
@@ -864,6 +884,7 @@ impl IvyStore {
             cover_file_name,
             captions_file_name: None,
             held: false,
+            comments_off: false,
             placed_by: None,
             refused_by: None,
             signature: String::new(),
@@ -1354,6 +1375,9 @@ impl IvyStore {
                 .ok_or_else(|| "Unknown video".to_string())?;
             if video.audience != VideoAudience::Public || !video.rights_attested || video.held {
                 return Err("Video is private".to_string());
+            }
+            if video.comments_off {
+                return Err("The maker turned comments off for this clip.".to_string());
             }
             if let Some(parent_id) = &parent_comment_id {
                 let parent = data
@@ -1967,6 +1991,27 @@ mod tests {
 
     fn public_clip(store: &IvyStore, keys: &DeviceKeys, author: &str, at: u64) -> SignedVideo {
         clip(store, keys, author, at, VideoAudience::Public, false)
+    }
+
+    #[test]
+    fn maker_turns_comments_off_and_on_and_the_proof_still_verifies() {
+        let (_dir, store) = test_store();
+        let keys = keys("ivy");
+        let video = public_clip(&store, &keys, "maker.macksie.local", 100);
+        let off = store.set_comments_on(&video.video_id, false).expect("off");
+        assert!(off.comments_off);
+        let refused = store
+            .create_comment(&video.video_id, None, "hello".to_string(), "viewer", 101, &keys)
+            .expect_err("comments are off");
+        assert_eq!(refused, "The maker turned comments off for this clip.");
+        // The setting is not in the signed proof: the clip still verifies.
+        off.verify_signature(&keys.public_key_base64()).expect("verifies when off");
+        let on = store.set_comments_on(&video.video_id, true).expect("on");
+        assert!(!on.comments_off);
+        store
+            .create_comment(&video.video_id, None, "hello".to_string(), "viewer", 102, &keys)
+            .expect("comments are on again");
+        assert!(store.set_comments_on("no-such-clip", false).is_err());
     }
 
     #[test]

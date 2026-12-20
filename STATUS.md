@@ -97,6 +97,47 @@ Next:
 | MacksieOS in the repo (`macksieos/`), new wallpaper, logo, icon, app drop-in | DONE 2026-12-19; the USB image needs Maxwell to run `ssh -t scarlett@minidesk.local sudo bash /mnt/sdb/build/macksieos-iso/build-as-root.sh` |
 | Tests (2026-12-19) | Full Core suite 1,606 with only the long-known demo_two_node_fixture failing; lib 1,286, frontend 144, desktop 496 |
 
+## Ivy new look (2026-12-20, branch `ivy-new-look`)
+Maxwell, Dec 20: "the entire macksie ecosystem will be purple butterfly themed, subtle and modern". Ivy is redone in that look: Inter, one purple (#5E2B97), Night mode for watching, Day mode everywhere else. Built on minidesk, installed on megadesk only. Not pushed, not deployed.
+
+What changed:
+- One Ivy stylesheet (`frontend/src/styles/IvyPage.css`), tokens only. Deleted: the old boxed Ivy styles, the 2026-12-19 override block, the dead `IvyFeed.css`, and Ivy's rules in `room.css` (one rule stays there because a test pins it: the file-chooser button).
+- Screens: nav is a slim left rail on wide windows and a bottom bar on narrow ones (icon plus word). Watch fills the window, shows only maker and title, and has heart, comments and more. More holds Tip (coin), Share, Captions and "Send to the Round Table" (same Flag-mark road as before). Controls fade after 2 s idle and come back on any input; comments slide in from the side; keyboard: arrows or j/k move, Space plays or pauses, Esc closes. Live is sections of large tiles ("Live now" today; "Stations" slots in later). Make has a big "Choose a video", "Record in Studio" and "Go live". Mine has clip cards with length, Glimpse/Tale/Saga label, size and visibility, and a purple wax seal on private clips.
+- The butterfly (outline, purple) appears only on loading, empty states and the upload bar's leading edge. The 3-butterfly burst on a heart was removed.
+- Core: the maker can turn comments off per clip (`POST /api/v1/ivy/mine/{id}/comments {"on": bool}`, `comments_off` on the record, not in the signed proof). Tests: one unit test, one HTTP test (`core/tests/http_ivy_comments_off.rs`).
+- Frontend test `frontend/tests/ivy-look.test.mjs` pins the defaults below.
+
+Token names (step 4): the old names lie (`--m-gold` is purple, `--m-black` is white, `--m-parchment`/`--m-cream` are near-black, `--m-amber` is grey). They are not renamed. Honest aliases were added in `tokens.css`: `--canvas`, `--ink`, `--muted`, `--surface`, `--hairline`, `--accent`, `--accent-deep`, `--accent-deep-hover`, `--accent-wash`, `--on-accent`, `--seal`, `--brass`, plus fixed `--day-*` and `--night-*` sets. Found while doing it: in light mode `--m-line`, `--m-wash` and `--m-disabled-fill` point at themselves, so they resolve to nothing on every page that uses them. Not fixed (it would change other apps); `--hairline` and `--accent-wash` carry real values instead.
+
+Open question for Maxwell: the launcher's butterfly is brass (`--m-brass`, #9A7B24). Keep it brass, or make it purple like the rest? Left alone.
+
+Defaults (each is "default, changeable"):
+| Default | Where |
+|---|---|
+| New clips start "Only me"; only the owner can move one to "Everyone" (in Make, or Mine > Options > Show to everyone) | Make, Mine; Core already defaults to private |
+| Watch feed: makers you follow first, newest first, then the newest public clips. No ranking. The old "For You" tab is gone from Ivy (its Core road `/feed/foryou` still exists for the Android and old desktop faces) | Watch |
+| Glimpse/Tale/Saga are filter chips on the one feed | Watch |
+| Heart counts are shown only to the clip's maker (in the Ivy screens) | Watch, maker page |
+| Comments on for public clips; the maker can turn them off per clip | Mine > Options |
+| Night mode on Watch and the players; Day mode on Live, Make, Mine and maker pages, even when the shell is dark | Ivy only |
+| Controls fade after 2 seconds idle | Watch |
+| Upload limits unchanged: 8 MB pieces; Glimpse 64 MB, Tale 256 MB, Saga 512 MB; 1 GB per person; 64 GB per house | Core |
+| Go live: the shared live form starts at "Everyone" (Members only is the other choice) | LivePicker, shared with Harp and Plaza |
+
+Privacy findings (steps 14 to 16):
+- Private clips: stored on the owner's own machine (their Keep) in `~/.config/macksie/videos/` (files written 0600; the folder itself is 0755 on megadesk) with the list in `~/.config/macksie/ivy.json` (0600). **Not encrypted.** Encryption is not built (per instructions); it needs a decision.
+- Outside addresses: Ivy's own code loads none (no third-party scripts, fonts, analytics or embeds; Inter is served from the app). Two things can reach outside, only when a person acts: a maker's own tip links (Lightning, Bitcoin, pay links they typed) open on click; and Live connects to the house's own LiveKit server at whatever address is set in the Core config (none is set on megadesk).
+- View counts and watch history: Ivy keeps neither. Heart counts: the Core still sends every clip's heart count to anyone who reads a feed (the new screens hide it from everyone but the maker; the Android app and the old desktop face still show it). Hiding it in the Core too needs Maxwell's yes, since it changes what other apps receive.
+- Public-clip hosting choice ("Only my Keep" or "My Keep plus Macksie"): there is no Macksie server copy of public clips today (the node's public profile server only passes requests through to the owner's Core), so the setting is not shown.
+- The Dec 19 rule (the house key on the owner's own computer acts as the owner) is unchanged.
+
+Tests (2026-12-20, minidesk): Core lib 1,287/1,287; full Core suite 1,607 passed, 1 failed (`demo_two_node_fixture`, the long-known one); frontend 155/155 (144 + 11 new); desktop 496/496.
+
+Not done as asked:
+- "Go live opens Studio": Studio has no live mode yet, so Go live opens Ivy's own live form (Make > Go live, and the Live screen's button). "Record in Studio" does open Studio.
+- The old desktop dist face for Ivy (`renderIvy` in `linux-app/dist/app.js`) is dead code (Ivy is a framed React room) but tests pin it, so it stays.
+- Make no longer embeds the clip editor; trimming happens in Studio.
+
 ## Access (founder 2026-12-16, handoff section on trolls)
 | | Visitor (automatic, no account) | Saved account (named troll) | Round Table (knight or dame, invite only) |
 |---|---|---|---|

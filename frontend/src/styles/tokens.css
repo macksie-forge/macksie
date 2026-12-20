@@ -91,6 +91,42 @@
   --m-paper:         #FAFAF7;   /* soft canvas behind panels */
   --m-red-wash:      #FBEDEC;
   --m-green-wash:    #EAF5EC;
+
+  /* --- Honest names (2026-12-20). Several older names lie: --m-gold is
+     the purple accent, --m-black is white, --m-parchment and --m-cream
+     are near-black ink, --m-amber is grey. They stay for the pages that
+     use them; new styles use these. In light mode --m-line, --m-wash and
+     --m-disabled-fill point at themselves (a cycle, so they resolve to
+     nothing); --hairline and --accent-wash carry real values instead. --- */
+  --canvas:       var(--m-black);    /* the page behind everything */
+  --ink:          var(--m-ink);      /* primary text */
+  --muted:        var(--m-muted);    /* secondary text */
+  --surface:      var(--m-paper);    /* a soft panel on the canvas */
+  --hairline:     #E6E1EE;           /* thin borders */
+  --accent:       var(--m-gold);     /* the one purple, lifted on dark */
+  --accent-deep:  #5E2B97;           /* the one purple, every theme: fills under white words */
+  --accent-deep-hover: #4B2078;      /* the same purple, darker, for hover */
+  --accent-wash:  #F3EDFA;           /* a faint purple fill */
+  --on-accent:    #FFFFFF;           /* words on --accent-deep */
+  --seal:         #5E2B97;           /* the purple wax seal on private things */
+  --brass:        var(--m-brass);    /* the launcher's brass butterfly only */
+
+  /* Day mode (paper white) and Night mode (near-black, for watching):
+     fixed values that do not follow the theme switch. */
+  --day-canvas:   #FFFFFF;
+  --day-surface:  #FAFAF7;
+  --day-ink:      #0A0A10;
+  --day-muted:    #54505F;
+  --day-hairline: #E6E1EE;
+  --day-wash:     #F3EDFA;
+  --night-canvas: #0B0A10;
+  --night-surface:#15131D;
+  --night-ink:    #F1EEF8;
+  --night-muted:  #A39DB4;
+  --night-hairline: rgba(255, 255, 255, 0.10);
+  --night-accent: #B391F0;           /* the purple, lifted to read on near-black */
+  --night-veil:   rgba(11, 10, 16, 0.62);  /* glass behind controls over video */
+  --night-shade:  linear-gradient(transparent, rgba(11, 10, 16, 0.78));
 }
 
 /* UI v2 dark (default in the desktop; follows the shell's theme switch).
@@ -127,6 +163,8 @@ html[data-theme="dark"] {
   --m-green-wash:    rgba(74, 222, 128, 0.10);
   --m-tile-shadow:   0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.25);
   --m-focus:         0 0 0 3px rgba(179, 145, 240, 0.35);
+  --hairline:        rgba(255, 255, 255, 0.08);
+  --accent-wash:     rgba(179, 145, 240, 0.10);
 }
 
 

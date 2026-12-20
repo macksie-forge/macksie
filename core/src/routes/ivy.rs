@@ -101,6 +101,7 @@ pub fn router(state: Arc<AppState>) -> Router {
             post(finish_upload).layer(DefaultBodyLimit::max(4 * 1024 * 1024)),
         )
         .route("/api/v1/ivy/mine/{video_id}/stream", get(stream_my_ivy_video))
+        .route("/api/v1/ivy/mine/{video_id}/comments", post(set_my_ivy_comments))
         .route("/api/v1/ivy/feed/following", get(feed_following))
         .route("/api/v1/ivy/creators/{creator}", get(creator_page))
         .route(
@@ -358,6 +359,32 @@ async fn delete_my_ivy_video(
     state
         .ivy
         .delete_video(&video_id, &state.device_keys)
+        .map(Json)
+        .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
+}
+
+#[derive(Deserialize)]
+struct CommentsSetting {
+    on: bool,
+}
+
+/// The maker turns comments on or off for one of their clips. Anyone
+/// else gets the answer a missing clip gives.
+async fn set_my_ivy_comments(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(video_id): Path<String>,
+    Json(request): Json<CommentsSetting>,
+) -> ApiResult<SignedVideo> {
+    let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+    let member = session_member(&state, &headers, now)?;
+    let video = state.ivy.get_video(&video_id).map_err(|_| api_error(StatusCode::NOT_FOUND, "Unknown video"))?;
+    if !makes(&state, &member, &video) {
+        return Err(api_error(StatusCode::NOT_FOUND, "Unknown video"));
+    }
+    state
+        .ivy
+        .set_comments_on(&video_id, request.on)
         .map(Json)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))
 }

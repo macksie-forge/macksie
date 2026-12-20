@@ -41,7 +41,7 @@ function Way({ title, value, uri, onCopied }) {
 }
 
 /** A Tip button for a maker; it opens their jar, or hides when it is empty. */
-export function TipButton({ name, className = "", label = "Tip" }) {
+export function TipButton({ name, className = "", label = "Tip", icon = <FiGift /> }) {
   const [jar, setJar] = useState(null);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
@@ -54,7 +54,7 @@ export function TipButton({ name, className = "", label = "Tip" }) {
   if (!jar?.open) return null;
   return (
     <>
-      <button type="button" className={`tip-open ${className}`} title={`Tip ${name}`} onClick={() => setOpen(true)}><FiGift /> {label}</button>
+      <button type="button" className={`tip-open ${className}`} title={`Tip ${name}`} onClick={() => setOpen(true)}>{icon} {label}</button>
       {open && <div className="tip-veil" role="dialog" aria-modal="true" aria-label={`Tip ${name}`} onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
         <section className="tip-card">
           <header><h2>Tip {name}</h2><button type="button" className="tip-x" aria-label="Close" onClick={() => setOpen(false)}><FiX /></button></header>
