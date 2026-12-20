@@ -133,6 +133,8 @@ Privacy findings (steps 14 to 16):
 
 Tests (2026-12-20, minidesk): Core lib 1,287/1,287; full Core suite 1,607 passed, 1 failed (`demo_two_node_fixture`, the long-known one); frontend 155/155 (144 + 11 new); desktop 496/496.
 
+Installed on megadesk 2026-12-20 10:40 (desktop `~/.local/bin/macksie` and Core `~/macksie-door-deploy/bin/macksie-core`, service restarted, new comments road answers). Rollback: `macksie.bak-20261220-1040-pre-ivylook` and `macksie-core.bak-20261220-1040-pre-ivylook` beside them. The Dec 19 `20261219-2024` backups are untouched. Two older Ivy windows (started Dec 19 20:24 and Dec 20 09:24) still run the old binary until closed.
+
 Not done as asked:
 - "Go live opens Studio": Studio has no live mode yet, so Go live opens Ivy's own live form (Make > Go live, and the Live screen's button). "Record in Studio" does open Studio.
 - The old desktop dist face for Ivy (`renderIvy` in `linux-app/dist/app.js`) is dead code (Ivy is a framed React room) but tests pin it, so it stays.
