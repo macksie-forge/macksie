@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FiAlertTriangle, FiCheck, FiFilm, FiLock, FiPlus, FiTrash2, FiUpload } from "react-icons/fi";
+import { FiAlertTriangle, FiCheck, FiEdit3, FiFilm, FiGlobe, FiLock, FiPlay, FiPlus, FiRadio, FiTrash2, FiUpload, FiUser } from "react-icons/fi";
 import { coreBlobRequest, coreRequest } from "../api/coreClient";
 import { uploadIvyClip } from "../api/ivyUpload";
 import MacksieShell from "../components/MacksieShell";
 import IvyFeed, { CaptionTrack } from "./IvyFeed";
+import LivePicker from "../components/LivePicker";
 import IvyEditor from "../components/IvyEditor";
 import { useManorState } from "../hooks/useManorState";
 import "../styles/IvyPage.css";
@@ -82,6 +83,21 @@ function HeldComments({ video }) {
   );
 }
 const MAX_SECONDS = { short: 30, medium: 300, long: 1800 };
+const FORMAT_NAME = { short: "Glimpse", medium: "Tale", long: "Saga" };
+/** The length decides the kind of clip, so no one has to pick it. */
+function formatFor(seconds) {
+  return seconds <= 30 ? "short" : seconds <= 300 ? "medium" : "long";
+}
+function clock(seconds) {
+  const s = Math.max(0, Math.round(seconds || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+const SCREENS = [
+  { key: "watch", label: "Watch", icon: FiPlay },
+  { key: "live", label: "Live", icon: FiRadio },
+  { key: "make", label: "Make", icon: FiPlus },
+  { key: "mine", label: "Mine", icon: FiUser },
+];
 
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
@@ -97,14 +113,15 @@ function formatSize(bytes) {
 }
 
 export default function IvyPage() {
+  const [screen, setScreen] = useState(() => (window.location.hash.includes("live") ? "live" : "watch"));
   const [editing, setEditing] = useState(null);
   const manor = useManorState();
   const [videos, setVideos] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [format, setFormat] = useState("short");
-  const [duration, setDuration] = useState(20);
+  const [duration, setDuration] = useState(0);
+  const format = formatFor(duration);
   const [audience, setAudience] = useState("private");
   const [rightsAttested, setRightsAttested] = useState(false);
   const [adultContent, setAdultContent] = useState(false);
@@ -146,16 +163,17 @@ export default function IvyPage() {
     event.preventDefault();
     if (!selectedFile || busy) return;
     if (selectedFile.size > MAX_BYTES[format]) { setNotice({ kind: "error", text: `A ${format === "short" ? "Glimpse" : format === "medium" ? "Tale" : "Saga"} can be up to ${MAX_BYTES[format] / (1024 * 1024)} MB.` }); return; }
-    if (duration < 1 || duration > MAX_SECONDS[format]) { setNotice({ kind: "error", text: `${format} videos must be ${MAX_SECONDS[format]} seconds or shorter.` }); return; }
+    if (duration > MAX_SECONDS.long) { setNotice({ kind: "error", text: "A clip can be up to 30 minutes long. Trim it in Edit first." }); return; }
     setBusy(true); setNotice(null);
     try {
-      const meta = { title, description, format, duration_seconds: Number(duration), audience, rights_attested: rightsAttested, adult_content: adultContent };
+      const meta = { title, description, format, duration_seconds: Math.max(1, Number(duration) || 1), audience, rights_attested: rightsAttested, adult_content: adultContent };
       // Big clips go up in chunks, so a slow line or a dropped one can carry on.
       await uploadIvyClip(selectedFile, selectedFile.name, meta, (pct) => setNotice({ kind: "ok", text: `Sending: ${pct}%` }));
-      setSelectedFile(null); setTitle(""); setDescription(""); setRightsAttested(false); setAdultContent(false); setAudience("private");
+      setSelectedFile(null); setTitle(""); setDescription(""); setRightsAttested(false); setAdultContent(false); setAudience("private"); setDuration(0);
       event.target.reset();
-      setNotice({ kind: "ok", text: audience === "private" ? "Video saved privately on this computer." : "Your video is up." });
+      setNotice({ kind: "ok", text: audience === "private" ? "Saved. Only you can see it, under Mine." : "Your clip is up for everyone." });
       await refresh();
+      setScreen("mine");
     } catch (error) { setNotice({ kind: "error", text: error.message }); }
     finally { setBusy(false); }
   }
@@ -201,27 +219,60 @@ export default function IvyPage() {
   const visibleVideos = videos ? [...videos]
     .filter(video => showAdult || video.adult_content === false)
     .sort((a, b) => b.created_at_unix - a.created_at_unix) : [];
-  return <MacksieShell activeWard="ivy" className="ivy-page" identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={() => { manor.refresh(); refresh(); }} title="Ivy">
-    <header className="ivy-heading"><div><span>THE PAGEANT · GLIMPSES · TALES · SAGAS · LIVE</span><h1>Ivy</h1><p>Watch, make and go live. Your videos live on your own home server. Newest first; no secret algorithm.</p></div><button type="button" className="ivy-make" onClick={() => setEditing({ file: null })}><FiPlus/> Make a clip</button></header>
-    {editing && <IvyEditor file={editing.file} maxSeconds={MAX_SECONDS[format]} onCancel={() => setEditing(null)} onDone={(made, seconds) => { selectFile(made); if (seconds) setDuration(Math.max(1, Math.round(seconds))); setEditing(null); setNotice({ kind: "ok", text: "Your clip is ready below. Give it a title and post it." }); }} />}
-    <IvyFeed/>
+  return <MacksieShell activeWard="ivy" className={`ivy-page ivy-on-${screen}`} identity={manor.data.identity} nodeName={manor.data.identity?.node_name || manor.data.device?.device_name} online={online} peerCount={Array.isArray(manor.data.mesh) ? manor.data.mesh.length : 0} onRefresh={() => { manor.refresh(); refresh(); }} title="Ivy">
+    <nav className="ivy-nav" aria-label="Ivy">
+      <span className="ivy-brand">Ivy</span>
+      {SCREENS.map(({ key, label, icon: Icon }) => (
+        <button key={key} type="button" className={screen === key ? "active" : ""} aria-current={screen === key ? "page" : undefined} onClick={() => { setScreen(key); setNotice(null); }}>
+          <Icon /><span>{label}</span>
+        </button>
+      ))}
+    </nav>
     {notice && <div className={`ivy-notice ${notice.kind}`}>{notice.kind === "ok" ? <FiCheck/> : <FiAlertTriangle/>}{notice.text}</div>}
-    <section className="ivy-upload-card"><header><div><FiUpload/><span><strong>Post a video</strong><small>MP4, WebM, or Ogg · Glimpse 64 MB, Tale 256 MB, Saga 512 MB · 1 GB in all</small></span></div><FiLock title="Private by default"/></header>
-      <form onSubmit={upload}>
-        <label className="ivy-file-picker">Choose video<input type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv,.ogg" onChange={event => selectFile(event.target.files?.[0] || null)} required/><small>{selectedFile ? `${selectedFile.name} · ${formatSize(selectedFile.size)}` : "Nothing selected"}</small></label>{selectedFile && <button type="button" className="ivy-edit-btn" onClick={() => setEditing({ file: selectedFile })}>Edit: trim, looks, words</button>}
-        <div className="ivy-form-row"><label>Title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={256} required/></label><label>Format<select value={format} onChange={event => setFormat(event.target.value)}><option value="short">Glimpse · up to 30 sec</option><option value="medium">Tale · up to 5 min</option><option value="long">Saga · up to 30 min</option></select></label><label>Duration (seconds)<input type="number" min="1" max={MAX_SECONDS[format]} value={duration} onChange={event => setDuration(Number(event.target.value))} required/></label></div>
-        <label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} rows={3} maxLength={4096}/></label>
-        <label>Who can see this?<select value={audience} onChange={event => setAudience(event.target.value)}><option value="private">Only me · private on this computer</option><option value="public">Public to people on my LAN</option></select></label>
-        {audience === "public" && <label className="ivy-check"><input type="checkbox" checked={rightsAttested} onChange={event => setRightsAttested(event.target.checked)} required/><span>I have the rights or permission to share this video publicly.</span></label>}
-        <label className="ivy-check"><input type="checkbox" checked={adultContent} onChange={event => setAdultContent(event.target.checked)}/><span>Label this video as adult content. Labels are self-selected and do not verify age, consent, or rights.</span></label>
-        <footer><span>{audience === "private" ? "Private videos stay off public lists and LAN routes." : "Public videos appear on this computer's LAN feed."}</span><button disabled={busy || !selectedFile}><FiPlus/>{busy ? "Saving…" : "Save video"}</button></footer>
-      </form>
-    </section>
-    {playing && streamUrl && <section className="ivy-player"><header><div><small>NOW PLAYING</small><h2>{playing.title}</h2></div><button onClick={() => { setPlaying(null); setStreamUrl(""); if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current); streamUrlRef.current = ""; }}>Close</button></header><video controls autoPlay playsInline src={streamUrl} onError={() => setNotice({ kind: "error", text: "This browser could not decode the video. Try an MP4 or WebM export." })}>{playing.captions_file_name && <CaptionTrack key={`${playing.video_id}-${captionsVersion}`} videoId={playing.video_id} on={captionsOn} onFail={(text) => setNotice({ kind: "error", text })}/>}</video>{playing.captions_file_name && <button type="button" className="ivy-captions-toggle" aria-pressed={captionsOn} onClick={() => setCaptionsOn((held) => !held)}>{captionsOn ? "Captions on" : "Captions off"}</button>}<p>{playing.description}</p></section>}
-    <section className="ivy-library"><header><div><span>YOUR CORE</span><h2>Your videos</h2></div><small>{videos?.length ?? "Unknown"} items · newest first</small></header>
-      <label className="ivy-adult-filter"><input type="checkbox" checked={showAdult} onChange={event => setShowAdult(event.target.checked)}/><span>Show adult-labeled and unlabeled videos</span></label>
-      {visibleVideos.length ? <div className="ivy-grid">{visibleVideos.map(video => <article key={video.video_id}><button className="ivy-card-play" onClick={() => play(video)} disabled={busy}><span><FiFilm/></span><strong>{video.title}</strong><small>{video.format} · {video.duration_seconds}s · {formatSize(video.file_size_bytes)}{video.adult_content ? " · ADULT" : video.adult_content === false ? "" : " · UNLABELED"}</small></button><div className="ivy-card-footer"><span>{video.audience === "public" && video.rights_attested ? "PUBLIC · LAN" : video.audience === "public" ? "LEGACY · LOCAL ONLY" : "PRIVATE"}</span><button onClick={() => remove(video)} disabled={busy} aria-label={`Delete ${video.title}`}><FiTrash2/></button></div><div className="ivy-captions-row"><label>{video.captions_file_name ? "Replace captions (WebVTT file)" : "Add captions (WebVTT file)"}<input type="file" accept=".vtt,text/vtt" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) changeCaptions(video, file); }}/></label>{video.captions_file_name && <button type="button" disabled={busy} onClick={() => changeCaptions(video, null)}>Remove captions</button>}</div>{video.description && <p>{video.description}</p>}<HeldComments video={video} /></article>)}</div> : <XuEmpty className="ivy-empty" title={videos ? videos.length && !showAdult ? "Adult-labeled and unclassified videos are hidden." : "Your video library is ready." : "Ivy could not reach this Core."} text={videos ? videos.length && !showAdult ? "Use the filter above to reveal them on this device." : "Add a video above. New uploads start private unless you choose LAN sharing." : "Reconnect to load your videos."} />}
-    </section>
-    <footer className="ivy-boundary">Your videos are kept on Macksie's own home servers: up to 64 MB for a Glimpse, 256 MB for a Tale and 512 MB for a Saga, and 1 GB in all for each person. Captions are your own WebVTT file. Public clips can be found by everyone; the Round Table looks at anything reported.</footer>
+
+    {screen === "watch" && <IvyFeed/>}
+
+    {screen === "live" && <section className="ivy-panel"><h2>Live</h2><p className="ivy-sub">Go live on your own or with friends, or watch who is live now.</p><LivePicker app="ivy" /></section>}
+
+    {screen === "make" && <section className="ivy-panel ivy-make-panel">
+      {editing && <IvyEditor file={editing.file} maxSeconds={MAX_SECONDS.long} onCancel={() => setEditing(null)} onDone={(made, seconds) => { selectFile(made); if (seconds) setDuration(Math.max(1, Math.round(seconds))); setEditing(null); setNotice({ kind: "ok", text: "Your clip is ready. Give it a title and post it." }); }} />}
+      {!editing && <form onSubmit={upload}>
+        <h2>Make a clip</h2>
+        <div className="ivy-start">
+          <label className="ivy-drop">
+            <FiUpload/><strong>{selectedFile ? selectedFile.name : "Choose a video"}</strong>
+            <small>{selectedFile ? `${formatSize(selectedFile.size)} · ${clock(duration)} · a ${FORMAT_NAME[format]}` : "MP4, WebM or Ogg. Up to 30 minutes."}</small>
+            <input type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv,.ogg" onChange={event => selectFile(event.target.files?.[0] || null)}/>
+          </label>
+          <button type="button" className="ivy-drop" onClick={() => setEditing({ file: selectedFile })}>
+            <FiEdit3/><strong>{selectedFile ? "Edit this clip" : "Record or edit"}</strong><small>Trim, filters, words on screen</small>
+          </button>
+        </div>
+        <p className="ivy-kinds"><b>Glimpse</b> up to 30 sec · <b>Tale</b> up to 5 min · <b>Saga</b> up to 30 min. Ivy picks it from the length.</p>
+        {selectedFile && <>
+          <label>Title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={256} required placeholder="What is it?"/></label>
+          <label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} rows={3} maxLength={4096} placeholder="Say more, add #tags"/></label>
+          <div className="ivy-who" role="radiogroup" aria-label="Who can see it">
+            <button type="button" role="radio" aria-checked={audience === "private"} className={audience === "private" ? "active" : ""} onClick={() => setAudience("private")}><FiLock/><strong>Only me</strong><small>Keep it for now</small></button>
+            <button type="button" role="radio" aria-checked={audience === "public"} className={audience === "public" ? "active" : ""} onClick={() => setAudience("public")}><FiGlobe/><strong>Everyone</strong><small>Post it to Ivy</small></button>
+          </div>
+          {audience === "public" && <label className="ivy-check"><input type="checkbox" checked={rightsAttested} onChange={event => setRightsAttested(event.target.checked)} required/><span>I made this, or I have permission to share it.</span></label>}
+          <label className="ivy-check"><input type="checkbox" checked={adultContent} onChange={event => setAdultContent(event.target.checked)}/><span>This is for adults only.</span></label>
+          <button className="ivy-pill primary ivy-post" disabled={busy}><FiPlus/>{busy ? "Sending…" : audience === "public" ? "Post" : "Save"}</button>
+        </>}
+      </form>}
+    </section>}
+
+    {screen === "mine" && <section className="ivy-panel">
+      <header className="ivy-mine-head"><div><h2>Mine</h2><p className="ivy-sub">{videos?.length ?? "Unknown"} items · kept on your home server</p></div><button type="button" className="ivy-pill primary" onClick={() => setScreen("make")}><FiPlus/> Make</button></header>
+      {playing && streamUrl && <section className="ivy-player"><header><h3>{playing.title}</h3><button type="button" className="ivy-pill" onClick={() => { setPlaying(null); setStreamUrl(""); if (streamUrlRef.current) URL.revokeObjectURL(streamUrlRef.current); streamUrlRef.current = ""; }}>Close</button></header><video controls autoPlay playsInline src={streamUrl} onError={() => setNotice({ kind: "error", text: "This video could not be played. Try an MP4 or WebM file." })}>{playing.captions_file_name && <CaptionTrack key={`${playing.video_id}-${captionsVersion}`} videoId={playing.video_id} on={captionsOn} onFail={(text) => setNotice({ kind: "error", text })}/>}</video>{playing.captions_file_name && <button type="button" className="ivy-captions-toggle" aria-pressed={captionsOn} onClick={() => setCaptionsOn((held) => !held)}>{captionsOn ? "Captions on" : "Captions off"}</button>}{playing.description && <p>{playing.description}</p>}</section>}
+      {videos?.some(video => video.adult_content !== false) && <label className="ivy-adult-filter"><input type="checkbox" checked={showAdult} onChange={event => setShowAdult(event.target.checked)}/><span>Show clips marked for adults</span></label>}
+      {visibleVideos.length ? <div className="ivy-grid">{visibleVideos.map(video => <article key={video.video_id}>
+        <button className="ivy-card-play" onClick={() => play(video)} disabled={busy}><span><FiFilm/><em>{clock(video.duration_seconds)}</em></span><strong>{video.title}</strong><small>{FORMAT_NAME[video.format] || video.format} · {formatSize(video.file_size_bytes)}</small></button>
+        <div className="ivy-card-footer"><span className={video.audience === "public" ? "pub" : ""}>{video.audience === "public" ? <><FiGlobe/> Everyone</> : <><FiLock/> Only me</>}</span><button onClick={() => remove(video)} disabled={busy} aria-label={`Delete ${video.title}`} title="Delete"><FiTrash2/></button></div>
+        <details className="ivy-more"><summary>Captions</summary><div className="ivy-captions-row"><label>{video.captions_file_name ? "Replace captions (WebVTT)" : "Add captions (WebVTT)"}<input type="file" accept=".vtt,text/vtt" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) changeCaptions(video, file); }}/></label>{video.captions_file_name && <button type="button" disabled={busy} onClick={() => changeCaptions(video, null)}>Remove captions</button>}</div></details>
+        <HeldComments video={video} /></article>)}</div>
+        : <XuEmpty className="ivy-empty" title={videos ? "Nothing here yet" : "Ivy could not reach your home server"} text={videos ? "Clips you make show up here. Tap Make to start." : "Check that Macksie is running, then try again."} />}
+    </section>}
   </MacksieShell>;
 }

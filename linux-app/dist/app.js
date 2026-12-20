@@ -8820,7 +8820,7 @@ function bbHead(title, sub, intro, state) {
   return `
     <h1 class="page-title">${escapeHtml(title)}</h1>
     <p class="page-sub">${escapeHtml(sub)}</p>
-    <p class="hint">${escapeHtml(intro)}</p>
+    ${intro ? `<p class="hint">${escapeHtml(intro)}</p>` : ""}
     ${state.error ? (typeof roomErrorHtml === "function" ? roomErrorHtml(state.error) : `<div class="banner bad">${escapeHtml(state.error)}</div>`) : ""}
     ${state.note ? `<div class="form-note ${escapeHtml(state.noteTone || "")}">${escapeHtml(state.note)}</div>` : ""}`;
 }
@@ -9983,17 +9983,20 @@ function renderAerialFace() {
     body = bbLoading(aerialState, "Aerial");
   } else if (!v.configured) {
     body = `
-      <p class="hint">Watching live TV with your own TV login. Macksie ships no TV service and no shared login — your provider account stays on this computer, in your own keeping, and nowhere else.</p>
-      <label class="field"><span>How your provider speaks</span><select id="aerial-kind">
-        <option value="xtream" ${aerialState.kind === "xtream" ? "selected" : ""}>A TV login (a server, a name, and a word)</option>
-        <option value="m3u" ${aerialState.kind === "m3u" ? "selected" : ""}>A playlist address (M3U)</option>
+      <div style="max-width:620px">
+      <h2 class="section-title">Connect your TV service</h2>
+      <p class="hint">If you pay for an internet TV service, enter what it gave you. Your details stay on this computer.</p>
+      <label class="field"><span>What did your service give you?</span><select id="aerial-kind">
+        <option value="xtream" ${aerialState.kind === "xtream" ? "selected" : ""}>A server address, username and password</option>
+        <option value="m3u" ${aerialState.kind === "m3u" ? "selected" : ""}>A playlist link (M3U)</option>
       </select></label>
       ${aerialState.kind === "xtream" ? `
       <label class="field"><span>Server address</span><input type="text" id="aerial-server" value="${escapeHtml(aerialState.server)}" placeholder="http://your-provider.example" /></label>
-      <label class="field"><span>Your name there</span><input type="text" id="aerial-username" value="${escapeHtml(aerialState.username)}" /></label>
-      <label class="field"><span>Your word there</span><input type="password" id="aerial-password" value="${escapeHtml(aerialState.password)}" /></label>` : `
-      <label class="field"><span>Playlist address</span><input type="text" id="aerial-m3u" value="${escapeHtml(aerialState.m3u)}" placeholder="http://your-provider.example/list.m3u" /></label>`}
-      <div class="item-actions" style="margin-top:10px"><button class="btn" id="aerial-save">Save my TV login</button></div>`;
+      <label class="field"><span>Username</span><input type="text" id="aerial-username" value="${escapeHtml(aerialState.username)}" /></label>
+      <label class="field"><span>Password</span><input type="password" id="aerial-password" value="${escapeHtml(aerialState.password)}" /></label>` : `
+      <label class="field"><span>Playlist link</span><input type="text" id="aerial-m3u" value="${escapeHtml(aerialState.m3u)}" placeholder="http://your-provider.example/list.m3u" /></label>`}
+      <div class="item-actions" style="margin-top:10px"><button class="btn primary" id="aerial-save">Connect</button></div>
+      </div>`;
   } else {
     const groups = new Map();
     for (const c of v.channels) {
@@ -10004,11 +10007,11 @@ function renderAerialFace() {
     const player = aerialState.playing ? `
       <h2 class="section-title">${escapeHtml(aerialState.playing.name)}</h2>
       ${aerialState.playFailed
-        ? `<p class="hint">This channel's stream could not be played in the app. The channel stands on your list; the app's player could not read its stream.</p>`
+        ? `<p class="hint">This channel would not play here. Try another channel.</p>`
         : `<video id="aerial-video" controls autoplay playsinline style="width:100%;background:#000" src="${escapeHtml(CORE_BASE + aerialState.playUrl)}"></video>`}
       ${aerialState.guide ? (aerialState.guide.listings.length
         ? `<div class="item-list">${aerialState.guide.listings.map((l, i) => `<div class="item-meta">${i === 0 ? "Now: " : "Next: "}${escapeHtml(l.title)}${l.start ? ` · ${escapeHtml(l.start)} – ${escapeHtml(l.end)}` : ""}</div>`).join("")}</div>`
-        : `${emptyHintHtml(`No guide stands for this channel.`)}`) : ""}` : "";
+        : `${emptyHintHtml(`No schedule for this channel.`)}`) : ""}` : "";
     body = `
       ${v.failed ? `<p class="hint">${escapeHtml(v.words)}</p>` : ""}
       ${player}
@@ -10017,9 +10020,9 @@ function renderAerialFace() {
       <div class="item-list">${channels.map((c) => `
         <div class="item" data-aerial-play="${escapeHtml(c.refId)}" style="cursor:pointer">
           <div class="item-title"><span>${escapeHtml(c.name)}</span></div>
-        </div>`).join("")}</div>`).join("") || emptyHintHtml(`No channels stand on your list.`)}`;
+        </div>`).join("")}</div>`).join("") || emptyHintHtml(`Your service sent no channels.`)}`;
   }
-  return bbHead("Aerial", "Watching live TV with your own TV login.", "Your channels, from your own TV account, played here in Macksie. Your login stays on this computer — it is never shared, never sent anywhere else.", aerialState) + body;
+  return bbHead("Live TV", "Your TV channels, in Macksie.", "", aerialState) + body;
 }
 async function loadAerialFace() {
   if (aerialState.loading) return;

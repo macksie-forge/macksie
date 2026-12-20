@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { coreBaseUrl, coreBlobRequest, coreRequest, tauriInvoke } from "../api/coreClient";
 import XuEmpty from "../components/XuEmpty";
-import LivePicker from "../components/LivePicker";
+import { FiChevronLeft, FiFilm, FiFlag, FiHeart, FiMessageCircle, FiShare2, FiType, FiX } from "react-icons/fi";
 import { TipButton } from "../components/TipJar";
 import { shareToPlaza } from "../share";
 
@@ -25,7 +25,7 @@ import { shareToPlaza } from "../share";
 
 const FEEDS = [
   { key: "foryou", label: "For You", hint: "What people are loving, cooled by age, two per maker", path: "/api/v1/ivy/feed/foryou" },
-  { key: "following", label: "Fellowship", hint: "The makers you follow", path: "/api/v1/ivy/feed/following" },
+  { key: "following", label: "Following", hint: "The makers you follow", path: "/api/v1/ivy/feed/following" },
   { key: "latest", label: "Newest", hint: "Everyone, newest first", path: "/api/v1/ivy/feed/latest" },
 ];
 /* Ivy's three modes (founder 2026-12-18: "three modes short medium long
@@ -37,6 +37,15 @@ const MODES = [
   { key: "long", label: "Sagas", hint: "Up to 30 minutes" },
 ];
 const RANGE_HEADER = "bytes=0-262143";
+
+/** A maker's short name: "knight.macksie.local" reads as "knight". */
+export function shortName(identity) {
+  return String(identity || "").split(".")[0] || "someone";
+}
+function count(n) {
+  const v = Number(n) || 0;
+  return v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : String(v);
+}
 
 function streamUrl(videoId) {
   return `${coreBaseUrl()}/api/v1/ivy/videos/${encodeURIComponent(videoId)}/stream`;
@@ -89,7 +98,6 @@ async function prefetchHead(videoId) {
 }
 
 export default function IvyFeed() {
-  const [showLive, setShowLive] = useState(() => window.location.hash.includes("live"));
   const [kind, setKind] = useState("foryou");
   const [mode, setMode] = useState("");
   const [summoned, setSummoned] = useState(() => new Set());
@@ -340,15 +348,23 @@ export default function IvyFeed() {
   if (creator) {
     const following = follows.includes(creator.creator);
     return (
-      <section className="ivy-feed-box">
-        <button type="button" onClick={() => setCreator(null)}>‹ Back to the feed</button>
-        <h2>{creator.creator}</h2>
-        <p>{creator.follower_count} following · {creator.items.length} clips in hand</p>
-        <button type="button" onClick={toggleFollow}>{following ? "Unfollow" : "Follow"}</button>
-        <TipButton name={creator.creator} label={`Tip ${creator.creator}`} />
-        <div className="ivy-feed-creator-clips">
+      <section className="ivy-feed-box ivy-creator">
+        <button type="button" className="ivy-back" onClick={() => setCreator(null)}><FiChevronLeft /> Back</button>
+        <header>
+          <span className="ivy-avatar big">{shortName(creator.creator).slice(0, 1).toUpperCase()}</span>
+          <div>
+            <h2>{shortName(creator.creator)}</h2>
+            <p>{count(creator.follower_count)} followers · {creator.items.length} clips</p>
+          </div>
+          <button type="button" className={following ? "ivy-pill" : "ivy-pill primary"} onClick={toggleFollow}>{following ? "Following" : "Follow"}</button>
+          <TipButton name={creator.creator} label="Tip" />
+        </header>
+        <div className="ivy-tiles">
           {creator.items.map((clip) => (
-            <p key={clip.video_id}>{clip.title} · 👍 {clip.mark_counts?.rise || 0} · 💬 {clip.comment_count || 0}</p>
+            <figure key={clip.video_id}>
+              {clip.cover_file_name ? <img src={coverUrl(clip.video_id)} alt="" /> : <span><FiFilm /></span>}
+              <figcaption><strong>{clip.title}</strong><small><FiHeart /> {count(clip.mark_counts?.rise)} · <FiMessageCircle /> {count(clip.comment_count)}</small></figcaption>
+            </figure>
           ))}
         </div>
       </section>
@@ -357,44 +373,40 @@ export default function IvyFeed() {
 
   return (
     <section className="ivy-feed-box">
-      <div className="ivy-feed-switch" role="tablist" aria-label="Ivy feeds">
-        {FEEDS.map((feed) => (
-          <button
-            key={feed.key}
-            type="button"
-            title={feed.hint}
-            className={kind === feed.key ? "active" : ""}
-            onClick={() => { interactedRef.current = true; setKind(feed.key); }}
-          >{feed.label}</button>
-        ))}
-        <button
-          type="button"
-          title="Go live, or watch who is live now"
-          className={`ivy-live-tab${showLive ? " active" : ""}`}
-          onClick={() => setShowLive(!showLive)}
-        >Live</button>
-        <span>Newest first. No secret algorithm.</span>
-      </div>
-      {showLive ? <LivePicker app="ivy" /> : <>
-      <div className="ivy-modes" role="tablist" aria-label="Lengths">
-        {MODES.map((m) => (
-          <button
-            key={m.key || "all"}
-            type="button"
-            role="tab"
-            aria-selected={mode === m.key}
-            title={m.hint}
-            className={mode === m.key ? "active" : ""}
-            onClick={() => { interactedRef.current = true; setMode(m.key); }}
-          >{m.label}</button>
-        ))}
+      <div className="ivy-topbar">
+        <div className="ivy-feeds" role="tablist" aria-label="Ivy feeds">
+          {FEEDS.map((feed) => (
+            <button
+              key={feed.key}
+              type="button"
+              role="tab"
+              aria-selected={kind === feed.key}
+              title={feed.hint}
+              className={kind === feed.key ? "active" : ""}
+              onClick={() => { interactedRef.current = true; setKind(feed.key); }}
+            >{feed.label}</button>
+          ))}
+        </div>
+        <div className="ivy-modes" role="tablist" aria-label="Lengths">
+          {MODES.map((m) => (
+            <button
+              key={m.key || "all"}
+              type="button"
+              role="tab"
+              aria-selected={mode === m.key}
+              title={m.hint}
+              className={mode === m.key ? "active" : ""}
+              onClick={() => { interactedRef.current = true; setMode(m.key); }}
+            >{m.label}</button>
+          ))}
+        </div>
       </div>
       {error && <div className="ivy-notice error">{error}</div>}
       {!loaded ? <p>Loading…</p>
         : items.length === 0 ? (
           <XuEmpty className="ivy-empty" text={kind === "following"
             ? "Nothing here yet. Follow a creator, and their new clips will stand here, newest first."
-            : "Nothing climbs the Ivy yet. Add the first clip below."} />
+            : "No clips yet. Tap Make to post the first one."} />
         ) : (
           <div
             className="ivy-feed-river"
@@ -418,19 +430,15 @@ export default function IvyFeed() {
                   )}
                 </video>
                 <div className="ivy-feed-overlay">
-                  <button type="button" onClick={() => openCreator(clip.author_identity)}>
-                    {clip.author_identity}
+                  <button type="button" className="ivy-maker" onClick={() => openCreator(clip.author_identity)}>
+                    <span className="ivy-avatar">{shortName(clip.author_identity).slice(0, 1).toUpperCase()}</span>
+                    {shortName(clip.author_identity)}
                   </button>
-                  {index === active && <TipButton name={clip.author_identity} className="ivy-tip" />}
-                  <p>{clip.description ? `${clip.title}: ${clip.description}` : clip.title}</p>
+                  <strong>{clip.title}</strong>
+                  {clip.description && <p>{clip.description}</p>}
                 </div>
                 <div className="ivy-feed-hands">
-                  {clip.captions_file_name && (
-                    <button type="button" aria-pressed={captionsOn} onClick={() => setCaptionsOn((held) => !held)}>
-                      {captionsOn ? "Captions on" : "Captions off"}
-                    </button>
-                  )}
-                  <button type="button" onClick={(event) => {
+                  <button type="button" className={risen.has(clip.video_id) ? "on" : ""} aria-label="Rise" onClick={(event) => {
                     if (!risen.has(clip.video_id)) {
                       const slide = event.currentTarget.closest(".ivy-feed-slide");
                       const b = event.currentTarget.getBoundingClientRect();
@@ -439,21 +447,28 @@ export default function IvyFeed() {
                     }
                     toggleRise(clip);
                   }}>
-                    {risen.has(clip.video_id) ? "Risen" : "Rise"} · {clip.mark_counts?.rise || 0}
+                    <i><FiHeart /></i><span>{count(clip.mark_counts?.rise)}</span>
                   </button>
-                  <button type="button" onClick={() => openComments(clip)}>
-                    💬 {clip.comment_count || 0}
+                  <button type="button" aria-label="Comments" onClick={() => openComments(clip)}>
+                    <i><FiMessageCircle /></i><span>{count(clip.comment_count)}</span>
                   </button>
-                  <button type="button" title="Share to the Plaza" onClick={() => shareToPlaza({ kind: "video", url: "#/ward/ivy", title: clip.title, note: clip.author_identity })}>
-                    Herald it
+                  {index === active && <TipButton name={clip.author_identity} className="ivy-tip" label="Tip" />}
+                  <button type="button" aria-label="Share to Plaza" onClick={() => shareToPlaza({ kind: "video", url: "#/ward/ivy", title: clip.title, note: clip.author_identity })}>
+                    <i><FiShare2 /></i><span>Share</span>
                   </button>
+                  {clip.captions_file_name && (
+                    <button type="button" aria-pressed={captionsOn} className={captionsOn ? "on" : ""} aria-label={captionsOn ? "Captions on" : "Captions off"} onClick={() => setCaptionsOn((held) => !held)}>
+                      <i><FiType /></i><span>CC</span>
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="ivy-summon"
+                    className={summoned.has(clip.video_id) ? "on" : ""}
                     disabled={summoned.has(clip.video_id)}
+                    aria-label="Report to the Round Table"
                     title="Report this to the Round Table"
                     onClick={() => summonTable(clip)}
-                  >{summoned.has(clip.video_id) ? "Table summoned" : "Summon the Table"}</button>
+                  ><i><FiFlag /></i><span>{summoned.has(clip.video_id) ? "Sent" : "Report"}</span></button>
                 </div>
               </article>
             ))}
@@ -462,8 +477,8 @@ export default function IvyFeed() {
       {commentsFor && (
         <div className="ivy-feed-comments">
           <div>
-            <strong>Murmurs · {commentsFor.title}</strong>
-            <button type="button" onClick={() => setCommentsFor(null)}>Close</button>
+            <strong>Comments</strong>
+            <button type="button" aria-label="Close" onClick={() => setCommentsFor(null)}><FiX /></button>
           </div>
           {comments === null ? <p>Loading…</p>
             : comments.length === 0 ? <XuEmpty className="xu-empty--compact" text="No words yet. Speak the first one." />
@@ -473,18 +488,16 @@ export default function IvyFeed() {
                   {comment.held ? `${comment.body} (held for the Table)` : comment.body}
                 </p>
               ))}
-          <label htmlFor="ivy-feed-comment">Add a comment</label>
           <textarea
             id="ivy-feed-comment"
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
             rows={2}
-            placeholder="Your words on this clip"
+            placeholder="Add a comment"
           />
-          <button type="button" onClick={postComment}>Post comment</button>
+          <button type="button" className="ivy-pill primary" onClick={postComment} disabled={!draft.trim()}>Send</button>
         </div>
       )}
-      </>}
     </section>
   );
 }
