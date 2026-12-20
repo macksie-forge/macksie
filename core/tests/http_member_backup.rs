@@ -562,9 +562,11 @@ async fn make_backed_up_world_with_device_copy(holder: &LabHolder) -> (TempDir, 
 
     handle.stop().await.expect("stop Core A");
 
+    // The bytes on disk (sealed at rest) are what travels, byte for byte.
     let source = std::fs::read(state.join("arrangements.json")).expect("A arrangements");
+    let opened = macksie_core::state_seal::read(state.join("arrangements.json")).expect("A arrangements opens");
     assert!(
-        String::from_utf8_lossy(&source).contains("lab-desk"),
+        String::from_utf8_lossy(&opened).contains("lab-desk"),
         "the source file carries the device copy"
     );
 

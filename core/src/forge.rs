@@ -177,7 +177,7 @@ pub fn load_forge_store(base_dir: Option<&Path>) -> AppResult<ForgeStore> {
 impl ForgeStore {
     pub fn load_from_paths(path: PathBuf, repos_dir: PathBuf) -> AppResult<Self> {
         let data: ForgeData = if path.exists() {
-            let bytes = fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the forge store: {error}"))?
@@ -1500,7 +1500,7 @@ mod tests {
         let (_view, plain) = store
             .create_git_token("knight", "ci", &[], 100)
             .expect("mint");
-        let ledger = fs::read_to_string(dir.path().join("forge.json")).expect("ledger");
+        let ledger = crate::state_seal::read_to_string(dir.path().join("forge.json")).expect("ledger");
         assert!(
             !ledger.contains(&plain),
             "the plain git token must never rest in the ledger"

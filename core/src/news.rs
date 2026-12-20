@@ -746,7 +746,7 @@ impl NewsDesk {
     pub fn new(custom_path: Option<PathBuf>) -> Self {
         let custom = custom_path
             .as_ref()
-            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|p| crate::state_seal::read(p).ok())
             .and_then(|b| serde_json::from_slice::<CustomFile>(&b).ok())
             .map(|f| f.feeds)
             .unwrap_or_default();
@@ -891,6 +891,7 @@ impl NewsDesk {
     fn save(&self, feeds: &[Feed]) -> AppResult<()> {
         let Some(path) = &self.custom_path else { return Ok(()) };
         let bytes = serde_json::to_vec_pretty(&CustomFile { feeds: feeds.to_vec() }).map_err(|e| e.to_string())?;
+        let bytes = crate::state_seal::seal_for(path, &bytes)?; // sealed at rest (state_seal)
         let tmp = path.with_extension("json.tmp");
         std::fs::write(&tmp, bytes).map_err(|e| format!("Could not save the feed list: {e}"))?;
         std::fs::rename(&tmp, path).map_err(|e| format!("Could not save the feed list: {e}"))?;

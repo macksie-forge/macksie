@@ -315,7 +315,7 @@ fn load_mbk(base_dir: Option<&Path>) -> AppResult<Option<Zeroizing<[u8; 32]>>> {
     if !path.exists() {
         return Ok(None);
     }
-    let bytes = fs::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+    let bytes = crate::state_seal::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
     let key: [u8; 32] = bytes
         .try_into()
         .map_err(|_| "backup-key is not 32 bytes; refusing to use it".to_string())?;
@@ -414,7 +414,7 @@ pub fn setup_backup(base_dir: Option<&Path>, reset: bool) -> AppResult<Option<St
 fn load_recovery_envelope(base_dir: Option<&Path>) -> AppResult<RecoveryEnvelope> {
     let path = state_dir(base_dir)?.join(RECOVERY_FILE);
     let text =
-        fs::read_to_string(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+        crate::state_seal::read_to_string(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
     serde_json::from_str(&text).map_err(|e| format!("Invalid recovery envelope: {e}"))
 }
 
@@ -567,7 +567,7 @@ fn build_snapshot(base_dir: Option<&Path>, mbk: &[u8; 32]) -> AppResult<BuiltSna
     let mut chunks: Vec<BuiltChunk> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     for name in member_world_files(&state)? {
-        let data = fs::read(state.join(&name))
+        let data = std::fs::read(state.join(&name)) // byte for byte: sealed files travel sealed, with keys.json
             .map_err(|e| format!("Could not read state file {name}: {e}"))?;
         let file_sha = sha256_hex(&data);
         let mut ids = Vec::new();
@@ -698,7 +698,7 @@ fn load_ledger(state: &Path) -> Ledger {
 
 fn load_ledger_at(state: &Path, now: u64) -> Ledger {
     let path = state.join(LEDGER_FILE);
-    let mut ledger: Ledger = fs::read_to_string(&path)
+    let mut ledger: Ledger = crate::state_seal::read_to_string(&path)
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default();
@@ -850,7 +850,7 @@ fn http_request(
 
 fn holder_token(base_dir: Option<&Path>) -> AppResult<String> {
     let path = state_dir(base_dir)?.join(HOLDER_TOKEN_FILE);
-    let token = fs::read_to_string(&path).map_err(|_| {
+    let token = crate::state_seal::read_to_string(&path).map_err(|_| {
         "No backup holder is paired. Run `member-backup set-holder <address> <token>` first."
             .to_string()
     })?;
@@ -865,7 +865,7 @@ pub fn set_holder(base_dir: Option<&Path>, address: &str, token: &str) -> AppRes
     // typed loader and this CLI can never disagree about where they live.
     let config_path = state.join("core.json");
     let mut config: serde_json::Value = if config_path.exists() {
-        let text = fs::read_to_string(&config_path)
+        let text = crate::state_seal::read_to_string(&config_path)
             .map_err(|e| format!("Could not read core.json: {e}"))?;
         serde_json::from_str(&text).map_err(|e| format!("Invalid core.json: {e}"))?
     } else {
@@ -1087,7 +1087,7 @@ impl Default for BackupSchedule {
 }
 
 fn load_schedule(state: &Path) -> BackupSchedule {
-    fs::read_to_string(state.join(SCHEDULE_FILE))
+    crate::state_seal::read_to_string(state.join(SCHEDULE_FILE))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
@@ -1144,7 +1144,7 @@ pub fn backup_status(base_dir: Option<&Path>, now: u64) -> AppResult<BackupStatu
 }
 
 fn last_run_complete(state: &Path) -> bool {
-    fs::read_to_string(state.join(LAST_RUN_FILE))
+    crate::state_seal::read_to_string(state.join(LAST_RUN_FILE))
         .ok()
         .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
         .and_then(|note| note.get("complete").and_then(|v| v.as_bool()))
@@ -1382,7 +1382,7 @@ fn pairings_path(state: &Path) -> PathBuf {
 }
 
 fn load_pairings(state: &Path) -> Pairings {
-    fs::read_to_string(pairings_path(state))
+    crate::state_seal::read_to_string(pairings_path(state))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
@@ -1629,7 +1629,7 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
                 Err(_) => respond(stream, 500, b"store failed"),
             }
         }
-        ("GET", ["chunks", id]) => match fs::read(member_dir.join("chunks").join(id)) {
+        ("GET", ["chunks", id]) => match crate::state_seal::read(member_dir.join("chunks").join(id)) {
             Ok(bytes) => respond(stream, 200, &bytes),
             Err(_) => respond(stream, 404, b"not held"),
         },
@@ -1736,7 +1736,7 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
             }
         }
         ("GET", ["snapshots", id]) => {
-            match fs::read(member_dir.join("snapshots").join(format!("{id}.json"))) {
+            match crate::state_seal::read(member_dir.join("snapshots").join(format!("{id}.json"))) {
                 Ok(bytes) => respond(stream, 200, &bytes),
                 Err(_) => respond(stream, 404, b"not held"),
             }
@@ -1842,7 +1842,7 @@ fn market_quotas_path(state: &Path) -> PathBuf {
 }
 
 fn load_market_quotas(state: &Path) -> MarketQuotas {
-    fs::read_to_string(market_quotas_path(state))
+    crate::state_seal::read_to_string(market_quotas_path(state))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
@@ -1903,7 +1903,7 @@ fn market_index_path(state: &Path, contract_id: &str) -> PathBuf {
 }
 
 fn load_market_index(state: &Path, contract_id: &str) -> Vec<String> {
-    fs::read_to_string(market_index_path(state, contract_id))
+    crate::state_seal::read_to_string(market_index_path(state, contract_id))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
@@ -1964,7 +1964,7 @@ pub fn read_market_chunk_by_id(
     chunk_id: &str,
 ) -> Option<Vec<u8>> {
     let state = state_dir(base_dir).ok()?;
-    fs::read(
+    crate::state_seal::read(
         market_contract_dir(&state, contract_id)
             .join("chunks")
             .join(chunk_id),

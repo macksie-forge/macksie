@@ -233,7 +233,7 @@ pub fn load_friends_store(base_dir: Option<&Path>) -> AppResult<FriendsStore> {
 impl FriendsStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let data: FriendsData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the friends store: {error}"))?

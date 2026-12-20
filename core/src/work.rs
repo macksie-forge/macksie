@@ -353,7 +353,7 @@ pub fn load_work_store(base_dir: Option<&Path>) -> AppResult<WorkStore> {
 impl WorkStore {
     pub fn load_from_paths(posts_path: PathBuf, records_path: PathBuf) -> AppResult<Self> {
         let data: WorkData = if posts_path.exists() {
-            let bytes = std::fs::read(&posts_path)
+            let bytes = crate::state_seal::read(&posts_path)
                 .map_err(|error| format!("Could not read {}: {error}", posts_path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the work store: {error}"))?
@@ -362,7 +362,7 @@ impl WorkStore {
         };
         let mut records: Vec<WorkRecord> = Vec::new();
         if records_path.exists() {
-            let text = std::fs::read_to_string(&records_path)
+            let text = crate::state_seal::read_to_string(&records_path)
                 .map_err(|error| format!("Could not read {}: {error}", records_path.display()))?;
             for (index, line) in text.lines().enumerate() {
                 let line = line.trim();

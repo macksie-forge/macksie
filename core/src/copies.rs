@@ -104,7 +104,7 @@ pub fn load_copies_store(base_dir: Option<&Path>) -> CopiesStore {
     let path = state_dir(base_dir).ok().map(|dir| dir.join(COPIES_FILE));
     let data = path
         .as_ref()
-        .and_then(|path| fs::read_to_string(path).ok())
+        .and_then(|path| crate::state_seal::read_to_string(path).ok())
         .and_then(|text| serde_json::from_str::<Data>(&text).ok())
         .unwrap_or_default();
     CopiesStore { path, inner: Mutex::new(data) }

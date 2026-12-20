@@ -168,6 +168,23 @@ Tests: `ivy_crypto` unit tests (keyring per owner, reopen, wrong device key refu
 
 Tests (2026-12-20, minidesk, after encryption): Core lib 1,299/1,299; full Core suite 1,620 passed, 1 failed (`demo_two_node_fixture`, same as before: the `macksie-directory` binary is not built); frontend 155/155; desktop 496/496.
 
+## Core state encryption at rest (2026-12-20, branch `ivy-new-look`)
+Maxwell, Dec 20: "make sure all personal data is encrypted and all systems secure", then "keep building". Built in `core/src/state_seal.rs`.
+
+How it works: when the Core opens its device key it registers its data folder; from then on every `.json` state file written through the Core's shared writers (`paths::write_private_file_atomic`, `write_private_file`, every store's `save_json`, and the own-code writers of accounts, Kin, mail settings, messages, notes, passwords, calendar, lists, outbox, notifications, trusted devices, key exchange, tip jars, Plaza square, news feeds and the Vault key index) rests sealed (AES-256-GCM, key drawn from the device exchange key, each file bound to its own name). Every read in the Core goes through `state_seal::read`, which opens sealed and plain files alike. On start, plain `.json` files directly in the folder are sealed in place, each opened and compared before it replaces the plain one. The `macksie-core` tools (accounts, mail, seeds, bank, member-backup and the rest) open the device key first, so they read and write sealed state too.
+
+Stays plain on purpose: `keys.json`, `identity.json`, `device.json`, `core.json` (read before the device key opens; identity also by the public-profile server), `hands.json`, `leaderboard.json` (read by other programs), Ivy's own sealed files, append-only `.jsonl` logs (security log, events, standing, work records, signup queue), single-value secret files (auth token, LiveKit, bridge, door, backup key), and anything not JSON (game saves, media, Forge repositories, Sentry clips). Subfolders' plain `.json` are sealed when next saved, not swept at start.
+
+The Vault: its objects were already encrypted, but the master key sat in plain text in `vault_keys.json`; that file is now sealed, so a copied folder no longer opens the Vault.
+
+Member backup still copies files byte for byte (sealed files travel sealed, with `keys.json`), so a restore opens on the new machine as before.
+
+Bug caught by the suite before install: four writers appended a newline after the bytes, which would have broken the sealed box (and accounts, Kin, outbox and the Vault key index after their first save). The newline now goes inside the box.
+
+Tests (2026-12-20, minidesk): full Core suite 1,627 passed, 1 failed (`demo_two_node_fixture`, the long-known one: the directory binary is not built); new `state_seal` unit tests and `core/tests/http_state_sealed.rs` (a Core started on plain state seals it, keeps startup files plain, members still sign in, it all opens after a restart, and the member's email is nowhere on disk in the clear); frontend 155/155; desktop 496/496. Tests that read state files directly now read through `state_seal`, with the same assertions; the member-backup test hashes the raw (sealed) bytes, which is what travels.
+
+Same limits as Ivy: encryption at rest only; losing `keys.json` (or what unlocks it) loses everything sealed. **Device-key recovery is built but not turned on** on megadesk (`keys.json` has only the platform slot): Maxwell runs `~/macksie-door-deploy/bin/macksie-core keys recovery-enable` and types a recovery passphrase he keeps somewhere safe. Old backup copies such as `accounts.json.bak-20261206-run18` are not `.json` by name, so they stay plain; deleting them is Maxwell's call.
+
 ## Access (founder 2026-12-16, handoff section on trolls)
 | | Visitor (automatic, no account) | Saved account (named troll) | Round Table (knight or dame, invite only) |
 |---|---|---|---|

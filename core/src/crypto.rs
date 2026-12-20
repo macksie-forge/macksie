@@ -167,7 +167,7 @@ pub fn protect_device_keys_with_platform_store(base_dir: Option<&Path>) -> AppRe
     let secret = platform_wrapping_secret(base_dir)?;
     let path = state_dir(base_dir)?.join("keys.json");
     if path.exists() {
-        let text = fs::read_to_string(&path)
+        let text = crate::state_seal::read_to_string(&path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
         let value: serde_json::Value = serde_json::from_str(&text)
             .map_err(|error| format!("Invalid key file {}: {error}", path.display()))?;
@@ -221,7 +221,7 @@ pub fn enable_device_key_recovery_with_secret(
         load_or_create_device_keys_for_kind(&path, Some(platform_secret), SecretKind::Platform)?;
     }
     let value: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(&path)
+        &crate::state_seal::read_to_string(&path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?,
     )
     .map_err(|error| format!("Invalid key file {}: {error}", path.display()))?;
@@ -289,7 +289,7 @@ pub fn recover_device_keys_with_secret(
     validate_recovery_secret(recovery_secret)?;
     let path = state_dir(base_dir)?.join("keys.json");
     let value: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(&path)
+        &crate::state_seal::read_to_string(&path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?,
     )
     .map_err(|error| format!("Invalid key file {}: {error}", path.display()))?;
@@ -348,7 +348,7 @@ fn load_or_create_device_keys_for_kind(
         fs::set_permissions(path, fs::Permissions::from_mode(0o600))
             .map_err(|error| format!("Could not secure {}: {error}", path.display()))?;
 
-        let text = fs::read_to_string(path)
+        let text = crate::state_seal::read_to_string(path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
         let value: serde_json::Value = serde_json::from_str(&text)
@@ -884,7 +884,7 @@ fn decrypt_stored_key(
 }
 
 pub fn encrypt_device_key_file(path: &Path, passphrase: &str) -> AppResult<()> {
-    let text = fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     let value: serde_json::Value = serde_json::from_str(&text)
         .map_err(|error| format!("Invalid key file {}: {error}", path.display()))?;
@@ -1128,7 +1128,7 @@ mod tests {
 
         encrypt_device_key_file(&path, "correct horse battery staple").expect("encrypt keys");
 
-        let encrypted_text = fs::read_to_string(&path).expect("read encrypted key file");
+        let encrypted_text = crate::state_seal::read_to_string(&path).expect("read encrypted key file");
         let encrypted: EncryptedDeviceKeyV3 =
             serde_json::from_str(&encrypted_text).expect("encrypted key document");
         assert_eq!(encrypted.version, 3);
@@ -1161,7 +1161,7 @@ mod tests {
         let created = load_or_create_device_keys_with_passphrase(&path, Some("creation secret"))
             .expect("create encrypted keys");
         let document: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            serde_json::from_str(&crate::state_seal::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(document["version"], 3);
         assert!(document.get("private_key").is_none());
 
@@ -1183,7 +1183,7 @@ mod tests {
             load_or_create_device_keys_with_passphrase(&path, Some("systemd host credential"))
                 .expect("migrate with host credential");
         let document: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            serde_json::from_str(&crate::state_seal::read_to_string(&path).unwrap()).unwrap();
 
         assert_eq!(document["version"], 3);
         assert!(document.get("private_key").is_none());
@@ -1205,7 +1205,7 @@ mod tests {
         assert!(wrong.contains("locked"));
 
         let mut encrypted: EncryptedDeviceKeyV3 =
-            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            serde_json::from_str(&crate::state_seal::read_to_string(&path).unwrap()).unwrap();
         let mut ciphertext = STANDARD.decode(&encrypted.ciphertext).unwrap();
         ciphertext[0] ^= 1;
         encrypted.ciphertext = STANDARD.encode(ciphertext);
@@ -1226,7 +1226,7 @@ mod tests {
         load_or_create_device_keys_with_passphrase(&path, Some("right secret"))
             .expect("create encrypted keys");
         let mut encrypted: EncryptedDeviceKeyV3 =
-            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            serde_json::from_str(&crate::state_seal::read_to_string(&path).unwrap()).unwrap();
         encrypted.slots[0].memory_kib = u32::MAX;
         write_private_file_atomic(&path, serde_json::to_vec(&encrypted).unwrap()).unwrap();
 
@@ -1244,7 +1244,7 @@ mod tests {
         let encrypted_path = directory.path().join("encrypted.json");
         let original = load_or_create_device_keys(&plaintext_path).unwrap();
         let stored: StoredDeviceKey =
-            serde_json::from_str(&fs::read_to_string(&plaintext_path).unwrap()).unwrap();
+            serde_json::from_str(&crate::state_seal::read_to_string(&plaintext_path).unwrap()).unwrap();
         let encrypted =
             encrypt_stored_key_v3(&stored, "platform secret", Some("recovery words")).unwrap();
         write_encrypted_v3(&encrypted_path, &encrypted).unwrap();
@@ -1478,7 +1478,7 @@ mod tests {
 
         // The on-disk file now has the exchange_private_key populated.
         let read_back: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&path).expect("read back"))
+            serde_json::from_str(&crate::state_seal::read_to_string(&path).expect("read back"))
                 .expect("parse on-disk JSON");
         assert!(
             read_back.get("exchange_private_key").is_some(),
@@ -1561,7 +1561,7 @@ mod tests {
         // function should detect the missing exchange key, generate a
         // fresh one, persist it as plaintext v1, and return valid DeviceKeys.
         let encrypted_value: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&path).expect("read v3 payload"))
+            serde_json::from_str(&crate::state_seal::read_to_string(&path).expect("read v3 payload"))
                 .expect("parse v3 payload as JSON");
         let encrypted_v3: EncryptedDeviceKeyV3 =
             serde_json::from_value(encrypted_value).expect("parse as EncryptedDeviceKeyV3");
@@ -1577,7 +1577,7 @@ mod tests {
         // v1 StoredDeviceKey (not re-encrypted). Verify the exchange
         // key is present in the on-disk plaintext.
         let read_back: serde_json::Value =
-            serde_json::from_str(&fs::read_to_string(&path).expect("read back"))
+            serde_json::from_str(&crate::state_seal::read_to_string(&path).expect("read back"))
                 .expect("parse on-disk JSON");
         assert!(
             read_back.get("exchange_private_key").is_some(),
@@ -1588,7 +1588,7 @@ mod tests {
         // StoredDeviceKey. Read and parse it directly, then pass it
         // to device_keys_from_stored again.
         let stored2: StoredDeviceKey =
-            serde_json::from_str(&fs::read_to_string(&path).expect("read plaintext v1 again"))
+            serde_json::from_str(&crate::state_seal::read_to_string(&path).expect("read plaintext v1 again"))
                 .expect("parse plaintext v1 StoredDeviceKey again");
 
         let second =

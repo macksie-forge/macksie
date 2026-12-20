@@ -512,7 +512,7 @@ impl FileStore {
             let content_path = self.files_dir.join(&metadata.file_id);
 
             // Read the current on-disk bytes (plaintext).
-            let plaintext = fs::read(&content_path).map_err(|e| {
+            let plaintext = crate::state_seal::read(&content_path).map_err(|e| {
                 format!("Migration: could not read {}: {e}", content_path.display())
             })?;
 
@@ -611,7 +611,7 @@ impl FileStore {
 
         let content_path = self.files_dir.join(&metadata.file_id);
 
-        let disk_bytes = fs::read(&content_path)
+        let disk_bytes = crate::state_seal::read(&content_path)
             .map_err(|error| format!("Could not read {}: {error}", content_path.display()))?;
 
         // Transparently decrypt if the object is encrypted and we have
@@ -741,7 +741,7 @@ impl FileStore {
             .map_err(|_| unknown())?;
 
         let content_path = self.files_dir.join(&metadata.file_id);
-        let disk_bytes = fs::read(&content_path).map_err(|_| unknown())?;
+        let disk_bytes = crate::state_seal::read(&content_path).map_err(|_| unknown())?;
         let aad = crate::vault_crypto::build_associated_data(
             file_id,
             metadata.visibility.as_str(),
@@ -808,7 +808,7 @@ fn load_index(path: &Path) -> AppResult<Vec<StoredFile>> {
         return Ok(Vec::new());
     }
 
-    let text = fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
     let index: FileIndex = serde_json::from_str(&text)
@@ -838,7 +838,7 @@ fn save_index(path: &Path, files: &[StoredFile]) -> AppResult<()> {
         .open(path)
         .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
 
-    file.write_all(format!("{text}\n").as_bytes())
+    file.write_all(&crate::state_seal::seal_for(path, format!("{text}\n").as_bytes())?)
         .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
 
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))
@@ -1326,7 +1326,7 @@ mod tests {
 
         // Read the raw bytes from disk — they must NOT be the plaintext.
         let content_path = store.files_dir.join(&stored.file_id);
-        let disk_bytes = fs::read(&content_path).expect("read disk");
+        let disk_bytes = crate::state_seal::read(&content_path).expect("read disk");
         assert!(
             crate::vault_crypto::is_encrypted_object(&disk_bytes),
             "on-disk bytes must be encrypted"
@@ -1379,7 +1379,7 @@ mod tests {
         assert!(stored.encryption_algorithm.is_none());
 
         let content_path = store.files_dir.join(&stored.file_id);
-        let disk_bytes = fs::read(&content_path).expect("read disk");
+        let disk_bytes = crate::state_seal::read(&content_path).expect("read disk");
         assert_eq!(disk_bytes, plaintext, "public files stay plaintext on disk");
     }
 
@@ -1404,7 +1404,7 @@ mod tests {
 
         // Read the raw ciphertext from disk (simulating a storage peer).
         let content_path = store.files_dir.join(&stored.file_id);
-        let disk_bytes = fs::read(&content_path).expect("read disk");
+        let disk_bytes = crate::state_seal::read(&content_path).expect("read disk");
 
         // Try to decrypt with a random key — must fail.
         let wrong_cek = crate::vault_crypto::ContentEncryptionKey::generate();
@@ -1498,7 +1498,7 @@ mod tests {
 
         // Verify the private file is now encrypted on disk.
         let content_path = store.files_dir.join(&stored_private.file_id);
-        let disk_bytes = fs::read(&content_path).expect("read migrated file");
+        let disk_bytes = crate::state_seal::read(&content_path).expect("read migrated file");
         assert!(
             crate::vault_crypto::is_encrypted_object(&disk_bytes),
             "migrated file must be encrypted"
@@ -1510,7 +1510,7 @@ mod tests {
 
         // Verify the public file is still plaintext on disk.
         let public_path = store.files_dir.join(&stored_public.file_id);
-        let public_disk = fs::read(&public_path).expect("read public file");
+        let public_disk = crate::state_seal::read(&public_path).expect("read public file");
         assert_eq!(public_disk, public_data, "public file stays plaintext");
     }
 

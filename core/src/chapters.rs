@@ -300,7 +300,7 @@ pub fn load_chapters_store(base_dir: Option<&Path>) -> AppResult<ChaptersStore> 
 impl ChaptersStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let data: ChaptersData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             if bytes.is_empty() {
                 ChaptersData::default()

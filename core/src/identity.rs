@@ -16,7 +16,7 @@ pub fn load_identity(base_dir: Option<&Path>) -> AppResult<Identity> {
     let username = env::var("USER").unwrap_or_else(|_| "user".to_string());
 
     let hostname =
-        fs::read_to_string("/etc/hostname").unwrap_or_else(|_| "macksie-device".to_string());
+        crate::state_seal::read_to_string("/etc/hostname").unwrap_or_else(|_| "macksie-device".to_string());
 
     let node_name = match hostname.trim() {
         "" => "macksie-device",
@@ -81,7 +81,7 @@ fn load_or_create_identity(path: &Path, username: &str, node_name: &str) -> AppR
         return Ok(identity);
     }
 
-    let text = fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
     let identity: Identity = serde_json::from_str(&text)

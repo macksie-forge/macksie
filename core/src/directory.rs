@@ -306,7 +306,7 @@ impl BusinessIndex {
             packs: Vec::new(),
         };
         for path in &files {
-            let bytes = std::fs::read(path)
+            let bytes = crate::state_seal::read(path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             let file_name = path
                 .file_name()
@@ -674,7 +674,7 @@ pub fn load_directory_store(base_dir: Option<&Path>) -> AppResult<DirectoryStore
 
 impl DirectoryStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
-        let data = match std::fs::read(&path) {
+        let data = match crate::state_seal::read(&path) {
             Ok(bytes) if !bytes.is_empty() => serde_json::from_slice::<DirectoryData>(&bytes)
                 .map_err(|error| format!("Could not parse the directory store: {error}"))?,
             _ => DirectoryData::default(),

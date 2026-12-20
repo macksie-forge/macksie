@@ -358,7 +358,7 @@ fn load_trusted_devices(path: &Path) -> AppResult<Vec<TrustedDevice>> {
         return Ok(Vec::new());
     }
 
-    let text = fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
     let file: TrustedDeviceFile = serde_json::from_str(&text)
@@ -388,7 +388,7 @@ fn save_trusted_devices(path: &Path, devices: &[TrustedDevice]) -> AppResult<()>
         .open(path)
         .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
 
-    file.write_all(format!("{text}\n").as_bytes())
+    file.write_all(&crate::state_seal::seal_for(path, format!("{text}\n").as_bytes())?)
         .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
 
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))

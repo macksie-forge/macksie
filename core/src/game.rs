@@ -350,7 +350,7 @@ pub struct GameStore {
 
 fn load_json<T: for<'de> Deserialize<'de> + Default>(path: &Path, what: &str) -> AppResult<T> {
     if path.exists() {
-        let bytes = std::fs::read(path)
+        let bytes = crate::state_seal::read(path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
         serde_json::from_slice::<T>(&bytes)
             .map_err(|error| format!("Could not parse {what}: {error}"))

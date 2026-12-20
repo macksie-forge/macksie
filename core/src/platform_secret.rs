@@ -47,7 +47,7 @@ fn systemd_credential(directory: &Path) -> AppResult<Option<Zeroizing<String>>> 
         return Err("System device-key credential has an invalid size".to_string());
     }
     let mut secret = Zeroizing::new(
-        std::fs::read_to_string(&path)
+        crate::state_seal::read_to_string(&path)
             .map_err(|error| format!("Could not read the system credential: {error}"))?,
     );
     while secret.ends_with(['\r', '\n']) {
@@ -217,8 +217,8 @@ mod tests {
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
 
         let secret = provision_with_program(Some(directory.path()), &program).unwrap();
-        let arguments = std::fs::read_to_string(format!("{}.args", program.display())).unwrap();
-        let stdin = std::fs::read_to_string(format!("{}.stdin", program.display())).unwrap();
+        let arguments = crate::state_seal::read_to_string(format!("{}.args", program.display())).unwrap();
+        let stdin = crate::state_seal::read_to_string(format!("{}.stdin", program.display())).unwrap();
 
         assert_eq!(stdin, secret.as_str());
         assert!(!arguments.contains(secret.as_str()));

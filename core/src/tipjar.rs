@@ -104,7 +104,7 @@ impl TipJars {
     pub fn load(path: Option<PathBuf>) -> Self {
         let data = path
             .as_ref()
-            .and_then(|p| fs::read(p).ok())
+            .and_then(|p| crate::state_seal::read(p).ok())
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         Self { path, data: Mutex::new(data) }
@@ -125,6 +125,7 @@ impl TipJars {
         }
         if let Some(path) = &self.path {
             let bytes = serde_json::to_vec(&*data).map_err(|e| format!("Could not save the tip jar: {e}"))?;
+            let bytes = crate::state_seal::seal_for(path, &bytes)?; // sealed at rest (state_seal)
             let tmp = path.with_extension("json.tmp");
             let mut f = fs::OpenOptions::new()
                 .write(true)

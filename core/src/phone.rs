@@ -343,7 +343,7 @@ mod tests {
         assert_eq!(sent[0].to, number);
         assert_eq!(sent[0].code, code);
         let file =
-            std::fs::read_to_string(directory.path().join(LAB_OUTBOX_FILE)).expect("outbox file");
+            crate::state_seal::read_to_string(directory.path().join(LAB_OUTBOX_FILE)).expect("outbox file");
         assert!(file.contains(number) && file.contains(&code));
     }
 

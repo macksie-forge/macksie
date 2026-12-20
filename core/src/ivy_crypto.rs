@@ -147,7 +147,7 @@ impl IvyKeyring {
     }
 
     fn read_file(&self) -> AppResult<KeyFile> {
-        let text = fs::read_to_string(&self.path)
+        let text = crate::state_seal::read_to_string(&self.path)
             .map_err(|e| format!("Could not read {}: {e}", self.path.display()))?;
         serde_json::from_str(&text).map_err(|e| format!("Invalid Ivy key file: {e}"))
     }
@@ -466,7 +466,7 @@ mod tests {
         let ana = ring.key_for("ana").unwrap();
         let bo = ring.key_for("bo").unwrap();
         assert_ne!(*ana, *bo, "every owner has a key of their own");
-        let on_disk = fs::read(&path).unwrap();
+        let on_disk = crate::state_seal::read(&path).unwrap();
         assert!(!on_disk.windows(32).any(|w| w == ana.as_slice()), "no raw key rests on disk");
         let text = String::from_utf8_lossy(&on_disk);
         assert!(!text.contains("\"ana\"") && !text.contains("\"bo\""), "the key file names no owner: {text}");
@@ -521,7 +521,7 @@ mod tests {
         let path = dir.path().join("v.ivy");
         let bytes = plain(2 * PIECE_BYTES + 10);
         write_sealed_video(&path, &key, "vid", &bytes).unwrap();
-        let raw = fs::read(&path).unwrap();
+        let raw = crate::state_seal::read(&path).unwrap();
         assert!(!raw.windows(64).any(|w| w == &bytes[1000..1064]), "no plain run rests on disk");
         assert!(read_sealed_video(&path, &[1u8; 32], "vid").is_err());
         assert!(read_sealed_video(&path, &key, "other").is_err());

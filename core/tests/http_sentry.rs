@@ -321,7 +321,7 @@ async fn every_sentry_road_wants_a_session_and_the_circle_gets_nothing() {
 
     // The password sits in the 0600 file and nowhere else.
     let file = dir.path().join("cameras.json");
-    let text = std::fs::read_to_string(&file).expect("cameras.json");
+    let text = macksie_core::state_seal::read_to_string(&file).expect("cameras.json");
     assert!(text.contains("s3cret"));
     use std::os::unix::fs::PermissionsExt;
     let mode = std::fs::metadata(&file).expect("meta").permissions().mode();

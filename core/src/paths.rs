@@ -12,6 +12,7 @@ use std::{
 /// umask. This is the shared creation path for identity, device, config,
 /// caches, and restored private state.
 pub(crate) fn write_private_file(path: &Path, contents: impl AsRef<[u8]>) -> AppResult<()> {
+    let contents = crate::state_seal::seal_for(path, contents.as_ref())?;
     let parent = path
         .parent()
         .ok_or_else(|| format!("Invalid private state path: {}", path.display()))?;
@@ -34,7 +35,11 @@ pub(crate) fn write_private_file(path: &Path, contents: impl AsRef<[u8]>) -> App
 /// Atomically replaces private state by writing and syncing an owner-only
 /// sibling file before rename. A crash leaves either the previous complete
 /// file or the new complete file, never a truncated secret.
+///
+/// In a data folder whose device key is open, `.json` state is sealed on
+/// the way down (see `state_seal`); read it back with `state_seal::read`.
 pub(crate) fn write_private_file_atomic(path: &Path, contents: impl AsRef<[u8]>) -> AppResult<()> {
+    let contents = crate::state_seal::seal_for(path, contents.as_ref())?;
     let parent = path
         .parent()
         .ok_or_else(|| format!("Invalid private state path: {}", path.display()))?;
@@ -160,7 +165,7 @@ mod tests {
 
         write_private_file(&file, b"private").expect("write private file");
 
-        assert_eq!(fs::read(&file).unwrap(), b"private");
+        assert_eq!(crate::state_seal::read(&file).unwrap(), b"private");
         assert_eq!(
             fs::metadata(&file).unwrap().permissions().mode() & 0o777,
             0o600
@@ -175,7 +180,7 @@ mod tests {
 
         write_private_file_atomic(&file, b"new-complete-value").expect("atomic replace");
 
-        assert_eq!(fs::read(&file).unwrap(), b"new-complete-value");
+        assert_eq!(crate::state_seal::read(&file).unwrap(), b"new-complete-value");
         assert_eq!(
             fs::metadata(&file).unwrap().permissions().mode() & 0o777,
             0o600

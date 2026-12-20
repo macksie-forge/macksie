@@ -155,7 +155,7 @@ pub fn load_device_join_store(state_dir: Option<&Path>) -> DeviceJoinStore {
     };
     let path = dir.join(DEVICE_JOINS_FILE);
     let joins = if path.is_file() {
-        match std::fs::read_to_string(&path) {
+        match crate::state_seal::read_to_string(&path) {
             Ok(text) => match serde_json::from_str::<Vec<JoinRecord>>(&text) {
                 Ok(joins) => joins,
                 Err(error) => {
@@ -186,7 +186,7 @@ impl DeviceJoinStore {
     /// reads refresh from it, writes refresh before landing.
     fn refresh(&self, joins: &mut Vec<JoinRecord>) {
         let Some(path) = &self.path else { return };
-        if let Ok(text) = std::fs::read_to_string(path)
+        if let Ok(text) = crate::state_seal::read_to_string(path)
             && let Ok(parsed) = serde_json::from_str::<Vec<JoinRecord>>(&text)
         {
             *joins = parsed;

@@ -940,7 +940,7 @@ impl SentryRuntime {
     pub fn cpu_percent(&self, camera_id: &str) -> Option<f32> {
         let pid = self.supervisor.status(camera_id)?.pid?;
         let began = *self.started.lock().expect("started").get(camera_id)?;
-        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        let stat = crate::state_seal::read_to_string(format!("/proc/{pid}/stat")).ok()?;
         let after_name = stat.rsplit_once(')')?.1;
         let fields: Vec<&str> = after_name.split_whitespace().collect();
         let ticks: f64 =

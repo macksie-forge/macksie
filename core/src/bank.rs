@@ -53,7 +53,7 @@
 use crate::{
     config::CoreConfig,
     error::AppResult,
-    paths::{secure_state_dir, state_dir, write_private_file_atomic},
+    paths::{secure_state_dir, state_dir},
     server::AppState,
     wake,
 };
@@ -509,7 +509,7 @@ pub fn load_bank_store(base_dir: Option<&Path>, config: &CoreConfig) -> AppResul
     let dir = state_dir(base_dir)?;
     let bank_config = BankConfig::from_core(config);
 
-    let cache = match fs::read_to_string(dir.join(CACHE_FILE)) {
+    let cache = match crate::state_seal::read_to_string(dir.join(CACHE_FILE)) {
         Ok(text) => match serde_json::from_str::<BankCache>(&text) {
             Ok(cache) => Some(cache),
             Err(error) => {
@@ -543,7 +543,7 @@ pub fn load_bank_store(base_dir: Option<&Path>, config: &CoreConfig) -> AppResul
 /// `None` covers both "not there" and "moved aside".
 fn load_ledger_file<T: serde::de::DeserializeOwned>(dir: &Path, name: &str) -> Option<T> {
     let path = dir.join(name);
-    let text = fs::read_to_string(&path).ok()?;
+    let text = crate::state_seal::read_to_string(&path).ok()?;
     match serde_json::from_str::<T>(&text) {
         Ok(value) => Some(value),
         Err(error) => {
@@ -595,7 +595,7 @@ impl BankStore {
         };
         let config_path = self.dir.join("core.json");
         let mut config: serde_json::Value = if config_path.exists() {
-            let text = fs::read_to_string(&config_path)
+            let text = crate::state_seal::read_to_string(&config_path)
                 .map_err(|error| format!("Could not read core.json: {error}"))?;
             serde_json::from_str(&text).map_err(|error| format!("Invalid core.json: {error}"))?
         } else {
@@ -839,9 +839,10 @@ impl BankStore {
 }
 
 fn save_json<T: Serialize>(path: &Path, value: &T) -> AppResult<()> {
-    let text = serde_json::to_string_pretty(value)
+    // Sealed at rest when this Core's device key is open (state_seal).
+    let bytes = serde_json::to_vec_pretty(value)
         .map_err(|error| format!("Could not serialize {}: {error}", path.display()))?;
-    write_private_file_atomic(path, format!("{text}\n"))
+    crate::paths::write_private_file_atomic(path, bytes)
 }
 
 fn merge_json(into: &mut serde_json::Value, extra: serde_json::Value) {
@@ -952,7 +953,7 @@ pub fn set_address(base_dir: Option<&Path>, address: &str) -> AppResult<()> {
     let state = secure_state_dir(base_dir)?;
     let config_path = state.join("core.json");
     let mut config: serde_json::Value = if config_path.exists() {
-        let text = fs::read_to_string(&config_path)
+        let text = crate::state_seal::read_to_string(&config_path)
             .map_err(|error| format!("Could not read core.json: {error}"))?;
         serde_json::from_str(&text).map_err(|error| format!("Invalid core.json: {error}"))?
     } else {
@@ -1359,7 +1360,7 @@ mod tests {
         assert_eq!(rows[1].balance_sats, 7000);
 
         // And the ledger on disk tells the same story.
-        let text = fs::read_to_string(dir.path().join(ACCRUAL_FILE)).expect("ledger file");
+        let text = crate::state_seal::read_to_string(dir.path().join(ACCRUAL_FILE)).expect("ledger file");
         let on_disk: Vec<AccrualRow> = serde_json::from_str(&text).expect("ledger parses");
         assert_eq!(on_disk, rows);
     }

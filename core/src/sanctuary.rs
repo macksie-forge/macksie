@@ -148,7 +148,7 @@ pub fn load_sanctuary_store(base_dir: Option<&Path>) -> AppResult<SanctuaryStore
 impl SanctuaryStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let file = if path.exists() {
-            let data = std::fs::read_to_string(&path)
+            let data = crate::state_seal::read_to_string(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             serde_json::from_str::<SanctuaryFile>(&data)
                 .map_err(|error| format!("Could not parse {}: {error}", path.display()))?
@@ -162,7 +162,7 @@ impl SanctuaryStore {
                 .unwrap_or("sanctuary")
         ));
         let feed_preferences = if feed_path.exists() {
-            let data = std::fs::read_to_string(&feed_path)
+            let data = crate::state_seal::read_to_string(&feed_path)
                 .map_err(|error| format!("Could not read {}: {error}", feed_path.display()))?;
             serde_json::from_str::<SanctuaryFeedPreferences>(&data)
                 .map_err(|error| format!("Could not parse {}: {error}", feed_path.display()))?

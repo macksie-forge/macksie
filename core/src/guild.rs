@@ -135,7 +135,7 @@ impl GuildStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let state = if path.exists() {
             serde_json::from_str(
-                &std::fs::read_to_string(&path)
+                &crate::state_seal::read_to_string(&path)
                     .map_err(|error| format!("Could not read {}: {error}", path.display()))?,
             )
             .map_err(|error| format!("Invalid Guild state {}: {error}", path.display()))?

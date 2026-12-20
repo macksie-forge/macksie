@@ -12,7 +12,6 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::{
-    fs,
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -329,7 +328,7 @@ pub struct ValueStore {
 impl ValueStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let blocks = if path.exists() {
-            let text = fs::read_to_string(&path)
+            let text = crate::state_seal::read_to_string(&path)
                 .map_err(|error| format!("Could not read value-block catalog: {error}"))?;
             serde_json::from_str::<ValueBlockFile>(&text)
                 .map_err(|error| format!("Invalid value-block catalog: {error}"))?

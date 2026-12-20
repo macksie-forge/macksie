@@ -227,7 +227,7 @@ async fn read_media(
         .play
         .media_path(&entry_id)
         .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "No art stands for that game."))?;
-    let bytes = std::fs::read(&path)
+    let bytes = crate::state_seal::read(&path)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
     let content_type = match path
         .extension()
@@ -446,7 +446,7 @@ async fn read_kart_board(
     let _member = session_member(&state, &headers, now()?)?;
     let board = state.kart_store_path.as_deref().and_then(|dir| {
         let text =
-            std::fs::read_to_string(std::path::Path::new(dir).join("leaderboard.json")).ok()?;
+            crate::state_seal::read_to_string(std::path::Path::new(dir).join("leaderboard.json")).ok()?;
         let store: Value = serde_json::from_str(&text).ok()?;
         let nights = store.get("nights")?.clone();
         let tracks = store.get("tracks")?.clone();

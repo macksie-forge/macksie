@@ -339,7 +339,7 @@ pub fn load_papers_store(base_dir: Option<&Path>) -> AppResult<PapersStore> {
 impl PapersStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let data: PapersData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the papers store: {error}"))?

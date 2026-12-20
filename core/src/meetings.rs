@@ -328,7 +328,7 @@ pub struct MeetingStore {
 
 fn load_json<T: for<'de> Deserialize<'de> + Default>(path: &Path, what: &str) -> AppResult<T> {
     if path.exists() {
-        let bytes = std::fs::read(path)
+        let bytes = crate::state_seal::read(path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
         serde_json::from_slice::<T>(&bytes)
             .map_err(|error| format!("Could not parse {what}: {error}"))
@@ -1335,7 +1335,7 @@ impl LiveKit {
         let api_url = api_url?;
         let api_key = api_key?;
         let secret_path = secret_file?;
-        let secret = match std::fs::read_to_string(&secret_path) {
+        let secret = match crate::state_seal::read_to_string(&secret_path) {
             Ok(text) => text.trim().to_string(),
             Err(error) => {
                 eprintln!(

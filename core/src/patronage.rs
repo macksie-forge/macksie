@@ -6,7 +6,6 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::{
-    fs,
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -227,7 +226,7 @@ pub fn load_patronage_store(base_dir: Option<&Path>) -> AppResult<PatronageStore
 impl PatronageStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let campaigns = if path.exists() {
-            let text = fs::read_to_string(&path).map_err(|error| {
+            let text = crate::state_seal::read_to_string(&path).map_err(|error| {
                 format!("Could not read Patronage state {}: {error}", path.display())
             })?;
             serde_json::from_str::<CampaignFile>(&text)

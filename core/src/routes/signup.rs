@@ -144,7 +144,7 @@ impl SignupStore {
             fs::set_permissions(&queue_path, fs::Permissions::from_mode(0o600))
                 .map_err(|error| format!("Could not secure {}: {error}", queue_path.display()))?;
         }
-        let queued = fs::read_to_string(&queue_path)
+        let queued = crate::state_seal::read_to_string(&queue_path)
             .map(|contents| {
                 contents
                     .lines()
@@ -382,7 +382,7 @@ mod tests {
         store.append(&request, "127.0.0.1", 1_700_000_000).unwrap();
         store.append(&request, "127.0.0.1", 1_700_000_001).unwrap();
 
-        let contents = fs::read_to_string(directory.path().join(SIGNUP_QUEUE_FILE)).unwrap();
+        let contents = crate::state_seal::read_to_string(directory.path().join(SIGNUP_QUEUE_FILE)).unwrap();
         let lines: Vec<&str> = contents.lines().collect();
         assert_eq!(lines.len(), 2);
         for line in lines {

@@ -235,7 +235,7 @@ pub fn load_camera_store(state_dir: Option<&std::path::Path>) -> CameraStore {
     };
     let path = dir.join(CAMERAS_FILE);
     let mut cameras: Vec<Camera> = if path.is_file() {
-        match std::fs::read_to_string(&path) {
+        match crate::state_seal::read_to_string(&path) {
             Ok(text) => serde_json::from_str::<Vec<Camera>>(&text).unwrap_or_else(|error| {
                 eprintln!(
                     "sentry: {} would not parse ({error}) — the camera bench starts empty",

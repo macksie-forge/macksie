@@ -13,6 +13,19 @@ const KEY_RECOVERY_PASSPHRASE_ENV: &str = "MACKSIE_KEY_RECOVERY_PASSPHRASE";
 async fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
 
+    // Tools that read the Core's state open its device key first, so they
+    // can read sealed state (and keep what they write sealed). `keys` works
+    // on the key file itself, and the server opens it in `start`.
+    let tool = arguments.first().map(String::as_str);
+    if matches!(
+        tool,
+        Some("federate" | "backup" | "accounts" | "mail" | "member-backup" | "seeds" | "bank" | "split" | "nav" | "forge")
+    ) {
+        if let Err(error) = macksie_core::open_state_for_tool(None) {
+            eprintln!("Note: the device key did not open ({error}); sealed state cannot be read.");
+        }
+    }
+
     let result = match arguments.first().map(String::as_str) {
         Some("federate") => run_federate_command(&arguments[1..]).await,
         Some("backup") => run_backup_command(&arguments[1..]),

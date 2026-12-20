@@ -327,7 +327,7 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
         Ok(dir) => {
             let path = dir.join(KEEPINGS_FILE);
             let keepings = if path.exists() {
-                std::fs::read(&path)
+                crate::state_seal::read(&path)
                     .ok()
                     .and_then(|bytes| serde_json::from_slice::<Keepings>(&bytes).ok())
                     .unwrap_or_else(|| {
@@ -355,7 +355,7 @@ pub fn load_library_store(base_dir: Option<&Path>, config: &CoreConfig) -> Libra
             .unwrap_or_else(|| temp_dir.clone());
         let index_path = state_base.join(VERSIONS_FILE);
         let versions = if index_path.exists() {
-            std::fs::read(&index_path)
+            crate::state_seal::read(&index_path)
                 .ok()
                 .and_then(|bytes| serde_json::from_slice::<VersionsData>(&bytes).ok())
                 .unwrap_or_else(|| {
@@ -1202,7 +1202,7 @@ impl LibraryStore {
             return Err("Say which picture to put on the Plaza wall.".to_string());
         }
         let source = self.resolve_bytes(Shelf::Pictures, &path)?;
-        let bytes = std::fs::read(&source)
+        let bytes = crate::state_seal::read(&source)
             .map_err(|error| format!("That picture would not read: {error}"))?;
         if bytes.len() as u64 > PICTURES_UPLOAD_CAP {
             return Err("That picture is larger than the Plaza wall can hold.".to_string());
@@ -1591,7 +1591,7 @@ pub fn strip_image_bytes(name: &str, bytes: &[u8]) -> Result<(Vec<u8>, StripOutc
 /// only when something was actually removed.
 fn strip_picture_file(temp: &Path, name: &str) -> Result<&'static str, String> {
     let bytes =
-        std::fs::read(temp).map_err(|error| format!("The upload would not read back: {error}"))?;
+        crate::state_seal::read(temp).map_err(|error| format!("The upload would not read back: {error}"))?;
     let (stripped, outcome) = strip_image_bytes(name, &bytes)?;
     if outcome == StripOutcome::Stripped {
         std::fs::write(temp, &stripped)
@@ -2773,11 +2773,11 @@ mod tests {
         assert_eq!(second, "Inbox/2023-11/note (2).txt");
         assert_eq!(third, "Inbox/2023-11/note (3).txt");
         assert_eq!(
-            std::fs::read(files.join("Inbox/2023-11/note.txt")).unwrap(),
+            crate::state_seal::read(files.join("Inbox/2023-11/note.txt")).unwrap(),
             b"one"
         );
         assert_eq!(
-            std::fs::read(files.join("Inbox/2023-11/note (2).txt")).unwrap(),
+            crate::state_seal::read(files.join("Inbox/2023-11/note (2).txt")).unwrap(),
             b"two"
         );
     }
@@ -2799,7 +2799,7 @@ mod tests {
         assert_eq!(stripped, "yes");
         assert_eq!(path, "Inbox/2023-11/gate.jpg");
         assert_eq!(size as usize, clean.len());
-        assert_eq!(std::fs::read(pictures.join(&path)).unwrap(), clean);
+        assert_eq!(crate::state_seal::read(pictures.join(&path)).unwrap(), clean);
         // A named folder inside the root is honoured (the
         // recordings lift's road), and a folder that steps
         // outside is refused.
@@ -2956,7 +2956,7 @@ mod tests {
             );
             for (path, bytes) in &results {
                 assert_eq!(
-                    &std::fs::read(files.join(path)).expect("landed file"),
+                    &crate::state_seal::read(files.join(path)).expect("landed file"),
                     bytes,
                     "a concurrent upload was overwritten or mixed at {path}"
                 );
@@ -3054,10 +3054,10 @@ mod tests {
         let id = entry["id"].as_str().expect("id").to_string();
         let (copy, name) = store.plaza_copy_for(&id).expect("copy stands");
         assert_eq!(name, "trip.jpg");
-        assert_eq!(std::fs::read(&copy).unwrap(), clean);
+        assert_eq!(crate::state_seal::read(&copy).unwrap(), clean);
         assert!(store.plaza_copy_for("no-such-id").is_none());
         // The original in the root is byte-identical.
-        assert_eq!(std::fs::read(pictures.join("trip.jpg")).unwrap(), full);
+        assert_eq!(crate::state_seal::read(pictures.join("trip.jpg")).unwrap(), full);
         // Publishing again answers with the standing mark.
         let again = store
             .publish_picture("knight", "trip.jpg", 1_700_000_100)
@@ -3107,7 +3107,7 @@ mod tests {
         assert!(store.plaza_copy_for(&id).is_none());
         assert!(!copy.exists(), "the stripped copy is deleted");
         // The original still stands, byte-identical.
-        assert_eq!(std::fs::read(pictures.join("trip.jpg")).unwrap(), full);
+        assert_eq!(crate::state_seal::read(pictures.join("trip.jpg")).unwrap(), full);
         assert_eq!(
             store.unpublish_picture("trip.jpg").unwrap_err(),
             PLAZA_NOT_PUBLISHED_WORDS

@@ -78,7 +78,7 @@ impl PortraitProfileStore {
         let profile = if path.exists() {
             Some(
                 serde_json::from_str::<PortraitProfile>(
-                    &std::fs::read_to_string(&path)
+                    &crate::state_seal::read_to_string(&path)
                         .map_err(|e| format!("Could not read {}: {e}", path.display()))?,
                 )
                 .map_err(|e| format!("Invalid Portrait profile {}: {e}", path.display()))?,
@@ -171,7 +171,7 @@ impl PrivateAlbumStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let albums = if path.exists() {
             serde_json::from_str(
-                &std::fs::read_to_string(&path)
+                &crate::state_seal::read_to_string(&path)
                     .map_err(|error| format!("Could not read {}: {error}", path.display()))?,
             )
             .map_err(|error| format!("Invalid private album catalog {}: {error}", path.display()))?

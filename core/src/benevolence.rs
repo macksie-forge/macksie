@@ -1325,7 +1325,7 @@ pub fn load_benevolence_store(base_dir: Option<&Path>) -> AppResult<BenevolenceS
 impl BenevolenceStore {
     pub fn load_from_paths(path: PathBuf, standing_path: PathBuf) -> AppResult<Self> {
         let data: BenevolenceData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the benevolence store: {error}"))?
@@ -1334,7 +1334,7 @@ impl BenevolenceStore {
         };
         let mut standing: Vec<StandingLine> = Vec::new();
         if standing_path.exists() {
-            let text = std::fs::read_to_string(&standing_path)
+            let text = crate::state_seal::read_to_string(&standing_path)
                 .map_err(|error| format!("Could not read {}: {error}", standing_path.display()))?;
             for (index, line) in text.lines().enumerate() {
                 let line = line.trim();
@@ -3547,7 +3547,7 @@ mod tests {
         // And on disk: flip a digit in the file and the reloaded
         // chain no longer verifies.
         let path = store.standing_path.clone();
-        let text = std::fs::read_to_string(&path).expect("read");
+        let text = crate::state_seal::read_to_string(&path).expect("read");
         let tampered = text.replacen("\"amount\":9", "\"amount\":8", 1);
         assert_ne!(text, tampered);
         std::fs::write(&path, tampered).expect("write");

@@ -30,10 +30,6 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::{
-    fs,
-    fs::OpenOptions,
-    io::Write,
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -334,7 +330,7 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
         return Ok(T::default());
     }
     let bytes =
-        fs::read(path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+        crate::state_seal::read(path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     if bytes.is_empty() {
         return Ok(T::default());
     }
@@ -343,26 +339,10 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
-    if let Some(parent) = path.parent()
-        && !parent.as_os_str().is_empty()
-    {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
-    }
+    // Sealed at rest when this Core's device key is open (state_seal).
     let bytes = serde_json::to_vec_pretty(data)
-        .map_err(|error| format!("Could not serialize comments: {error}"))?;
-    let mut options = OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    options.mode(0o600);
-    let mut file = options
-        .open(path)
-        .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
-    #[cfg(unix)]
-    file.set_permissions(fs::Permissions::from_mode(0o600))
-        .map_err(|error| format!("Could not set permissions on {}: {error}", path.display()))?;
-    file.write_all(&bytes)
-        .map_err(|error| format!("Could not write {}: {error}", path.display()))
+        .map_err(|error| format!("Could not serialize {}: {error}", path.display()))?;
+    crate::paths::write_private_file_atomic(path, bytes)
 }
 
 #[cfg(test)]

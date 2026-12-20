@@ -257,7 +257,7 @@ pub fn load_or_create_credential(
         None => state_dir.join(DEFAULT_CREDENTIAL_FILE),
     };
     if path.exists() {
-        let text = std::fs::read_to_string(&path)
+        let text = crate::state_seal::read_to_string(&path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
         let credential = text.trim().to_string();
         if credential.is_empty() {

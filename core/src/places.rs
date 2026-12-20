@@ -164,7 +164,7 @@ impl WorldTree {
     /// an error the CALLER turns into "not shelved"; loading the
     /// world is never a boot failure for the house.
     pub fn load(path: &Path) -> AppResult<Self> {
-        let bytes = std::fs::read(path)
+        let bytes = crate::state_seal::read(path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
         Self::from_gz_bytes(&bytes)
     }
@@ -506,7 +506,7 @@ pub fn load_places_store(base_dir: Option<&Path>) -> AppResult<PlacesStore> {
 impl PlacesStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let data: PlacesData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             if bytes.is_empty() {
                 PlacesData::default()
@@ -835,7 +835,7 @@ pub fn load_place_petitions_store(base_dir: Option<&Path>) -> AppResult<PlacePet
 impl PlacePetitionsStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let mut data: PlacePetitionsData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             if bytes.is_empty() {
                 PlacePetitionsData::default()
@@ -1815,7 +1815,7 @@ mod tests {
         petitions
             .write_overlay_artifact(dir.path(), "world-fixture")
             .expect("write overlay");
-        let text = std::fs::read_to_string(dir.path().join(OVERLAY_FILE)).expect("read overlay");
+        let text = crate::state_seal::read_to_string(dir.path().join(OVERLAY_FILE)).expect("read overlay");
         let lines: Vec<serde_json::Value> = text
             .lines()
             .map(|line| serde_json::from_str(line).expect("overlay line parses"))

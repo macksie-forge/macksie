@@ -309,7 +309,7 @@ async fn device_copy_walk_over_http() {
     // world, so a copy survives a backup round-trip by the
     // same road the shared arrangement does.
     let on_disk =
-        std::fs::read_to_string(dir.path().join("arrangements.json")).expect("arrangements file");
+        macksie_core::state_seal::read_to_string(dir.path().join("arrangements.json")).expect("arrangements file");
     assert!(on_disk.contains("lab-desk"), "{on_disk}");
     assert!(on_disk.contains("pinned"), "{on_disk}");
 

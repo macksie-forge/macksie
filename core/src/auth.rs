@@ -175,7 +175,7 @@ impl AuthState {
         let path = state_dir(base_dir)?.join(AUTH_TOKEN_FILE);
 
         if path.exists() {
-            let value = fs::read_to_string(&path)
+            let value = crate::state_seal::read_to_string(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             let value = value.trim().to_string();
             if value.is_empty() {
@@ -414,7 +414,7 @@ mod tests {
         let state = AuthState::load_or_create(Some(directory.path())).expect("create auth state");
 
         let path = directory.path().join(AUTH_TOKEN_FILE);
-        let stored = fs::read_to_string(&path).expect("read token file");
+        let stored = crate::state_seal::read_to_string(&path).expect("read token file");
         assert_eq!(stored.trim(), state.token().as_str());
 
         use std::os::unix::fs::PermissionsExt;

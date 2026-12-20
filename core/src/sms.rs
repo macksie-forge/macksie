@@ -99,7 +99,7 @@ impl SmsDesk {
     ) -> Self {
         let data = path
             .as_ref()
-            .and_then(|p| fs::read(p).ok())
+            .and_then(|p| crate::state_seal::read(p).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
         let numbers = numbers
@@ -107,7 +107,7 @@ impl SmsDesk {
             .filter_map(|(n, m)| Some((normalize(n)?, m.trim().to_lowercase())))
             .collect();
         let api_key = api_key_file
-            .and_then(|f| fs::read_to_string(f).ok())
+            .and_then(|f| crate::state_seal::read_to_string(f).ok())
             .map(|k| k.trim().to_string())
             .filter(|k| !k.is_empty());
         let public_key = public_key

@@ -40,9 +40,6 @@
 use crate::error::AppResult;
 use serde::{Deserialize, Serialize};
 use std::{
-    fs,
-    fs::OpenOptions,
-    io::Write,
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -290,35 +287,16 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     if !path.exists() {
         return Ok(T::default());
     }
-    let text = fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     serde_json::from_str(&text).map_err(|error| format!("Invalid file {}: {error}", path.display()))
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-    let parent = path
-        .parent()
-        .ok_or_else(|| format!("Invalid path: {}", path.display()))?;
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("Could not create {}: {}", parent.display(), error))?;
-
-    let text = serde_json::to_string_pretty(data)
-        .map_err(|error| format!("Could not serialize: {error}"))?;
-
-    let mut file = OpenOptions::new()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|error| format!("Could not open {}: {}", path.display(), error))?;
-
-    file.write_all(format!("{text}\n").as_bytes())
-        .map_err(|error| format!("Could not write {}: {}", path.display(), error))?;
-
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-        .map_err(|error| format!("Could not secure {}: {}", path.display(), error))
+    // Sealed at rest when this Core's device key is open (state_seal).
+    let bytes = serde_json::to_vec_pretty(data)
+        .map_err(|error| format!("Could not serialize {}: {error}", path.display()))?;
+    crate::paths::write_private_file_atomic(path, bytes)
 }
 
 #[cfg(test)]
@@ -382,7 +360,7 @@ mod tests {
             .expect("cast");
         assert!(store.purge_for_case(3).expect("purge"));
         assert!(store.standing().expect("standing").is_empty());
-        let raw = fs::read_to_string(dir.path().join("darkside.json")).expect("read file");
+        let raw = crate::state_seal::read_to_string(dir.path().join("darkside.json")).expect("read file");
         assert!(
             !raw.contains("forbidden words"),
             "purged words survive in the file: {raw}"

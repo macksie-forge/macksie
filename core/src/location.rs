@@ -118,7 +118,7 @@ pub fn load_location_store(base_dir: Option<&Path>) -> AppResult<LocationStore> 
         .map_err(|error| format!("Could not create {}: {error}", dir.display()))?;
     let path = dir.join(LOCATION_FILE);
     let data = if path.exists() {
-        let bytes = std::fs::read(&path)
+        let bytes = crate::state_seal::read(&path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
         serde_json::from_slice::<LocationData>(&bytes)
             .map_err(|error| format!("Could not parse {}: {error}", path.display()))?
@@ -264,7 +264,7 @@ mod tests {
 
         // The file itself holds nothing: the coordinates are gone,
         // not merely unlisted.
-        let text = std::fs::read_to_string(dir.path().join(LOCATION_FILE)).expect("file");
+        let text = crate::state_seal::read_to_string(dir.path().join(LOCATION_FILE)).expect("file");
         assert!(
             !text.contains("30.4419"),
             "a wiped position must not linger in the file: {text}"
@@ -285,7 +285,7 @@ mod tests {
         store.publish("knight", fix(30.0, 100)).expect("first");
         store.publish("knight", fix(31.0, 200)).expect("second");
         assert_eq!(store.own_position("knight"), Some(fix(31.0, 200)));
-        let text = std::fs::read_to_string(dir.path().join(LOCATION_FILE)).expect("file");
+        let text = crate::state_seal::read_to_string(dir.path().join(LOCATION_FILE)).expect("file");
         assert!(
             !text.contains("30.0,"),
             "no history: the first fix must be replaced, not kept: {text}"

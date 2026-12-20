@@ -68,13 +68,14 @@ fn checked(name: &str, items: &[Item]) -> Result<(String, Vec<Item>), String> {
 
 impl PlaylistStore {
     pub fn load(path: Option<PathBuf>) -> Self {
-        let data = path.as_ref().and_then(|p| fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let data = path.as_ref().and_then(|p| crate::state_seal::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         Self { path, data: Mutex::new(data) }
     }
 
     fn save(&self, data: &Data) -> Result<(), String> {
         let Some(path) = &self.path else { return Ok(()) };
         let bytes = serde_json::to_vec(data).map_err(|e| e.to_string())?;
+        let bytes = crate::state_seal::seal_for(path, &bytes)?; // sealed at rest (state_seal)
         let temp = path.with_extension("json.tmp");
         let mut f = fs::OpenOptions::new().create(true).write(true).truncate(true).mode(0o600).open(&temp).map_err(|e| format!("Could not save lists: {e}"))?;
         f.write_all(&bytes).map_err(|e| format!("Could not save lists: {e}"))?;

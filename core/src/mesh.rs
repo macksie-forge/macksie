@@ -213,7 +213,7 @@ pub struct MeshPeerTable {
 impl MeshPeerTable {
     pub fn new(own_device_id: String, base_dir: PathBuf) -> Self {
         let cache_path = base_dir.join(PEER_CACHE_FILENAME);
-        let peers = if let Ok(data) = fs::read_to_string(&cache_path) {
+        let peers = if let Ok(data) = crate::state_seal::read_to_string(&cache_path) {
             serde_json::from_str(&data).unwrap_or_else(|_| HashMap::new())
         } else {
             HashMap::new()

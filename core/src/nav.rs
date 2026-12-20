@@ -129,7 +129,7 @@ impl NavStore {
             if !pack_id_ok(stem) {
                 continue;
             }
-            let Ok(text) = std::fs::read_to_string(&path) else {
+            let Ok(text) = crate::state_seal::read_to_string(&path) else {
                 continue;
             };
             let Ok(mut manifest) = serde_json::from_str::<serde_json::Value>(&text) else {
@@ -600,7 +600,7 @@ fn load_requests(state_dir: Option<&Path>) -> (Vec<RegionRequest>, Option<PathBu
     if !path.is_file() {
         return (Vec::new(), Some(path));
     }
-    match std::fs::read_to_string(&path) {
+    match crate::state_seal::read_to_string(&path) {
         Ok(text) => match serde_json::from_str::<Vec<RegionRequest>>(&text) {
             Ok(requests) => {
                 eprintln!(
@@ -655,7 +655,7 @@ impl NavStore {
         let Some(path) = &self.requests_path else {
             return;
         };
-        if let Ok(text) = std::fs::read_to_string(path)
+        if let Ok(text) = crate::state_seal::read_to_string(path)
             && let Ok(parsed) = serde_json::from_str::<Vec<RegionRequest>>(&text)
         {
             *requests = parsed;

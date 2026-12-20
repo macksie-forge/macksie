@@ -4,10 +4,6 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
-    fs,
-    fs::OpenOptions,
-    io::Write,
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
@@ -712,7 +708,7 @@ pub struct BlockStore {
 impl BlockStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let events = if path.exists() {
-            let text = fs::read_to_string(&path)
+            let text = crate::state_seal::read_to_string(&path)
                 .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
             let file: BlockFile =
                 serde_json::from_str(&text).map_err(|e| format!("Invalid blocks file: {e}"))?;
@@ -861,7 +857,7 @@ pub struct CharterStore {
 impl CharterStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let charters = if path.exists() {
-            let text = fs::read_to_string(&path)
+            let text = crate::state_seal::read_to_string(&path)
                 .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
             let file: CharterFile =
                 serde_json::from_str(&text).map_err(|e| format!("Invalid charters file: {e}"))?;
@@ -950,7 +946,7 @@ pub struct ModerationStore {
 impl ModerationStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let events = if path.exists() {
-            let text = fs::read_to_string(&path)
+            let text = crate::state_seal::read_to_string(&path)
                 .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
             let file: ModerationFile =
                 serde_json::from_str(&text).map_err(|e| format!("Invalid moderation file: {e}"))?;
@@ -1038,7 +1034,7 @@ pub struct AppealStore {
 impl AppealStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let appeals = if path.exists() {
-            let text = fs::read_to_string(&path)
+            let text = crate::state_seal::read_to_string(&path)
                 .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
             let file: AppealFile =
                 serde_json::from_str(&text).map_err(|e| format!("Invalid appeals file: {e}"))?;
@@ -1205,7 +1201,7 @@ fn load_ballots(path: &Path) -> AppResult<Vec<SignedBallot>> {
     if !path.exists() {
         return Ok(Vec::new());
     }
-    let text = fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     let file: BallotFile = serde_json::from_str(&text)
         .map_err(|error| format!("Invalid ballots file {}: {error}", path.display()))?;
@@ -1216,7 +1212,7 @@ fn load_votes(path: &Path) -> AppResult<Vec<SignedVote>> {
     if !path.exists() {
         return Ok(Vec::new());
     }
-    let text = fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     let file: VoteFile = serde_json::from_str(&text)
         .map_err(|error| format!("Invalid votes file {}: {error}", path.display()))?;
@@ -1242,29 +1238,10 @@ fn save_votes(path: &Path, items: &[SignedVote]) -> AppResult<()> {
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| format!("Invalid path: {}", path.display()))?;
-
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
-
-    let text = serde_json::to_string_pretty(data)
-        .map_err(|error| format!("Could not serialize: {error}"))?;
-
-    let mut file = OpenOptions::new()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
-
-    file.write_all(format!("{text}\n").as_bytes())
-        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
-
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-        .map_err(|error| format!("Could not secure {}: {error}", path.display()))
+    // Sealed at rest when this Core's device key is open (state_seal).
+    let bytes = serde_json::to_vec_pretty(data)
+        .map_err(|error| format!("Could not serialize {}: {error}", path.display()))?;
+    crate::paths::write_private_file_atomic(path, bytes)
 }
 
 fn now_unix() -> AppResult<u64> {

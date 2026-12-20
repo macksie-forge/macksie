@@ -53,6 +53,7 @@ pub mod identity_signer;
 pub mod iptv;
 pub mod ivy;
 pub mod ivy_crypto;
+pub mod state_seal;
 pub mod joining;
 mod key_derivation;
 pub mod kid_reports;
@@ -180,6 +181,16 @@ impl CoreHandle {
 /// falls back to `$HOME/.config/macksie`, matching the standalone binary.
 /// `device_type` identifies what kind of device this is (e.g.
 /// `"linux-desktop"`, `"android"`).
+/// For command-line tools that read the Core's state without starting it:
+/// open the device key and register the folder, so sealed state reads and
+/// what the tool writes stays sealed. Plain files are not sealed here (the
+/// Core does that when it starts).
+pub fn open_state_for_tool(base_dir: Option<&std::path::Path>) -> AppResult<()> {
+    let keys = crypto::load_device_keys(base_dir)?;
+    state_seal::register(&paths::state_dir(base_dir)?, keys.exchange_private());
+    Ok(())
+}
+
 pub async fn start(base_dir: Option<PathBuf>, device_type: &str) -> AppResult<CoreHandle> {
     start_inner(base_dir, device_type, None, false).await
 }
@@ -230,6 +241,21 @@ async fn start_inner(
         Some(secret) => crypto::load_device_keys_with_secret(base_dir_ref, secret.as_str())?,
         None => crypto::load_device_keys(base_dir_ref)?,
     };
+    // From here on this folder's `.json` state rests sealed under a key
+    // drawn from the device key (state_seal). Plain files left from before
+    // are sealed now, each checked before it replaces the plain one; a file
+    // that cannot be sealed stays as it was and is named here.
+    {
+        let state = paths::state_dir(base_dir_ref)?;
+        state_seal::register(&state, device_keys.exchange_private());
+        let (sealed, failed) = state_seal::seal_folder(&state);
+        if sealed > 0 {
+            eprintln!("State: sealed {sealed} file(s) at rest");
+        }
+        for error in failed {
+            eprintln!("State: {error}");
+        }
+    }
     let pairing = pairing::load_pairing_manager(base_dir_ref, &identity.identity)?;
     let messages = message::load_message_store(base_dir_ref)?;
     let files = files::load_file_store(base_dir_ref)?;

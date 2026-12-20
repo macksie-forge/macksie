@@ -562,7 +562,7 @@ impl PlayStore {
     fn load_table(&self, root: &Path) -> SystemTable {
         if let Some(dir) = self.play_dir() {
             let path = dir.join("systems.json");
-            if let Ok(text) = std::fs::read_to_string(&path)
+            if let Ok(text) = crate::state_seal::read_to_string(&path)
                 && let Ok(table) = serde_json::from_str::<SystemTable>(&text)
             {
                 return table;
@@ -658,7 +658,7 @@ fn resolve_root(configured: Option<&str>) -> Option<PathBuf> {
 /// swear the desk has no RetroDECK on it. $HOME is the fallback.
 fn home_dir() -> Option<PathBuf> {
     if let Some(uid) = self_uid()
-        && let Ok(passwd) = std::fs::read_to_string("/etc/passwd")
+        && let Ok(passwd) = crate::state_seal::read_to_string("/etc/passwd")
     {
         for line in passwd.lines() {
             let fields: Vec<&str> = line.split(':').collect();
@@ -768,7 +768,7 @@ fn esde_system_definitions(root: &Path) -> Vec<SystemDef> {
         }
     };
     if let Some(path) = bundled_file("es_systems.xml")
-        && let Ok(text) = std::fs::read_to_string(&path)
+        && let Ok(text) = crate::state_seal::read_to_string(&path)
     {
         take(parse_systems(&text));
     }
@@ -776,7 +776,7 @@ fn esde_system_definitions(root: &Path) -> Vec<SystemDef> {
         .join("ES-DE")
         .join("custom_systems")
         .join("es_systems.xml");
-    if let Ok(text) = std::fs::read_to_string(&custom) {
+    if let Ok(text) = crate::state_seal::read_to_string(&custom) {
         take(parse_systems(&text));
     }
     order
@@ -909,11 +909,11 @@ fn esde_find_rules(root: &Path) -> FindRules {
         .join("ES-DE")
         .join("custom_systems")
         .join("es_find_rules.xml");
-    if let Ok(text) = std::fs::read_to_string(&custom) {
+    if let Ok(text) = crate::state_seal::read_to_string(&custom) {
         take(&text);
     }
     if let Some(path) = bundled_file("es_find_rules.xml")
-        && let Ok(text) = std::fs::read_to_string(&path)
+        && let Ok(text) = crate::state_seal::read_to_string(&path)
     {
         take(&text);
     }
@@ -1177,7 +1177,7 @@ fn dim_reason(
 fn pcgames_dim_reason(root: &Path, entry: &PlayEntry) -> Option<String> {
     let rel = entry.id.split_once('/').map(|(_, rel)| rel).unwrap_or("");
     let script = root.join("roms").join("pcgames").join(rel);
-    let Ok(text) = std::fs::read_to_string(&script) else {
+    let Ok(text) = crate::state_seal::read_to_string(&script) else {
         return Some("Its launcher cannot be read on this desk.".to_string());
     };
     // A $HOME/launch-<game>.sh the script calls must stand here.
@@ -1333,7 +1333,7 @@ fn cdimono1_missing(root: &Path) -> Option<String> {
 /// on it fails its presence check rather than passing on a guess.
 fn zip_entry_names(path: &Path) -> HashSet<String> {
     let mut names = HashSet::new();
-    let Ok(data) = std::fs::read(path) else {
+    let Ok(data) = crate::state_seal::read(path) else {
         return names;
     };
     // End-of-central-directory record: "PK\x05\x06", a 22-byte
@@ -1401,7 +1401,7 @@ fn bios_filenames(root: &Path) -> HashSet<String> {
 }
 
 fn cpu_has_avx2() -> bool {
-    std::fs::read_to_string("/proc/cpuinfo")
+    crate::state_seal::read_to_string("/proc/cpuinfo")
         .map(|text| text.split_whitespace().any(|word| word == "avx2"))
         .unwrap_or(true)
 }
@@ -1487,7 +1487,7 @@ struct GameMeta {
 
 fn parse_gamelist(path: &Path) -> HashMap<String, GameMeta> {
     let mut by_rel: HashMap<String, GameMeta> = HashMap::new();
-    let Ok(text) = std::fs::read_to_string(path) else {
+    let Ok(text) = crate::state_seal::read_to_string(path) else {
         return by_rel;
     };
     for block in blocks(&text, "game") {
@@ -1646,7 +1646,7 @@ fn launch_plan(
         .map(|ext| ext.to_string_lossy().to_lowercase())
         .unwrap_or_default();
     if extension == "sh" {
-        let text = std::fs::read_to_string(rom_abs).unwrap_or_default();
+        let text = crate::state_seal::read_to_string(rom_abs).unwrap_or_default();
         if text.contains("/app/") {
             return Ok(LaunchPlan::Retrodeck(build_command(
                 def, rules, rom_abs, roms_root,
@@ -1944,7 +1944,7 @@ fn session_env() -> Vec<(String, String)> {
 }
 
 fn self_uid() -> Option<u32> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let status = crate::state_seal::read_to_string("/proc/self/status").ok()?;
     for line in status.lines() {
         if let Some(rest) = line.strip_prefix("Uid:") {
             return rest.split_whitespace().next()?.parse().ok();
@@ -1966,14 +1966,14 @@ fn harvest_env(
     pids.sort_unstable();
     for pid in pids {
         let base = PathBuf::from(format!("/proc/{pid}"));
-        let comm = std::fs::read_to_string(base.join("comm"))
+        let comm = crate::state_seal::read_to_string(base.join("comm"))
             .map(|text| text.trim().to_string())
             .unwrap_or_default();
         if comm != process_name {
             continue;
         }
         if let Some(uid) = uid {
-            let owner = std::fs::read_to_string(base.join("status"))
+            let owner = crate::state_seal::read_to_string(base.join("status"))
                 .ok()
                 .and_then(|status| {
                     status
@@ -1986,7 +1986,7 @@ fn harvest_env(
                 continue;
             }
         }
-        let raw = std::fs::read(base.join("environ")).ok()?;
+        let raw = crate::state_seal::read(base.join("environ")).ok()?;
         let mut found = HashMap::new();
         for part in raw.split(|byte| *byte == 0) {
             let Ok(text) = std::str::from_utf8(part) else {
@@ -2049,7 +2049,7 @@ fn write_meta<T: Serialize>(path: &Path, meta: &T) -> Result<(), String> {
 }
 
 fn read_meta<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, String> {
-    let text = std::fs::read_to_string(path).map_err(|_| {
+    let text = crate::state_seal::read_to_string(path).map_err(|_| {
         "No game with that name was found. Check the name and try again.".to_string()
     })?;
     serde_json::from_str(&text).map_err(|error| format!("The record cannot be read: {error}"))
@@ -2670,7 +2670,7 @@ mod tests {
             .join("ES-DE")
             .join("custom_systems")
             .join("es_systems.xml");
-        let mut text = std::fs::read_to_string(&custom).unwrap();
+        let mut text = crate::state_seal::read_to_string(&custom).unwrap();
         text = text.replace("<name>gb</name>", "<name>gbx</name>");
         std::fs::write(&custom, text).unwrap();
         let table = store.system_table().expect("table again");

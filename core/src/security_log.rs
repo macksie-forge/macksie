@@ -433,7 +433,7 @@ mod tests {
     }
 
     fn read_lines(path: &Path) -> Vec<String> {
-        fs::read_to_string(path)
+        crate::state_seal::read_to_string(path)
             .expect("read ledger")
             .lines()
             .map(str::to_string)

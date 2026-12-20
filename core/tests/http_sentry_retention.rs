@@ -22,7 +22,7 @@ fn seed_clip(root: &Path, camera: &str, id: &str, started_at: u64, size: usize) 
     std::fs::write(dir.join(format!("{id}.mp4")), pattern(size)).unwrap();
     std::fs::write(dir.join(format!("{id}.jpg")), [0xFF, 0xD8, 0xFF, 0xD9]).unwrap();
     let index = root.join(camera).join("index.json");
-    let mut events: Vec<Event> = std::fs::read_to_string(&index)
+    let mut events: Vec<Event> = macksie_core::state_seal::read_to_string(&index)
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
@@ -241,7 +241,7 @@ async fn clips_are_range_served_owner_only_and_traversal_safe() {
     let outside = dir.path().join("secret.txt");
     std::fs::write(&outside, b"top secret").unwrap();
     let index = root.join(&cam).join("index.json");
-    let tampered = std::fs::read_to_string(&index)
+    let tampered = macksie_core::state_seal::read_to_string(&index)
         .unwrap()
         .replace("clips/2026/01/02/ev-one.mp4", "../../../secret.txt");
     std::fs::write(&index, tampered).unwrap();
@@ -361,7 +361,7 @@ async fn keep_pin_delete_and_the_auto_age_rule_that_is_off_until_asked() {
         "and its poster"
     );
     assert!(clip("ev-pinned").exists() && clip("ev-new").exists());
-    let index = std::fs::read_to_string(root.join(&cam).join("index.json")).unwrap();
+    let index = macksie_core::state_seal::read_to_string(root.join(&cam).join("index.json")).unwrap();
     assert!(!index.contains("ev-old"));
 
     // Turning the rule back off restores "keep everything".

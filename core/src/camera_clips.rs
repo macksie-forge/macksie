@@ -167,7 +167,7 @@ impl ClipStore {
         let Some(path) = self.index_path(camera_id) else {
             return Vec::new();
         };
-        match std::fs::read_to_string(&path) {
+        match crate::state_seal::read_to_string(&path) {
             Ok(text) => serde_json::from_str(&text).unwrap_or_else(|error| {
                 eprintln!(
                     "sentry: {} would not parse ({error}); rebuilding from the clip files",
@@ -380,7 +380,7 @@ impl ClipStore {
 
     pub fn archive_of(&self, camera_id: &str) -> Option<Archive> {
         let dir = self.camera_dir(camera_id)?;
-        serde_json::from_str(&std::fs::read_to_string(dir.join("archive.json")).ok()?).ok()
+        serde_json::from_str(&crate::state_seal::read_to_string(dir.join("archive.json")).ok()?).ok()
     }
 
     /// The owner's archived (removed-but-kept) cameras.
@@ -834,7 +834,7 @@ impl ClipEngine {
             };
             for staged in events.flatten() {
                 let dir = staged.path();
-                let meta = std::fs::read_to_string(dir.join("meta.json"))
+                let meta = crate::state_seal::read_to_string(dir.join("meta.json"))
                     .ok()
                     .and_then(|t| serde_json::from_str::<StagingMeta>(&t).ok());
                 match meta {
@@ -1041,7 +1041,7 @@ mod tests {
             assert!(!day.join(format!("00000{n}-ev-{n}.mp4")).exists());
             assert!(!day.join(format!("00000{n}-ev-{n}.jpg")).exists());
         }
-        let index = std::fs::read_to_string(dir.path().join("cam-a/index.json")).unwrap();
+        let index = crate::state_seal::read_to_string(dir.path().join("cam-a/index.json")).unwrap();
         assert!(!index.contains("ev-2") && !index.contains("ev-3"));
         // An explicit delete of the pinned one empties the day directory too.
         assert!(store.delete_event("cam-a", "ev-1").unwrap());

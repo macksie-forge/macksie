@@ -384,7 +384,7 @@ pub fn load_market_store(base_dir: Option<&Path>) -> AppResult<MarketStore> {
 impl MarketStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let data: MarketData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the market store: {error}"))?
@@ -1696,7 +1696,7 @@ pub struct HardwareCard {
 /// GPU from the tools that can see one (nvidia-smi, rocm-smi,
 /// then the PCI bus), or the plain CPU-only sentence.
 pub fn detect_hardware() -> HardwareCard {
-    let cpu = std::fs::read_to_string("/proc/cpuinfo")
+    let cpu = crate::state_seal::read_to_string("/proc/cpuinfo")
         .ok()
         .and_then(|text| {
             text.lines()
@@ -2725,7 +2725,7 @@ fn job_input_index_path(state: &Path, job_id: &str) -> PathBuf {
 }
 
 fn load_job_input_index(state: &Path, job_id: &str) -> Vec<String> {
-    std::fs::read_to_string(job_input_index_path(state, job_id))
+    crate::state_seal::read_to_string(job_input_index_path(state, job_id))
         .ok()
         .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default()
@@ -2802,7 +2802,7 @@ pub fn assemble_job_input(state: &Path, job_id: &str, expected_hash: &str) -> Ap
     }
     let mut bytes = Vec::new();
     for chunk_id in &index {
-        let chunk = std::fs::read(job_input_dir(state, &job_id).join("chunks").join(chunk_id))
+        let chunk = crate::state_seal::read(job_input_dir(state, &job_id).join("chunks").join(chunk_id))
             .map_err(|error| format!("Could not read a job input chunk: {error}"))?;
         bytes.extend_from_slice(&chunk);
     }

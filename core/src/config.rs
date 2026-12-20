@@ -578,7 +578,7 @@ fn load_or_create_core_config(path: &Path) -> AppResult<CoreConfig> {
         return Ok(config);
     }
 
-    let text = fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
     let mut config: CoreConfig = serde_json::from_str(&text)

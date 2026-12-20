@@ -63,8 +63,8 @@ fn the_secret_is_never_written_down_and_the_list_never_carries_it() {
     let (dir, store) = store_with_member();
     let pass = invite(&store, "bo");
     let short = store.add_short_code(&pass.pass_id, Some("ann"), NOW).expect("short");
-    let raw = std::fs::read_to_string(dir.path().join(ACCOUNTS_FILE))
-        .or_else(|_| std::fs::read_to_string(&store.path))
+    let raw = crate::state_seal::read_to_string(dir.path().join(ACCOUNTS_FILE))
+        .or_else(|_| crate::state_seal::read_to_string(&store.path))
         .expect("snapshot");
     let listed = serde_json::to_string(&store.passes(None, NOW)).expect("list");
     for secret in [pass.secret.as_str(), short.as_str(), &short.replace('-', "")] {

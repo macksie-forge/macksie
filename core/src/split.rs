@@ -800,7 +800,7 @@ pub struct SplitStore {
 pub fn load_split_store(base_dir: Option<&Path>) -> AppResult<SplitStore> {
     let dir = state_dir(base_dir)?;
 
-    let (config, config_on_disk) = match fs::read_to_string(dir.join(CONFIG_FILE)) {
+    let (config, config_on_disk) = match crate::state_seal::read_to_string(dir.join(CONFIG_FILE)) {
         Ok(text) => match serde_json::from_str::<SplitConfig>(&text) {
             Ok(config) => (config, true),
             Err(error) => {
@@ -852,7 +852,7 @@ pub fn load_split_store(base_dir: Option<&Path>) -> AppResult<SplitStore> {
 fn load_jsonl<T: serde::de::DeserializeOwned>(dir: &Path, name: &str) -> AppResult<Vec<T>> {
     let path = dir.join(name);
     let mut records = Vec::new();
-    let text = match fs::read_to_string(&path) {
+    let text = match crate::state_seal::read_to_string(&path) {
         Ok(text) => text,
         Err(_) => return Ok(records),
     };

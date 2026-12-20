@@ -10,7 +10,6 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    fs,
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -81,7 +80,7 @@ pub fn load_sentinel_store(base_dir: Option<&Path>) -> AppResult<SentinelStore> 
 impl SentinelStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let state = if path.exists() {
-            let text = fs::read_to_string(&path).map_err(|error| {
+            let text = crate::state_seal::read_to_string(&path).map_err(|error| {
                 format!("Could not read Sentinel state {}: {error}", path.display())
             })?;
             serde_json::from_str(&text)

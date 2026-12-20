@@ -152,7 +152,7 @@ pub fn load_credentials_file(path: &Path) -> AppResult<Option<PodcastIndexCreden
     if !path.exists() {
         return Ok(None);
     }
-    let text = std::fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read the Podcast Index credentials file: {error}"))?;
     parse_credentials_text(&text).map(Some)
 }

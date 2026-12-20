@@ -105,7 +105,7 @@ impl OfficeStore {
     pub fn load(dir: Option<PathBuf>) -> Self {
         let index = dir
             .as_ref()
-            .and_then(|d| fs::read(d.join("index.json")).ok())
+            .and_then(|d| crate::state_seal::read(d.join("index.json")).ok())
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
         if let Some(d) = &dir {
@@ -136,7 +136,7 @@ impl OfficeStore {
 
     fn read_body(&self, id: &str) -> String {
         match self.body_path(id) {
-            Some(p) => fs::read_to_string(p).unwrap_or_default(),
+            Some(p) => crate::state_seal::read_to_string(p).unwrap_or_default(),
             None => self.bodies.lock().expect("bodies").get(id).cloned().unwrap_or_default(),
         }
     }

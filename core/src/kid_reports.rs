@@ -122,7 +122,7 @@ pub fn load_kid_reports_store(base_dir: Option<&Path>) -> AppResult<KidReportsSt
 impl KidReportsStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let data: KidReportsData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the kid reports store: {error}"))?

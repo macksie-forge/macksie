@@ -725,7 +725,7 @@ pub async fn bind(
     // house without one — logged plainly, never fatal: signaling
     // and direct candidates still carry calls on the LAN.
     let turn = match (&config.turn_host, &config.turn_secret_file) {
-        (Some(host), Some(secret_path)) => match std::fs::read_to_string(secret_path) {
+        (Some(host), Some(secret_path)) => match crate::state_seal::read_to_string(secret_path) {
             Ok(secret) => Some(crate::calls::TurnServer::new(
                 host.clone(),
                 config.turn_port,
@@ -4642,7 +4642,7 @@ mod tests {
         );
         assert!(ok, "second clone failed: {out}");
         assert_eq!(
-            std::fs::read_to_string(work2.join("hello.txt")).expect("hello in second clone"),
+            crate::state_seal::read_to_string(work2.join("hello.txt")).expect("hello in second clone"),
             "hello forge\n"
         );
 

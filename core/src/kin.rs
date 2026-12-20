@@ -783,7 +783,7 @@ impl KinStore {
         let ledger = if path.exists() {
             fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
                 .map_err(|error| format!("Could not secure {}: {error}", path.display()))?;
-            let bytes = fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             let snapshot: KinSnapshot = serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Invalid Kin store {}: {error}", path.display()))?;
@@ -1011,6 +1011,8 @@ fn save_snapshot(path: &Path, ledger: &KinLedger) -> Result<(), String> {
         .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
     let bytes = serde_json::to_vec_pretty(&KinSnapshot::from_ledger(ledger))
         .map_err(|error| format!("Could not serialize Kin store: {error}"))?;
+    // The trailing newline goes inside the sealed box (sealed at rest, state_seal).
+    let bytes = { let mut plain = bytes; plain.push(b'\n'); crate::state_seal::seal_for(path, &plain)? };
     let temporary = path.with_extension("json.tmp");
     let mut file = OpenOptions::new()
         .create(true)
@@ -1020,7 +1022,6 @@ fn save_snapshot(path: &Path, ledger: &KinLedger) -> Result<(), String> {
         .open(&temporary)
         .map_err(|error| format!("Could not open {}: {error}", temporary.display()))?;
     file.write_all(&bytes)
-        .and_then(|_| file.write_all(b"\n"))
         .and_then(|_| file.sync_all())
         .map_err(|error| format!("Could not write {}: {error}", temporary.display()))?;
     fs::rename(&temporary, path)

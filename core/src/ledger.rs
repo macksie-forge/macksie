@@ -196,7 +196,7 @@ pub fn load_ledger_store(base_dir: Option<&Path>) -> AppResult<LedgerStore> {
 impl LedgerStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let data: LedgerData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the ledger store: {error}"))?

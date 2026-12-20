@@ -15,7 +15,7 @@ pub struct Device {
 
 pub fn load_device(base_dir: Option<&Path>, device_type: &str) -> AppResult<Device> {
     let hostname =
-        fs::read_to_string("/etc/hostname").unwrap_or_else(|_| "macksie-device".to_string());
+        crate::state_seal::read_to_string("/etc/hostname").unwrap_or_else(|_| "macksie-device".to_string());
 
     let device_name = match hostname.trim() {
         "" => "macksie-device",
@@ -29,7 +29,7 @@ pub fn load_device(base_dir: Option<&Path>, device_type: &str) -> AppResult<Devi
 
 fn load_or_create_device(path: &Path, device_name: &str, device_type: &str) -> AppResult<Device> {
     if path.exists() {
-        let text = fs::read_to_string(path)
+        let text = crate::state_seal::read_to_string(path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
         return serde_json::from_str(&text)

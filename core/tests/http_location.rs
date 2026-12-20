@@ -324,7 +324,7 @@ async fn the_location_circle_over_http() {
     )
     .await;
     assert_eq!(status, 403);
-    let text = std::fs::read_to_string(dir.path().join("locations.json")).expect("locations file");
+    let text = macksie_core::state_seal::read_to_string(dir.path().join("locations.json")).expect("locations file");
     assert!(
         !text.contains("30.4419"),
         "off means the server keeps nothing — the fix lingered in the file: {text}"

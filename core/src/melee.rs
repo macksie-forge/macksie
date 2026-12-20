@@ -767,7 +767,7 @@ fn load_event_file(path: &Path) -> AppResult<MeleeEventFile> {
         return Ok(MeleeEventFile::default());
     }
 
-    let text = fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
 
     // Support both old (MeleeSessionFile) and new (MeleeEventFile) formats.

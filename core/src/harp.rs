@@ -14,10 +14,6 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::{
-    fs,
-    fs::OpenOptions,
-    io::Write,
-    os::unix::fs::{OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
     sync::Mutex,
 };
@@ -689,34 +685,16 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     if !path.exists() {
         return Ok(T::default());
     }
-    let text = fs::read_to_string(path)
+    let text = crate::state_seal::read_to_string(path)
         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     serde_json::from_str(&text).map_err(|error| format!("Invalid file {}: {error}", path.display()))
 }
 
 fn save_json<T: Serialize>(path: &Path, data: &T) -> AppResult<()> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| format!("Invalid path: {}", path.display()))?;
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
-
-    let text = serde_json::to_string_pretty(data)
-        .map_err(|error| format!("Could not serialize: {error}"))?;
-
-    let mut file = OpenOptions::new()
-        .create(true)
-        .truncate(true)
-        .write(true)
-        .mode(0o600)
-        .open(path)
-        .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
-
-    file.write_all(format!("{text}\n").as_bytes())
-        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
-
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))
-        .map_err(|error| format!("Could not secure {}: {error}", path.display()))
+    // Sealed at rest when this Core's device key is open (state_seal).
+    let bytes = serde_json::to_vec_pretty(data)
+        .map_err(|error| format!("Could not serialize {}: {error}", path.display()))?;
+    crate::paths::write_private_file_atomic(path, bytes)
 }
 
 #[cfg(test)]

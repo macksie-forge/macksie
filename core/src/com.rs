@@ -99,7 +99,7 @@ pub struct KeyExchangeStore {
 impl KeyExchangeStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let publications = if path.exists() {
-            let text = fs::read_to_string(&path)
+            let text = crate::state_seal::read_to_string(&path)
                 .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
             let file: KeyPublicationFile = serde_json::from_str(&text)
                 .map_err(|e| format!("Invalid key publications file: {e}"))?;
@@ -260,7 +260,7 @@ fn save_publications(
         .open(path)
         .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
 
-    f.write_all(format!("{text}\n").as_bytes())
+    f.write_all(&crate::state_seal::seal_for(path, format!("{text}\n").as_bytes())?)
         .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
 
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))

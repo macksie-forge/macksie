@@ -311,7 +311,7 @@ pub fn load_saves_store(base_dir: Option<&Path>, own_device_id: &str) -> AppResu
 impl SavesStore {
     pub fn load_from_path(path: PathBuf, own_device_id: &str) -> AppResult<Self> {
         let data: SavesData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the saves store: {error}"))?
@@ -383,7 +383,7 @@ impl SavesStore {
             return forced.clone();
         }
         let local_path = self.data_dir.join(SAVES_LOCAL_FILE);
-        if let Ok(bytes) = std::fs::read(&local_path)
+        if let Ok(bytes) = crate::state_seal::read(&local_path)
             && let Ok(local) = serde_json::from_slice::<SavesLocal>(&bytes)
             && let Some(dir) = local.cemu_data_dir
         {
@@ -487,7 +487,7 @@ impl SavesStore {
                     if !valid_relpath(&rel) {
                         continue;
                     }
-                    let bytes = std::fs::read(&path)
+                    let bytes = crate::state_seal::read(&path)
                         .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
                     if let Ok(metadata) = entry.metadata()
                         && let Ok(modified) = metadata.modified()
@@ -1044,7 +1044,7 @@ impl SavesStore {
         let mut online_enabled = false;
         let mut active_service_raw: Option<i64> = None;
         if let Some(path) = &settings_path
-            && let Ok(text) = std::fs::read_to_string(path)
+            && let Ok(text) = crate::state_seal::read_to_string(path)
         {
             let account = account_section(&text).unwrap_or(text.as_str());
             if let Some(value) = element_value(account, "OnlineEnabled") {
@@ -1114,7 +1114,7 @@ impl SavesStore {
                     .to_string(),
             );
         };
-        let text = std::fs::read_to_string(&path)
+        let text = crate::state_seal::read_to_string(&path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
         let Some((start, end)) = account_section_bounds(&text) else {
             return Err(
@@ -1274,7 +1274,7 @@ mod tests {
         )
         .expect("merge");
         assert_eq!(
-            std::fs::read(folder.join("save.dat")).expect("read"),
+            crate::state_seal::read(folder.join("save.dat")).expect("read"),
             b"lap-two"
         );
         assert!(
@@ -1566,7 +1566,7 @@ mod tests {
             b"first"
         );
         assert_eq!(
-            std::fs::read(disk_folder(&cemu).join("a.dat")).expect("disk"),
+            crate::state_seal::read(disk_folder(&cemu).join("a.dat")).expect("disk"),
             b"first"
         );
         // Restoring kept the pre-restore snapshot as a new backup.
@@ -1717,7 +1717,7 @@ mod tests {
         let probe = s.select_pretendo().expect("select");
         assert!(probe.online_enabled);
         assert_eq!(probe.active_service_raw, Some(2));
-        let text = std::fs::read_to_string(data.join("settings.xml")).expect("read back");
+        let text = crate::state_seal::read_to_string(data.join("settings.xml")).expect("read back");
         assert!(text.contains("<OnlineEnabled>true</OnlineEnabled>"));
         assert!(text.contains("<ActiveService>2</ActiveService>"));
         let names: Vec<String> = std::fs::read_dir(&data)
@@ -1747,7 +1747,7 @@ mod tests {
         std::fs::write(data.join("settings.xml"), original).expect("settings");
         assert!(s.select_pretendo().is_err());
         assert_eq!(
-            std::fs::read_to_string(data.join("settings.xml")).expect("read back"),
+            crate::state_seal::read_to_string(data.join("settings.xml")).expect("read back"),
             original,
             "a refused change leaves the file exactly as it stood"
         );
@@ -1799,7 +1799,7 @@ mod tests {
                             .expect("relative")
                             .to_string_lossy()
                             .replace('\\', "/");
-                        out.insert(rel, std::fs::read(&path).expect("read file"));
+                        out.insert(rel, crate::state_seal::read(&path).expect("read file"));
                     }
                 }
             }

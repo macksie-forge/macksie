@@ -578,7 +578,7 @@ impl IvyStore {
             let key = self.owner_key(&video)?;
             return ivy_crypto::read_sealed_video_range(&path, &key, video_id, start, end);
         }
-        let bytes = fs::read(&path).map_err(|error| format!("Could not read video file: {error}"))?;
+        let bytes = crate::state_seal::read(&path).map_err(|error| format!("Could not read video file: {error}"))?;
         if start > end || end as usize >= bytes.len() {
             return Err("That range is outside the video".to_string());
         }
@@ -600,7 +600,7 @@ impl IvyStore {
         let path = self
             .cover_disk_path(&video)
             .ok_or_else(|| "Video has no cover frame".to_string())?;
-        let bytes = fs::read(&path).map_err(|_| "Cover file missing on disk".to_string())?;
+        let bytes = crate::state_seal::read(&path).map_err(|_| "Cover file missing on disk".to_string())?;
         if ivy_crypto::is_sealed(&bytes) {
             ivy_crypto::open_sealed(&*self.owner_key(&video)?, "cover", video_id, &bytes)
         } else {
@@ -612,7 +612,7 @@ impl IvyStore {
     pub fn read_captions(&self, video_id: &str) -> AppResult<Vec<u8>> {
         let video = self.get_video(video_id)?;
         let path = self.captions_file_path(video_id)?;
-        let bytes = fs::read(&path).map_err(|error| format!("Could not read captions file: {error}"))?;
+        let bytes = crate::state_seal::read(&path).map_err(|error| format!("Could not read captions file: {error}"))?;
         if ivy_crypto::is_sealed(&bytes) {
             ivy_crypto::open_sealed(&*self.owner_key(&video)?, "captions", video_id, &bytes)
         } else {
@@ -635,7 +635,7 @@ impl IvyStore {
                 failures.push(format!("{}: {error}", video.video_id));
             }
         }
-        let raw = fs::read(&self.metadata_path).ok();
+        let raw = crate::state_seal::read(&self.metadata_path).ok();
         if raw.as_deref().is_some_and(|bytes| !ivy_crypto::is_sealed(bytes)) {
             let data = self.lock()?;
             self.save(&data)?;
@@ -657,7 +657,7 @@ impl IvyStore {
         let legacy = self.videos_dir.join(&video.file_name);
         let sealed = self.sealed_video_path(&video.video_id);
         if !sealed.exists() && legacy.exists() && !ivy_crypto::is_sealed_video_file(&legacy) {
-            let plain = fs::read(&legacy)
+            let plain = crate::state_seal::read(&legacy)
                 .map_err(|error| format!("Could not read {}: {error}", legacy.display()))?;
             let staged = self.videos_dir.join(format!("{}.ivy.tmp", video.video_id));
             let _ = fs::remove_file(&staged);
@@ -678,7 +678,7 @@ impl IvyStore {
             let legacy = self.videos_dir.join(cover);
             let sealed = self.sealed_cover_path(&video.video_id);
             if !sealed.exists() && legacy.exists() {
-                let plain = fs::read(&legacy)
+                let plain = crate::state_seal::read(&legacy)
                     .map_err(|error| format!("Could not read the cover: {error}"))?;
                 if !ivy_crypto::is_sealed(&plain) {
                     let boxed = ivy_crypto::seal(&key, "cover", &video.video_id, &plain)?;
@@ -696,7 +696,7 @@ impl IvyStore {
         }
         if let Some(captions) = &video.captions_file_name {
             let path = self.videos_dir.join(captions);
-            if let Ok(plain) = fs::read(&path)
+            if let Ok(plain) = crate::state_seal::read(&path)
                 && !ivy_crypto::is_sealed(&plain)
             {
                 let boxed = ivy_crypto::seal(&key, "captions", &video.video_id, &plain)?;
@@ -790,7 +790,7 @@ impl IvyStore {
         if upload.received != upload.size_bytes {
             return Err(format!("The upload is not finished ({} of {} bytes).", upload.received, upload.size_bytes));
         }
-        let sealed = fs::read(self.upload_path(id)).map_err(|e| format!("Could not read the upload: {e}"))?;
+        let sealed = crate::state_seal::read(self.upload_path(id)).map_err(|e| format!("Could not read the upload: {e}"))?;
         let bytes = upload.key.open_records(&sealed)?;
         if bytes.len() as u64 != upload.size_bytes {
             return Err("The upload's pieces do not add up; start it again.".to_string());
@@ -2067,7 +2067,7 @@ fn load_records(path: &Path, keys: &IvyKeyring) -> AppResult<IvyFile> {
     if !path.exists() {
         return Ok(IvyFile::default());
     }
-    let bytes = fs::read(path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+    let bytes = crate::state_seal::read(path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     let json = if ivy_crypto::is_sealed(&bytes) {
         ivy_crypto::open_sealed(&*keys.key_for(ivy_crypto::HOUSE)?, "records", "ivy", &bytes)?
     } else {
@@ -2895,7 +2895,7 @@ mod tests {
             .verify_signature(&keys.public_key_base64())
             .expect("verifies with cover in proof");
         let path = store.cover_file_path(&video.video_id).expect("cover path");
-        let on_disk = std::fs::read(&path).expect("read cover");
+        let on_disk = crate::state_seal::read(&path).expect("read cover");
         assert!(crate::ivy_crypto::is_sealed(&on_disk), "the cover rests sealed");
         let stored = store.read_cover(&video.video_id).expect("read cover");
         assert!(
@@ -3384,7 +3384,7 @@ mod tests {
         // neither the clip's bytes nor its title nor its original name.
         let path = store.video_file_path(&video.video_id).expect("path");
         assert_eq!(path.file_name().unwrap().to_str().unwrap(), format!("{}.ivy", video.video_id));
-        let on_disk = std::fs::read(&path).expect("read sealed");
+        let on_disk = crate::state_seal::read(&path).expect("read sealed");
         assert!(crate::ivy_crypto::is_sealed_video_file(&path));
         assert!(!contains(&on_disk, b"ana.macksie.local 10"), "the clip's bytes are not readable on disk");
         assert!(!contains(&on_disk, b"ftyp"));
@@ -3411,7 +3411,7 @@ mod tests {
             let store = store_at(dir.path(), &device).expect("store");
             clip(&store, &keys, "bo.macksie.local", 5, VideoAudience::Private, false)
         };
-        let records = std::fs::read(dir.path().join("ivy.json")).expect("records");
+        let records = crate::state_seal::read(dir.path().join("ivy.json")).expect("records");
         assert!(crate::ivy_crypto::is_sealed(&records), "ivy.json rests sealed");
         assert!(!contains(&records, video.title.as_bytes()), "no title in the clear");
         assert!(!contains(&records, b"bo.macksie.local"), "no maker in the clear");
@@ -3419,7 +3419,7 @@ mod tests {
             std::fs::metadata(dir.path().join("ivy.json")).unwrap().permissions().mode() & 0o777,
             0o600
         );
-        let keyring = std::fs::read(dir.path().join("ivy_keys.json")).expect("keyring");
+        let keyring = crate::state_seal::read(dir.path().join("ivy_keys.json")).expect("keyring");
         assert!(!contains(&keyring, b"bo.macksie.local"), "the keyring names no maker in the clear");
 
         // The same device key opens everything again.
@@ -3456,7 +3456,7 @@ mod tests {
         let vtt = b"WEBVTT\n\n00:00.000 --> 00:01.000\nA private whisper\n";
         store.set_captions(&video.video_id, vtt).expect("captions");
         let path = store.captions_file_path(&video.video_id).unwrap();
-        let on_disk = std::fs::read(&path).unwrap();
+        let on_disk = crate::state_seal::read(&path).unwrap();
         assert!(crate::ivy_crypto::is_sealed(&on_disk));
         assert!(!contains(&on_disk, b"whisper"));
         assert_eq!(store.read_captions(&video.video_id).unwrap(), vtt.to_vec());
@@ -3472,7 +3472,7 @@ mod tests {
         let (head, tail) = plain.split_at(20);
         store.add_chunk("ana.macksie.local", &upload.id, 0, head).expect("first");
         store.add_chunk("ana.macksie.local", &upload.id, 20, tail).expect("second");
-        let part = std::fs::read(dir.path().join("videos").join("uploads").join(format!("{}.part", upload.id)))
+        let part = crate::state_seal::read(dir.path().join("videos").join("uploads").join(format!("{}.part", upload.id)))
             .expect("part file");
         assert!(!contains(&part, b"should not be readable"));
         assert!(!contains(&part, b"ftyp"));
@@ -3518,10 +3518,10 @@ mod tests {
         let video = store.get_video(&video_id).unwrap();
         assert!(!videos.join(&video.file_name).exists(), "the plain clip is gone");
         assert!(!videos.join(video.cover_file_name.as_ref().unwrap()).exists(), "the plain cover is gone");
-        assert!(crate::ivy_crypto::is_sealed(&std::fs::read(dir.path().join("ivy.json")).unwrap()));
-        assert!(crate::ivy_crypto::is_sealed(&std::fs::read(videos.join(video.captions_file_name.as_ref().unwrap())).unwrap()));
+        assert!(crate::ivy_crypto::is_sealed(&crate::state_seal::read(dir.path().join("ivy.json")).unwrap()));
+        assert!(crate::ivy_crypto::is_sealed(&crate::state_seal::read(videos.join(video.captions_file_name.as_ref().unwrap())).unwrap()));
         for entry in std::fs::read_dir(&videos).unwrap().flatten() {
-            let bytes = std::fs::read(entry.path()).unwrap_or_default();
+            let bytes = crate::state_seal::read(entry.path()).unwrap_or_default();
             assert!(!contains(&bytes, b"an old plain clip"), "plain bytes remain in {:?}", entry.path());
             assert!(!entry.file_name().to_string_lossy().ends_with(".tmp"), "no staging file is left");
         }

@@ -243,7 +243,7 @@ pub fn load_contacts_store(base_dir: Option<&Path>) -> AppResult<ContactsStore> 
 impl ContactsStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let data: ContactsData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|e| format!("Could not parse the contacts store: {e}"))?
@@ -605,7 +605,7 @@ mod tests {
             if !p.exists() {
                 continue;
             }
-            let text = std::fs::read_to_string(&p).expect("read search surface");
+            let text = crate::state_seal::read_to_string(&p).expect("read search surface");
             for needle in [
                 "ContactsStore",
                 "contacts.json",

@@ -126,7 +126,7 @@ fn saving_takes_a_name_and_a_password_and_keeps_the_key_and_everything_on_it() {
     assert_eq!(session.display_name, "bramble");
     assert!(!session.troll);
     // No email was asked for and none is kept.
-    let raw = std::fs::read_to_string(&store.path).expect("snapshot");
+    let raw = crate::state_seal::read_to_string(&store.path).expect("snapshot");
     assert!(!raw.contains(WORD), "no plain password at rest");
     // The device key alone no longer opens a saved account.
     assert!(matches!(

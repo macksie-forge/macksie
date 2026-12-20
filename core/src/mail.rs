@@ -122,7 +122,7 @@ impl MailStore {
     fn read_file(&self) -> CredentialsFile {
         // A missing or unreadable file is simply "no keys yet" —
         // the routes answer "mail is not set", which is the truth.
-        fs::read(&self.path)
+        crate::state_seal::read(&self.path)
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default()
@@ -159,6 +159,7 @@ impl MailStore {
     fn write_file(&self, file: &CredentialsFile) -> AppResult<()> {
         let bytes = serde_json::to_vec_pretty(file)
             .map_err(|error| format!("Could not shape the mail keys: {error}"))?;
+        let bytes = crate::state_seal::seal_for(&self.path, &bytes)?; // sealed at rest (state_seal)
         let temp = self.path.with_extension("json.tmp");
         {
             let mut handle = fs::OpenOptions::new()

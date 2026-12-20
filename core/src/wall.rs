@@ -281,7 +281,7 @@ pub fn load_wall_store(base_dir: Option<&Path>) -> AppResult<WallStore> {
 impl WallStore {
     pub fn load_from_path(path: PathBuf) -> AppResult<Self> {
         let data: WallData = if path.exists() {
-            let bytes = std::fs::read(&path)
+            let bytes = crate::state_seal::read(&path)
                 .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
             serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Could not parse the wall store: {error}"))?
@@ -489,7 +489,7 @@ pub fn fingerprint_source(
             ));
             continue;
         }
-        let bytes = std::fs::read(path)
+        let bytes = crate::state_seal::read(path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
         let line = format!("{relative}\n{}\n{}\n", bytes.len(), sha256_hex(&bytes));
         hasher.update(line.as_bytes());
@@ -536,7 +536,7 @@ fn collect_files(root: &Path, path: &Path, out: &mut Vec<(String, PathBuf)>) -> 
 /// any refusal. Answers the one plain line the tool prints.
 pub fn publish_recipe(store: &WallStore, recipe_dir: &Path, now: u64) -> AppResult<String> {
     let recipe_path = recipe_dir.join("kit.json");
-    let text = std::fs::read_to_string(&recipe_path)
+    let text = crate::state_seal::read_to_string(&recipe_path)
         .map_err(|error| format!("Could not read {}: {error}", recipe_path.display()))?;
     let recipe: KitRecipe = serde_json::from_str(&text).map_err(|error| {
         format!(
@@ -552,7 +552,7 @@ pub fn publish_recipe(store: &WallStore, recipe_dir: &Path, now: u64) -> AppResu
         ));
     }
     if let Some(manifest_path) = &recipe.manifest_path {
-        let manifest = std::fs::read_to_string(manifest_path)
+        let manifest = crate::state_seal::read_to_string(manifest_path)
             .map_err(|error| format!("Could not read the manifest at {manifest_path}: {error}"))?;
         check_manifest(&recipe.label, &manifest)?;
     }

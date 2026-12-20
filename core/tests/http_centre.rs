@@ -663,7 +663,7 @@ async fn an_illegality_verdict_removes_the_words_from_everywhere() {
     for entry in std::fs::read_dir(dir.path()).expect("read state dir") {
         let path = entry.expect("entry").path();
         if path.extension().is_some_and(|ext| ext == "json") {
-            let raw = std::fs::read_to_string(&path).expect("read state file");
+            let raw = macksie_core::state_seal::read_to_string(&path).expect("read state file");
             assert!(
                 !raw.contains(secret),
                 "the forbidden words survive in {}",

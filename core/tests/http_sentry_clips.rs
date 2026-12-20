@@ -10,7 +10,7 @@ use std::sync::Arc;
 use tempfile::TempDir;
 
 fn read_events(root: &Path, camera: &str) -> Vec<Event> {
-    std::fs::read_to_string(root.join(camera).join("index.json"))
+    macksie_core::state_seal::read_to_string(root.join(camera).join("index.json"))
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default()

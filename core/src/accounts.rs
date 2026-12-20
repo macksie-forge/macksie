@@ -1437,7 +1437,7 @@ pub fn load_accounts_store(base_dir: Option<&Path>) -> AppResult<AccountsStore> 
         .map_err(|error| format!("Could not create {}: {error}", dir.display()))?;
     let path = dir.join(ACCOUNTS_FILE);
     let data = if path.exists() {
-        let bytes = fs::read(&path)
+        let bytes = crate::state_seal::read(&path)
             .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
         serde_json::from_slice::<AccountsData>(&bytes)
             .map_err(|error| format!("Could not parse {}: {error}", path.display()))?
@@ -1464,6 +1464,8 @@ impl AccountsStore {
             .map_err(|error| format!("Could not create {}: {error}", parent.display()))?;
         let bytes = serde_json::to_vec_pretty(data)
             .map_err(|error| format!("Could not serialize accounts store: {error}"))?;
+        // The trailing newline goes inside the sealed box (sealed at rest, state_seal).
+        let bytes = { let mut plain = bytes; plain.push(b'\n'); crate::state_seal::seal_for(&self.path, &plain)? };
         let temporary = self.path.with_extension("json.tmp");
         let mut file = OpenOptions::new()
             .create(true)
@@ -1473,7 +1475,6 @@ impl AccountsStore {
             .open(&temporary)
             .map_err(|error| format!("Could not open {}: {error}", temporary.display()))?;
         file.write_all(&bytes)
-            .and_then(|_| file.write_all(b"\n"))
             .and_then(|_| file.sync_all())
             .map_err(|error| format!("Could not write {}: {error}", temporary.display()))?;
         fs::rename(&temporary, &self.path)
@@ -2831,7 +2832,7 @@ impl AccountsStore {
     /// credentials pattern: a founder change takes effect without
     /// a restart). `None` when unset, empty, or unreadable.
     fn bridge_secret(&self) -> Option<String> {
-        let word = fs::read_to_string(self.bridge_secret_path()).ok()?;
+        let word = crate::state_seal::read_to_string(self.bridge_secret_path()).ok()?;
         let word = word.trim().to_string();
         if word.is_empty() { None } else { Some(word) }
     }
@@ -4058,7 +4059,7 @@ impl AccountsStore {
         let read_note = |name: &str| {
             dir.as_ref()
                 .map(|dir| dir.join(name))
-                .and_then(|path| std::fs::read_to_string(path).ok())
+                .and_then(|path| crate::state_seal::read_to_string(path).ok())
                 .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
         };
         // The schedule standing belongs to the one member whose
@@ -5535,13 +5536,13 @@ mod tests {
         // An unknown name's failure writes nothing: the accounts
         // file is byte-identical afterwards.
         let path = dir.path().join(ACCOUNTS_FILE);
-        let before = std::fs::read(&path).expect("accounts file");
+        let before = crate::state_seal::read(&path).expect("accounts file");
         let later = last + DISABLE_LOCK_SECONDS + 100;
         assert!(matches!(
             store.login("nosuchname", "whatever password", "local", later),
             Err(AccountsError::Rejected)
         ));
-        let after = std::fs::read(&path).expect("accounts file");
+        let after = crate::state_seal::read(&path).expect("accounts file");
         assert_eq!(
             before, after,
             "an unknown name's failure must not rewrite the store"
@@ -6505,7 +6506,7 @@ mod tests {
             "the bool-only mark still reads family"
         );
         // Loading and reading wrote nothing back.
-        let after = std::fs::read_to_string(dir.path().join(ACCOUNTS_FILE)).expect("reread");
+        let after = crate::state_seal::read_to_string(dir.path().join(ACCOUNTS_FILE)).expect("reread");
         assert_eq!(after, text, "a load must never rewrite accounts.json");
     }
 

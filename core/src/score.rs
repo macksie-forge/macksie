@@ -129,7 +129,7 @@ impl ScoreStore {
     pub fn load(path: Option<PathBuf>) -> Self {
         let data = path
             .as_ref()
-            .and_then(|p| std::fs::read(p).ok())
+            .and_then(|p| crate::state_seal::read(p).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
         Self { path, data: Mutex::new(data) }
