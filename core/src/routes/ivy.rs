@@ -145,6 +145,16 @@ fn session_member(
     headers: &HeaderMap,
     now: u64,
 ) -> Result<String, crate::server::util::ApiError> {
+    // The house key belongs to the owner on their own machine: their
+    // desktop Ivy acts as them, as Notes and Plaza already do.
+    if state
+        .auth
+        .verify_header(headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()))
+    {
+        if let Some(owner) = state.library.plaza_publisher() {
+            return Ok(owner.to_string());
+        }
+    }
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())

@@ -30,7 +30,7 @@ export function memberToken() {
 }
 
 function wantsMember(message, status) {
-  return status === 401 || status === 403 || /HTTP 40[13]\b|sign in|name or word not accepted|belongs to the owner|save your account/i.test(String(message || ""));
+  return status === 401 || status === 403 || /HTTP 40[13]\b|rejected every local desktop credential|sign in|name or word not accepted|belongs to the owner|save your account/i.test(String(message || ""));
 }
 
 export async function coreRequest(path, options = {}) {
