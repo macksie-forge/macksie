@@ -52,6 +52,7 @@ pub mod identity;
 pub mod identity_signer;
 pub mod iptv;
 pub mod ivy;
+pub mod ivy_crypto;
 pub mod joining;
 mod key_derivation;
 pub mod kid_reports;
@@ -262,7 +263,21 @@ async fn start_inner(
     let harp = harp::load_harp_store(base_dir_ref)?;
     let herald = herald::load_herald_store(base_dir_ref)?;
     let plaza = plaza::load_plaza_store(base_dir_ref)?;
-    let ivy = ivy::load_ivy_store(base_dir_ref)?;
+    let ivy = ivy::load_ivy_store(base_dir_ref, &device_keys)?;
+    // The one-time move of plain clips to sealed ones. A clip that
+    // cannot be sealed stays as it was (and still plays); the next
+    // start tries again.
+    match ivy.migrate_to_encrypted() {
+        Ok(done) if done.any() => eprintln!(
+            "Ivy: sealed {} clip(s), {} cover(s), {} captions file(s){}",
+            done.videos,
+            done.covers,
+            done.captions,
+            if done.records { " and the record file" } else { "" }
+        ),
+        Ok(_) => {}
+        Err(error) => eprintln!("Ivy: {error}"),
+    }
     let pic_albums = pic::load_private_album_store(base_dir_ref)?;
     let pic_profile = pic::load_portrait_profile_store(base_dir_ref)?;
     let notifications = notification::load_notification_store(base_dir_ref)?;

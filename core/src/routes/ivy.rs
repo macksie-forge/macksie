@@ -484,19 +484,23 @@ fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> 
         Ok(v) => v,
         Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
     };
-    let file_path = match state.ivy.video_file_path(video_id) {
-        Ok(p) => p,
+    // The clip rests sealed; only the pieces a range touches are opened.
+    let len = match state.ivy.video_plain_len(video_id) {
+        Ok(len) => len,
         Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
     };
-    let bytes = match std::fs::read(&file_path) {
-        Ok(b) => b,
-        Err(error) => {
-            return api_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Could not read video file: {error}"),
-            )
-            .into_response();
+    let read = |start: u64, end: u64| -> Result<Vec<u8>, String> {
+        if len == 0 {
+            return Ok(Vec::new());
         }
+        state.ivy.read_video_range(video_id, start, end)
+    };
+    let unreadable = |error: String| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Could not read video file: {error}"),
+        )
+        .into_response()
     };
 
     let content_type = guess_content_type(&video.file_name);
@@ -507,30 +511,37 @@ fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> 
         .get(header::RANGE)
         .and_then(|value| value.to_str().ok())
     {
-        match parse_range(range, bytes.len() as u64) {
+        match parse_range(range, len) {
             Some((start, end)) => {
-                let slice = &bytes[start as usize..=end as usize];
+                let slice = match read(start, end) {
+                    Ok(slice) => slice,
+                    Err(error) => return unreadable(error),
+                };
                 return Response::builder()
                     .status(StatusCode::PARTIAL_CONTENT)
                     .header(header::CONTENT_TYPE, content_type)
                     .header(header::ACCEPT_RANGES, "bytes")
                     .header(
                         header::CONTENT_RANGE,
-                        format!("bytes {start}-{end}/{}", bytes.len()),
+                        format!("bytes {start}-{end}/{len}"),
                     )
                     .header(header::CONTENT_LENGTH, slice.len())
-                    .body(Body::from(slice.to_vec()))
+                    .body(Body::from(slice))
                     .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
             }
             None => {
                 return Response::builder()
                     .status(StatusCode::RANGE_NOT_SATISFIABLE)
-                    .header(header::CONTENT_RANGE, format!("bytes */{}", bytes.len()))
+                    .header(header::CONTENT_RANGE, format!("bytes */{len}"))
                     .body(Body::empty())
                     .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
             }
         }
     }
+    let bytes = match read(0, len.saturating_sub(1)) {
+        Ok(bytes) => bytes,
+        Err(error) => return unreadable(error),
+    };
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, content_type)
@@ -594,11 +605,10 @@ async fn get_ivy_cover(
         Ok(v) => v,
         Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
     };
-    let path = match state.ivy.cover_file_path(&video_id) {
-        Ok(p) => p,
-        Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
-    };
-    let bytes = match std::fs::read(&path) {
+    if let Err(error) = state.ivy.cover_file_path(&video_id) {
+        return api_error(StatusCode::NOT_FOUND, error).into_response();
+    }
+    let bytes = match state.ivy.read_cover(&video_id) {
         Ok(b) => b,
         Err(error) => {
             return api_error(
@@ -640,11 +650,10 @@ fn captions_error(error: String) -> crate::server::util::ApiError {
 }
 
 fn captions_bytes(state: &AppState, video_id: &str) -> Response {
-    let path = match state.ivy.captions_file_path(video_id) {
-        Ok(path) => path,
-        Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
-    };
-    match std::fs::read(&path) {
+    if let Err(error) = state.ivy.captions_file_path(video_id) {
+        return api_error(StatusCode::NOT_FOUND, error).into_response();
+    }
+    match state.ivy.read_captions(video_id) {
         Ok(bytes) => Response::builder()
             .status(StatusCode::OK)
             .header(header::CONTENT_TYPE, "text/vtt; charset=utf-8")

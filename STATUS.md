@@ -125,7 +125,7 @@ Defaults (each is "default, changeable"):
 | Go live: the shared live form starts at "Everyone" (Members only is the other choice) | LivePicker, shared with Harp and Plaza |
 
 Privacy findings (steps 14 to 16):
-- Private clips: stored on the owner's own machine (their Keep) in `~/.config/macksie/videos/` (files written 0600; the folder itself is 0755 on megadesk) with the list in `~/.config/macksie/ivy.json` (0600). **Not encrypted.** Encryption is not built (per instructions); it needs a decision.
+- Private clips: stored on the owner's own machine (their Keep) in `~/.config/macksie/videos/` (files written 0600; the folder itself is 0755 on megadesk) with the list in `~/.config/macksie/ivy.json` (0600). Found not encrypted; Maxwell said yes to encrypting everything private (Dec 20). Built: see "Ivy encryption at rest" below.
 - Outside addresses: Ivy's own code loads none (no third-party scripts, fonts, analytics or embeds; Inter is served from the app). Two things can reach outside, only when a person acts: a maker's own tip links (Lightning, Bitcoin, pay links they typed) open on click; and Live connects to the house's own LiveKit server at whatever address is set in the Core config (none is set on megadesk).
 - View counts and watch history: Ivy keeps neither. Heart counts: the Core still sends every clip's heart count to anyone who reads a feed (the new screens hide it from everyone but the maker; the Android app and the old desktop face still show it). Hiding it in the Core too needs Maxwell's yes, since it changes what other apps receive.
 - Public-clip hosting choice ("Only my Keep" or "My Keep plus Macksie"): there is no Macksie server copy of public clips today (the node's public profile server only passes requests through to the owner's Core), so the setting is not shown.
@@ -139,6 +139,34 @@ Not done as asked:
 - "Go live opens Studio": Studio has no live mode yet, so Go live opens Ivy's own live form (Make > Go live, and the Live screen's button). "Record in Studio" does open Studio.
 - The old desktop dist face for Ivy (`renderIvy` in `linux-app/dist/app.js`) is dead code (Ivy is a framed React room) but tests pin it, so it stays.
 - Make no longer embeds the clip editor; trimming happens in Studio.
+
+## Ivy encryption at rest (2026-12-20, branch `ivy-new-look`, not installed)
+Maxwell, Dec 20: "yes, encrypt private clips, and encrypt everything that's private." Built in the Core (`core/src/ivy_crypto.rs`, wired into `core/src/ivy.rs`), with tests. Not installed on megadesk yet: the first start converts his real clips (77 files, 1.8 GB), so that waits for his yes.
+
+What is sealed on disk (AES-256-GCM):
+| What | File | Key |
+|---|---|---|
+| Every clip, private and public | `videos/<id>.ivy` (the name says nothing; the original file name is gone from disk) | the maker's own key |
+| Cover frames | `videos/<id>.cover.ivy` | the maker's key |
+| Captions | `videos/<id>_captions.vtt` (same name, sealed contents) | the maker's key |
+| Titles, descriptions, comments, hearts, follows (the record file) | `ivy.json` | the house key |
+| Upload pieces while a clip comes up | `videos/uploads/<id>.part` | a fresh key kept only in memory; a restart drops it with the upload |
+
+Public clips are sealed too: "everything that's private" includes who made what and when, and one rule is simpler than two. The Core opens a public clip when someone asks for it, as before.
+
+Keys: each maker gets their own random key; the house has one for the record file. They are kept in `ivy_keys.json` (0600), listed under a keyed hash rather than the maker's name (so the file does not say who has clips here), each one sealed with a key derived from this Core's device exchange key, which on megadesk is itself locked in the system's credential store (`keys.json` v3). Clips are sealed in 64 KiB pieces, each bound to the clip's id and its place, so a piece cannot be swapped, reordered or cut without the read failing; seeking opens only the pieces a range touches.
+
+Limits (plain):
+- This is encryption at rest, not end to end. The house's own Core opens what it serves, so anyone running as Maxwell's user on megadesk while the Core is unlocked can still get the clips through it. It protects a copied disk, a stolen backup or another program reading the folder.
+- If `keys.json` (or the credential-store secret that unlocks it) is lost, the clips cannot be opened. Device-key recovery is not built. Backups of `~/.config/macksie` need `keys.json`, `ivy_keys.json` and the credential-store secret to be any use.
+- Lengths are not hidden (a sealed clip is about the size of the clip). The number of makers with clips (count of keys) and the number of clips (count of files) are visible on disk.
+- Nothing else private is kept by Ivy: the screens keep nothing in browser storage.
+
+The one-time conversion (`IvyStore::migrate_to_encrypted`, run at Core start): each plain clip, cover and captions file is sealed to a staging file, opened again and compared byte for byte, renamed into place, and only then is the plain copy deleted. The record file is sealed last. A clip that fails is left exactly as it was and still plays; the next start tries again. Running it twice changes nothing. Before installing on megadesk: copy `~/.config/macksie/videos` and `ivy.json` somewhere safe first (1.8 GB), then delete the copy once the clips play.
+
+Tests: `ivy_crypto` unit tests (keyring per owner, reopen, wrong device key refused; sealed boxes bound to key, purpose and id; clip ranges across many lengths; tamper, cut and reorder refused; upload pieces), and store tests in `ivy.rs` (clip sealed on disk and plays whole and in ranges; record file sealed and refused under another device key; makers' keys differ; captions sealed; upload pieces sealed; old plain shelf converted, checked, plain copies gone, idempotent; delete removes sealed files). Existing tests that looked at stored bytes now read through the store and keep the same assertions. Plus `core/tests/http_ivy_sealed.rs`: a real Core takes a private clip whole and in chunks, nothing under its data folder holds the clip, title, description or original name in the clear, the owner streams it whole and in ranges (416 past the end), the public road refuses it, and it all opens after a restart.
+
+Tests (2026-12-20, minidesk, after encryption): Core lib 1,299/1,299; full Core suite 1,620 passed, 1 failed (`demo_two_node_fixture`, same as before: the `macksie-directory` binary is not built); frontend 155/155; desktop 496/496.
 
 ## Access (founder 2026-12-16, handoff section on trolls)
 | | Visitor (automatic, no account) | Saved account (named troll) | Round Table (knight or dame, invite only) |

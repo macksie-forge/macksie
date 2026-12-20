@@ -2420,6 +2420,7 @@ mod tests {
             &std::env::temp_dir().join(format!("macksie-keys-test-{suffix}.json")),
         )
         .expect("test device keys");
+        let ivy_exchange = *test_keys.exchange_private();
 
         let identity_signer = Arc::new(crate::identity_signer::InProcessIdentitySigner::new(
             test_identity.clone(),
@@ -2536,6 +2537,7 @@ mod tests {
             ivy: crate::ivy::IvyStore::load_from_paths(
                 std::env::temp_dir().join(format!("macksie-ivy-test-{suffix}.json")),
                 std::env::temp_dir().join(format!("macksie-ivy-videos-test-{suffix}")),
+                &ivy_exchange,
             )
             .expect("test ivy store"),
             forge: crate::forge::ForgeStore::load_from_paths(
