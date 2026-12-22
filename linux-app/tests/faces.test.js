@@ -512,8 +512,10 @@ test("spaces: the table is the canon: 33 spaces, numbered 1 to 33, in order", ()
   assert.deepEqual(Faces.SPACES.map((s) => s.n), Array.from({ length: 33 }, (_, i) => i + 1));
 });
 
+// Space 10 wears its app's name, Tavern (founder, Dec 20: "Rooms is its old
+// name"); the old #/rooms address still lands there.
 test("spaces: every name is THIRTY-THREE.md's own name", () => {
-  const canon = ["Talk","Mail","Melee","Lantern","Gifts","Invite","Photos","Herald","Library","Rooms","Ivy","Plaza","Table","Commons","Shops","Meetings","Forge","Workbench","Bank","Harp","Fair","Dù","Field","Office","Beacon","Wake","Sentry","Road","Meet","All Apps","Wall","Files"];
+  const canon = ["Talk","Mail","Melee","Lantern","Gifts","Invite","Photos","Herald","Library","Tavern","Ivy","Plaza","Table","Commons","Shops","Meetings","Forge","Workbench","Bank","Harp","Fair","Dù","Field","Office","Beacon","Wake","Sentry","Road","Meet","All Apps","Wall","Files"];
   for (const name of canon) assert.ok(Faces.SPACES.some((s) => s.name === name), name);
   assert.equal(Faces.spaceByNumber(33).name, "Centre");
   assert.match(Faces.spaceByNumber(33).line, /heaven and hell/i);
@@ -697,7 +699,7 @@ function fakeBatchB() {
 }
 
 test("batch B spaces: the nine new faces are doors in the SPACES table", () => {
-  const doors = { 4: "#/know", 6: "#/invite", 10: "#/rooms", 14: "#/commons", 15: "#/shops", 16: "#/meetings", 18: "#/workbench", 21: "#/fair", 31: "#/wall" };
+  const doors = { 4: "#/know", 6: "#/invite", 10: "#/ward/tavern", 14: "#/commons", 15: "#/shops", 16: "#/meetings", 18: "#/workbench", 21: "#/fair", 31: "#/wall" };
   for (const [n, route] of Object.entries(doors)) {
     const space = Faces.spaceByNumber(Number(n));
     assert.equal(space.route, route, `space ${n}`);

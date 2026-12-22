@@ -106,7 +106,7 @@ const SPACE_BLURBS = {
   7: "Your photos and albums.",
   8: "News and writing from the people here.",
   9: "Free books, sounds and films to keep.",
-  10: "Chatrooms, live.",
+  10: "Hang out and talk in chat rooms.",
   11: "Videos to watch and share.",
   12: "The town square. Post and talk in the open.",
   13: "The Round Table: cases and the public ledger.",

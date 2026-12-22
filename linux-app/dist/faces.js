@@ -2312,7 +2312,7 @@ const SPACES = [
   { n: 7, name: "Photos", line: "Your photos and songs, kept on your own computer.", route: "#/photos", face: "Photos: your photos, albums and grants" },
   { n: 8, name: "Herald", line: "The news from every source you choose, and the Soapbox where people here write.", route: "#/ward/herald", face: "Herald: drafts, publishing and RSS" },
   { n: 9, name: "Library", line: "Free books, sounds and films to read and keep. The Museum is its public face.", route: "#/library", face: "Library: the public shelf of works anyone may read and keep" },
-  { n: 10, name: "Rooms", line: "Chatrooms: many people in one room, live.", route: "#/rooms", face: "Rooms: stand in a room, speak, pin a line to its board" },
+  { n: 10, name: "Tavern", line: "Hang out and talk in chat rooms.", route: "#/ward/tavern", face: "Tavern: chat rooms beside the boards, with screen names, who's here, Rise and pin" },
   { n: 11, name: "Ivy", line: "Videos people here make and share: short, middle and long. Live TV is in Aerial.", route: "#/ward/ivy", face: "Ivy: films, and the videos members share" },
   { n: 12, name: "Plaza", line: "The town square: post, share and talk in the open.", route: "#/ward/plaza", face: "Plaza: topics and sealed work" },
   { n: 13, name: "Table", line: "The Round Table: cases, panels, appeals and the public record of every decision.", route: "#/ward/court", face: "The Court: proposals, voting, appeals" },
@@ -3204,7 +3204,7 @@ function butterflyCells(spaces) {
 
 const INTEGRATED_WARDS = [
   "patronage", "herald", "chronicle", "court", "forge", "treasury",
-  "sanctuary", "sentinel", "plaza", "harp", "ivy", "melee", "notes", "calls", "passwords", "texts", "teddy", "docs", "sheets", "slides", "studio",
+  "sanctuary", "sentinel", "plaza", "harp", "tavern", "ivy", "melee", "notes", "calls", "passwords", "texts", "teddy", "docs", "sheets", "slides", "studio",
 ];
 
 /** The slug when a shell route names one of the framed (React-room)

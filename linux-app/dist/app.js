@@ -35,6 +35,7 @@ const WARDS = [
   ["sanctuary", "Sanctuary", "A kinder corner of the internet, on your terms.", "⚓", "Backup & Continuity"],
   ["beacon", "Beacon", "Offline and emergency communication, when all else fails.", "☀", "Alerts & Intel"], // no agenda, just protocol
   ["harp", "Harp", "Listen to music and podcasts.", "♫", "Create & Share"],
+  ["tavern", "Tavern", "Hang out and talk in chat rooms.", "\u25A4", "Chat Rooms"],
   ["ivy", "Ivy", "Video for your people. No opaque feed.", "▶", "Clips & Culture"],
   ["treasury", "Treasury", "Creator terms and collaborator splits. Payments are next.", "⚡", "Funds & Balance"],
   ["patronage", "Patronage", "Signed campaigns and updates. Payments are not connected.", "♥", "Support Creators"],
@@ -704,6 +705,9 @@ function render(opts) {
   // The old combined face's address: saved links and pinned layouts
   // still say it, so it lands on Photos (no extra history step).
   if (currentPage() === "ward/portrait") window.history.replaceState(null, "", "#/photos");
+  // Lane Tavern (2026-12-22): Rooms became Tavern, a framed room. The old
+  // address (saved links, pinned layouts, notifications) lands there.
+  if (currentPage() === "rooms") window.history.replaceState(null, "", "#/ward/tavern");
   const route = currentPage();
   // FOUNDER FEEDBACK FIX (2026-12-01 ~21:04): the twelve framed
   // wards used to navigate the WHOLE window to /ui/index.html —
@@ -5650,7 +5654,7 @@ let mailState = {
  * and mail should be the same"). One tab strip on each of the three. */
 function talkTabsHtml(active) {
   const tab = (key, href, label) => `<a class="talk-tab${active === key ? " on" : ""}" href="${href}"${active === key ? ' aria-current="page"' : ""}>${escapeHtml(tr(label))}</a>`;
-  return `<nav class="talk-tabs" aria-label="Talk">${tab("talk", "#/talk", "Messages")}${tab("texts", "#/ward/texts", "Texts")}${tab("mail", "#/mail", "Mail")}${tab("calls", "#/ward/calls", "Calls")}</nav>`;
+  return `<nav class="talk-tabs" aria-label="Talk">${tab("talk", "#/talk", "Messages")}${tab("texts", "#/ward/texts", "Texts")}${tab("mail", "#/mail", "Mail")}${tab("calls", "#/ward/calls", "Calls")}${tab("tavern", "#/ward/tavern", "Tavern")}</nav>`;
 }
 
 function renderMailFace() {
@@ -7134,15 +7138,9 @@ async function inboxOpenTarget(btn) {
     talkState.draftTo = value;
     window.location.hash = "#/talk";
   } else if (action === "room") {
-    window.location.hash = "#/rooms";
-    try {
-      roomsState.room = await dp0Faces().roomRead(value);
-      roomsState.joined = false;
-      roomsState.error = null;
-    } catch (error) {
-      roomsState.error = playCleanError(error);
-    }
-    bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
+    // Tavern (a framed room) opens this room: the hand-off key is read on
+    // its first look, or by its storage listener when it already stands.
+    tavernOpenRoom(value);
   } else if (action === "ivy-video") {
     window.location.hash = "#/ward/ivy";
     ivyPlayVideo(value);
@@ -8474,6 +8472,13 @@ function dp0Init() {
   window.macksieMemberToken = () => {
     try { return dp0.session ? dp0.session.accessToken() : null; } catch { return null; }
   };
+  // Tavern's "Message in Talk": private messages stay in Talk, so a framed
+  // room hands the member's name here and Talk opens on that thread.
+  window.macksieOpenTalk = (member) => {
+    const name = String(member || "").trim();
+    if (name) { talkState.selected = name; talkState.draftTo = name; }
+    window.location.hash = "#/talk";
+  };
   if (window.MacksieSession) {
     dp0.session = window.MacksieSession.createSession({
       request: dp0SessionRequest,
@@ -9266,6 +9271,17 @@ function bindBenevolenceFace() {
     loadBenevolenceFace();
   });
   if (FacesLib.loadGate(benevolenceState, !!benevolenceState.list, Date.now())) loadBenevolenceFace();
+}
+
+/* ---------------- Tavern hand-off (Lane Tavern, 2026-12-22) ----------------
+ * Rooms (space 10) is Tavern now, the framed React room at #/ward/tavern.
+ * The shell names the room to open through one localStorage key (the
+ * frame is the same origin); renderRoomsFace below stays for reference
+ * but no route reaches it. */
+const TAVERN_OPEN_KEY = "macksie.tavern.open";
+function tavernOpenRoom(topicId) {
+  try { if (topicId) window.localStorage.setItem(TAVERN_OPEN_KEY, String(topicId)); } catch { /* no store: Tavern opens on its lobby */ }
+  window.location.hash = "#/ward/tavern";
 }
 
 /* ---------------- Rooms — space 10 ---------------- */
