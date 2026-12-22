@@ -27,7 +27,7 @@ const SIGNED_OUT_SENTENCE = "Sign in first. What is kept here is yours, so it op
  * that one table. */
 const WARDS = [
   ["manor", "Manor", "Your digital home and front door.", "⌂", "Digital Estate"],
-  ["plaza", "Plaza", "The public forum, no platform, no algorithm.", "☰", "Social Square"],
+  ["plaza", "Plaza", "The public forum. No platform, no algorithm.", "☰", "Social Square"],
   ["herald", "Herald", "Publishing that stays connected to its author.", "☎", "Calls & Meetings"],
   ["portrait", "Portrait", "Photos, albums, profiles, and a gallery worth keeping.", "☺", "Identity & Gallery"],
   ["court", "Court", "Signed proposals, voting, results, and appeals.", "⚖", "Governance"],
@@ -2622,7 +2622,7 @@ function renderPlaza() {
           <div class="form-row">
             <label for="plaza-compose-topic">Topic</label>
             <select id="plaza-compose-topic">
-              <option value="">— Select a topic —</option>
+              <option value="">Select a topic</option>
               ${topicOptions}
               <option value="__new__">＋ New Topic</option>
             </select>

@@ -67,9 +67,10 @@ if (JSON.stringify(coreProjection) !== JSON.stringify(expectedProtocol)) {
 }
 const expectedMetadata = expected.map(({ slug, name, tagline }) => ({ slug, name, tagline }));
 // Desktop-shell faces that hang under canonical spaces (Benevolence
-// under the Gifts) or are foretold extras (Kingdom) are not catalog
-// Wards; they are pinned by the desktop suite instead.
-const linuxWards = linuxProjection.filter(({ slug }) => !["benevolence", "kingdom", "kingdom-kart"].includes(slug));
+// under the Gifts), framed rooms (Tavern, Commons) or foretold extras
+// (Kingdom) are not catalog Wards; they are pinned by the desktop
+// suite instead.
+const linuxWards = linuxProjection.filter(({ slug }) => !["benevolence", "kingdom", "kingdom-kart", "tavern", "commons"].includes(slug));
 if (JSON.stringify(linuxWards) !== JSON.stringify(expectedMetadata)) {
   console.error("Linux Ward projection differs from the canonical catalog.");
   console.error("Expected:", expectedMetadata);

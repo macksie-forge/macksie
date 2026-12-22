@@ -65,7 +65,7 @@ const articles = [
 ];
 
 const offices = [
-  ["♛", "King or Queen", "A room’s constrained custodian—not monarch of Macksie."],
+  ["♛", "King or Queen", "A room’s constrained custodian, not monarch of Macksie."],
   ["♞", "Knights and Dames", "Moderators who protect boundaries and answer to the charter."],
   ["✒", "Scribes and Heralds", "Keep the record, explain decisions, and announce the court’s work."],
   ["⛨", "Wardens", "Handle grave safety matters without turning protection into surveillance."],
@@ -136,7 +136,7 @@ export default function CharterPage() {
       <section className="court">
         <header className="section-head"><p className="rune">THE LITTLE COURTS</p><h2>Titles with duties. Never titles above rights.</h2></header>
         <div className="offices">{offices.map(([icon, title, text]) => <article key={title}><b>{icon}</b><div><h3>{title}</h3><p>{text}</p></div></article>)}</div>
-        <blockquote>“The Crown may keep the room. The Crown may never own the people.”<cite>— The Rule of Small Crowns</cite></blockquote>
+        <blockquote>“The Crown may keep the room. The Crown may never own the people.”<cite>The Rule of Small Crowns</cite></blockquote>
       </section>
 
       <section className="frontier">

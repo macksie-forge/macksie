@@ -218,14 +218,14 @@ fun parseNotification(json: JSONObject): MacksieNotification = MacksieNotificati
 /** The 18 canonical Wards shared with the web shell and protocol docs. */
 val MACKSIE_WARDS: List<Ward> = listOf(
     Ward("manor", "Manor", "progress", "PROTOTYPE", "Your digital home and front door."),
-    Ward("plaza", "Plaza", "progress", "WORKING LOCALLY", "The public forum — no platform, no algorithm."),
+    Ward("plaza", "Plaza", "progress", "WORKING LOCALLY", "The public forum. No platform, no algorithm."),
     Ward("herald", "Herald", "progress", "PROTOTYPE", "Publishing that stays connected to its author."),
     Ward("portrait", "Portrait", "progress", "PROTOTYPE", "Photos, albums, profiles, and a gallery worth keeping."),
     Ward("court", "Court", "progress", "PROTOTYPE", "Signed proposals, voting, results, and appeals."),
     Ward("vault", "Vault", "progress", "WORKING LOCALLY", "Your own cloud, synced across your own devices."),
     Ward("sanctuary", "Sanctuary", "progress", "PROTOTYPE", "A kinder corner of the internet, on your terms."),
     Ward("beacon", "Beacon", "progress", "PROTOTYPE", "Offline and emergency communication, when all else fails."),
-    Ward("harp", "Harp", "progress", "WORKING LOCALLY", "Music, podcasts and radio, owned by the makers."),
+    Ward("harp", "Harp", "progress", "WORKING LOCALLY", "Listen to music and podcasts."),
     Ward("ivy", "Ivy", "progress", "PROTOTYPE", "Video for your people. No opaque feed."),
     Ward("treasury", "Treasury", "progress", "PROTOTYPE", "Creator terms and collaborator splits. Payments are next."),
     Ward("patronage", "Patronage", "progress", "PROTOTYPE", "Signed campaigns and updates. Payments are not connected."),

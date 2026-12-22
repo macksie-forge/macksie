@@ -29,7 +29,7 @@ const MACKSIE_WARDS = [
     {
         slug: "plaza",
         name: "Plaza",
-        tagline: "The public forum — no platform, no algorithm.",
+        tagline: "The public forum. No platform, no algorithm.",
         description:
             "A public square, built into every Macksie profile. Anyone can " +
             "start a Topic and set the rules for it, instead of one central " +
@@ -56,7 +56,7 @@ const MACKSIE_WARDS = [
         tagline: "Photos, albums, profiles, and a gallery worth keeping.",
         description:
             "Camera uploads, albums, and per-photo permissions. Portrait is " +
-            "the public face of Vault's file store — photos marked public " +
+            "the public face of Vault's file store. Photos marked public " +
             "here become gallery-worthy, and may eventually carry a value " +
             "block so people can tip the creator directly through Treasury.",
         status: "progress",
@@ -78,8 +78,8 @@ const MACKSIE_WARDS = [
         name: "Vault",
         tagline: "Your own cloud, synced across your own devices.",
         description:
-            "A private, signed file store — documents, camera backups, " +
-            "anything worth keeping — that never leaves your own trusted " +
+            "A private, signed file store (documents, camera backups, " +
+            "anything worth keeping) that never leaves your own trusted " +
             "devices unless you mark it public. The underlying engine " +
             "(signed uploads, camera-roll backup, private/public " +
             "visibility) is real and running today; it just isn't wired " +
@@ -111,7 +111,7 @@ const MACKSIE_WARDS = [
         description:
             "LAN, hotspot, and store-and-forward communication today; " +
             "mesh and radio later. Beacon is also the name of the SOS " +
-            "identity mode — a way to reach and be reached when the wider " +
+            "identity mode: a way to reach and be reached when the wider " +
             "internet is unreachable.",
         status: "progress",
         statusLabel: "PROTOTYPE"
@@ -126,10 +126,10 @@ const MACKSIE_WARDS = [
     {
         slug: "harp",
         name: "Harp",
-        tagline: "Music, podcasts and radio, owned by the makers.",
+        tagline: "Listen to music and podcasts.",
         description:
             "One unified music module for music, podcasts, and internet " +
-            "radio — a channel that's simply always on. Every piece of " +
+            "radio: a channel that's simply always on. Every piece of " +
             "content carries a value block of creator and collaborators, " +
             "so listeners can stream sats directly through Treasury while " +
             "they listen.",
