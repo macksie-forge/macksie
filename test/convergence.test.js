@@ -12,12 +12,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const pub = (f) => fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
 
-test('porch: touching the centre of an awake butterfly relights the rooms', () => {
+test('porch: the centre of the lapis butterfly is a plain link to the Round Table', () => {
+  // The old porch woke and relit by script. The lapis home
+  // (UI-Overhaul, wired 2026-12-22) is static: the centre is a
+  // plain link, and the wake machinery is gone for good.
   const html = pub('index.html');
-  const wake = html.slice(html.indexOf('function wake()'), html.indexOf('/* the entrance wave itself */'));
-  assert.ok(wake.includes('bloom()'), 'the halo still blooms');
-  assert.ok(/classList\.remove\("lit"\)/.test(wake) && /lightSpace\(n\)/.test(wake), 'awake: rooms rest, then light again one by one');
-  assert.ok(html.includes('deva.addEventListener("click"'), 'the centre listens for a click');
+  assert.ok(html.includes('class="bfly-centre" href="/keepers"'), 'the centre opens the Round Table');
+  assert.ok(!html.includes('function wake()') && !html.includes('porch-wake-v1') && !html.includes('<script'), 'no wake machinery, no script');
 });
 
 test('ivy: the channel player is hidden until a channel plays; only fatal errors dim it', () => {
@@ -69,23 +70,29 @@ test('round 2: Forge and Accords headings share the room treatment', () => {
   assert.ok(!/teal|#[0-9a-f]{0,2}9[0-9a-f]{2}\b/i.test(css.replace(/#9A7B24/gi, '')), 'round 2 adds no new accent colour');
 });
 
-test('redesign: one screen, signed out first, no sign-in card leads, two shapes of one butterfly', () => {
-  // Supersedes round 2's "door first" phone porch: the founder's order of
-  // 2026-12-12 says no surface may lead with a form or a sign-in card.
+test('redesign: the lapis home: signed out first, no form leads, two shapes of one butterfly', () => {
+  // The founder's 2026-12-12 order (no surface leads with a form)
+  // stands, carried now by the lapis home (2026-12-22): the page
+  // opens on the butterfly, sign-in is a button to its own page,
+  // and no form or sheet stands on the face at all.
   const html = pub('index.html');
-  assert.ok(html.indexOf('<dialog id="signinSheet"') < html.indexOf('id="loginForm"'), 'the sign-in form lives inside a closed sheet');
-  assert.ok(html.indexOf('id="grid"') < html.indexOf('<dialog id="signinSheet"'), 'the butterfly comes first');
+  assert.ok(!html.includes('<form'), 'no form on the front door');
+  assert.ok(!html.includes('<dialog'), 'no sheet on the front door');
   assert.ok(!/<dialog[^>]* open/.test(html), 'no sheet is open on arrival');
-  assert.ok(html.includes('var PHONE_COLS') && html.includes('max-width:640px'), 'a phone stands the same 16 a side in tall columns');
-  assert.ok(html.includes('Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy. No ads, no tracking, and your data stays yours.'), 'run #12 homepage sentence stands verbatim');
-  assert.ok(html.includes('viewBox="0 0 880 560"'), 'the authored geometry stays in the markup');
+  assert.ok(html.includes('class="bfly-grid lapis-grid is-wide"') && html.includes('class="bfly-grid lapis-grid is-narrow"'), 'two shapes of one butterfly: wide and narrow');
+  assert.ok(html.includes('Pick a space to open it. No account needed.'), 'the home sentence stands verbatim');
+  assert.ok(html.indexOf('Welcome to Macksie') < html.indexOf('bfly-grid'), 'the greeting comes first, then the butterfly');
 });
 
-test('redesign: the centre lights the rooms and lists the open ones; app rooms explain themselves', () => {
+test('redesign: the centre opens the Round Table; tiles without a page say so plainly', () => {
   const html = pub('index.html');
-  assert.ok(html.includes('deva.addEventListener("click", touchCentre)'), 'the centre listens');
-  assert.ok(/function touchCentre\(\)\{\s*wake\(\);[\s\S]*?roomsSheet\.showModal\(\)/.test(html), 'it wakes, then lists');
-  assert.ok(/if \(!door\)\{\s*g\.addEventListener\("click", function\(\)\{ openCard\(c\.n\); \}\)/.test(html), 'a room with no page answers a tap in words');
+  assert.ok(html.includes('class="bfly-centre" href="/keepers"'), 'the centre opens the Round Table');
+  assert.ok(html.includes('Open the Round Table'), 'the Table section carries its own door');
+  // tiles with no website page ride to /soon.html, which says
+  // plainly the room is coming (routes.json, the kit's own table)
+  for (const line of ['Vault: Your files', 'Studio: Edit video', 'Office: Documents', 'Lantern: Find your way', 'Market: Shops', 'Dù: Your settings'])
+    assert.ok(html.includes(line), 'app tile stands: ' + line);
+  assert.equal((html.match(/href="\/soon\.html"/g) || []).length, 12, 'the six app tiles ride to the coming page on both grids');
 });
 
 test('round 3: devices, one butterfly rule, no doubled panel padding', () => {

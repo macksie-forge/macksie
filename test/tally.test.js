@@ -176,10 +176,15 @@ test('page: the plain sentence, the purple law, the language switch, and no enga
   const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.ok(server.includes("'/tally.html'") && server.includes("'/tally': '/tally.html'"));
 });
-test('porch: the grid is 33 spaces; Tally is an app on the Plaza, not a grid space', () => {
+test('porch: the grid is sixteen tiles; Tally is an app on the Plaza, not a grid tile', () => {
+  // The 33-space grid is retired (founder's lapis order, 2026-12-21):
+  // the home grid is sixteen app tiles around the Round Table.
+  // Tally is not one of the tiles; it stands in the home footer
+  // and on the Plaza, as before.
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.ok(!html.includes('word: "Tally"') && !html.includes('centres.push({ n: 34'));
-  assert.ok(/Thirty-three spaces: thirty-two named around the centre circle/.test(html));
+  assert.ok(!html.includes('<title>Tally:'), 'Tally is not a tile on the lapis grid');
+  assert.ok(html.includes('href="/tally"'), 'Tally stands in the home footer');
+  assert.ok(html.includes('sixteen apps in four wings'), 'the grid is sixteen apps around the Round Table');
   assert.ok(fs.readFileSync(path.join(__dirname, '..', 'public', 'plaza.html'), 'utf8').includes('href="/tally"'), 'the Plaza links to Tally');
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'public', 'melee.html'))).digest('hex').startsWith('e19fd811'), true, 'melee byte-lock');
 });

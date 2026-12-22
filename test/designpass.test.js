@@ -60,22 +60,20 @@ test('reimagine: every room stands on the flat modern ground, in Inter, with the
   }
 });
 
-test('reimagine: the porch mark, the great wings are back by the founder\'s word; no stars, no lattice', () => {
+test('reimagine: the porch mark, the lapis butterfly is the grid; no stars, no lattice', () => {
   const html = read('index.html');
-  // The no-wings rule of the 2026-11-30 reimagination was reversed
-  // by the founder's verdict of 2026-12-03 ("a picture of a
-  // butterfly behind the grid... fancy and beautiful... animated"):
-  // the wings stand again, behind the grid, as layered SVG. The
-  // starfield and the lattice stay retired.
-  assert.ok(html.includes('id="wings"') && html.indexOf('id="wings"') < html.indexOf('id="grid"'),
-    'porch: the great wings stand behind the grid');
+  // SUPERSEDED 2026-12-22 (the founder's lapis order): the porch is
+  // the lapis home kit. The wings are the grid's own lobes, the
+  // centre is the lapis Xu, and the tokens ride in the page itself
+  // (the lapis system), not in pro.css. The starfield and the
+  // lattice stay retired.
+  assert.ok(html.includes('class="lz-wings"') && html.indexOf('class="lz-wings"') < html.indexOf('class="bfly-hex lz-tile door"'),
+    'porch: the wings stand behind the tiles');
   assert.ok(!html.includes('id="bgwings"') && !html.includes('id="stars"') && !html.includes('class="galaxy'), 'porch: the old background layers stay gone');
   assert.ok(!html.includes('tracery') && !html.includes('penCY'), 'porch: the lattice weave and the pendant are gone');
-  assert.ok(PRO.includes('--accent:#5E2B97') && PRO.includes('--bg:#FAFAF7'), 'porch: the tokens stand (pro.css)');
-  assert.ok(html.includes('fill:var(--surface);stroke:var(--line)'), 'porch: flat cells, hairline rims');
-  assert.ok(html.includes('id: "devaRing"'), 'porch: the centre disc keeps its ring');
-  assert.ok(html.includes('hexPoints(DEVA.x, DEVA.y)'), 'porch: the cells\' own hexagon is echoed in the centre');
-  assert.ok(html.includes('r: 7, fill: "#5E2B97"'), 'porch: the centre core is a solid point of violet');
+  assert.ok(html.includes('--lz-violet: #5E2B97') && html.includes('--lz-night: #07051A'), 'porch: the lapis tokens stand in the page');
+  assert.ok(html.includes('bfly-centre-ring'), 'porch: the centre disc keeps its ring');
+  assert.ok(html.includes('id="xu-symbol"'), 'porch: the centre mark is the lapis Xu');
 });
 
 test('reimagine: the Charter wears the system too, its words untouched', () => {
@@ -181,7 +179,7 @@ test('professional: every served room wears the shared system (pro.css) and no r
     assert.ok(!/<link[^>]*pro\.css[^>]*>[\s\S]*<link[^>]*styles\.css/.test(html), f + ': pro.css is loaded last, so it rules');
   }
   const porch = read('index.html');
-  assert.ok(PRO.includes('--bg:#FAFAF7') && porch.includes('gridWingGrad'), 'porch: the professional ground and the centre ring stand');
+  assert.ok(porch.includes('--lz-violet: #5E2B97') && porch.includes('bfly-centre-ring'), 'porch: the lapis ground and the centre ring stand (the home carries the lapis system inline, UI-Overhaul)');
 });
 
 test('professional: the shared stylesheet holds the text-box standard and no gradients', () => {

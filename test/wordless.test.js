@@ -157,7 +157,19 @@ test('the landing speaks plain words, the plan\'s sentences and no others', () =
     ...wordsOf('You do not need this to look around.'),
     ...wordsOf('Rooms you can open now'),
     ...wordsOf('No account needed to look around. The other rooms are in the Macksie app, for members.'),
-    ...wordsOf('Close'), ...wordsOf('Dù, your guide')];
+    ...wordsOf('Close'), ...wordsOf('Dù, your guide'),
+    // THE LAPIS HOME (UI-Overhaul, wired 2026-12-22): the landing is
+    // the kit page now. Its face speaks exactly these sentences and
+    // tile names, and no others.
+    ...wordsOf('Welcome to Macksie'),
+    ...wordsOf('Pick a space to open it. No account needed.'),
+    ...wordsOf('Start without an account'), ...wordsOf('Sign in'),
+    ...wordsOf('Talk Plaza Market Ivy Harp Herald Library Photos Vault Studio Office Melee Bank Forge Lantern'),
+    ...wordsOf('Every tile opens. Sign in later and what you made comes with you.'),
+    ...wordsOf('Heaven and Hell'), ...wordsOf('The Round Table'),
+    ...wordsOf('The Round Table keeps Macksie fair: reports, holds and appeals, in the open.'),
+    ...wordsOf('Open the Round Table'),
+    ...wordsOf('The Commons Tally Proof The Charter The Accords Source code')];
   const html = read('index.html');
   assertWordless('index.html', html, allow);
   // THE WORDS STRUCK (founder's verdict, 2026-12-03 ~11:51 — "too
@@ -166,13 +178,14 @@ test('the landing speaks plain words, the plan\'s sentences and no others', () =
   // butterfly, the login box and the invite line — the allowlist
   // above still bounds every word the face may show.
   assert.ok(!visibleText(html).includes(line), 'the OLD plain line stays struck from the face');
-  assert.ok(visibleText(html).includes('Macksie is your own place on the internet'), 'run 12: the new what-is-Macksie sentence stands on the face');
+  assert.ok(visibleText(html).includes('Welcome to Macksie'), 'the lapis greeting stands on the face');
+  assert.ok(visibleText(html).includes('Pick a space to open it. No account needed.'), 'the home sentence stands on the face');
   assert.ok(!visibleText(html).includes(centreLine), 'the centre line is struck from the face');
   // The consent stood on the porch until the founder's one-viewport
   // order (2026-12-02 ~19:24) struck the porch's Scroll form: the
   // sentence lives on the Scroll's own page now (pinned there
   // below), and the porch speaks its invite line instead.
-  assert.ok(visibleText(html).includes('New here? Come in. No invitation needed.'), 'the open-doors line stands on the porch');
+  assert.ok(!visibleText(html).includes('Come in'), 'the gate text is gone from the face (no Come in modal, founder order 2026-12-21)');
   assert.ok(!visibleText(html).includes('opens by invitation'), 'no invitation talk on the porch (open doors)');
 });
 

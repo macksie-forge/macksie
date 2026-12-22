@@ -198,10 +198,16 @@ test('page: the plain sentence, the purple law, the language switch, no engageme
   assert.ok(server.includes("'/proof.html'") && server.includes("'/proof': '/proof.html'"));
   assert.ok(!/\.sort\(/.test(html.slice(html.indexOf('function claimPage'), html.indexOf('function askForm'))), 'the claim page sorts nothing');
 });
-test('porch: Proof is an app on the Plaza, not grid space 35; the grid stays 33, the Centre and Melee stand', () => {
+test('porch: Proof is an app on the Plaza, not a grid tile; the grid is sixteen tiles, the Centre and Melee stand', () => {
+  // The 33-space grid is retired (founder's lapis order, 2026-12-21):
+  // the home grid is sixteen app tiles around the Round Table.
+  // Proof is not one of the tiles; it stands in the home footer
+  // and on the Plaza, as before.
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.ok(!html.includes('word: "Proof"') && !html.includes('centres.push({ n: 35'));
-  assert.ok(html.includes('Thirty-three spaces: thirty-two named around the centre circle, Heaven and Hell, which is the thirty-third'));
+  assert.ok(!html.includes('<title>Proof:'), 'Proof is not a tile on the lapis grid');
+  assert.ok(html.includes('href="/proof"'), 'Proof stands in the home footer');
+  assert.ok(html.includes('sixteen apps in four wings'), 'the grid is sixteen apps around the Round Table');
+  assert.ok(html.includes('href="/melee.html"'), 'Melee stands as a tile');
   assert.ok(fs.readFileSync(path.join(__dirname, '..', 'public', 'plaza.html'), 'utf8').includes('href="/proof"'), 'the Plaza links to Proof');
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '..', 'public', 'melee.html'))).digest('hex').startsWith('e19fd811'), true, 'melee byte-lock');
 });

@@ -61,11 +61,16 @@ test('wall: the public shelf holds only verified kits, with true statuses', asyn
   assert.ok(html.includes('href="/bank"'), 'the donate slot points at the Bank');
 });
 
-test('gifts + wall: the porch wires spaces 5 and 31 as doors', () => {
+test('gifts + wall: the lapis home carries no Gifts or Wall tile; Market stands in their place', () => {
+  // The founder's HOME16 lineup (2026-12-18) names the sixteen
+  // home tiles; Gifts and the Wall are not among them. The Market
+  // tile carries shops and gifts, and the Gifts and Wall rooms
+  // keep their own pages at their own roads.
   const index = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
-  assert.ok(index.includes('5:  { sigil: "ᛟ", word: "Gifts",    href: "/gifts" }'), 'space 5 is a door to /gifts');
-  assert.ok(index.includes('31: { sigil:'), 'space 31 is a door');
-  assert.ok(index.includes('href: "/wall"'), 'space 31 leads to /wall');
+  assert.ok(!index.includes('href="/gifts"'), 'no Gifts tile on the lapis grid (HOME16 lineup)');
+  assert.ok(!index.includes('href="/wall"'), 'no Wall tile on the lapis grid (HOME16 lineup)');
+  assert.ok(index.includes('Market: Shops, gifts, trades, and the Faire shop.'), 'the Market tile carries shops and gifts');
+  assert.ok(fs.existsSync(path.join(ROOT, 'public', 'gifts.html')) && fs.existsSync(path.join(ROOT, 'public', 'wall.html')), 'the Gifts and Wall rooms keep their own pages');
   assert.ok(!index.includes('its public page is still to come'), 'the Gifts line no longer promises a page to come');
   assert.ok(!index.includes('its public shelf is still to come'), 'the Wall line no longer promises a shelf to come');
 });

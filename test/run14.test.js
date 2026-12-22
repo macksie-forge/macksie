@@ -149,8 +149,14 @@ const PAGES = fs.readdirSync(PUB).filter((f) => f.endsWith('.html') && !DOOR_GAM
 
 test('run14: every public page loads the shared professional stylesheet', () => {
   for (const f of PAGES) {
+    // The lapis pages (the home and the sign-in page, UI-Overhaul
+    // 2026-12-22) carry the lapis system inline in their own style
+    // block; they are the front door's own dress, not a room's.
+    if (f === 'index.html' || f === 'signin.html') continue;
     assert.ok(read(f).includes('href="/pro.css"'), f + ' loads /pro.css');
   }
+  assert.ok(read('index.html').includes('--lz-violet: #5E2B97'), 'the home carries the lapis system inline');
+  assert.ok(read('signin.html').includes('--lz-violet: #5E2B97'), 'the sign-in page carries the lapis system inline');
 });
 
 test('run14: every local favicon / stylesheet / script reference points at a file that exists', () => {
@@ -198,7 +204,7 @@ test('run14: controls have hover, active, disabled and focus states; motion can 
 test('run14: the five languages ride every public page that has words to switch', () => {
   for (const f of PAGES) {
     const html = read(f);
-    if (f === 'index.html') continue; // the porch carries its own dictionary inline
+    if (f === 'index.html' || f === 'signin.html') continue; // the lapis pages are static English (kit); the tongues there are an open founder question
     assert.ok(html.includes('/lang.js'), f + ' loads the language switcher');
   }
   const lang = read('lang.js');

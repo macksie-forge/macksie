@@ -90,9 +90,8 @@ test('library: the room stands at /library with its door on the landing', async 
       assert.ok(html.includes('data-i18n="libraryUnreadable"') && html.includes('The shelf could not be read.'), p + ': a failed read speaks in plain words (the Harp law), "¶ Loading…" never stands forever');
     }
     const landing = await (await fetch(base + '/')).text();
-    // The landing's doors stand in the butterfly's table now (the
-    // chips were struck by the founder's one-viewport order,
-    // 2026-12-02); the grid's renderer makes the link of the href.
-    assert.ok(landing.includes('href: "/library"'), 'the landing\'s Library door opens the library');
+    // The landing's doors are the lapis grid's tiles now
+    // (UI-Overhaul, wired 2026-12-22): plain links, no renderer.
+    assert.ok(landing.includes('href="/library"'), 'the landing\'s Library tile opens the library');
   });
 });

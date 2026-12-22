@@ -75,8 +75,12 @@ test('langswitch: every covered page carries the switch', () => {
     assert.ok(html.includes('window.MACKSIE_PAGE_I18N'), page + ' teaches the switch its words');
   }
   const index = read('index.html');
-  assert.ok(index.includes('id="langStone"') && index.includes('porch-lang-v1'),
-    'the porch keeps its own stone, on the same key');
+  // The lapis home (UI-Overhaul kit, wired 2026-12-22) is a static
+  // page with no script: it carries no stone. The tongues on the
+  // front door are an open founder question, recorded with the
+  // wiring; every other covered page keeps the switch.
+  assert.ok(!index.includes('langStone') && !index.includes('<script'),
+    'the lapis home carries no stone and no script');
 });
 
 /* ---------- dictionaries: complete, and every word accounted for ---------- */
@@ -197,8 +201,7 @@ test('langswitch: on phones the stone stands in the page, never over it', () => 
   assert.ok(lang.includes('#langStone{position:fixed;right:18px;bottom:18px'),
     'lang.js: the desktop stone keeps its fixed corner');
   const index = read('index.html');
-  assert.ok(index.includes('@media (max-width:640px){ #langStone{position:static'),
-    'the porch stone stands in the flow on phones too');
+  assert.ok(!index.includes('langStone'), 'the lapis home carries no stone at any width (static kit)');
   // The journey gates are locked full-screen scenes — they do not
   // scroll, so an in-flow stone would be clipped out of sight. Their
   // stone stays fixed, lifted clear of the bottom bar's words.

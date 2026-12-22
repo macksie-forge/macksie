@@ -1,1391 +1,407 @@
-<!DOCTYPE html>
+<!doctype html>
+<!-- Built by web/lapis-home/build.mjs from the desktop app's own parts. Do not edit by hand: edit the app or routes.json and rebuild. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<title>MACKSIE · VIA LACTEA</title>
+<title>Macksie</title>
+<meta name="description" content="Your own internet: talk, post, watch, read and keep your files, on your own computer. Open any space, no account needed.">
+<meta name="theme-color" content="#07051A">
+<link rel="icon" href="/favicon.svg">
 <style>
-  @font-face{font-family:"Inter";src:url("/assets/inter-latin.woff2") format("woff2");font-weight:100 900;font-display:swap}
-  :root{--surface:#FFFFFF;--accent-b:#5E2B97;--wash:#EDE5F7;--ink:#1D2521;--dim:#5C6862;--paper:#FAFAF7;--ease:cubic-bezier(.22,.61,.21,1)}
-  *{box-sizing:border-box;margin:0;padding:0}
-  [hidden]{display:none !important}
-  /* ONE SCREEN AROUND THE BUTTERFLY (redesign, founder's order
-     2026-12-12): a slim header that names the page and says what it
-     is, the butterfly filling everything else, one slim footer.
-     Signed out is the default face; sign-in is a button, not a card. */
-  body{height:100vh;height:100dvh;overflow:hidden;background:var(--paper);color:var(--ink)}
-  .page{height:100vh;height:100dvh;display:flex;flex-direction:column;padding:14px 20px 10px;gap:6px}
-  .top{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px 24px}
-  .hero-title{font:700 30px/1.05 Georgia,serif;letter-spacing:-.01em;color:var(--ink)}
-  .hero-title .grad{color:var(--ink);-webkit-text-fill-color:currentColor}
-  .caption{font-size:11px;font-weight:700;letter-spacing:.26em;color:var(--accent-b);margin-top:3px}
-  .top .hint{font-size:15px;line-height:1.45;color:var(--dim);max-width:68ch}
-  .acts{display:flex;gap:8px;align-items:center}
-  .page button.quiet,#langStone{
-    font:600 13px/1.2 "Inter",system-ui,sans-serif;background:#FFFFFF;color:var(--ink);
-    border:1px solid #DCCFF0;border-radius:6px;padding:9px 14px;cursor:pointer;min-height:0;white-space:nowrap}
-  .page button.quiet:hover,#langStone:hover{background:var(--wash);color:var(--ink);border-color:var(--accent-b)}
-  /* at phone widths the language button stands in the flow, never over a word */
-  @media (max-width:640px){ #langStone{position:static;padding:8px 10px} }
-  .howto{
-    align-self:center;width:min(900px,100%);min-height:3em;display:flex;align-items:center;justify-content:center;
-    text-align:center;font-size:14px;line-height:1.4;color:var(--ink);background:#F3EEFA;border:1px solid #DCCFF0;border-radius:6px;padding:4px 12px}
+:root {
+  --lz-violet: #5E2B97; --lz-violet-hover: #4C2080; --lz-violet-press: #3B1768;
+  --lz-lapis: #2B47C4; --lz-accent: #B391F0; --lz-wash: #EDE5F7;
+  --lz-night: #07051A; --lz-ink: #F2EEFF; --lz-dim: #B9B2D6; --lz-faint: #8E87B0;
+  --lz-line: rgba(179, 145, 240, 0.22); --lz-lapis-text: #B391F0;
+  --lz-grad: linear-gradient(135deg, #5E2B97, #2B47C4);
+  --lz-spring: cubic-bezier(.34, 1.56, .64, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh; color: var(--lz-ink); background: radial-gradient(ellipse at 50% 38%, #1E1250 0%, #0C0826 48%, #07051A 100%);
+  font: 15px/1.5 Inter, "Segoe UI", system-ui, -apple-system, sans-serif; -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+.lz-bar { display: flex; align-items: center; gap: 12px; padding: 12px 20px; }
+.lz-brand { display: flex; align-items: center; gap: 10px; font-weight: 650; text-decoration: none; letter-spacing: -0.01em; }
+.lz-brand svg { width: 30px; height: 30px; }
+.lz-bar nav { margin-left: auto; display: flex; gap: 8px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 18px; border-radius: 999px; font-weight: 600; font-size: 14px; text-decoration: none; border: 1px solid var(--lz-line); background: transparent; color: var(--lz-ink); transition: transform 160ms var(--lz-spring), background 160ms ease; }
+.btn:hover { background: rgba(179, 145, 240, 0.12); }
+.btn:active { transform: scale(0.96); }
+.btn-primary { border-color: transparent; background: var(--lz-grad); color: #FFFFFF; }
+.btn-primary:hover { background: linear-gradient(135deg, #4C2080, #2440B0); }
+.btn-primary:active { background: linear-gradient(135deg, #3B1768, #1F35A6); }
+.btn:focus-visible, .lz-tile:focus-visible, .bfly-centre:focus-visible { outline: 2px solid var(--lz-accent); outline-offset: 3px; }
+main { padding: 8px 20px 48px; text-align: center; }
+h1 { margin: 18px 0 0; font-size: 34px; font-weight: 650; letter-spacing: -0.025em; }
+.lz-sub { margin: 6px 0 0; color: var(--lz-dim); font-size: 16px; }
+.lapis-grid { display: block; width: min(100%, 1080px); height: auto; max-height: max(420px, calc(100vh - 290px)); margin: 10px auto 0; overflow: visible; }
+.lapis-grid.is-narrow { display: none; }
+.lz-hint { margin: 4px 0 18px; color: var(--lz-faint); font-size: 14px; }
+.lz-kicker { margin: 0 0 4px; color: var(--lz-lapis-text); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+footer { padding: 0 20px 32px; text-align: center; color: var(--lz-faint); font-size: 13px; }
+footer a { display: inline-block; margin: 2px 8px; color: var(--lz-dim); white-space: nowrap; }
+@media (max-width: 760px) {
+  .lapis-grid.is-wide { display: none; }
+  .lapis-grid.is-narrow { display: block; width: 100%; max-height: none; }
+  h1 { font-size: 26px; }
+  .lz-bar { padding: 10px 14px; }
+  .lz-bar .lz-brand span { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .lapis-grid .lz-tile .lz-lift, .btn { transition: none !important; } }
+/* From linux-app/dist/lapis.css: */
 
-  .page main,.page .hero{flex:1 1 auto;min-height:0;width:100%;max-width:none;margin:0;display:flex;flex-direction:column}
-  .grid-wrap{flex:1 1 auto;min-height:0;width:100%;max-width:1320px;margin:0 auto;position:relative;isolation:isolate}
-  svg#grid{display:block;position:relative;z-index:1;width:100%;height:100%}
-  .wings-behind{position:absolute;inset:0;z-index:0;pointer-events:none}
-  .wings-behind>svg{display:block;width:100%;height:100%;overflow:visible;animation:wingbreath 11s ease-in-out infinite alternate}
-  @keyframes wingbreath{from{transform:scale(1)}to{transform:scale(1.012)}}
-  .wing-l,.wing-r{transform-box:view-box;transform-origin:660px 420px}
-  .wing-l{animation:wingflap-l 7.5s ease-in-out infinite alternate}
-  .wing-r{animation:wingflap-r 7.5s ease-in-out infinite alternate}
-  @keyframes wingflap-l{from{transform:rotate(0deg)}to{transform:rotate(-1.4deg)}}
-  @keyframes wingflap-r{from{transform:rotate(0deg)}to{transform:rotate(1.4deg)}}
-  .shine-band{animation:shinepass 9s ease-in-out infinite}
-  @keyframes shinepass{0%{transform:translateX(-560px);opacity:0}10%{opacity:.55}42%{transform:translateX(1560px);opacity:0}100%{transform:translateX(1560px);opacity:0}}
+.lapis-grid .lz-body-glow { fill: url(#lz-body-glow); }
+.lapis-grid .lz-wing { fill: url(#lz-wing-grad) !important; stroke: rgba(170, 150, 255, 0.5) !important; stroke-width: 1.1 !important; filter: none !important; opacity: 1 !important; }
+.lapis-grid .lz-antennae path { fill: none; stroke: rgba(170, 150, 255, 0.55); stroke-width: 1.3; stroke-linecap: round; }
 
-  /* the cells. Two kinds, told apart at a glance: a room you can
-     open right now (lavender, violet rim) and a room that lives in
-     the app (white, dashed rim). */
-  .hex .shape{fill:var(--surface);stroke:var(--line);stroke-width:1.1;transition:fill .35s var(--ease),stroke .35s var(--ease)}
-  svg#grid .hex.space .shape{stroke:#C9BFD9;stroke-dasharray:4 3}
-  svg#grid a.hex.door .shape{stroke:#A88BCF;stroke-width:1.4}
-  svg#grid a.hex.door.lit .shape{fill:#EDE5F7;stroke:#5E2B97;stroke-width:1.8}
-  svg#grid .hex.lit.space .shape{stroke:#9C8AB8}
-  svg#grid a.hex.door:hover .shape,svg#grid a.hex.door:focus-visible .shape{fill:#DCCFF0;stroke:#3B1768;stroke-width:2.4}
-  svg#grid .hex.space:hover .shape,svg#grid .hex.space:focus-visible .shape{fill:#F5F0FB;stroke:#5E2B97}
-  .hex{cursor:pointer;outline:none;text-decoration:none;transform-box:fill-box;transform-origin:center;transition:opacity .55s var(--ease),transform .55s var(--ease)}
-  .hex.pre{opacity:0;transform:scale(.88)}
-  a.hex.door:hover,a.hex.door:focus-visible,.hex.space:hover,.hex.space:focus-visible{transform:translateY(-2px)}
-  .hex .sigil{font-family:"Inter","Macksie Runic","Segoe UI Symbol","Noto Sans Symbols 2",sans-serif;fill:#5E2B97;text-anchor:middle}
-  .hex .spacename{font-family:"Inter",system-ui,sans-serif;font-weight:700;fill:#1D2521;text-anchor:middle}
-  .hex.space .spacename{fill:#5C6862;font-weight:600}
-  .hex .spacenum{font-family:ui-monospace,Menlo,monospace;font-size:8px;fill:#8A958D;text-anchor:middle}
-  .hex.guide .shape{animation:guidepulse 1.6s ease-in-out infinite}
-  @keyframes guidepulse{0%,100%{stroke:rgba(94,43,151,.35)}50%{stroke:#5E2B97}}
+/* the stone */
+.lapis-grid .lz-vein { fill: none; stroke: #DCE3FF; stroke-opacity: 0.24; stroke-width: 2.2; stroke-linecap: round; }
+.lapis-grid .lz-vein-soft { stroke-opacity: 0.12; stroke-width: 5; }
+.lapis-grid .lz-vein-faint { stroke-opacity: 0.09; stroke-width: 1.3; }
+.lapis-grid .lz-fleck { fill: #C9A646; opacity: 0.85; }
 
-  /* the centre, and Xu at home in it */
-  #deva{cursor:pointer;outline:none;touch-action:manipulation;-webkit-touch-callout:none}
-  #deva:hover #devaRing{fill:#EDE5F7}
-  #deva:focus-visible #devaRing{stroke:#5E2B97;stroke-width:3}
-  .xu-halo{transform-box:fill-box;transform-origin:center;opacity:.45;animation:xuPulse 3.2s ease-in-out infinite}
-  @keyframes xuPulse{0%,100%{transform:scale(1);opacity:.55}60%{transform:scale(1.2);opacity:0}}
-  #flyer{pointer-events:none}
-  #flyer .xu-wing{transform-box:fill-box;animation:xurest 2.2s ease-in-out infinite}
-  #flyer .xu-wing-l{transform-origin:100% 50%}
-  #flyer .xu-wing-r{transform-origin:0% 50%}
-  @keyframes xurest{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.84)}}
-  #flyer.flying .xu-wing{animation:xuflap .16s ease-in-out infinite alternate}
-  @keyframes xuflap{from{transform:scaleX(1)}to{transform:scaleX(.6)}}
-  #flyer .xu-spark{transform-box:fill-box;transform-origin:center;animation:sparkpulse 1.9s ease-in-out infinite}
-  @keyframes sparkpulse{0%,100%{opacity:.1;transform:scale(.6)}50%{opacity:.95;transform:scale(1.12)}}
-  .ceremony-ring{opacity:0;pointer-events:none;transform-box:fill-box;transform-origin:center}
-  .ceremony-ring.go{animation:ringout 2.2s var(--ease) both}
-  .ceremony-ring.go.late{animation-delay:.4s}
-  @keyframes ringout{0%{transform:scale(1);opacity:.7}100%{transform:scale(3);opacity:0}}
+/* the tiles */
+.lapis-grid .lz-tile { cursor: pointer; outline: none; }
+.lapis-grid .lz-tile .lz-lift { transform-box: fill-box; transform-origin: center; transition: transform 260ms var(--lz-spring); }
+.lapis-grid .lz-tile .shape {
+  fill: url(#lz-stone) !important; stroke: #0A0720 !important; stroke-width: 3 !important;
+  stroke-dasharray: none !important; transform: none !important; filter: none !important; transition: none !important;
+}
+.lapis-grid .lz-tile .lz-melt { fill: url(#lz-melt-grad); pointer-events: none; }
+.lapis-grid .lz-tile .lz-seam { fill: none; stroke: rgba(184, 149, 58, 0.55); stroke-width: 0.9; pointer-events: none; transition: stroke 160ms ease, stroke-width 160ms ease; }
+.lapis-grid .lz-tile .bfly-icon { color: #E9E4FF; transform: none !important; }
+.lapis-grid .lz-tile .bfly-name {
+  fill: #F6F4FF !important; font-family: var(--font-sans) !important; font-weight: 600 !important;
+  letter-spacing: 0.005em !important; text-transform: none !important;
+  paint-order: stroke; stroke: rgba(8, 6, 26, 0.55); stroke-width: 3px; stroke-linejoin: round;
+}
+.lapis-grid .lz-tile .bfly-kit { fill: #D7D0FF !important; font-size: 8px; }
+.lapis-grid .lz-tile:hover .lz-lift, .lapis-grid .lz-tile:focus-visible .lz-lift { transform: translateY(-3px); }
+.lapis-grid .lz-tile:active .lz-lift { transform: scale(0.96); transition-duration: 90ms; }
+.lapis-grid .lz-tile:hover .lz-seam, .lapis-grid .lz-tile:focus-visible .lz-seam, .lapis-grid .lz-tile[aria-pressed="true"] .lz-seam { stroke: #C9B2FA; stroke-width: 1.8; }
+.lapis-grid .lz-tile:hover .shape, .lapis-grid .lz-tile:focus .shape, .lapis-grid .lz-tile[aria-pressed="true"] .shape { fill: url(#lz-stone) !important; stroke: #0A0720 !important; stroke-width: 3 !important; }
+.lapis-grid .lz-tile.quiet { opacity: 0.6; }
+.lapis-grid .lz-tile.pinned .lz-seam { stroke: #C9B2FA; stroke-width: 1.4; }
+.lapis-grid .bfly-hex.folded .shape { fill: rgba(43, 71, 196, 0.10) !important; stroke: rgba(150, 140, 255, 0.28) !important; stroke-width: 1 !important; stroke-dasharray: 3 4 !important; transform: none !important; }
 
-  /* Du's greeting: plain words, in the body of the butterfly */
-  .du-line{position:absolute;left:50%;bottom:2%;transform:translateX(-50%);z-index:3;width:max-content;max-width:220px;
-    text-align:center;background:#FFFFFF;border:1px solid #DCCFF0;border-radius:12px;padding:8px 10px;
-    box-shadow:0 8px 24px rgba(59,23,104,.14);opacity:0;transition:opacity .4s var(--ease)}
-  .du-line.show{opacity:1}
-  .du-who{display:block;font-size:11px;font-weight:600;color:#5C6862}
-  .du-text{display:block;font-size:22px;line-height:1.3;color:#5E2B97;cursor:pointer}
-  .page button.du-skip{margin-top:6px;font-size:12px;padding:3px 10px}
+/* the centre: a dark disc, a brass ring, the lapis butterfly */
+.lapis-grid .bfly-centre { cursor: pointer; outline: none; }
+.lapis-grid .bfly-centre-halo { fill: none !important; stroke: rgba(150, 130, 255, 0.28) !important; stroke-width: 1 !important; opacity: 1 !important; }
+.lapis-grid .bfly-centre-ring { fill: url(#lz-disc-grad) !important; stroke: #9A7B24 !important; stroke-width: 2 !important; transition: stroke 160ms ease; }
+.lapis-grid .lz-disc-inner { fill: none; stroke: rgba(154, 123, 36, 0.35); stroke-width: 0.8; pointer-events: none; }
+.lapis-grid .bfly-centre:hover .bfly-centre-ring, .lapis-grid .bfly-centre:focus-visible .bfly-centre-ring { stroke: #C2A040 !important; }
+.lapis-grid .lz-xu-wrap { pointer-events: none; }
+.lapis-grid .bfly-xu { filter: drop-shadow(0 0 10px rgba(110, 80, 240, 0.45)) !important; }
 
-  .foot{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 20px;font-size:13px;color:var(--dim)}
-  .foot a{color:var(--accent-b);font-weight:600}
-  .key{display:inline-flex;align-items:center;gap:6px}
-  .key i{width:14px;height:12px;border-radius:3px;border:1.5px solid #5E2B97;background:#EDE5F7}
-  .key.app i{border:1.5px dashed #9C8AB8;background:#FFFFFF}
 
-  /* sheets: sign-in, the list of open rooms, one room's sentence */
-  dialog{margin:auto;border:1px solid #DCCFF0;border-radius:12px;background:#FFFFFF;color:var(--ink);padding:20px;
-    width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 24px);box-shadow:0 18px 48px rgba(59,23,104,.22)}
-  dialog#roomsSheet{width:min(760px,calc(100% - 24px))}
-  dialog::backdrop{background:rgba(29,37,33,.38)}
-  dialog h2{font:700 22px/1.2 Georgia,serif;margin-bottom:6px}
-  dialog p{font-size:14px;line-height:1.5;color:var(--dim)}
-  .sheet-close{display:flex;justify-content:flex-end;margin-top:14px}
-  .page ~ dialog .login{border:0;box-shadow:none;padding:0;margin:0;background:none;width:auto;text-align:left}
-  .lf{display:block;text-align:left;margin-top:12px;font-size:13px;font-weight:600;color:var(--ink)}
-  .lf input{display:block;width:100%;margin-top:5px}
-  .login .btn{width:100%;margin-top:14px;display:inline-block;text-align:center;text-decoration:none}
-  .status{font-size:14px;min-height:1.2em;margin-top:8px;color:var(--accent-b)}
-  .status.err{color:#B3261E}
-  .in-line{margin:8px 0}
-  .invite{margin-top:12px}
-  .invite a{color:var(--accent-b);font-weight:600}
-  .roomlist{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
-  .roomlist a{display:block;border:1px solid #DCCFF0;border-radius:6px;padding:10px 12px;text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}
-  .roomlist a:hover,.roomlist a:focus-visible{background:#EDE5F7;border-color:#5E2B97}
 
-  @media (max-width:640px){
-    .page{padding:10px 4px 8px;gap:5px}
-    .top{grid-template-columns:1fr auto;padding:0 8px;gap:6px 10px}
-    .hero-title{font-size:26px}
-    .top .hint{grid-column:1/-1;order:3;font-size:12.5px;line-height:1.4}
-    .howto{width:calc(100% - 16px);font-size:12.5px;min-height:2.9em;padding:3px 8px}
-    .du-line{max-width:108px;padding:6px}
-    .du-text{font-size:18px}
-    .foot{font-size:12px;gap:2px 12px}
-    .roomlist{grid-template-columns:repeat(2,1fr)}
-  }
-  /* a short phone window: let the page scroll rather than shrink the names away */
-  @media (max-width:640px) and (max-height:700px){
-    body{height:auto;overflow-y:auto}
-    .page{height:auto;min-height:100dvh}
-    .grid-wrap{flex:none;height:560px}
-  }
-  @media (prefers-reduced-motion:reduce){
-    .wings-behind>svg,.wing-l,.wing-r,.shine-band,#flyer .xu-wing,#flyer .xu-spark,.xu-halo,.hex.guide .shape{animation:none}
-    .hex{transition:none}
-  }
+.lapis-grid.is-narrow .lz-body-glow { fill: url(#lz-body-glow-n); }
+.lapis-grid.is-narrow .lz-wing { fill: url(#lz-wing-grad-n) !important; }
+.lapis-grid.is-narrow .lz-tile .shape,
+.lapis-grid.is-narrow .lz-tile:hover .shape,
+.lapis-grid.is-narrow .lz-tile:focus .shape { fill: url(#lz-stone-n) !important; }
+.lapis-grid.is-narrow .lz-tile .lz-melt { fill: url(#lz-melt-grad-n); }
+.lapis-grid.is-narrow .bfly-centre-ring { fill: url(#lz-disc-grad-n) !important; }
+/* the Round Table, the butterfly's body */
+.lz-table {
+  max-width: 620px; margin: 10px auto 0; padding: 22px 26px 24px; text-align: center;
+  border: 1px solid var(--lz-line); border-radius: 20px;
+  background: linear-gradient(180deg, rgba(94, 43, 151, 0.16), rgba(43, 71, 196, 0.08));
+}
+html[data-theme="light"] .lz-table { background: linear-gradient(180deg, #F2EBFB, #ECEFFC); }
+.lz-table .lz-kicker { font-variant: small-caps; }
+.lz-table-name { margin: 0 !important; font-size: 21px !important; font-weight: 650 !important; letter-spacing: -0.015em; color: var(--lz-ink) !important; }
+.lz-table-line { margin: 6px auto 14px !important; color: var(--lz-dim) !important; font-size: 15px !important; line-height: 1.5; max-width: 52ch; }
+
+/* wide screens: the Table sits in one calm row, so the whole butterfly fits one screen */
+@media (min-width: 900px) {
+  .lz-table { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 24px; max-width: 860px; padding: 16px 22px; text-align: left; }
+  .lz-table .lz-kicker { grid-column: 1; grid-row: 1; margin: 0 !important; }
+  .lz-table .lz-table-name { grid-column: 1; grid-row: 2; }
+  .lz-table .lz-table-line { grid-column: 2; grid-row: 1 / span 2; margin: 0 !important; }
+  .lz-table .btn { grid-column: 3; grid-row: 1 / span 2; }
+}
+
+
 </style>
-<link rel="stylesheet" href="/pro.css">
-<link rel="stylesheet" href="/beauty.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-<linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1">
-<stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/>
-<stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>
-</linearGradient></defs></svg>
-<div class="page">
-  <header class="top">
-    <div>
-      <h1 class="hero-title"><span class="grad">Macksie</span></h1>
-      <p class="caption">VIA LACTEA</p>
-    </div>
-    <p class="hint" data-i18n="tagline">Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy. No ads, no tracking, and your data stays yours.</p>
-    <div class="acts">
-      <button class="quiet" id="signinBtn" type="button" data-i18n="loginBtn">Sign in</button>
-      <button id="langStone" type="button" aria-label="Language: tap to change language">Language: EN</button>
-    </div>
-  </header>
-  <p class="howto" id="howto" aria-live="polite" data-i18n="howto">Tap a purple room to open it. No account needed. Tap the middle to see the list.</p>
-  <main>
-    <section class="hero">
-      <div class="grid-wrap">
-        <!-- THE WINGS (founder's verdict, 2026-12-03): a great
-             butterfly stands behind the grid and the two hex
-             clusters sit on her wings. Layered SVG in the Midnight
-             Garden palette — a soft glow, the iridescent wing
-             gradient, a brighter inner wing, veins, spots, a rim of
-             light — breathing slowly, flapping slower, with a band
-             of light that crosses now and then. Pure decoration:
-             aria-hidden, no words, no links. The grid's own canvas
-             (880×560) sits centred in this one (1320×840), body to
-             body at (660, 420). -->
-        <div class="wings-behind" aria-hidden="true">
-        <svg id="wings" viewBox="40 100 1240 600" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="wingGradUp" x1="1" y1="0.72" x2="0" y2="0.08">
-              <stop offset="0" stop-color="#9A7B24"/><stop offset=".35" stop-color="#9A7B24"/>
-              <stop offset=".62" stop-color="#9A7B24"/><stop offset=".85" stop-color="#9A7B24"/>
-              <stop offset="1" stop-color="#9A7B24"/>
-            </linearGradient>
-            <linearGradient id="wingGradLo" x1="1" y1="0.28" x2="0" y2="0.85">
-              <stop offset="0" stop-color="#9A7B24"/><stop offset=".4" stop-color="#9A7B24"/>
-              <stop offset=".72" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>
-            </linearGradient>
-            <linearGradient id="wingGradIn" x1="1" y1="0.6" x2="0" y2="0.2">
-              <stop offset="0" stop-color="#9A7B24"/><stop offset=".55" stop-color="#5E2B97"/>
-              <stop offset="1" stop-color="#9A7B24"/>
-            </linearGradient>
-            <radialGradient id="centreGlow">
-              <stop offset="0" stop-color="#5E2B97" stop-opacity=".30"/>
-              <stop offset=".55" stop-color="#9A7B24" stop-opacity=".11"/>
-              <stop offset="1" stop-color="#9A7B24" stop-opacity="0"/>
-            </radialGradient>
-            <linearGradient id="shineGrad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
-              <stop offset=".5" stop-color="#FFFFFF" stop-opacity=".20"/>
-              <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
-            </linearGradient>
-            <path id="wingUpPath" d="M662 408 C580 306 452 168 268 118 C140 84 34 128 46 224 C57 312 196 362 344 384 C486 404 606 414 662 432 Z"/>
-            <path id="wingLoPath" d="M662 438 C566 478 448 552 330 644 C238 716 128 706 118 628 C109 556 226 502 368 476 C498 452 608 442 662 450 Z"/>
-            <g id="wingSide">
-              <!-- run #16: an engraving, not a painting — a pale warm
-                   wash, a fine brass outline, hairline veins. Quiet
-                   enough that every cell's words stay the loudest
-                   thing on the porch. -->
-              <use href="#wingUpPath" fill="#9A7B24" fill-opacity=".05" stroke="#9A7B24" stroke-opacity=".55" stroke-width="1.4"/>
-              <use href="#wingLoPath" fill="#9A7B24" fill-opacity=".04" stroke="#9A7B24" stroke-opacity=".5" stroke-width="1.4"/>
-              <use href="#wingUpPath" fill="none" stroke="#9A7B24" stroke-opacity=".2" stroke-width="1" transform="translate(660 420) scale(1.04) translate(-660 -420)"/>
-              <use href="#wingLoPath" fill="none" stroke="#9A7B24" stroke-opacity=".18" stroke-width="1" transform="translate(660 420) scale(1.04) translate(-660 -420)"/>
-              <g fill="none" stroke="#9A7B24" stroke-opacity=".28" stroke-width="1" stroke-linecap="round">
-                <path d="M656 412 C530 300 380 210 240 168"/>
-                <path d="M656 418 C548 322 420 236 272 186"/>
-                <path d="M656 426 C540 400 400 388 268 392"/>
-                <path d="M656 442 C548 486 430 548 330 622"/>
-                <path d="M656 448 C520 470 380 486 258 540"/>
-              </g>
-              <g fill="none" stroke="#9A7B24" stroke-opacity=".4" stroke-width="1.2">
-                <circle cx="150" cy="212" r="12"/><circle cx="176" cy="248" r="5"/>
-                <circle cx="302" cy="640" r="10"/><circle cx="352" cy="600" r="5"/>
-              </g>
-            </g>
-            <clipPath id="wingClip">
-              <use href="#wingUpPath"/><use href="#wingLoPath"/>
-              <use href="#wingUpPath" transform="translate(1320 0) scale(-1 1)"/>
-              <use href="#wingLoPath" transform="translate(1320 0) scale(-1 1)"/>
-            </clipPath>
-          </defs>
-          <g class="wing-l"><use href="#wingSide"/></g>
-          <g class="wing-r"><use href="#wingSide" transform="translate(1320 0) scale(-1 1)"/></g>
-          <g clip-path="url(#wingClip)"><g class="wing-shine"><g class="shine-band">
-          </g></g></g>
-          <ellipse cx="660" cy="426" rx="10" ry="58" fill="#9A7B24" opacity=".45"/>
-        </svg>
-        </div>
-        <svg id="grid" viewBox="0 0 880 560" role="group" aria-label="Via Lactea, Macksie's butterfly-shaped map of its rooms. Thirty-three spaces: thirty-two named around the centre circle, Heaven and Hell, which is the thirty-third. Eighteen spaces are links to rooms you can open; the rest live in the app, for members."></svg>
-        <div class="du-line" id="duLine" hidden aria-live="polite">
-          <span class="du-who" data-i18n="duWho">Dù, your guide</span>
-          <span class="du-text" id="duText" role="button" tabindex="0" aria-label="Dù, the Macksie fairy, says hello in signs. Tap to see her next sign."></span>
-          <button class="quiet du-skip" id="duSkip" type="button" data-i18n="close">Close</button>
-        </div>
-      </div>
-    </section>
-
-
-  </main>
-
-  <footer class="foot">
-    <span class="key"><i aria-hidden="true"></i><span data-i18n="keyOpen">Open now</span></span>
-    <span class="key app"><i aria-hidden="true"></i><span data-i18n="keyApp">In the app, for members</span></span>
-    <a href="/troll.html" data-i18n="trollLink">Write under a troll name</a>
-    <a href="/charter" data-i18n="charterLink">Read the Charter</a>
-  </footer>
-</div>
-
-<dialog id="signinSheet" aria-labelledby="signinTitle">
-  <section class="login">
-    <h2 id="signinTitle" data-i18n="loginTitle">Member sign-in</h2>
-    <p data-i18n="loginNote">You do not need this to look around.</p>
-    <form id="loginForm" novalidate>
-      <label class="lf"><span data-i18n="emailLabel">Name or email</span>
-        <input type="text" id="loginEmail" autocomplete="username" required></label>
-      <label class="lf"><span data-i18n="passwordLabel">Password</span>
-        <input type="password" id="loginPassword" autocomplete="current-password" placeholder="Your Macksie password" required></label>
-      <button class="btn gold" id="loginBtn" type="submit" data-i18n="loginBtn">Sign in</button>
-      <p class="status" id="loginStatus" role="status" aria-live="polite"></p>
-    </form>
-    <div id="loginDone" hidden>
-      <p class="in-line" id="inLine"></p>
-      <p><a class="btn gold" href="/troll.html" data-i18n="gateBtn">Continue to your account</a></p>
-    </div>
-    <p class="invite"><span data-i18n="inviteText">New here? Come in. No invitation needed.</span> <a href="/troll" data-i18n="inviteLink">Save a name to keep your things (optional)</a></p>
+<linearGradient id="xu-up" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A48BFF"/><stop offset="1" stop-color="#3D4FD8"/></linearGradient>
+<linearGradient id="xu-low" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6A35C8"/><stop offset="1" stop-color="#24339E"/></linearGradient>
+<symbol id="xu-symbol" viewBox="0 0 100 100">
+      <g id="xu-half"><path fill="url(#xu-up)" d="M47 47 L44 24 Q42 12 30 13 L14 16 Q6 18 8 27 L14 41 Q17 47 25 48 Z"/><path fill="url(#xu-low)" d="M47 53 L28 56 Q20 57.5 19 65 L18.5 76 Q19 84 27 82.5 L35 79 Q42 75.5 44 67 Z"/></g>
+      <use href="#xu-half" transform="matrix(-1 0 0 1 100 0)"/>
+    </symbol>
+</defs></svg>
+<header class="lz-bar">
+  <a class="lz-brand" href="/"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol"></use></svg><span>Macksie</span></a>
+  <nav aria-label="Your account">
+    <a class="btn" href="/troll">Start without an account</a>
+    <a class="btn btn-primary" href="/signin">Sign in</a>
+  </nav>
+</header>
+<main>
+  <h1>Welcome to Macksie</h1>
+  <p class="lz-sub">Pick a space to open it. No account needed.</p>
+  <svg class="bfly-grid lapis-grid is-wide" viewBox="124 4 752 596" role="group" aria-label="The butterfly: sixteen apps in four wings, around the Round Table.">
+    <defs><pattern id="lz-stone" patternUnits="userSpaceOnUse" width="240" height="240">
+      <rect width="240" height="240" fill="url(#lz-stone-base)"></rect>
+      <path class="lz-vein" d="M-10 70C40 52 70 88 120 74S200 40 250 58"></path>
+      <path class="lz-vein lz-vein-soft" d="M-10 168C30 150 90 186 140 160S210 132 250 150"></path>
+      <path class="lz-vein lz-vein-faint" d="M40 250C60 210 50 170 90 130S120 40 160 -10"></path>
+      <circle class="lz-fleck" cx="22" cy="31" r="1.1"></circle><circle class="lz-fleck" cx="64" cy="18" r="0.8"></circle><circle class="lz-fleck" cx="118" cy="52" r="1.2"></circle><circle class="lz-fleck" cx="171" cy="23" r="0.7"></circle><circle class="lz-fleck" cx="207" cy="66" r="1"></circle><circle class="lz-fleck" cx="36" cy="98" r="0.8"></circle><circle class="lz-fleck" cx="92" cy="121" r="1.3"></circle><circle class="lz-fleck" cx="149" cy="101" r="0.7"></circle><circle class="lz-fleck" cx="196" cy="139" r="1.1"></circle><circle class="lz-fleck" cx="18" cy="167" r="0.9"></circle><circle class="lz-fleck" cx="71" cy="188" r="0.7"></circle><circle class="lz-fleck" cx="128" cy="172" r="1"></circle><circle class="lz-fleck" cx="183" cy="205" r="0.8"></circle><circle class="lz-fleck" cx="226" cy="182" r="0.7"></circle><circle class="lz-fleck" cx="52" cy="226" r="1.1"></circle><circle class="lz-fleck" cx="110" cy="229" r="0.8"></circle><circle class="lz-fleck" cx="164" cy="151" r="0.6"></circle><circle class="lz-fleck" cx="11" cy="61" r="0.6"></circle>
+    </pattern>
+    <linearGradient id="lz-stone-base" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2C4BC8"></stop><stop offset=".5" stop-color="#1F35A6"></stop><stop offset="1" stop-color="#2A3DB8"></stop></linearGradient>
+    <radialGradient id="lz-melt-grad" gradientUnits="userSpaceOnUse" cx="500" cy="300" r="340"><stop offset="0" stop-color="#6A2FB8" stop-opacity=".92"></stop><stop offset=".42" stop-color="#5E2B97" stop-opacity=".5"></stop><stop offset="1" stop-color="#3B1768" stop-opacity="0"></stop></radialGradient>
+    <radialGradient id="lz-wing-grad" gradientUnits="userSpaceOnUse" cx="500" cy="300" r="374.00000000000006"><stop offset="0" stop-color="#5E2B97" stop-opacity=".55"></stop><stop offset=".55" stop-color="#2B3FB0" stop-opacity=".2"></stop><stop offset="1" stop-color="#1A2C80" stop-opacity=".1"></stop></radialGradient>
+    <radialGradient id="lz-disc-grad" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#1B1442"></stop><stop offset="1" stop-color="#07051A"></stop></radialGradient>
+    <radialGradient id="lz-body-glow" gradientUnits="userSpaceOnUse" cx="500" cy="300" r="204.8"><stop offset="0" stop-color="#7B3FD0" stop-opacity=".5"></stop><stop offset="1" stop-color="#5E2B97" stop-opacity="0"></stop></radialGradient></defs>
+    <circle class="lz-body-glow" cx="500" cy="300" r="204.8" aria-hidden="true"></circle>
+    <g class="lz-wings" aria-hidden="true"><path class="lz-wing lz-wing-fore" d="M133.8 157.8C139.1 128.8 160.9 75.3 176.6 50.8C192.2 26.4 209.0 14.5 227.8 11.0C246.6 7.4 245.7 -14.9 289.4 29.6C333.1 74.1 472.4 231.0 489.9 277.9C507.3 324.7 419.6 307.8 394.2 310.6C368.7 313.4 368.9 304.2 337.2 294.7C305.5 285.3 236.2 265.4 204.1 253.8C172.0 242.2 156.5 240.9 144.7 224.9C133.0 208.9 128.5 186.8 133.8 157.8Z"></path><path class="lz-wing lz-wing-hind" d="M129.8 440.4C126.3 411.3 132.1 390.0 144.6 374.9C157.0 359.9 162.5 362.4 204.5 350.2C246.5 338.0 349.3 306.6 396.8 301.7C444.2 296.8 483.2 302.9 489.2 320.7C495.1 338.4 468.0 365.3 432.6 408.2C397.2 451.1 313.2 547.3 276.9 578.1C240.5 608.8 233.0 597.6 214.5 592.8C195.9 588.1 179.6 575.0 165.5 549.6C151.4 524.2 133.3 469.5 129.8 440.4Z"></path><path class="lz-wing lz-wing-fore" d="M511.0 279.7C528.1 232.7 666.1 74.5 709.8 29.7C753.5 -15.0 753.8 7.4 773.0 11.2C792.3 15.0 809.8 27.2 825.4 52.4C841.0 77.6 861.8 133.0 866.5 162.4C871.1 191.8 896.6 203.8 853.4 228.7C810.2 253.6 664.4 303.4 607.3 311.9C550.2 320.4 494.0 326.7 511.0 279.7Z"></path><path class="lz-wing lz-wing-hind" d="M510.8 320.7C516.8 302.9 555.8 296.8 603.2 301.7C650.7 306.6 753.5 338.0 795.5 350.2C837.5 362.4 843.0 359.9 855.4 374.9C867.9 390.0 873.7 411.3 870.2 440.4C866.7 469.5 848.6 524.2 834.5 549.6C820.4 575.0 804.1 588.1 785.5 592.8C767.0 597.6 759.5 608.8 723.1 578.1C686.8 547.3 602.8 451.1 567.4 408.2C532.0 365.3 504.9 338.4 510.8 320.7Z"></path></g>
+    <g class="lz-antennae" aria-hidden="true"><path d="M494 238C490 180.2 460.32 136.8 447.92 112"></path><path d="M506 238C510 180.2 539.68 136.8 552.08 112"></path></g>
+    <a class="bfly-hex lz-tile door" href="/meet" aria-label="Talk: Messages, calls, rooms and your macksie.com email, in one place. Your phone number lives here too."><title>Talk: Messages, calls, rooms and your macksie.com email, in one place. Your phone number lives here too.</title><g class="lz-lift">
+      <polygon class="shape" points="295.93,108.55 253.03,144.54 200.41,125.39 190.68,70.24 233.58,34.25 286.20,53.40"></polygon>
+      <polygon class="lz-melt" points="295.93,108.55 253.03,144.54 200.41,125.39 190.68,70.24 233.58,34.25 286.20,53.40" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="295.93,108.55 253.03,144.54 200.41,125.39 190.68,70.24 233.58,34.25 286.20,53.40" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="232.31" y="63.64" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9.5L5 20v-4H4z"/></svg>
+      <text class="bfly-name" x="243.31" y="106.20" text-anchor="middle" font-size="13.5">Talk</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/plaza" aria-label="Plaza: The social feed. Post to everyone, your Kin or a circle, and go live."><title>Plaza: The social feed. Post to everyone, your Kin or a circle, and go live.</title><g class="lz-lift">
+      <polygon class="shape" points="358.28,182.85 315.38,218.85 262.75,199.69 253.03,144.54 295.93,108.55 348.55,127.70"></polygon>
+      <polygon class="lz-melt" points="358.28,182.85 315.38,218.85 262.75,199.69 253.03,144.54 295.93,108.55 348.55,127.70" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="358.28,182.85 315.38,218.85 262.75,199.69 253.03,144.54 295.93,108.55 348.55,127.70" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="294.65" y="137.94" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5M5.5 9.5v8M10 9.5v8M14 9.5v8M18.5 9.5v8M3 20h18"/></svg>
+      <text class="bfly-name" x="305.65" y="180.50" text-anchor="middle" font-size="13.5">Plaza</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Market: Shops, gifts, trades, and the Faire shop."><title>Market: Shops, gifts, trades, and the Faire shop.</title><g class="lz-lift">
+      <polygon class="shape" points="262.75,199.69 219.86,235.69 167.23,216.54 157.51,161.39 200.41,125.39 253.03,144.54"></polygon>
+      <polygon class="lz-melt" points="262.75,199.69 219.86,235.69 167.23,216.54 157.51,161.39 200.41,125.39 253.03,144.54" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="262.75,199.69 219.86,235.69 167.23,216.54 157.51,161.39 200.41,125.39 253.03,144.54" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="199.13" y="154.78" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
+      <text class="bfly-name" x="210.13" y="197.34" text-anchor="middle" font-size="13.5">Market</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Dù: Your settings: themes, language, account, devices, cameras, kids and teens, and invites."><title>Dù: Your settings: themes, language, account, devices, cameras, kids and teens, and invites.</title><g class="lz-lift">
+      <polygon class="shape" points="420.62,257.15 377.72,293.15 325.10,274.00 315.38,218.85 358.28,182.85 410.90,202.00"></polygon>
+      <polygon class="lz-melt" points="420.62,257.15 377.72,293.15 325.10,274.00 315.38,218.85 358.28,182.85 410.90,202.00" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="420.62,257.15 377.72,293.15 325.10,274.00 315.38,218.85 358.28,182.85 410.90,202.00" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="357.00" y="212.24" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3l1.7 5.3L18 10l-5.3 1.7L11 17l-1.7-5.3L4 10l5.3-1.7z"/><path d="M18.5 15.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/></svg>
+      <text class="bfly-name" x="368.00" y="254.80" text-anchor="middle" font-size="13.5">Dù</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/ivy" aria-label="Ivy: Videos: Glimpses, Tales and Sagas, and live."><title>Ivy: Videos: Glimpses, Tales and Sagas, and live.</title><g class="lz-lift">
+      <polygon class="shape" points="704.07,108.55 746.97,144.54 799.59,125.39 809.32,70.24 766.42,34.25 713.80,53.40"></polygon>
+      <polygon class="lz-melt" points="704.07,108.55 746.97,144.54 799.59,125.39 809.32,70.24 766.42,34.25 713.80,53.40" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="704.07,108.55 746.97,144.54 799.59,125.39 809.32,70.24 766.42,34.25 713.80,53.40" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="745.69" y="63.64" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10.25 9.25l4.5 2.75-4.5 2.75z"/></svg>
+      <text class="bfly-name" x="756.69" y="106.20" text-anchor="middle" font-size="13.5">Ivy</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/harp" aria-label="Harp: Your music, every podcast, and the shows you make."><title>Harp: Your music, every podcast, and the shows you make.</title><g class="lz-lift">
+      <polygon class="shape" points="641.72,182.85 684.62,218.85 737.25,199.69 746.97,144.54 704.07,108.55 651.45,127.70"></polygon>
+      <polygon class="lz-melt" points="641.72,182.85 684.62,218.85 737.25,199.69 746.97,144.54 704.07,108.55 651.45,127.70" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="641.72,182.85 684.62,218.85 737.25,199.69 746.97,144.54 704.07,108.55 651.45,127.70" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="683.35" y="137.94" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>
+      <text class="bfly-name" x="694.35" y="180.50" text-anchor="middle" font-size="13.5">Harp</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/herald" aria-label="Herald: The news from every source you choose, and the Soapbox."><title>Herald: The news from every source you choose, and the Soapbox.</title><g class="lz-lift">
+      <polygon class="shape" points="737.25,199.69 780.14,235.69 832.77,216.54 842.49,161.39 799.59,125.39 746.97,144.54"></polygon>
+      <polygon class="lz-melt" points="737.25,199.69 780.14,235.69 832.77,216.54 842.49,161.39 799.59,125.39 746.97,144.54" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="737.25,199.69 780.14,235.69 832.77,216.54 842.49,161.39 799.59,125.39 746.97,144.54" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="778.87" y="154.78" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M7.5 9h6M7.5 12.5h6M7.5 16h3.5"/></svg>
+      <text class="bfly-name" x="789.87" y="197.34" text-anchor="middle" font-size="13.5">Herald</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/library" aria-label="Library: Free books, sounds and films to read and keep."><title>Library: Free books, sounds and films to read and keep.</title><g class="lz-lift">
+      <polygon class="shape" points="579.38,257.15 622.28,293.15 674.90,274.00 684.62,218.85 641.72,182.85 589.10,202.00"></polygon>
+      <polygon class="lz-melt" points="579.38,257.15 622.28,293.15 674.90,274.00 684.62,218.85 641.72,182.85 589.10,202.00" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="579.38,257.15 622.28,293.15 674.90,274.00 684.62,218.85 641.72,182.85 589.10,202.00" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="621.00" y="212.24" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h6A2.5 2.5 0 0 1 12 7.5V20a2 2 0 0 0-2-2H3.5zM20.5 5h-6A2.5 2.5 0 0 0 12 7.5V20a2 2 0 0 1 2-2h6.5z"/></svg>
+      <text class="bfly-name" x="632.00" y="254.80" text-anchor="middle" font-size="13.5">Library</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/photos" aria-label="Photos: Your photos and albums, kept at home."><title>Photos: Your photos and albums, kept at home.</title><g class="lz-lift">
+      <polygon class="shape" points="260.89,406.75 248.30,461.31 194.74,477.68 153.79,439.49 166.38,384.93 219.94,368.55"></polygon>
+      <polygon class="lz-melt" points="260.89,406.75 248.30,461.31 194.74,477.68 153.79,439.49 166.38,384.93 219.94,368.55" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="260.89,406.75 248.30,461.31 194.74,477.68 153.79,439.49 166.38,384.93 219.94,368.55" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="196.34" y="397.36" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 15.5l-5-5-9.5 9"/></svg>
+      <text class="bfly-name" x="207.34" y="439.92" text-anchor="middle" font-size="13.5">Photos</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Vault: Your files and your passwords, kept at home and synced to your devices."><title>Vault: Your files and your passwords, kept at home and synced to your devices.</title><g class="lz-lift">
+      <polygon class="shape" points="421.55,357.63 408.96,412.19 355.40,428.56 314.45,390.37 327.04,335.81 380.60,319.44"></polygon>
+      <polygon class="lz-melt" points="421.55,357.63 408.96,412.19 355.40,428.56 314.45,390.37 327.04,335.81 380.60,319.44" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="421.55,357.63 408.96,412.19 355.40,428.56 314.45,390.37 327.04,335.81 380.60,319.44" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="357.00" y="348.24" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.8l2.2 2.2h7A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>
+      <text class="bfly-name" x="368.00" y="390.80" text-anchor="middle" font-size="13.5">Vault</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Studio: Edit video and sound, add filters, and keep your work."><title>Studio: Edit video and sound, add filters, and keep your work.</title><g class="lz-lift">
+      <polygon class="shape" points="355.40,428.56 342.81,483.13 289.25,499.50 248.30,461.31 260.89,406.75 314.45,390.37"></polygon>
+      <polygon class="lz-melt" points="355.40,428.56 342.81,483.13 289.25,499.50 248.30,461.31 260.89,406.75 314.45,390.37" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="355.40,428.56 342.81,483.13 289.25,499.50 248.30,461.31 260.89,406.75 314.45,390.37" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="290.85" y="419.18" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 3.8a4.5 4.5 0 0 0-4.6 6.1L3.6 16.4a2 2 0 0 0 2.8 2.8l6.5-6.5a4.5 4.5 0 0 0 6.1-4.6l-2.6 2.6-2.9-.7-.7-2.9z"/></svg>
+      <text class="bfly-name" x="301.85" y="461.74" text-anchor="middle" font-size="13.5">Studio</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Office: Documents, spreadsheets, slides, notes, lists and your calendar. Opens Word, Excel and PowerPoint files."><title>Office: Documents, spreadsheets, slides, notes, lists and your calendar. Opens Word, Excel and PowerPoint files.</title><g class="lz-lift">
+      <polygon class="shape" points="289.25,499.50 276.66,554.07 223.10,570.44 182.15,532.25 194.74,477.68 248.30,461.31"></polygon>
+      <polygon class="lz-melt" points="289.25,499.50 276.66,554.07 223.10,570.44 182.15,532.25 194.74,477.68 248.30,461.31" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="289.25,499.50 276.66,554.07 223.10,570.44 182.15,532.25 194.74,477.68 248.30,461.31" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="224.70" y="490.12" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15h6M9.5 18h4"/></svg>
+      <text class="bfly-name" x="235.70" y="532.68" text-anchor="middle" font-size="13.5">Office</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/melee.html" aria-label="Melee: Games: your shelf, the Arcade, and games outside."><title>Melee: Games: your shelf, the Arcade, and games outside.</title><g class="lz-lift">
+      <polygon class="shape" points="739.11,406.75 751.70,461.31 805.26,477.68 846.21,439.49 833.62,384.93 780.06,368.55"></polygon>
+      <polygon class="lz-melt" points="739.11,406.75 751.70,461.31 805.26,477.68 846.21,439.49 833.62,384.93 780.06,368.55" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="739.11,406.75 751.70,461.31 805.26,477.68 846.21,439.49 833.62,384.93 780.06,368.55" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="781.66" y="397.36" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h10a4.5 4.5 0 0 1 4.5 4.5v.5a4 4 0 0 1-7.2 2.4L13.5 14h-3l-.8 1.4A4 4 0 0 1 2.5 13v-.5A4.5 4.5 0 0 1 7 8z"/><path d="M7.5 10.5v3.5M5.75 12.25h3.5"/><circle cx="16" cy="11.25" r=".6"/><circle cx="17.75" cy="13" r=".6"/></svg>
+      <text class="bfly-name" x="792.66" y="439.92" text-anchor="middle" font-size="13.5">Melee</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/bank" aria-label="Bank: Tips, credits, Bitcoin, and your Score."><title>Bank: Tips, credits, Bitcoin, and your Score.</title><g class="lz-lift">
+      <polygon class="shape" points="578.45,357.63 591.04,412.19 644.60,428.56 685.55,390.37 672.96,335.81 619.40,319.44"></polygon>
+      <polygon class="lz-melt" points="578.45,357.63 591.04,412.19 644.60,428.56 685.55,390.37 672.96,335.81 619.40,319.44" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="578.45,357.63 591.04,412.19 644.60,428.56 685.55,390.37 672.96,335.81 619.40,319.44" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="621.00" y="348.24" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 7v10M13 7v1.5M13 15.5V17M9 8.5h4.2a1.75 1.75 0 0 1 0 3.5H9h4.7a1.75 1.75 0 0 1 0 3.5H9"/></svg>
+      <text class="bfly-name" x="632.00" y="390.80" text-anchor="middle" font-size="13.5">Bank</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/forge" aria-label="Forge: Get apps and games, and build your own."><title>Forge: Get apps and games, and build your own.</title><g class="lz-lift">
+      <polygon class="shape" points="644.60,428.56 657.19,483.13 710.75,499.50 751.70,461.31 739.11,406.75 685.55,390.37"></polygon>
+      <polygon class="lz-melt" points="644.60,428.56 657.19,483.13 710.75,499.50 751.70,461.31 739.11,406.75 685.55,390.37" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="644.60,428.56 657.19,483.13 710.75,499.50 751.70,461.31 739.11,406.75 685.55,390.37" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="687.15" y="419.18" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8.5 4.75v8.5L12 21l-8.5-4.75v-8.5z"/><path d="M3.5 7.75L12 12.5l8.5-4.75M12 12.5V21"/></svg>
+      <text class="bfly-name" x="698.15" y="461.74" text-anchor="middle" font-size="13.5">Forge</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Lantern: Find your way: the web, search, maps and directions."><title>Lantern: Find your way: the web, search, maps and directions.</title><g class="lz-lift">
+      <polygon class="shape" points="710.75,499.50 723.34,554.07 776.90,570.44 817.85,532.25 805.26,477.68 751.70,461.31"></polygon>
+      <polygon class="lz-melt" points="710.75,499.50 723.34,554.07 776.90,570.44 817.85,532.25 805.26,477.68 751.70,461.31" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="710.75,499.50 723.34,554.07 776.90,570.44 817.85,532.25 805.26,477.68 751.70,461.31" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="753.30" y="490.12" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3C9.5 5.6 8.2 8.6 8.2 12s1.3 6.4 3.8 9"/></svg>
+      <text class="bfly-name" x="764.30" y="532.68" text-anchor="middle" font-size="13.5">Lantern</text></g></a>
+    <a class="bfly-centre" href="/keepers" aria-label="The Round Table: reports, holds and appeals, in the open.">
+      <circle class="bfly-centre-halo" cx="500" cy="300" r="71"></circle>
+      <circle class="bfly-centre-ring" cx="500" cy="300" r="64"></circle>
+      <circle class="lz-disc-inner" cx="500" cy="300" r="58"></circle>
+    </a>
+    <g transform="translate(500 300) scale(0.82) translate(-50 -50)" aria-hidden="true" class="lz-xu-wrap"><g class="bfly-xu"><use href="#xu-symbol" width="100" height="100"></use></g></g>
+  </svg>
+  <svg class="bfly-grid lapis-grid is-narrow" viewBox="22 96 357 457" role="group" aria-label="The butterfly: sixteen apps in four wings, around the Round Table.">
+    <defs><pattern id="lz-stone-n" patternUnits="userSpaceOnUse" width="240" height="240">
+      <rect width="240" height="240" fill="url(#lz-stone-base-n)"></rect>
+      <path class="lz-vein" d="M-10 70C40 52 70 88 120 74S200 40 250 58"></path>
+      <path class="lz-vein lz-vein-soft" d="M-10 168C30 150 90 186 140 160S210 132 250 150"></path>
+      <path class="lz-vein lz-vein-faint" d="M40 250C60 210 50 170 90 130S120 40 160 -10"></path>
+      <circle class="lz-fleck" cx="22" cy="31" r="1.1"></circle><circle class="lz-fleck" cx="64" cy="18" r="0.8"></circle><circle class="lz-fleck" cx="118" cy="52" r="1.2"></circle><circle class="lz-fleck" cx="171" cy="23" r="0.7"></circle><circle class="lz-fleck" cx="207" cy="66" r="1"></circle><circle class="lz-fleck" cx="36" cy="98" r="0.8"></circle><circle class="lz-fleck" cx="92" cy="121" r="1.3"></circle><circle class="lz-fleck" cx="149" cy="101" r="0.7"></circle><circle class="lz-fleck" cx="196" cy="139" r="1.1"></circle><circle class="lz-fleck" cx="18" cy="167" r="0.9"></circle><circle class="lz-fleck" cx="71" cy="188" r="0.7"></circle><circle class="lz-fleck" cx="128" cy="172" r="1"></circle><circle class="lz-fleck" cx="183" cy="205" r="0.8"></circle><circle class="lz-fleck" cx="226" cy="182" r="0.7"></circle><circle class="lz-fleck" cx="52" cy="226" r="1.1"></circle><circle class="lz-fleck" cx="110" cy="229" r="0.8"></circle><circle class="lz-fleck" cx="164" cy="151" r="0.6"></circle><circle class="lz-fleck" cx="11" cy="61" r="0.6"></circle>
+    </pattern>
+    <linearGradient id="lz-stone-base-n" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2C4BC8"></stop><stop offset=".5" stop-color="#1F35A6"></stop><stop offset="1" stop-color="#2A3DB8"></stop></linearGradient>
+    <radialGradient id="lz-melt-grad-n" gradientUnits="userSpaceOnUse" cx="200" cy="320" r="190"><stop offset="0" stop-color="#6A2FB8" stop-opacity=".92"></stop><stop offset=".42" stop-color="#5E2B97" stop-opacity=".5"></stop><stop offset="1" stop-color="#3B1768" stop-opacity="0"></stop></radialGradient>
+    <radialGradient id="lz-wing-grad-n" gradientUnits="userSpaceOnUse" cx="200" cy="320" r="209.00000000000003"><stop offset="0" stop-color="#5E2B97" stop-opacity=".55"></stop><stop offset=".55" stop-color="#2B3FB0" stop-opacity=".2"></stop><stop offset="1" stop-color="#1A2C80" stop-opacity=".1"></stop></radialGradient>
+    <radialGradient id="lz-disc-grad-n" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#1B1442"></stop><stop offset="1" stop-color="#07051A"></stop></radialGradient>
+    <radialGradient id="lz-body-glow-n" gradientUnits="userSpaceOnUse" cx="200" cy="320" r="108.80000000000001"><stop offset="0" stop-color="#7B3FD0" stop-opacity=".5"></stop><stop offset="1" stop-color="#5E2B97" stop-opacity="0"></stop></radialGradient></defs>
+    <circle class="lz-body-glow" cx="200" cy="320" r="108.80000000000001" aria-hidden="true"></circle>
+    <g class="lz-wings" aria-hidden="true"><path class="lz-wing lz-wing-fore" d="M27.7 216.8C27.4 195.9 35.6 155.8 43.2 136.8C50.8 117.8 60.8 107.4 73.3 102.6C85.9 97.8 100.3 98.8 118.7 107.9C137.0 117.0 169.8 141.3 183.6 157.0C197.4 172.6 199.8 175.6 201.2 201.9C202.6 228.2 199.6 295.7 192.0 315.0C184.4 334.2 169.4 317.8 155.8 317.3C142.1 316.8 128.6 321.3 110.0 312.1C91.5 302.9 58.4 277.9 44.7 262.0C30.9 246.2 27.9 237.6 27.7 216.8Z"></path><path class="lz-wing lz-wing-hind" d="M29.4 433.1C29.0 412.2 31.6 403.6 44.8 387.2C58.0 370.9 90.2 344.7 108.4 334.9C126.6 325.0 140.1 329.7 154.0 328.0C167.8 326.3 183.2 305.6 191.5 324.6C199.7 343.6 204.1 414.8 203.4 441.9C202.7 469.0 200.5 471.2 187.3 487.4C174.1 503.5 142.2 528.9 124.2 538.6C106.1 548.3 91.8 549.9 79.1 545.5C66.4 541.1 56.0 531.1 47.8 512.4C39.5 493.6 29.9 453.9 29.4 433.1Z"></path><path class="lz-wing lz-wing-fore" d="M198.8 201.9C200.2 175.6 202.6 172.6 216.4 157.0C230.2 141.3 263.0 117.0 281.3 107.9C299.7 98.8 314.1 97.8 326.7 102.6C339.2 107.4 349.2 117.8 356.8 136.8C364.4 155.8 372.6 195.9 372.3 216.8C372.1 237.6 369.1 246.2 355.3 262.0C341.6 277.9 308.5 302.9 290.0 312.1C271.4 321.3 257.9 316.8 244.2 317.3C230.6 317.8 215.6 334.2 208.0 315.0C200.4 295.7 197.4 228.2 198.8 201.9Z"></path><path class="lz-wing lz-wing-hind" d="M196.6 441.9C195.9 414.8 200.3 343.6 208.5 324.6C216.8 305.6 232.2 326.3 246.0 328.0C259.9 329.7 273.4 325.0 291.6 334.9C309.8 344.7 342.0 370.9 355.2 387.2C368.4 403.6 371.0 412.2 370.6 433.1C370.1 453.9 360.5 493.6 352.2 512.4C344.0 531.1 333.6 541.1 320.9 545.5C308.2 549.9 293.9 548.3 275.8 538.6C257.8 528.9 225.9 503.5 212.7 487.4C199.5 471.2 197.3 469.0 196.6 441.9Z"></path></g>
+    <g class="lz-antennae" aria-hidden="true"><path d="M194 288C190 256.3 178.88 233.2 172.28 220"></path><path d="M206 288C210 256.3 221.12 233.2 227.72 220"></path></g>
+    <a class="bfly-hex lz-tile door" href="/meet" aria-label="Talk: Messages, calls, rooms and your macksie.com email, in one place. Your phone number lives here too."><title>Talk: Messages, calls, rooms and your macksie.com email, in one place. Your phone number lives here too.</title><g class="lz-lift">
+      <polygon class="shape" points="132.50,160.23 107.33,191.31 67.82,185.06 53.49,147.71 78.66,116.63 118.17,122.88"></polygon>
+      <polygon class="lz-melt" points="132.50,160.23 107.33,191.31 67.82,185.06 53.49,147.71 78.66,116.63 118.17,122.88" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="132.50,160.23 107.33,191.31 67.82,185.06 53.49,147.71 78.66,116.63 118.17,122.88" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="84.00" y="135.57" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9.5L5 20v-4H4z"/></svg>
+      <text class="bfly-name" x="93.00" y="165.97" text-anchor="middle" font-size="12">Talk</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/plaza" aria-label="Plaza: The social feed. Post to everyone, your Kin or a circle, and go live."><title>Plaza: The social feed. Post to everyone, your Kin or a circle, and go live.</title><g class="lz-lift">
+      <polygon class="shape" points="186.35,203.83 161.17,234.91 121.67,228.66 107.33,191.31 132.50,160.23 172.01,166.49"></polygon>
+      <polygon class="lz-melt" points="186.35,203.83 161.17,234.91 121.67,228.66 107.33,191.31 132.50,160.23 172.01,166.49" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="186.35,203.83 161.17,234.91 121.67,228.66 107.33,191.31 132.50,160.23 172.01,166.49" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="137.84" y="179.17" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-5 9 5M5.5 9.5v8M10 9.5v8M14 9.5v8M18.5 9.5v8M3 20h18"/></svg>
+      <text class="bfly-name" x="146.84" y="209.57" text-anchor="middle" font-size="12">Plaza</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Market: Shops, gifts, trades, and the Faire shop."><title>Market: Shops, gifts, trades, and the Faire shop.</title><g class="lz-lift">
+      <polygon class="shape" points="121.67,228.66 96.49,259.74 56.98,253.49 42.65,216.14 67.82,185.06 107.33,191.31"></polygon>
+      <polygon class="lz-melt" points="121.67,228.66 96.49,259.74 56.98,253.49 42.65,216.14 67.82,185.06 107.33,191.31" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="121.67,228.66 96.49,259.74 56.98,253.49 42.65,216.14 67.82,185.06 107.33,191.31" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="73.16" y="204.00" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>
+      <text class="bfly-name" x="82.16" y="234.40" text-anchor="middle" font-size="12">Market</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Dù: Your settings: themes, language, account, devices, cameras, kids and teens, and invites."><title>Dù: Your settings: themes, language, account, devices, cameras, kids and teens, and invites.</title><g class="lz-lift">
+      <polygon class="shape" points="175.51,272.26 150.33,303.34 110.83,297.09 96.49,259.74 121.67,228.66 161.17,234.91"></polygon>
+      <polygon class="lz-melt" points="175.51,272.26 150.33,303.34 110.83,297.09 96.49,259.74 121.67,228.66 161.17,234.91" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="175.51,272.26 150.33,303.34 110.83,297.09 96.49,259.74 121.67,228.66 161.17,234.91" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="127.00" y="247.60" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 3l1.7 5.3L18 10l-5.3 1.7L11 17l-1.7-5.3L4 10l5.3-1.7z"/><path d="M18.5 15.5l.7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3-2.3-.7 2.3-.7z"/></svg>
+      <text class="bfly-name" x="136.00" y="278.00" text-anchor="middle" font-size="12">Dù</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/ivy" aria-label="Ivy: Videos: Glimpses, Tales and Sagas, and live."><title>Ivy: Videos: Glimpses, Tales and Sagas, and live.</title><g class="lz-lift">
+      <polygon class="shape" points="267.50,160.23 292.67,191.31 332.18,185.06 346.51,147.71 321.34,116.63 281.83,122.88"></polygon>
+      <polygon class="lz-melt" points="267.50,160.23 292.67,191.31 332.18,185.06 346.51,147.71 321.34,116.63 281.83,122.88" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="267.50,160.23 292.67,191.31 332.18,185.06 346.51,147.71 321.34,116.63 281.83,122.88" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="298.00" y="135.57" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10.25 9.25l4.5 2.75-4.5 2.75z"/></svg>
+      <text class="bfly-name" x="307.00" y="165.97" text-anchor="middle" font-size="12">Ivy</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/harp" aria-label="Harp: Your music, every podcast, and the shows you make."><title>Harp: Your music, every podcast, and the shows you make.</title><g class="lz-lift">
+      <polygon class="shape" points="213.65,203.83 238.83,234.91 278.33,228.66 292.67,191.31 267.50,160.23 227.99,166.49"></polygon>
+      <polygon class="lz-melt" points="213.65,203.83 238.83,234.91 278.33,228.66 292.67,191.31 267.50,160.23 227.99,166.49" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="213.65,203.83 238.83,234.91 278.33,228.66 292.67,191.31 267.50,160.23 227.99,166.49" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="244.16" y="179.17" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5.5l11-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>
+      <text class="bfly-name" x="253.16" y="209.57" text-anchor="middle" font-size="12">Harp</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/herald" aria-label="Herald: The news from every source you choose, and the Soapbox."><title>Herald: The news from every source you choose, and the Soapbox.</title><g class="lz-lift">
+      <polygon class="shape" points="278.33,228.66 303.51,259.74 343.02,253.49 357.35,216.14 332.18,185.06 292.67,191.31"></polygon>
+      <polygon class="lz-melt" points="278.33,228.66 303.51,259.74 343.02,253.49 357.35,216.14 332.18,185.06 292.67,191.31" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="278.33,228.66 303.51,259.74 343.02,253.49 357.35,216.14 332.18,185.06 292.67,191.31" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="308.84" y="204.00" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M7.5 9h6M7.5 12.5h6M7.5 16h3.5"/></svg>
+      <text class="bfly-name" x="317.84" y="234.40" text-anchor="middle" font-size="12">Herald</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/library" aria-label="Library: Free books, sounds and films to read and keep."><title>Library: Free books, sounds and films to read and keep.</title><g class="lz-lift">
+      <polygon class="shape" points="224.49,272.26 249.67,303.34 289.17,297.09 303.51,259.74 278.33,228.66 238.83,234.91"></polygon>
+      <polygon class="lz-melt" points="224.49,272.26 249.67,303.34 289.17,297.09 303.51,259.74 278.33,228.66 238.83,234.91" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="224.49,272.26 249.67,303.34 289.17,297.09 303.51,259.74 278.33,228.66 238.83,234.91" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="255.00" y="247.60" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5h6A2.5 2.5 0 0 1 12 7.5V20a2 2 0 0 0-2-2H3.5zM20.5 5h-6A2.5 2.5 0 0 0 12 7.5V20a2 2 0 0 1 2-2h6.5z"/></svg>
+      <text class="bfly-name" x="264.00" y="278.00" text-anchor="middle" font-size="12">Library</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/photos" aria-label="Photos: Your photos and albums, kept at home."><title>Photos: Your photos and albums, kept at home.</title><g class="lz-lift">
+      <polygon class="shape" points="175.27,372.37 162.24,410.19 122.98,417.82 96.73,387.63 109.76,349.81 149.02,342.18"></polygon>
+      <polygon class="lz-melt" points="175.27,372.37 162.24,410.19 122.98,417.82 96.73,387.63 109.76,349.81 149.02,342.18" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="175.27,372.37 162.24,410.19 122.98,417.82 96.73,387.63 109.76,349.81 149.02,342.18" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="127.00" y="361.60" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 15.5l-5-5-9.5 9"/></svg>
+      <text class="bfly-name" x="136.00" y="392.00" text-anchor="middle" font-size="12">Photos</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Vault: Your files and your passwords, kept at home and synced to your devices."><title>Vault: Your files and your passwords, kept at home and synced to your devices.</title><g class="lz-lift">
+      <polygon class="shape" points="122.98,417.82 109.95,455.64 70.69,463.27 44.45,433.09 57.47,395.26 96.73,387.63"></polygon>
+      <polygon class="lz-melt" points="122.98,417.82 109.95,455.64 70.69,463.27 44.45,433.09 57.47,395.26 96.73,387.63" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="122.98,417.82 109.95,455.64 70.69,463.27 44.45,433.09 57.47,395.26 96.73,387.63" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="74.71" y="407.05" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.8l2.2 2.2h7A2.5 2.5 0 0 1 21 8.7v8.8a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>
+      <text class="bfly-name" x="83.71" y="437.45" text-anchor="middle" font-size="12">Vault</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Studio: Edit video and sound, add filters, and keep your work."><title>Studio: Edit video and sound, add filters, and keep your work.</title><g class="lz-lift">
+      <polygon class="shape" points="188.48,440.38 175.46,478.20 136.20,485.83 109.95,455.64 122.98,417.82 162.24,410.19"></polygon>
+      <polygon class="lz-melt" points="188.48,440.38 175.46,478.20 136.20,485.83 109.95,455.64 122.98,417.82 162.24,410.19" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="188.48,440.38 175.46,478.20 136.20,485.83 109.95,455.64 122.98,417.82 162.24,410.19" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="140.22" y="429.61" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 3.8a4.5 4.5 0 0 0-4.6 6.1L3.6 16.4a2 2 0 0 0 2.8 2.8l6.5-6.5a4.5 4.5 0 0 0 6.1-4.6l-2.6 2.6-2.9-.7-.7-2.9z"/></svg>
+      <text class="bfly-name" x="149.22" y="460.01" text-anchor="middle" font-size="12">Studio</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Office: Documents, spreadsheets, slides, notes, lists and your calendar. Opens Word, Excel and PowerPoint files."><title>Office: Documents, spreadsheets, slides, notes, lists and your calendar. Opens Word, Excel and PowerPoint files.</title><g class="lz-lift">
+      <polygon class="shape" points="136.20,485.83 123.17,523.65 83.91,531.28 57.67,501.09 70.69,463.27 109.95,455.64"></polygon>
+      <polygon class="lz-melt" points="136.20,485.83 123.17,523.65 83.91,531.28 57.67,501.09 70.69,463.27 109.95,455.64" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="136.20,485.83 123.17,523.65 83.91,531.28 57.67,501.09 70.69,463.27 109.95,455.64" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="87.93" y="475.06" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3.5h7l4 4v13H7z"/><path d="M14 3.5v4h4M9.5 12h6M9.5 15h6M9.5 18h4"/></svg>
+      <text class="bfly-name" x="96.93" y="505.46" text-anchor="middle" font-size="12">Office</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/melee.html" aria-label="Melee: Games: your shelf, the Arcade, and games outside."><title>Melee: Games: your shelf, the Arcade, and games outside.</title><g class="lz-lift">
+      <polygon class="shape" points="224.73,372.37 237.76,410.19 277.02,417.82 303.27,387.63 290.24,349.81 250.98,342.18"></polygon>
+      <polygon class="lz-melt" points="224.73,372.37 237.76,410.19 277.02,417.82 303.27,387.63 290.24,349.81 250.98,342.18" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="224.73,372.37 237.76,410.19 277.02,417.82 303.27,387.63 290.24,349.81 250.98,342.18" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="255.00" y="361.60" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h10a4.5 4.5 0 0 1 4.5 4.5v.5a4 4 0 0 1-7.2 2.4L13.5 14h-3l-.8 1.4A4 4 0 0 1 2.5 13v-.5A4.5 4.5 0 0 1 7 8z"/><path d="M7.5 10.5v3.5M5.75 12.25h3.5"/><circle cx="16" cy="11.25" r=".6"/><circle cx="17.75" cy="13" r=".6"/></svg>
+      <text class="bfly-name" x="264.00" y="392.00" text-anchor="middle" font-size="12">Melee</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/bank" aria-label="Bank: Tips, credits, Bitcoin, and your Score."><title>Bank: Tips, credits, Bitcoin, and your Score.</title><g class="lz-lift">
+      <polygon class="shape" points="277.02,417.82 290.05,455.64 329.31,463.27 355.55,433.09 342.53,395.26 303.27,387.63"></polygon>
+      <polygon class="lz-melt" points="277.02,417.82 290.05,455.64 329.31,463.27 355.55,433.09 342.53,395.26 303.27,387.63" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="277.02,417.82 290.05,455.64 329.31,463.27 355.55,433.09 342.53,395.26 303.27,387.63" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="307.29" y="407.05" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 7v10M13 7v1.5M13 15.5V17M9 8.5h4.2a1.75 1.75 0 0 1 0 3.5H9h4.7a1.75 1.75 0 0 1 0 3.5H9"/></svg>
+      <text class="bfly-name" x="316.29" y="437.45" text-anchor="middle" font-size="12">Bank</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/forge" aria-label="Forge: Get apps and games, and build your own."><title>Forge: Get apps and games, and build your own.</title><g class="lz-lift">
+      <polygon class="shape" points="211.52,440.38 224.54,478.20 263.80,485.83 290.05,455.64 277.02,417.82 237.76,410.19"></polygon>
+      <polygon class="lz-melt" points="211.52,440.38 224.54,478.20 263.80,485.83 290.05,455.64 277.02,417.82 237.76,410.19" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="211.52,440.38 224.54,478.20 263.80,485.83 290.05,455.64 277.02,417.82 237.76,410.19" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="241.78" y="429.61" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8.5 4.75v8.5L12 21l-8.5-4.75v-8.5z"/><path d="M3.5 7.75L12 12.5l8.5-4.75M12 12.5V21"/></svg>
+      <text class="bfly-name" x="250.78" y="460.01" text-anchor="middle" font-size="12">Forge</text></g></a>
+    <a class="bfly-hex lz-tile door" href="/soon.html" aria-label="Lantern: Find your way: the web, search, maps and directions."><title>Lantern: Find your way: the web, search, maps and directions.</title><g class="lz-lift">
+      <polygon class="shape" points="263.80,485.83 276.83,523.65 316.09,531.28 342.33,501.09 329.31,463.27 290.05,455.64"></polygon>
+      <polygon class="lz-melt" points="263.80,485.83 276.83,523.65 316.09,531.28 342.33,501.09 329.31,463.27 290.05,455.64" aria-hidden="true"></polygon>
+      <polygon class="lz-seam" points="263.80,485.83 276.83,523.65 316.09,531.28 342.33,501.09 329.31,463.27 290.05,455.64" aria-hidden="true"></polygon>
+      <svg class="bfly-icon" x="294.07" y="475.06" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3C9.5 5.6 8.2 8.6 8.2 12s1.3 6.4 3.8 9"/></svg>
+      <text class="bfly-name" x="303.07" y="505.46" text-anchor="middle" font-size="12">Lantern</text></g></a>
+    <a class="bfly-centre" href="/keepers" aria-label="The Round Table: reports, holds and appeals, in the open.">
+      <circle class="bfly-centre-halo" cx="200" cy="320" r="41"></circle>
+      <circle class="bfly-centre-ring" cx="200" cy="320" r="34"></circle>
+      <circle class="lz-disc-inner" cx="200" cy="320" r="28"></circle>
+    </a>
+    <g transform="translate(200 320) scale(0.46) translate(-50 -50)" aria-hidden="true" class="lz-xu-wrap"><g class="bfly-xu"><use href="#xu-symbol" width="100" height="100"></use></g></g>
+  </svg>
+  <p class="lz-hint">Every tile opens. Sign in later and what you made comes with you.</p>
+  <section class="lz-table" aria-labelledby="lz-table-name">
+    <p class="lz-kicker">Heaven and Hell</p>
+    <h2 id="lz-table-name" class="lz-table-name">The Round Table</h2>
+    <p class="lz-table-line">The Round Table keeps Macksie fair: reports, holds and appeals, in the open.</p>
+    <a class="btn" href="/keepers">Open the Round Table</a>
   </section>
-  <form method="dialog" class="sheet-close"><button class="btn ghost" data-i18n="close">Close</button></form>
-</dialog>
-
-<dialog id="roomsSheet" aria-labelledby="roomsTitle">
-  <h2 id="roomsTitle" data-i18n="roomsTitle">Rooms you can open now</h2>
-  <p data-i18n="roomsNote">No account needed to look around. The other rooms are in the Macksie app, for members.</p>
-  <ul class="roomlist" id="roomList"></ul>
-  <form method="dialog" class="sheet-close"><button class="btn ghost" data-i18n="close">Close</button></form>
-</dialog>
-
-<dialog id="roomCard" aria-labelledby="cardName">
-  <h2 id="cardName"></h2>
-  <p id="cardLine"></p>
-  <form method="dialog" class="sheet-close"><button class="btn ghost" data-i18n="close">Close</button></form>
-</dialog>
-
-<script>
-(function(){
-  "use strict";
-  var NS = "http://www.w3.org/2000/svg";
-  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  /* ================= the grid =================
-     Canonical geometry: 32 flat-top hexagons, 4 rows x 8 columns,
-     wings of 16 around the centre circle (33rd space, DEVA).
-     Numbering is column-major per wing, mirror-symmetric:
-       left  (WHAT WAS):     01-04 · 05-08 · 09-12 · 13-16
-       right (WHAT MAY BE):  29-32 · 25-28 · 21-24 · 17-20
-     GRID REBUILD (founder's order, 2026-11-30): the same 32 spaces
-     in the same cells, re-laid as a true honeycomb in the Via
-     Lactea artwork's proportions — tall tapered wings of woven
-     triangular lattice, the whole butterfly framed to fit the
-     screen, never cropped. Only the rendering changed.
-     ARTWORK PASS (founder's order, 2026-11-30 ~22:00, with the
-     clean artwork in hand — "Make it look like this"): the wings
-     spread WIDER, to the artwork's own wide silhouette (880 across),
-     the cells go dark as the artwork's cells are dark, the lattice
-     burns brighter gold, and the words leave the wings — a door
-     cell carries its sign only; the word-labelled buttons below
-     the butterfly carry the words. Same spaces, same cells, same
-     doors; only the rendering changed, again.
-     WAVE 1 (2026-12-01) supersedes the words-off-the-wings part:
-     every cell now carries its canonical space's name in words
-     (THIRTY-THREE.md), and the doors stand on their own spaces. */
-  var S = 40;                          // hex radius (centre to vertex)
-  var HW = 2 * S, HH = Math.sqrt(3) * S;
-  var COLSTEP = 76, ROWSTEP = HH, PHASE = HH / 2;
-  var MX = 30, TY = 128, GAP = 150;
-  var COLNUMS = [[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],
-                 [29,30,31,32],[25,26,27,28],[21,22,23,24],[17,18,19,20]];
-  var PHASES  = [0,1,0,1,1,0,1,0];
-  /* the wing curve: each column drops by this much, so the wings
-     crest at the shoulder and fall away at the tips and the root —
-     the artwork's silhouette, not a rectangle */
-  var SHAPE = [30, 4, 0, 18, 18, 0, 4, 30];
-  var DEVA = { x: 440, y: 286, r: 57 };
-
-  /* WAVE 1 — THE GRID TELLS THE TRUTH (founder's order, 2026-12-01
-     ~14:34): the porch butterfly is re-keyed to THIRTY-THREE.md, the
-     canon. Every hexagon carries its canonical space's NAME IN WORDS.
-     LAUNCHER LAW (founder, 2026-12-01 ~14:44): the tables below are
-     the porch's DEFAULT arrangement, kept purely as data — the grid
-     renders entirely from SPACE_NAMES / SPACE_LINES / DOORS, with no
-     per-cell literals in the drawing code — so a member's own
-     arrangement (swap, arrange, show/hide) can replace this default
-     later without touching the renderer.
-     A space with a real public page is a DOOR on its OWN cell; a
-     space with no public page is NOT a door — it shows its name, and
-     its one plain sentence rides in its label for any reader that
-     asks. (Until the founder's verdict of 2026-12-03 the sentence
-     also stood in words under the butterfly; he struck every word
-     from under the grid — the doors explain themselves inside
-     their own pages now.) Charter and Write are not spaces.
-     The centre circle (33) stays a wake-touch, never a door. */
-  var SPACE_NAMES = {
-    EN: [null,
-      "Talk","Mail","Melee","Lantern","Gifts","Invite","Photos","Herald",
-      "Library","Rooms","Ivy","Plaza","Table","Commons","Shops",
-      "Meetings","Forge","Workbench","Bank","Harp","Fair","Dù",
-      "Field","Watchpost","Beacon","Wake","Sentry","Road","Meet",
-      "All Apps","Wall","Files"],
-    ES: [null,
-      "Hablar","Correo","Melee","Lantern","Los Dones","Invitar","Fotos","El Heraldo",
-      "La Biblioteca","Salas","Ivy","La Plaza","La Mesa","La Allmende","Tiendas",
-      "Reuniones","La Fragua","El Taller","Bank","Harp","La Feria","Dù",
-      "El Campo","El Puesto de Vigía","La Baliza","El Despertar","Centinela","El Camino","Meet",
-      "All Apps","El Muro","Archivos"],
-    FR: [null,
-      "Parler","Courrier","Melee","Lantern","Les Dons","Inviter","Photos","Le Héraut",
-      "La Bibliothèque","Salons","Ivy","La Place","La Table","Les Communs","Boutiques",
-      "Réunions","La Forge","L'Établi","Bank","Harp","La Foire","Dù",
-      "Le Terrain","Le Poste de Garde","La Balise","Le Réveil","Sentinelle","La Route","Meet",
-      "All Apps","Le Mur","Fichiers"],
-    DE: [null,
-      "Sprechen","Post","Melee","Lantern","Die Gaben","Einladen","Fotos","Der Herold",
-      "Die Bibliothek","Räume","Ivy","Der Platz","Der Tisch","Die Allmende","Läden",
-      "Treffen","Die Schmiede","Die Werkbank","Bank","Harp","Der Markt","Dù",
-      "Das Feld","Der Wachposten","Das Leuchtfeuer","Das Wecken","Wache","Der Weg","Meet",
-      "All Apps","Die Wand","Dateien"],
-    PT: [null,
-      "Falar","Correio","Melee","Lantern","Os Dons","Convidar","Fotos","O Arauto",
-      "A Biblioteca","Salas","Ivy","A Praça","A Mesa","Os Comuns","Lojas",
-      "Reuniões","A Forja","A Bancada","Bank","Harp","A Feira","Dù",
-      "O Campo","O Posto de Vigia","O Farol","O Despertar","Sentinela","A Estrada","Meet",
-      "All Apps","A Parede","Ficheiros"]
-  };
-  /* one plain line per space — THIRTY-THREE.md's own line, plainly
-     rendered, with where the space lives said honestly */
-  var SPACE_LINES = {
-    EN: [null,
-      "One person, spoken to directly, by text, voice notes, and calls. Members only: Talk lives in the app.",
-      "Letters: your own mailbox inside Macksie. Members only: Mail lives in the app.",
-      "The games room: kart racing, fighting, and adventure games you can play right here in your browser.",
-      "Discussion boards: pick a topic and read the posts, or join the conversation. Anyone can read; posting needs an account.",
-      "Members offer help and ask for help: time, skills, or things. This is its public page; offering and asking happen in the app, for members.",
-      "Come in: Macksie is open to everyone, no invitation needed. Save a name at the Troll Gate if you want to keep your things. Saving never gives a seat at the Round Table.",
-      "Photographs, kept by their owner. This door is the room's public shelf of photographs that belong to everyone. A member's own photos live in the app, synced between their own machines; they are not public here.",
-      "News from named sources, plus a public writing column (the Soapbox) where anyone can post a piece. Anyone can read.",
-      "The shelf of kept works: books, sounds, and films anyone may read and keep.",
-      "Chatrooms: many voices in one room, talking as it happens. Rooms are being built; they will live in the app.",
-      "The video room: watch free films here, or bring your own playlist or provider login to watch your own channels. No channels are provided here.",
-      "The town square: the best public posts, picked by the moderators (the Round Table), where everyone can read them.",
-      "The moderators' court (the Round Table): reports and held posts are read here, and every decision is written in a public list anyone can read.",
-      "The common ground: public posts anyone can read, plus a directory of real businesses in Florida.",
-      "Every member's shop, and Pulse: the announcements of the shops you follow, newest first, nothing boosted.",
-      "Gatherings: one-to-one calls and rooms of many. A meeting is never recorded.",
-      "The app store: free, open-source software you can get today.",
-      "Your own makings: what your hands have built, hung where you can tend it. For members in the app.",
-      "Your own record, shown plain. Its public face is the Bank: the shared money pot that anyone can watch.",
-      "The Harp: music and podcasts. Members can leave a tip address here, so listeners who enjoyed their work can tip them.",
-      "The market of storage and compute: members sell room and machine-time to members, in the open. For members in the app.",
-      "Dù the Macksie Fairy lives here. She is a companion, not a room. She greets you on this porch, and this space is never given to anything else.",
-      "The GPS game: the world outside, played on foot. It lives in the phone app.",
-      "The house's watch: what its devices notice, kept plain. The Watchpost is still being built.",
-      "The mesh's voice: this device announcing itself to Macksie's own network. It lives in the app, on your devices.",
-      "The knock that wakes a sleeping device when its person is wanted. It lives in the app.",
-      "A device standing guard: an old phone as a camera, its events your own. Sentry is still being built.",
-      "Navigation: maps and the way home, working with no signal. It lives in the phone app.",
-      "Courting and kindred: the ladder from a blurred card to a name, climbed only by two yeses.",
-      "The drawer: every app and kit you keep, in one place. It lives on your devices, in the app.",
-      "Kits are add-ons for Macksie. This is their public shelf; adding a kit to your account happens in the app, for members.",
-      "Your files: everything you keep, named and findable. Members only: Files lives in the app."],
-    ES: [null,
-      "Una persona, hablada directamente: texto, notas de voz y llamadas. Solo para miembros: Hablar vive en la aplicación.",
-      "Cartas: tu propio buzón dentro de Macksie. Solo para miembros: Correo vive en la aplicación.",
-      "La sala de juegos: carreras de karts, lucha y juegos de aventura que puedes jugar aquí mismo, en tu navegador.",
-      "Tableros de discusión: elige un tema y lee los mensajes, o únete a la conversación. Cualquiera puede leer; para publicar necesitas una cuenta.",
-      "Los miembros ofrecen ayuda y piden ayuda: tiempo, habilidades o cosas. Esta es su página pública; ofrecer y pedir ocurre en la aplicación, para miembros.",
-      "Entra: Macksie está abierto a todos, sin invitación. Guarda un nombre en la Puerta del Troll si quieres conservar tus cosas. Guardar nunca da un asiento en la Mesa Redonda.",
-      "Fotografías, guardadas por su dueño. Esta puerta es el estante público de la sala: fotografías que pertenecen a todos. Las fotos propias de un miembro viven en la aplicación, sincronizadas entre sus propias máquinas; no son públicas aquí.",
-      "Noticias de fuentes con nombre, más una columna pública de escritura (la Tribuna) donde cualquiera puede publicar un texto. Cualquiera puede leer.",
-      "El estante de obras guardadas: libros, sonidos y películas que cualquiera puede leer y guardar.",
-      "Salas de chat: muchas voces en una sala, hablando al momento. Las Salas se están construyendo; vivirán en la aplicación.",
-      "La sala de vídeo: mira películas gratis aquí, o trae tu propia lista de reproducción o tu cuenta de proveedor para ver tus propios canales. Aquí no se ofrece ningún canal.",
-      "La plaza del pueblo: las mejores publicaciones públicas, elegidas por los moderadores (la Mesa Redonda), donde todos pueden leerlas.",
-      "El tribunal de los moderadores (la Mesa Redonda): aquí se leen los reportes y las publicaciones retenidas, y cada decisión se escribe en una lista pública que cualquiera puede leer.",
-      "El terreno común: publicaciones públicas que cualquiera puede leer, más un directorio de negocios reales de Florida.",
-      "La tienda de cada miembro, y Pulse: los anuncios de las tiendas que sigues, los más nuevos primero, nada promocionado.",
-      "Reuniones: llamadas de uno a uno y salas de muchos. Una reunión nunca se graba.",
-      "La tienda de aplicaciones: software libre y gratuito que puedes conseguir hoy.",
-      "Tus propias obras: lo que tus manos han construido, colgado donde puedes cuidarlo. Para miembros en la aplicación.",
-      "Tu propio registro, mostrado con claridad. Su cara pública es el Banco: el fondo común de dinero que cualquiera puede mirar.",
-      "El Arpa: música y pódcasts. Los miembros pueden dejar aquí una dirección de propinas, para que los oyentes que disfrutaron su trabajo puedan darles una propina.",
-      "El mercado de almacenamiento y cómputo: los miembros venden espacio y tiempo de máquina a miembros, en abierto. Para miembros en la aplicación.",
-      "Aquí vive Dù, el hada de Macksie: una compañera, no una sala. Te saluda en este porche, y este espacio nunca se da a otra cosa.",
-      "El juego GPS: el mundo exterior, jugado a pie. Vive en la aplicación del teléfono.",
-      "La vigilancia de la casa: lo que sus dispositivos notan, guardado con sencillez. El Puesto de Vigía aún se está construyendo.",
-      "La voz de la red: este dispositivo anunciándose a la red propia de Macksie. Vive en la aplicación, en tus dispositivos.",
-      "El toque que despierta un dispositivo dormido cuando se busca a su persona. Vive en la aplicación.",
-      "Un dispositivo de guardia: un teléfono viejo como cámara, sus eventos son tuyos. Centinela aún se está construyendo.",
-      "Navegación: mapas y el camino a casa, funcionando sin señal. Vive en la aplicación del teléfono.",
-      "Cortejo y afinidad: la escalera de una tarjeta borrosa a un nombre, subida solo con dos síes.",
-      "El cajón: cada aplicación y kit que guardas, en un solo lugar. Vive en tus dispositivos, en la aplicación.",
-      "Los kits son complementos para Macksie. Este es su estante público; añadir un kit a tu cuenta ocurre en la aplicación, para miembros.",
-      "Tus archivos: todo lo que guardas, con nombre y fácil de encontrar. Solo para miembros: Archivos vive en la aplicación."],
-    FR: [null,
-      "Une personne, à qui l'on parle directement : texte, notes vocales et appels. Réservé aux membres : Parler vit dans l'application.",
-      "Des lettres : votre propre boîte aux lettres dans Macksie. Réservé aux membres : Courrier vit dans l'application.",
-      "La salle de jeux : courses de kart, combat et jeux d'aventure auxquels vous pouvez jouer ici même, dans votre navigateur.",
-      "Panneaux de discussion : choisissez un sujet et lisez les messages, ou rejoignez la conversation. Tout le monde peut lire ; publier demande un compte.",
-      "Les membres offrent de l'aide et demandent de l'aide : du temps, des talents ou des choses. Ceci est sa page publique ; offrir et demander se fait dans l'application, pour les membres.",
-      "Entrez : Macksie est ouvert à tous, sans invitation. Enregistrez un nom à la Porte du Troll pour garder vos affaires. Enregistrer ne donne jamais de siège à la Table Ronde.",
-      "Des photographies, gardées par leur propriétaire. Cette porte est l'étagère publique de la pièce : des photographies qui appartiennent à tout le monde. Les photos d'un membre vivent dans l'application, synchronisées entre ses propres machines ; elles ne sont pas publiques ici.",
-      "Des nouvelles de sources nommées, plus une tribune publique d'écriture (la Tribune) où tout le monde peut publier un texte. Tout le monde peut lire.",
-      "L'étagère des œuvres gardées : livres, sons et films que chacun peut lire et garder.",
-      "Des salons de discussion : beaucoup de voix dans une pièce, parlant au moment même. Les Salons se construisent ; ils vivront dans l'application.",
-      "La salle vidéo : regardez des films gratuits ici, ou apportez votre propre liste de lecture ou votre compte fournisseur pour regarder vos propres chaînes. Aucune chaîne n'est fournie ici.",
-      "La place du village : les meilleures publications publiques, choisies par les modérateurs (la Table Ronde), où tout le monde peut les lire.",
-      "Le tribunal des modérateurs (la Table Ronde) : les signalements et les publications retenues y sont lus, et chaque décision est écrite dans une liste publique que tout le monde peut lire.",
-      "Le terrain commun : des publications publiques que tout le monde peut lire, plus un annuaire d'entreprises réelles de Floride.",
-      "La boutique de chaque membre, et Pulse : les annonces des boutiques que vous suivez, les plus récentes d'abord, rien de promu.",
-      "Des réunions : appels à deux et salles de beaucoup. Une réunion n'est jamais enregistrée.",
-      "La boutique d'applications : des logiciels libres et gratuits à obtenir aujourd'hui.",
-      "Vos propres ouvrages : ce que vos mains ont bâti, accroché où vous pouvez en prendre soin. Pour les membres dans l'application.",
-      "Votre propre registre, montré clairement. Son visage public est la Banque : la cagnotte commune que tout le monde peut regarder.",
-      "La Harpe : musique et podcasts. Les membres peuvent laisser ici une adresse de pourboire, pour que les auditeurs qui ont aimé leur travail puissent leur donner un pourboire.",
-      "Le marché du stockage et du calcul : les membres vendent place et temps de machine aux membres, au grand jour. Pour les membres dans l'application.",
-      "Dù, la fée de Macksie, vit ici : une compagne, pas une pièce. Elle vous accueille sur ce porche, et cet espace n'est jamais donné à autre chose.",
-      "Le jeu GPS : le monde dehors, joué à pied. Il vit dans l'application du téléphone.",
-      "La garde de la maison : ce que ses appareils remarquent, gardé simplement. Le Poste de Garde se construit encore.",
-      "La voix du réseau : cet appareil s'annonçant au réseau propre de Macksie. Il vit dans l'application, sur vos appareils.",
-      "Le coup qui réveille un appareil endormi quand on cherche sa personne. Il vit dans l'application.",
-      "Un appareil en garde : un vieux téléphone comme caméra, ses événements sont les vôtres. Sentinelle se construit encore.",
-      "La navigation : les cartes et le chemin du retour, sans signal. Elle vit dans l'application du téléphone.",
-      "La cour et les affinités : l'échelle d'une carte floue à un nom, gravie seulement par deux oui.",
-      "Le tiroir : chaque application et kit que vous gardez, au même endroit. Il vit sur vos appareils, dans l'application.",
-      "Les kits sont des modules en plus pour Macksie. Ceci est leur étagère publique ; ajouter un kit à votre compte se fait dans l'application, pour les membres.",
-      "Vos fichiers : tout ce que vous gardez, nommé et retrouvable. Réservé aux membres : Fichiers vit dans l'application."],
-    DE: [null,
-      "Eine Person, direkt angesprochen: Text, Sprachnotizen und Anrufe. Nur für Mitglieder: Sprechen lebt in der App.",
-      "Briefe: dein eigenes Postfach in Macksie. Nur für Mitglieder: Post lebt in der App.",
-      "Der Spieleraum: Kart-Rennen, Kampf- und Abenteuerspiele, die du gleich hier in deinem Browser spielen kannst.",
-      "Diskussionsbretter: Wähle ein Thema und lies die Beiträge, oder mach beim Gespräch mit. Jeder kann lesen; zum Schreiben brauchst du ein Konto.",
-      "Mitglieder bieten Hilfe an und bitten um Hilfe: Zeit, Fähigkeiten oder Dinge. Dies ist ihre öffentliche Seite; Anbieten und Bitten geschehen in der App, für Mitglieder.",
-      "Komm herein: Macksie ist für alle offen, ohne Einladung. Speichere einen Namen am Troll-Tor, wenn du deine Sachen behalten willst. Speichern gibt nie einen Platz an der Tafelrunde.",
-      "Fotografien, von ihrem Besitzer bewahrt. Diese Tür ist das öffentliche Regal des Raums: Fotografien, die allen gehören. Die eigenen Fotos eines Mitglieds leben in der App, zwischen seinen eigenen Geräten abgeglichen; sie sind hier nicht öffentlich.",
-      "Nachrichten aus namentlich genannten Quellen, plus eine öffentliche Schreibspalte (die Rednerbühne), wo jeder einen Beitrag veröffentlichen kann. Jeder kann lesen.",
-      "Das Regal der bewahrten Werke: Bücher, Klänge und Filme, die jeder lesen und behalten darf.",
-      "Chaträume: viele Stimmen in einem Raum, im selben Moment sprechend. Räume werden gerade gebaut; sie werden in der App leben.",
-      "Der Videoraum: Sieh dir hier kostenlose Filme an, oder bring deine eigene Wiedergabeliste oder deinen Anbieter-Zugang mit, um deine eigenen Kanäle zu sehen. Hier werden keine Kanäle bereitgestellt.",
-      "Der Stadtplatz: die besten öffentlichen Beiträge, ausgewählt von den Moderatoren (der Runde Tisch), wo jeder sie lesen kann.",
-      "Das Gericht der Moderatoren (der Runde Tisch): Meldungen und zurückgehaltene Beiträge werden hier gelesen, und jede Entscheidung steht in einer öffentlichen Liste, die jeder lesen kann.",
-      "Der gemeinsame Grund: öffentliche Beiträge, die jeder lesen kann, plus ein Verzeichnis echter Geschäfte in Florida.",
-      "Der Laden jedes Mitglieds, und Pulse: die Meldungen der Läden, denen du folgst, neueste zuerst, nichts angepriesen.",
-      "Treffen: Anrufe zu zweit und Räume für viele. Ein Treffen wird nie aufgezeichnet.",
-      "Der App-Laden: freie, quelloffene Software, die du heute bekommen kannst.",
-      "Deine eigenen Werke: was deine Hände gebaut haben, aufgehängt, wo du es pflegen kannst. Für Mitglieder in der App.",
-      "Dein eigenes Buch, klar gezeigt. Sein öffentliches Gesicht ist die Bank: der gemeinsame Geldtopf, den jeder ansehen kann.",
-      "Die Harfe: Musik und Podcasts. Mitglieder können hier eine Trinkgeld-Adresse hinterlassen, damit Hörer, denen ihre Arbeit gefallen hat, ihnen ein Trinkgeld geben können.",
-      "Der Markt für Speicher und Rechenzeit: Mitglieder verkaufen Raum und Maschinenzeit an Mitglieder, offen. Für Mitglieder in der App.",
-      "Hier lebt Dù, die Macksie-Fee: eine Gefährtin, kein Raum. Sie grüßt dich auf dieser Veranda, und dieser Raum wird nie etwas anderem gegeben.",
-      "Das GPS-Spiel: die Welt draußen, zu Fuß gespielt. Es lebt in der Telefon-App.",
-      "Die Wache des Hauses: was seine Geräte bemerken, schlicht bewahrt. Der Wachposten wird noch gebaut.",
-      "Die Stimme des Netzes: dieses Gerät meldet sich am eigenen Netz von Macksie. Sie lebt in der App, auf deinen Geräten.",
-      "Das Klopfen, das ein schlafendes Gerät weckt, wenn seine Person gesucht wird. Es lebt in der App.",
-      "Ein Gerät auf Wache: ein altes Telefon als Kamera, seine Ereignisse sind deine. Wache wird noch gebaut.",
-      "Navigation: Karten und der Weg nach Hause, ganz ohne Signal. Sie lebt in der Telefon-App.",
-      "Werben und Verwandtschaft: die Leiter von einer verschwommenen Karte zu einem Namen, nur mit zwei Jas erklommen.",
-      "Die Schublade: jede App und jedes Kit, das du behältst, an einem Ort. Sie lebt auf deinen Geräten, in der App.",
-      "Kits sind Erweiterungen für Macksie. Dies ist ihr öffentliches Regal; ein Kit zu deinem Konto hinzuzufügen geschieht in der App, für Mitglieder.",
-      "Deine Dateien: alles, was du behältst, benannt und auffindbar. Nur für Mitglieder: Dateien lebt in der App."],
-    PT: [null,
-      "Uma pessoa, falada diretamente: texto, notas de voz e chamadas. Só para membros: Falar vive na aplicação.",
-      "Cartas: a tua própria caixa de correio dentro do Macksie. Só para membros: Correio vive na aplicação.",
-      "A sala de jogos: corridas de kart, luta e jogos de aventura que podes jogar aqui mesmo, no teu navegador.",
-      "Quadros de discussão: escolhe um tema e lê as mensagens, ou junta-te à conversa. Qualquer pessoa pode ler; publicar precisa de uma conta.",
-      "Os membros oferecem ajuda e pedem ajuda: tempo, habilidades ou coisas. Esta é a sua página pública; oferecer e pedir acontece na aplicação, para membros.",
-      "Entra: a Macksie está aberta a todos, sem convite. Guarda um nome no Portão do Troll se quiseres manter as tuas coisas. Guardar nunca dá um lugar na Távola Redonda.",
-      "Fotografias, guardadas pelo seu dono. Esta porta é a prateleira pública da sala: fotografias que pertencem a todos. As fotos próprias de um membro vivem na aplicação, sincronizadas entre as suas próprias máquinas; não são públicas aqui.",
-      "Notícias de fontes com nome, mais uma coluna pública de escrita (o Palanque) onde qualquer pessoa pode publicar um texto. Qualquer pessoa pode ler.",
-      "A prateleira de obras guardadas: livros, sons e filmes que qualquer um pode ler e guardar.",
-      "Salas de conversa: muitas vozes numa sala, a falar no momento. As Salas estão a ser construídas; viverão na aplicação.",
-      "A sala de vídeo: vê filmes grátis aqui, ou traz a tua própria lista de reprodução ou a tua conta de fornecedor para veres os teus próprios canais. Aqui não é fornecido nenhum canal.",
-      "A praça da vila: as melhores publicações públicas, escolhidas pelos moderadores (a Mesa Redonda), onde todos podem lê-las.",
-      "O tribunal dos moderadores (a Mesa Redonda): aqui leem-se as denúncias e as publicações retidas, e cada decisão é escrita numa lista pública que qualquer pessoa pode ler.",
-      "O terreno comum: publicações públicas que qualquer pessoa pode ler, mais um diretório de negócios reais da Flórida.",
-      "A loja de cada membro, e o Pulse: os anúncios das lojas que segues, os mais novos primeiro, nada promovido.",
-      "Reuniões: chamadas a dois e salas de muitos. Uma reunião nunca é gravada.",
-      "A loja de aplicativos: software livre e gratuito que podes obter hoje.",
-      "As tuas próprias obras: o que as tuas mãos construíram, pendurado onde podes cuidar delas. Para membros na aplicação.",
-      "O teu próprio registo, mostrado com clareza. A sua face pública é o Banco: o fundo comum de dinheiro que qualquer pessoa pode ver.",
-      "A Harpa: música e podcasts. Os membros podem deixar aqui um endereço de gorjetas, para que os ouvintes que gostaram do seu trabalho lhes possam dar uma gorjeta.",
-      "O mercado de armazenamento e computação: os membros vendem espaço e tempo de máquina a membros, em aberto. Para membros na aplicação.",
-      "Aqui vive Dù, a fada do Macksie: uma companheira, não uma sala. Ela saúda-te neste alpendre, e este espaço nunca é dado a outra coisa.",
-      "O jogo GPS: o mundo lá fora, jogado a pé. Vive na aplicação do telefone.",
-      "A vigia da casa: o que os seus dispositivos notam, guardado com simplicidade. O Posto de Vigia ainda está a ser construído.",
-      "A voz da rede: este dispositivo a anunciar-se à rede própria do Macksie. Vive na aplicação, nos teus dispositivos.",
-      "O toque que acorda um dispositivo adormecido quando a sua pessoa é procurada. Vive na aplicação.",
-      "Um dispositivo de guarda: um telefone velho como câmara, os seus eventos são teus. A Sentinela ainda está a ser construída.",
-      "Navegação: mapas e o caminho para casa, a funcionar sem sinal. Vive na aplicação do telefone.",
-      "Namoro e afinidade: a escada de um cartão desfocado até um nome, subida só com dois sins.",
-      "A gaveta: cada aplicação e kit que guardas, num só lugar. Vive nos teus dispositivos, na aplicação.",
-      "Os kits são complementos para a Macksie. Esta é a sua prateleira pública; adicionar um kit à tua conta acontece na aplicação, para membros.",
-      "Os teus ficheiros: tudo o que guardas, com nome e fácil de encontrar. Só para membros: Ficheiros vive na aplicação."]
-  };
-
-  /* the eighteen doors: canonical space → sigil, word, href. Each one
-     verified live before wiring (2026-12-01). The Ledger's door is
-     its face, the Bank; Meetings' public face is Live; Shops' public
-     face is the Troll Gate's street; Invite's face is the Scroll at
-     /enter; Know's face is the boards. Photos' door (space 7) is its
-     public shelf at /photos — a member's own photos still live in
-     the app, and its line says so. */
-  var DOORS = {
-    3:  { sigil: "△", word: "Melee",     href: "/game.html" },
-    4:  { sigil: "≡", word: "Lantern",     href: "/boards" },
-    5:  { sigil: "ᛟ", word: "Gifts",    href: "/gifts" },
-    6:  { sigil: "✉", word: "Invite",   href: "/troll" },
-    7:  { sigil: "◎", word: "Photos",   href: "/photos" },
-    8:  { sigil: "✦", word: "Herald",   href: "/herald" },
-    9:  { sigil: "¶", word: "Library",  href: "/library" },
-    11: { sigil: "❧", word: "Ivy",      href: "/ivy" },
-    12: { sigil: "⬡", word: "Plaza",    href: "/plaza" },
-    13: { sigil: "⚖", word: "Table",    href: "/the-keepers" },
-    14: { sigil: "◉", word: "Commons",  href: "/commons" },
-    15: { sigil: "▣", word: "Shops",    href: "/troll.html" },
-    16: { sigil: "▶", word: "Meetings", href: "/live" },
-    17: { sigil: "⚒", word: "Forge",    href: "/forge.html" },
-    19: { sigil: "●", word: "Bank",   href: "/bank" },
-    20: { sigil: "♫", word: "Harp",  href: "/harp" },
-    29: { sigil: "♡", word: "Meet",     href: "/meet" },
-    31: { sigil: "▦", word: "Wall",     href: "/wall" }
-  };
-
-  function colCX(i){ return MX + i * COLSTEP + HW / 2 + (i >= 4 ? GAP : 0); }
-  function hexCY(i, r){ return TY + PHASES[i] * PHASE + SHAPE[i] + r * ROWSTEP + HH / 2; }
-  function hexPoints(cx, cy){
-    var p = [];
-    for (var k = 0; k < 6; k++){
-      var a = Math.PI / 3 * k;
-      p.push((cx + S * Math.cos(a)).toFixed(1) + "," + (cy + S * Math.sin(a)).toFixed(1));
-    }
-    return p.join(" ");
-  }
-  function el(name, attrs, parent){
-    var n = document.createElementNS(NS, name);
-    for (var k in attrs) n.setAttribute(k, attrs[k]);
-    if (parent) parent.appendChild(n);
-    return n;
-  }
-
-  var svg = document.getElementById("grid");
-
-  var defs = el("defs", {}, svg);
-  defs.innerHTML =
-    /* the wing gradient — the centre disc's ring wears it */
-    '<linearGradient id="gridWingGrad" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/>' +
-      '<stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>' +
-    '</linearGradient>' +
-    /* Xu's own colours: the wing gradient at full brightness, and
-       her halo glow */
-    '<linearGradient id="xuGrad" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0" stop-color="#9A7B24"/><stop offset=".45" stop-color="#5E2B97"/>' +
-      '<stop offset=".8" stop-color="#9A7B24"/><stop offset="1" stop-color="#9A7B24"/>' +
-    '</linearGradient>' +
-    '<radialGradient id="xuGlow">' +
-      '<stop offset="0" stop-color="#5E2B97" stop-opacity=".5"/>' +
-      '<stop offset="1" stop-color="#5E2B97" stop-opacity="0"/>' +
-    '</radialGradient>' +
-    /* one butterfly, drawn once and used wherever it drifts */
-    '<g id="bfly">' +
-      '<ellipse cx="-8.2" cy="-5.2" rx="4.6" ry="7.9" transform="rotate(-32 -8.2 -5.2)"/>' +
-      '<ellipse cx="8.2" cy="-5.2" rx="4.6" ry="7.9" transform="rotate(32 8.2 -5.2)"/>' +
-      '<ellipse cx="-6.4" cy="4.8" rx="3.9" ry="5.6" transform="rotate(20 -6.4 4.8)"/>' +
-      '<ellipse cx="6.4" cy="4.8" rx="3.9" ry="5.6" transform="rotate(-20 6.4 4.8)"/>' +
-      '<ellipse cx="0" cy="0" rx="1.5" ry="7.6"/>' +
-      '<circle cx="0" cy="-8.8" r="1.7"/>' +
-    '</g>';
-
-  /* the spaces' centres. There are no threads any more: the founder
-     struck the connector lines from the porch (2026-12-02) — the
-     grid stands clean: hexagons, names in words, and the centre. */
-  var centres = [];
-  var i, r, cx, cy;
-  for (i = 0; i < 8; i++){
-    for (r = 0; r < 4; r++){
-      cx = colCX(i); cy = hexCY(i, r);
-      centres.push({ n: COLNUMS[i][r], x: cx, y: cy });
-    }
-  }
-  var centreByNum = {};
-  centres.forEach(function(c){ centreByNum[c.n] = c; });
-
-  /* THE TWO SHAPES OF ONE BUTTERFLY (redesign): wide screens keep
-     the four columns a wing; a phone stands the same 16 a side in
-     two tall columns, so every name stays readable on one screen. */
-  var narrowQuery = window.matchMedia("(max-width:640px)");
-  var PHONE_COLS = [
-    { x: 40,  y: 0,          nums: [1,2,3,4,5,6,7,8] },
-    { x: 100, y: HH / 2,     nums: [9,10,11,12,13,14,15,16] },
-    { x: 292, y: HH / 2,     nums: [29,30,31,32,25,26,27,28] },
-    { x: 352, y: 0,          nums: [21,22,23,24,17,18,19,20] }
-  ];
-  var narrow = false, VIEW = null, CENTRE = null;
-  function computeLayout(){
-    narrow = narrowQuery.matches;
-    if (narrow){
-      PHONE_COLS.forEach(function(col){
-        col.nums.forEach(function(n, r){ centreByNum[n].x = col.x; centreByNum[n].y = col.y + r * HH + HH / 2; });
-      });
-      CENTRE = { x: 196, y: 4.25 * HH, s: .8 };
-      VIEW = { x: -3, y: -4, w: 398, h: 8.5 * HH + 8 };
-    } else {
-      for (var i = 0; i < 8; i++) for (var r = 0; r < 4; r++){
-        var c = centreByNum[COLNUMS[i][r]]; c.x = colCX(i); c.y = hexCY(i, r);
-      }
-      CENTRE = { x: (colCX(3) + colCX(4)) / 2, y: 294, s: 1 };
-      VIEW = { x: 22, y: 118, w: colCX(7) - colCX(0) + HW + 16, h: 350 };
-    }
-  }
-
-  /* antennae */
-  var ant = el("g", { id: "antennae", stroke: "#5C6862", "stroke-width": 1.5, fill: "none" }, svg);
-  el("path", { d: "M" + (DEVA.x - 12) + " " + (DEVA.y - 50) + " Q" + (DEVA.x - 44) + " " + (DEVA.y - 118) + " " + (DEVA.x - 29) + " " + (DEVA.y - 164) }, ant);
-  el("path", { d: "M" + (DEVA.x + 12) + " " + (DEVA.y - 50) + " Q" + (DEVA.x + 44) + " " + (DEVA.y - 118) + " " + (DEVA.x + 29) + " " + (DEVA.y - 164) }, ant);
-  el("circle", { cx: DEVA.x - 29, cy: DEVA.y - 164, r: 3.5, fill: "#5E2B97", stroke: "none" }, ant);
-  el("circle", { cx: DEVA.x + 29, cy: DEVA.y - 164, r: 3.5, fill: "#5E2B97", stroke: "none" }, ant);
-
-
-  /* the centre — the 33rd space. It is a ringed disc now, not a star
-     and not a word. Touch it and the butterfly wakes. What the circle
-     MEANS is the founder's word of 2026-11-30: the middle circle
-     represents heaven and hell. The caption that once said so under
-     the butterfly was struck by his verdict of 2026-12-03; the
-     meaning stands in this label, where a reader can ask for it. */
-  var deva = el("g", { id: "deva", tabindex: "0", role: "button",
-    "aria-label": "The centre: Heaven and Hell. It is where reported posts are judged in public. Touch the circle: the butterfly lights up and lists the rooms you can open." }, svg);
-  el("circle", { cx: DEVA.x, cy: DEVA.y, r: DEVA.r + 11, fill: "none",
-                 stroke: "#D8DED9", "stroke-width": 1 }, deva);
-  /* Xu's halo: a ring that breathes around the centre — one slow
-     pulse out and gone, again and again (the living porch, 2026-12-02). */
-  el("circle", { "class": "xu-halo", cx: DEVA.x, cy: DEVA.y, r: DEVA.r + 11,
-                 fill: "none", stroke: "#5E2B97", "stroke-width": 1.6 }, deva);
-  el("circle", { id: "devaRing", cx: DEVA.x, cy: DEVA.y, r: DEVA.r, fill: "#FFFFFF",
-                 stroke: "#5E2B97", "stroke-width": 2 }, deva);
-  /* the cells' own geometry, echoed: one hexagon inscribed in the disc */
-  el("polygon", { points: hexPoints(DEVA.x, DEVA.y), fill: "none",
-                 stroke: "#D8DED9", "stroke-width": 1 }, deva);
-  el("circle", { cx: DEVA.x, cy: DEVA.y, r: 7, fill: "#5E2B97" }, deva);
-  /* two still rings, breathed outward when the wake completes */
-  var ringA = el("circle", { cx: DEVA.x, cy: DEVA.y, r: DEVA.r, fill: "none",
-    stroke: "#5E2B97", "stroke-width": 1.4, "class": "ceremony-ring" }, deva);
-  var ringB = el("circle", { cx: DEVA.x, cy: DEVA.y, r: DEVA.r, fill: "none",
-    stroke: "#5E2B97", "stroke-width": 1.1, "class": "ceremony-ring late" }, deva);
-
-  /* the 32 spaces: eighteen are doors (real links) on their own
-     canonical cells; the rest are named spaces — not doors. Every
-     space's plain sentence rides in its label. EVERY cell carries
-     its space's name in words. */
-  var hexEls = {};
-  var nameEls = {};
-  var spaceLang = "EN";
-  var selectedSpace = 0;
-  function splitName(name){
-    var words = String(name).toUpperCase().split(" ");
-    if (words.length === 1) return [words[0], ""];
-    var best = 1, bestDiff = Infinity;
-    for (var i = 1; i < words.length; i++){
-      var a = words.slice(0, i).join(" ").length, b = words.slice(i).join(" ").length;
-      if (Math.abs(a - b) < bestDiff){ bestDiff = Math.abs(a - b); best = i; }
-    }
-    return [words.slice(0, best).join(" "), words.slice(best).join(" ")];
-  }
-  function setNameText(n){
-    var pair = nameEls[n];
-    if (!pair) return;
-    var lines = splitName(SPACE_NAMES[spaceLang][n] || SPACE_NAMES.EN[n]);
-    pair[0].textContent = lines[0];
-    pair[1].textContent = lines[1];
-    var longest = Math.max(lines[0].length, lines[1].length);
-    var size = longest <= 7 ? 11.5 : longest <= 10 ? 9.8 : longest <= 13 ? 8.4 : 7.4;
-    if (narrow) size = longest <= 6 ? 13.5 : longest <= 8 ? 11.6 : longest <= 10 ? 10.4 : longest <= 13 ? 9 : 8.4;
-    pair[0].setAttribute("font-size", size);
-    pair[1].setAttribute("font-size", size);
-  }
-  /* the touched space is remembered (its name re-dresses on a
-     language change); its sentence stands in its label — the block
-     that once printed it under the butterfly was struck with the
-     rest of the porch's words, 2026-12-03. */
-  var howto = document.getElementById("howto");
-  var roomCard = document.getElementById("roomCard");
-  var hoverCapable = window.matchMedia("(hover:hover)").matches;
-  function spaceName(n){ return SPACE_NAMES[spaceLang][n] || SPACE_NAMES.EN[n]; }
-  function spaceLine(n){ return SPACE_LINES[spaceLang][n] || SPACE_LINES.EN[n]; }
-  function showSpace(n){
-    selectedSpace = n;
-    if (hoverCapable && howto) howto.textContent = spaceName(n) + ": " + spaceLine(n);
-  }
-  function restHowto(){
-    if (howto) howto.textContent = (I18N[spaceLang] || I18N.EN).howto;
-  }
-  function openCard(n){
-    selectedSpace = n;
-    document.getElementById("cardName").textContent = spaceName(n);
-    document.getElementById("cardLine").textContent = spaceLine(n);
-    if (!roomCard.open) roomCard.showModal();
-  }
-  function fillRooms(){
-    var list = document.getElementById("roomList");
-    list.textContent = "";
-    Object.keys(DOORS).forEach(function(k){
-      var li = document.createElement("li"), a = document.createElement("a");
-      a.href = DOORS[k].href;
-      a.textContent = spaceName(+k);
-      li.appendChild(a); list.appendChild(li);
-    });
-  }
-  function refreshSpaceText(langCode){
-    if (SPACE_NAMES[langCode]) spaceLang = langCode;
-    for (var n = 1; n <= 32; n++) setNameText(n);
-    restHowto();
-    fillRooms();
-  }
-  var cellWraps = {};
-  centres.forEach(function(c){
-    var door = DOORS[c.n];
-    var wrap = el("g", {}, svg);
-    var g;
-    if (door){
-      g = el("a", { "class": "hex door pre", href: door.href, "data-door": String(c.n),
-        "aria-label": door.word + ": " + SPACE_LINES.EN[c.n] }, wrap);
-    } else {
-      g = el("g", { "class": "hex space pre", tabindex: "0", role: "button",
-        "data-space": String(c.n),
-        "aria-label": SPACE_NAMES.EN[c.n] + ": " + SPACE_LINES.EN[c.n] }, wrap);
-    }
-    var poly = el("polygon", { "class": "shape" }, g);
-    var top;
-    if (door){
-      top = el("text", { "class": "sigil", "font-size": 15 }, g);
-      top.textContent = door.sigil;
-    } else {
-      top = el("text", { "class": "spacenum" }, g);
-      top.textContent = (c.n < 10 ? "0" + c.n : "" + c.n);
-    }
-    /* the name in words, on the grid itself — one or two lines */
-    var nm1 = el("text", { "class": "spacename" }, g);
-    var nm2 = el("text", { "class": "spacename" }, g);
-    nameEls[c.n] = [nm1, nm2];
-    cellWraps[c.n] = { poly: poly, top: top, names: [nm1, nm2] };
-    g.addEventListener("mouseenter", function(){ showSpace(c.n); });
-    g.addEventListener("focus", function(){ showSpace(c.n); });
-    g.addEventListener("mouseleave", restHowto);
-    g.addEventListener("blur", restHowto);
-    if (!door){
-      g.addEventListener("click", function(){ openCard(c.n); });
-      g.addEventListener("keydown", function(ev){
-        if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); openCard(c.n); }
-      });
-    }
-    hexEls[c.n] = g;
-  });
-  function placeCells(){
-    computeLayout();
-    centres.forEach(function(c){
-      var w = cellWraps[c.n];
-      w.poly.setAttribute("points", hexPoints(c.x, c.y));
-      w.top.setAttribute("x", c.x); w.top.setAttribute("y", c.y - 13);
-      w.names.forEach(function(t, k){ t.setAttribute("x", c.x); t.setAttribute("y", c.y + 4 + k * 13); });
-      setNameText(c.n);
-    });
-    var move = "translate(" + CENTRE.x + " " + CENTRE.y + ") scale(" + CENTRE.s + ") translate(" + (-DEVA.x) + " " + (-DEVA.y) + ")";
-    deva.setAttribute("transform", move);
-    ant.setAttribute("transform", move);
-    svg.setAttribute("viewBox", VIEW.x + " " + VIEW.y + " " + VIEW.w + " " + VIEW.h);
-  }
-
-
-  /* Xu herself — one free flyer above everything, drawn plump and
-     bright: gradient wings that flutter (quick in flight, gentle at
-     rest), a violet glow, and a small train of sparkles. She rests
-     at the centre, flies where Dù's greeting sends her, wanders the
-     wings on her own between greetings, and comes home. */
-  var HOME = { x: DEVA.x, y: DEVA.y + 28 };
-  var flyer = el("g", { id: "flyer" }, svg);
-  flyer.innerHTML =
-    '<g transform="scale(1.85)">' +
-    '<circle cx="0" cy="0" r="27" fill="url(#xuGlow)"/>' +
-    '<path class="xu-spark" style="animation-delay:-.3s" fill="#5E2B97" d="M-27 13l1.7 4 4 1.7-4 1.7L-27 24.4l-1.7-4-4-1.7 4-1.7z"/>' +
-    '<path class="xu-spark" style="animation-delay:-1.1s" fill="#9A7B24" d="M24 17l1.4 3.3 3.3 1.4-3.3 1.4L24 26.4l-1.4-3.3-3.3-1.4 3.3-1.4z"/>' +
-    '<path class="xu-spark" style="animation-delay:-1.6s" fill="#9A7B24" d="M-4 27l1.2 2.8 2.8 1.2-2.8 1.2L-4 35l-1.2-2.8L-8 31l2.8-1.2z"/>' +
-    '<g class="xu-wing xu-wing-l">' +
-      '<path d="M-2 -2 C-13 -17 -30 -20 -31.5 -9 C-32.6 -1 -20 3.4 -3 3.4 Z" fill="url(#xuGrad)"/>' +
-      '<path d="M-3 4.4 C-16 3.4 -27 8.6 -25 15.6 C-23.4 21 -10.6 18.6 -3.4 9.4 Z" fill="url(#xuGrad)" opacity=".88"/>' +
-      '<circle cx="-19" cy="-8" r="2.7" fill="#FFFFFF" opacity=".55"/>' +
-      '<circle cx="-14.5" cy="11.5" r="1.9" fill="#FFFFFF" opacity=".45"/>' +
-    '</g>' +
-    '<g class="xu-wing xu-wing-r">' +
-      '<path d="M2 -2 C13 -17 30 -20 31.5 -9 C32.6 -1 20 3.4 3 3.4 Z" fill="url(#xuGrad)"/>' +
-      '<path d="M3 4.4 C16 3.4 27 8.6 25 15.6 C23.4 21 10.6 18.6 3.4 9.4 Z" fill="url(#xuGrad)" opacity=".88"/>' +
-      '<circle cx="19" cy="-8" r="2.7" fill="#FFFFFF" opacity=".55"/>' +
-      '<circle cx="14.5" cy="11.5" r="1.9" fill="#FFFFFF" opacity=".45"/>' +
-    '</g>' +
-    '<ellipse cx="0" cy="3" rx="3.4" ry="9" fill="#9A7B24"/>' +
-    '<path d="M-2.4 -12 C-4 -17 -7 -19 -10 -19.6 M2.4 -12 C4 -17 7 -19 10 -19.6" stroke="#9A7B24" stroke-width="1.3" fill="none" stroke-linecap="round"/>' +
-    '<circle cx="-10" cy="-19.6" r="2" fill="#5E2B97"/><circle cx="10" cy="-19.6" r="2" fill="#5E2B97"/>' +
-    '<circle cx="0" cy="-7.4" r="7.2" fill="#FFF7E2" stroke="#9A7B24" stroke-width="1.2"/>' +
-    '<circle cx="-2.7" cy="-8.4" r="1.7" fill="#1D2521"/><circle cx="2.7" cy="-8.4" r="1.7" fill="#1D2521"/>' +
-    '<circle cx="-2.2" cy="-9" r=".6" fill="#FFFFFF"/><circle cx="3.2" cy="-9" r=".6" fill="#FFFFFF"/>' +
-    '<path d="M-2.4 -5 Q0 -2.8 2.4 -5" stroke="#1D2521" stroke-width="1" fill="none" stroke-linecap="round"/>' +
-    '</g>';
-  /* HOME and her circuit follow the shape the butterfly is standing in */
-  function homeXu(){
-    HOME.x = CENTRE.x; HOME.y = CENTRE.y + (narrow ? 2 : 4);
-  }
-  placeCells();
-  homeXu();
-  flyer.setAttribute("transform", "translate(" + HOME.x + " " + HOME.y + ")");
-
-  /* ---------- the butterfly's flight ----------
-     One easing curve for the whole house: cubic-bezier(.22,.61,.21,1),
-     solved here so the flight itself can ride it. */
-  function cubicBezier(p1x, p1y, p2x, p2y){
-    function sx(t){ var u = 1 - t; return 3 * u * u * t * p1x + 3 * u * t * t * p2x + t * t * t; }
-    function sy(t){ var u = 1 - t; return 3 * u * u * t * p1y + 3 * u * t * t * p2y + t * t * t; }
-    function dx(t){ var u = 1 - t; return 3 * u * u * p1x + 6 * u * t * (p2x - p1x) + 3 * t * t * (1 - p2x); }
-    return function(x){
-      var t = x;
-      for (var i = 0; i < 5; i++){
-        var err = sx(t) - x;
-        if (Math.abs(err) < 1e-4) break;
-        var d = dx(t);
-        if (Math.abs(d) < 1e-4) break;
-        t -= err / d;
-      }
-      return sy(t);
-    };
-  }
-  var easeHouse = cubicBezier(.22, .61, .21, 1);
-  function qbez(a, c, b, t){
-    var u = 1 - t;
-    return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x,
-             y: u * u * a.y + 2 * u * t * c.y + t * t * b.y };
-  }
-  var pos = { x: HOME.x, y: HOME.y };
-  var flightAnim = null;
-  var lastTouch = performance.now();
-  /* in flight her wings beat fast; at rest they only sway — the
-     class on the flyer is what the CSS keys on */
-  var isFlying = false;
-  function setFlying(on){
-    if (on === isFlying) return;
-    isFlying = on;
-    if (on) flyer.classList.add("flying"); else flyer.classList.remove("flying");
-  }
-  /* XU'S OWN FLIGHT (founder's verdict, 2026-12-03): Xu no longer
-     sits still at the centre. Between greetings she wanders the
-     wings on her own — over the left wing, across the top, down
-     the right, and home to settle at the centre a while before
-     she sets off again. */
-  /* fractions of the butterfly's own frame; null is home */
-  var WAYPOINTS = [ [.2,.15], [.5,.08], [.8,.15], null, [.8,.85], [.2,.85], null ];
-  function waypoint(i){
-    var f = WAYPOINTS[i % WAYPOINTS.length];
-    return f ? { x: VIEW.x + VIEW.w * f[0], y: VIEW.y + VIEW.h * f[1] } : HOME;
-  }
-  var wanderIdx = 0;
-  var wanderAt = performance.now() + 9000;
-  var restAfter = 3000;
-  function flyTo(x, y, onDone){
-    lastTouch = performance.now();
-    if (reduced){
-      pos.x = x; pos.y = y; flightAnim = null; drawFlyer(0);
-      if (onDone) onDone();
-      return;
-    }
-    var dx = x - pos.x, dy = y - pos.y;
-    var dist = Math.sqrt(dx * dx + dy * dy);
-    if (dist < 2){ if (onDone) onDone(); return; }
-    var nx = -dy / dist, ny = dx / dist;
-    if (ny > 0){ nx = -nx; ny = -ny; }           /* the arc always bows skyward */
-    var lift = Math.min(64, 18 + dist * .22);
-    flightAnim = {
-      a: { x: pos.x, y: pos.y },
-      c: { x: (pos.x + x) / 2 + nx * lift, y: (pos.y + y) / 2 + ny * lift },
-      b: { x: x, y: y },
-      t0: performance.now(),
-      dur: Math.max(480, Math.min(1150, 420 + dist * 1.05)),
-      rot: 0, onDone: onDone
-    };
-    setFlying(true);
-  }
-  function drawFlyer(t){
-    var bob = flightAnim ? 0 : Math.sin(t / 620) * 2.2;
-    var rot = flightAnim ? flightAnim.rot : Math.sin(t / 900) * 3;
-    flyer.setAttribute("transform",
-      "translate(" + pos.x.toFixed(1) + " " + (pos.y + bob).toFixed(1) + ") rotate(" + rot.toFixed(1) + ")");
-  }
-  function loop(t){
-    if (flightAnim){
-      var k = (t - flightAnim.t0) / flightAnim.dur;
-      if (k >= 1){
-        pos.x = flightAnim.b.x; pos.y = flightAnim.b.y;
-        var cb = flightAnim.onDone; flightAnim = null;
-        setFlying(false);
-        if (!introActive) wanderAt = t + restAfter;
-        drawFlyer(t);
-        if (cb) cb();
-      } else {
-        var e = easeHouse(k);
-        var p = qbez(flightAnim.a, flightAnim.c, flightAnim.b, e);
-        var ahead = qbez(flightAnim.a, flightAnim.c, flightAnim.b, Math.min(1, e + .03));
-        flightAnim.rot = Math.max(-18, Math.min(18, (ahead.x - p.x) * .45));
-        pos.x = p.x; pos.y = p.y;
-        drawFlyer(t);
-      }
-    } else {
-      drawFlyer(t);
-      /* left alone, Xu wanders her circuit of the wings */
-      if (!introActive && t >= wanderAt){
-        var wp = waypoint(wanderIdx);
-        wanderIdx++;
-        restAfter = wp === HOME ? 12000 : 1200;
-        flyTo(wp.x, wp.y);
-        if (!flightAnim) wanderAt = t + 1500;   /* already there — pause, then move on */
-      }
-    }
-    requestAnimationFrame(loop);
-  }
-
-  /* ================= the wake =================
-     The butterfly wakes on load now: the spaces fade and glow in,
-     one by one in number order — the porch's entrance (founder's
-     orders, 2026-12-02: no threads, no scroll, and the site alive
-     again). The wake gates nothing: every door works from the first
-     second. Touching the centre blooms the halo rings. A visitor
-     who has woken it before finds it already lit. */
-  var WAKE_KEY = "porch-wake-v1";
-  var wakeLit = false;
-  try { wakeLit = window.localStorage.getItem(WAKE_KEY) === "lit"; } catch (e) {}
-  var waking = false;
-  function lightSpace(n){
-    if (hexEls[n]) hexEls[n].classList.add("lit");
-  }
-  function showSpaceEl(n){
-    if (hexEls[n]){ hexEls[n].classList.remove("pre"); hexEls[n].classList.add("in"); }
-  }
-  /* nearest the middle first: the light spreads out from the centre,
-     which shows where to touch */
-  function outward(){
-    function far(c){ return Math.hypot(c.x - CENTRE.x, c.y - CENTRE.y); }
-    return centres.slice().sort(function(a, b){ return far(a) - far(b); }).map(function(c){ return c.n; });
-  }
-  function bloom(){
-    [ringA, ringB].forEach(function(r){
-      r.classList.remove("go"); void r.getBBox; r.classList.add("go");
-    });
-    setTimeout(function(){
-      ringA.classList.remove("go"); ringB.classList.remove("go");
-    }, 3400);
-  }
-  function wake(){
-    if (waking) return;
-    if (svg.classList.contains("awake")){
-      /* already awake: a touch on the centre rests the rooms and lights
-         them again, one by one — a visible answer, not only a faint ring */
-      bloom();
-      if (reduced) return;
-      waking = true;
-      var again = outward();
-      again.forEach(function(n){ if (hexEls[n]) hexEls[n].classList.remove("lit"); });
-      again.forEach(function(n, idx){ setTimeout(function(){ lightSpace(n); }, 120 + idx * 35); });
-      setTimeout(function(){ waking = false; }, 120 + again.length * 35 + 60);
-      return;
-    }
-    waking = true;
-    centres.forEach(function(c){ showSpaceEl(c.n); lightSpace(c.n); });
-    svg.classList.add("awake");
-    try { window.localStorage.setItem(WAKE_KEY, "lit"); } catch (e) {}
-    bloom();
-    waking = false;
-  }
-  /* the entrance wave itself */
-  (function enter(){
-    var order = outward();
-    if (reduced || wakeLit){
-      order.forEach(function(n){ showSpaceEl(n); lightSpace(n); });
-      svg.classList.add("awake");
-      return;
-    }
-    order.forEach(function(n, idx){
-      setTimeout(function(){ showSpaceEl(n); }, 150 + idx * 35);
-      setTimeout(function(){ lightSpace(n); }, 550 + idx * 35);
-    });
-    setTimeout(function(){
-      svg.classList.add("awake");
-      try { window.localStorage.setItem(WAKE_KEY, "lit"); } catch (e) {}
-    }, 550 + order.length * 35 + 250);
-  })();
-  var roomsSheet = document.getElementById("roomsSheet");
-  var roomsTimer = 0;
-  function touchCentre(){
-    wake();
-    clearTimeout(roomsTimer);
-    roomsTimer = setTimeout(function(){ fillRooms(); if (!roomsSheet.open) roomsSheet.showModal(); }, reduced ? 0 : 1300);
-  }
-  deva.addEventListener("click", touchCentre);
-  deva.addEventListener("keydown", function(ev){
-    if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); touchCentre(); }
-  });
-  var relayout = function(){ placeCells(); homeXu(); flightAnim = null; pos.x = HOME.x; pos.y = HOME.y; drawFlyer(0); };
-  if (narrowQuery.addEventListener) narrowQuery.addEventListener("change", relayout);
-  var signinSheet = document.getElementById("signinSheet");
-  document.getElementById("signinBtn").addEventListener("click", function(){ signinSheet.showModal(); });
-  if (window.location.hash === "#signin") signinSheet.showModal();
-
-  /* ---------- Dù: the fairy's introduction ----------
-     Dù is the Macksie Fairy — the founder's own corpus holds her:
-     "Dù — The Macksie Fairy" (Du Fairy APPROVED v1, uploaded
-     2026-11-27), and the Codex of Three: "Dù wakes — small,
-     gold-lined, a brass ball on her antenna, a single sunflower
-     petal behind one ear — and she flies one slow arc around the
-     butterfly, blinks, and says the first lesson, which is also
-     the first question: are you coming?" She lives at hexagon 22,
-     the guide's post, and she is a companion, not a tutorial: she
-     never blocks the doors, and never greets the same visitor twice.
-     Since the wordless order (founder, 2026-11-28 ~18:31 — the site
-     speaks one language of signs, see SYMBOLS.md) she no longer
-     speaks in sentences. Her three beats are gestures now, in her
-     canonical order: her sunflower sign ✿ as she wakes; the slow
-     arc around the butterfly — follow me; and the bare question
-     mark — her first lesson was always a question — as she flies
-     home to 22 and it pulses. She greets only when the intro key is
-     unset. The homepage plan (2026-11-29) adds: while her greeting
-     is up, the first touch anywhere on the page ends it — she
-     flies home. The ✕ or Escape ends it at once. */
-  var INTRO_KEY = "first-tablet-intro-v1";
-  var DU_BEATS = ["✿", "✿", "?"];
-  var duLine = document.getElementById("duLine");
-  var duText = document.getElementById("duText");
-  var duSkip = document.getElementById("duSkip");
-  var introSeen = false;
-  try { introSeen = window.localStorage.getItem(INTRO_KEY) === "met"; } catch (e) {}
-  var introActive = false;
-  var introStep = -1;              /* -1 not yet speaking, 0..2 her lines */
-  var introTimers = [];
-  function introLater(fn, ms){ introTimers.push(setTimeout(fn, ms)); }
-  function saveIntro(){
-    introSeen = true;
-    try { window.localStorage.setItem(INTRO_KEY, "met"); } catch (e) {}
-  }
-  function showDuLine(text){
-    duText.textContent = text;
-    duLine.hidden = false;
-    void duLine.offsetWidth;
-    duLine.classList.add("show");
-  }
-  function endIntro(counted){
-    if (!introActive) return;
-    introActive = false; introStep = -1;
-    introTimers.forEach(clearTimeout); introTimers = [];
-    saveIntro();
-    if (hexEls[22]) hexEls[22].classList.remove("guide");
-    duLine.classList.remove("show", "inviting");
-    if (reduced) duLine.hidden = true;
-    else setTimeout(function(){ duLine.hidden = true; }, 520);
-    if (!counted){ restAfter = 6000; flyTo(HOME.x, HOME.y); }
-  }
-  function advanceIntro(){
-    introStep++;
-    if (introStep >= DU_BEATS.length) return;
-    showDuLine(DU_BEATS[introStep]);
-    if (introStep === 1){
-      /* her second beat: the slow arc around the butterfly —
-         one wide sweep, out and back, the Codex's own picture */
-      flyTo(HOME.x - 118, HOME.y - 88, function(){
-        if (!introActive) return;
-        flyTo(HOME.x + 118, HOME.y - 88, function(){
-          if (introActive) flyTo(HOME.x, HOME.y);
-        });
-      });
-      introLater(function(){ if (introActive) advanceIntro(); }, 4200);
-    }
-    if (introStep === DU_BEATS.length - 1){
-      /* her last beat: she flies home to her post and it pulses */
-      duLine.classList.add("inviting");
-      var c = centreByNum[22];
-      if (c) flyTo(c.x, c.y, function(){ if (introActive) hexEls[22].classList.add("guide"); });
-    }
-  }
-  function startIntro(){
-    introActive = true; introStep = -1;
-    /* she stirs: a small rise from her rest at the centre */
-    introLater(function(){ if (introActive) flyTo(HOME.x, HOME.y - 16); }, 350);
-    introLater(function(){ if (introActive) advanceIntro(); }, 750);
-    introLater(function(){ if (introActive) advanceIntro(); }, 3400);
-    introLater(function(){ endIntro(false); }, 14000);
-  }
-  /* the first touch anywhere ends the greeting — she flies home,
-     and the touch itself goes through untouched */
-  document.addEventListener("pointerdown", function(){
-    if (introActive) endIntro(false);
-  }, true);
-  duSkip.addEventListener("click", function(ev){
-    ev.preventDefault(); ev.stopPropagation(); endIntro(false);
-  });
-  document.addEventListener("keydown", function(ev){
-    if (!introActive) return;
-    if (ev.key === "Escape"){ endIntro(false); return; }
-    if (ev.key !== "Enter" && ev.key !== " ") return;
-    if (ev.target === duText){
-      ev.preventDefault();
-      if (introStep < DU_BEATS.length - 1) advanceIntro(); else endIntro(false);
-    }
-  }, true);
-  if (!introSeen) startIntro();
-
-  if (!reduced) requestAnimationFrame(loop); else drawFlyer(0);
-
-  /* ================= the language stone =================
-     One button at the page's edge cycles EN → ES → FR → DE → PT and
-     translates the porch's plain strings (the founder's language law,
-     2026-11-29: simple words ride beside the signs). Room names —
-     Plaza, Commons, Ivy, Harp — stay in every language, and the
-     Scroll's consent sentence is NEVER translated: it stands verbatim. */
-  var I18N = {
-    EN: {
-      tagline: "Macksie is your own place on the internet: keep your files and photos, message your people, and play games, with free books, music, and films to enjoy. No ads, no tracking, and your data stays yours.",
-      howto: "Tap a purple room to open it. No account needed. Tap the middle to see the list.",
-      keyOpen: "Open now",
-      keyApp: "In the app, for members",
-      trollLink: "Write under a troll name",
-      charterLink: "Read the Charter",
-      loginNote: "You do not need this to look around.",
-      roomsTitle: "Rooms you can open now",
-      roomsNote: "No account needed to look around. The other rooms are in the Macksie app, for members.",
-      close: "Close",
-      duWho: "Dù, your guide",
-      loginTitle: "Member sign-in",
-      emailLabel: "Name or email",
-      passwordLabel: "Password",
-      loginBtn: "Sign in",
-      loginBusy: "Signing in…",
-      loginEmpty: "Enter your name or email, and your password.",
-      loginWelcome: "You are in,",
-      gateBtn: "Continue to your account",
-      inviteText: "New here? Come in. No invitation needed.",
-      inviteLink: "Save a name to keep your things (optional)"
-    },
-    ES: {
-      tagline: "Macksie es tu propio lugar en internet: guarda tus archivos y fotos, escribe a tu gente y juega, con libros, música y películas gratis para disfrutar. Sin anuncios, sin rastreo, y tus datos siguen siendo tuyos.",
-      howto: "Toca una sala morada para abrirla. No necesitas cuenta. Toca el centro para ver la lista.",
-      keyOpen: "Abiertas ahora",
-      keyApp: "En la aplicación, para miembros",
-      trollLink: "Escribe con un nombre de trol",
-      charterLink: "Lee la Carta",
-      loginNote: "No la necesitas para mirar.",
-      roomsTitle: "Salas que puedes abrir ahora",
-      roomsNote: "No necesitas cuenta para mirar. Las demás salas están en la aplicación de Macksie, para miembros.",
-      close: "Cerrar",
-      duWho: "Dù, tu guía",
-      loginTitle: "Acceso para miembros",
-      emailLabel: "Nombre o correo",
-      passwordLabel: "Contraseña",
-      loginBtn: "Entrar",
-      loginBusy: "Entrando…",
-      loginEmpty: "Escribe tu nombre o correo, y tu contraseña.",
-      loginWelcome: "Ya estás dentro,",
-      gateBtn: "Ir a tu cuenta",
-      inviteText: "¿Nuevo aquí? Entra. No hace falta invitación.",
-      inviteLink: "Guarda un nombre para conservar tus cosas (opcional)"
-    },
-    FR: {
-      tagline: "Macksie est votre propre place sur internet : gardez vos fichiers et vos photos, écrivez à vos proches et jouez, avec des livres, de la musique et des films gratuits. Sans publicité, sans suivi, et vos données restent les vôtres.",
-      howto: "Touchez une salle violette pour l'ouvrir. Aucun compte requis. Touchez le centre pour voir la liste.",
-      keyOpen: "Ouvertes maintenant",
-      keyApp: "Dans l'application, pour les membres",
-      trollLink: "Écrivez sous un nom de troll",
-      charterLink: "Lisez la Charte",
-      loginNote: "Inutile pour regarder.",
-      roomsTitle: "Salles que vous pouvez ouvrir",
-      roomsNote: "Aucun compte pour regarder. Les autres salles sont dans l'application Macksie, pour les membres.",
-      close: "Fermer",
-      duWho: "Dù, votre guide",
-      loginTitle: "Connexion des membres",
-      emailLabel: "Nom ou courriel",
-      passwordLabel: "Mot de passe",
-      loginBtn: "Se connecter",
-      loginBusy: "Connexion…",
-      loginEmpty: "Entrez votre nom ou courriel, et votre mot de passe.",
-      loginWelcome: "Vous y êtes,",
-      gateBtn: "Aller à votre compte",
-      inviteText: "Nouveau ici ? Entrez. Aucune invitation nécessaire.",
-      inviteLink: "Enregistrez un nom pour garder vos affaires (facultatif)"
-    },
-    DE: {
-      tagline: "Macksie ist dein eigener Ort im Internet: behalte deine Dateien und Fotos, schreibe deinen Leuten und spiele, mit freien Büchern, Musik und Filmen. Keine Werbung, kein Tracking, und deine Daten bleiben deine.",
-      howto: "Tippe auf einen violetten Raum, um ihn zu öffnen. Ohne Konto. Tippe auf die Mitte für die Liste.",
-      keyOpen: "Jetzt offen",
-      keyApp: "In der App, für Mitglieder",
-      trollLink: "Schreibe unter einem Trollnamen",
-      charterLink: "Lies die Charta",
-      loginNote: "Zum Umschauen brauchst du das nicht.",
-      roomsTitle: "Räume, die du jetzt öffnen kannst",
-      roomsNote: "Zum Umschauen kein Konto nötig. Die anderen Räume sind in der Macksie-App, für Mitglieder.",
-      close: "Schließen",
-      duWho: "Dù, deine Begleiterin",
-      loginTitle: "Anmeldung für Mitglieder",
-      emailLabel: "Name oder E-Mail",
-      passwordLabel: "Passwort",
-      loginBtn: "Anmelden",
-      loginBusy: "Anmelden…",
-      loginEmpty: "Gib deinen Namen oder deine E-Mail und dein Passwort ein.",
-      loginWelcome: "Du bist drin,",
-      gateBtn: "Weiter zu deinem Konto",
-      inviteText: "Neu hier? Komm herein. Keine Einladung nötig.",
-      inviteLink: "Speichere einen Namen, um deine Sachen zu behalten (freiwillig)"
-    },
-    PT: {
-      tagline: "A Macksie é o teu próprio lugar na internet: guarda os teus ficheiros e fotos, fala com a tua gente e joga, com livros, música e filmes grátis. Sem anúncios, sem rastreio, e os teus dados continuam teus.",
-      howto: "Toca numa sala roxa para a abrir. Sem conta. Toca no centro para ver a lista.",
-      keyOpen: "Abertas agora",
-      keyApp: "Na aplicação, para membros",
-      trollLink: "Escreve com um nome de troll",
-      charterLink: "Lê a Carta",
-      loginNote: "Não precisas disto para ver.",
-      roomsTitle: "Salas que podes abrir agora",
-      roomsNote: "Não precisas de conta para ver. As outras salas estão na aplicação Macksie, para membros.",
-      close: "Fechar",
-      duWho: "Dù, a tua guia",
-      loginTitle: "Acesso para membros",
-      emailLabel: "Nome ou e-mail",
-      passwordLabel: "Palavra-passe",
-      loginBtn: "Entrar",
-      loginBusy: "A entrar…",
-      loginEmpty: "Escreve o teu nome ou e-mail, e a tua palavra-passe.",
-      loginWelcome: "Já estás dentro,",
-      gateBtn: "Ir para a tua conta",
-      inviteText: "Novo aqui? Entra. Não é preciso convite.",
-      inviteLink: "Guarda um nome para manter as tuas coisas (opcional)"
-    }
-  };
-  var LANGS = ["EN", "ES", "FR", "DE", "PT"];
-  var LANG_KEY = "porch-lang-v1";
-  var langStone = document.getElementById("langStone");
-  var lang = "EN";
-  try {
-    var savedLang = window.localStorage.getItem(LANG_KEY);
-    if (LANGS.indexOf(savedLang) >= 0) lang = savedLang;
-  } catch (e) {}
-  function applyLang(next){
-    lang = next;
-    var dict = I18N[lang];
-    document.querySelectorAll("[data-i18n]").forEach(function(node){
-      var k = node.getAttribute("data-i18n");
-      if (dict[k]) node.textContent = dict[k];
-    });
-    langStone.textContent = "Language: " + lang;
-    document.documentElement.lang = lang.toLowerCase();
-    if (typeof refreshSpaceText === "function") { try { refreshSpaceText(lang); } catch (e) {} }
-    try { window.localStorage.setItem(LANG_KEY, lang); } catch (e) {}
-    if (typeof renderIn === "function") { try { renderIn(); } catch (e) {} }
-  }
-  langStone.addEventListener("click", function(){
-    applyLang(LANGS[(LANGS.indexOf(lang) + 1) % LANGS.length]);
-  });
-  fillRooms();
-  if (lang !== "EN") applyLang(lang);
-
-  /* ================= the login box =================
-     The porch's one form: a member signs in with the email and
-     password of their account, by the same road the Troll Gate
-     uses (POST /api/v1/trolls/login — it sets the session cookie
-     and answers with the member's name). A visitor already signed
-     in finds the box already open: /api/v1/trolls/me knows them,
-     and the box steps aside for the way to their gate. There is no
-     sign-out on the website by design; the cookie ends itself. */
-  var loginForm = document.getElementById("loginForm");
-  var loginStatus = document.getElementById("loginStatus");
-  var loginBtn = document.getElementById("loginBtn");
-  var loginDone = document.getElementById("loginDone");
-  var inLine = document.getElementById("inLine");
-  var inName = "";
-  function renderIn(){
-    if (!inName) return;
-    var dict = I18N[lang] || I18N.EN;
-    if (inLine) inLine.textContent =
-      (dict.loginWelcome || I18N.EN.loginWelcome) + " " + inName + ".";
-  }
-  function showIn(name){
-    inName = name;
-    var sb = document.getElementById("signinBtn");
-    sb.setAttribute("data-i18n", "gateBtn"); sb.textContent = (I18N[lang] || I18N.EN).gateBtn;
-    if (loginForm) loginForm.hidden = true;
-    if (loginDone) loginDone.hidden = false;
-    renderIn();
-  }
-  function loginSay(text, isErr){
-    if (!loginStatus) return;
-    loginStatus.textContent = text;
-    loginStatus.classList.toggle("err", !!isErr);
-  }
-  fetch("/api/v1/trolls/me").then(function(r){
-    return r.ok ? r.json() : null;
-  }).then(function(data){
-    if (data && data.ok && data.name) showIn(data.name);
-  }).catch(function(){});
-  if (loginForm) loginForm.addEventListener("submit", function(ev){
-    ev.preventDefault();
-    var dict = I18N[lang] || I18N.EN;
-    var email = document.getElementById("loginEmail").value.trim();
-    var password = document.getElementById("loginPassword").value;
-    if (!email || !password){
-      loginSay(dict.loginEmpty || "Enter your name or email, and your password.", true);
-      return;
-    }
-    if (loginBtn) loginBtn.disabled = true;
-    loginSay(dict.loginBusy || I18N.EN.loginBusy, false);
-    fetch("/api/v1/trolls/login", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(email.indexOf("@") > 0 ? { email: email, password: password } : { name: email, password: password })
-    }).then(function(r){
-      return r.json().then(function(data){ return { ok: r.ok, data: data }; });
-    }).then(function(out){
-      if (out.ok && out.data && out.data.ok && out.data.name){
-        loginSay("", false);
-        showIn(out.data.name);
-      } else {
-        loginSay((out.data && out.data.error) ||
-          "Something went wrong on our side. Please try again.", true);
-      }
-    }).catch(function(){
-      loginSay("The sign-in could not be reached. Please try again.", true);
-    }).finally(function(){ if (loginBtn) loginBtn.disabled = false; });
-  });
-})();
-</script>
+</main>
+<footer>
+  <a href="/commons">The Commons</a>
+  <a href="/tally">Tally</a>
+  <a href="/proof">Proof</a>
+  <a href="/charter">The Charter</a>
+  <a href="/accords">The Accords</a>
+  <a href="https://github.com/macksie-forge/macksie">Source code</a>
+</footer>
 </body>
 </html>

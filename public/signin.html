@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · Macksie</title>
+<meta name="description" content="Sign in to Macksie with the name or email and password of your account.">
+<meta name="theme-color" content="#07051A">
+<link rel="icon" href="/favicon.svg">
+<style>
+:root {
+  --lz-violet: #5E2B97; --lz-violet-hover: #4C2080; --lz-violet-press: #3B1768;
+  --lz-lapis: #2B47C4; --lz-accent: #B391F0; --lz-wash: #EDE5F7;
+  --lz-night: #07051A; --lz-ink: #F2EEFF; --lz-dim: #B9B2D6; --lz-faint: #8E87B0;
+  --lz-line: rgba(179, 145, 240, 0.22);
+  --lz-grad: linear-gradient(135deg, #5E2B97, #2B47C4);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh; color: var(--lz-ink);
+  background: radial-gradient(ellipse at 50% 38%, #1E1250 0%, #0C0826 48%, #07051A 100%);
+  font: 15px/1.5 Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+a { color: inherit; }
+.lz-bar { display: flex; align-items: center; gap: 12px; padding: 12px 20px; }
+.lz-brand { font-weight: 650; text-decoration: none; letter-spacing: -0.01em; }
+main { padding: 24px 20px 48px; }
+.lz-card {
+  max-width: 420px; margin: 24px auto 0; padding: 28px 26px;
+  border: 1px solid var(--lz-line); border-radius: 16px;
+  background: rgba(179, 145, 240, 0.06);
+}
+h1 { margin: 0 0 6px; font-size: 26px; font-weight: 650; letter-spacing: -0.02em; }
+.lz-sub { margin: 0 0 20px; color: var(--lz-dim); }
+label { display: block; margin: 14px 0 6px; font-weight: 600; font-size: 14px; }
+input {
+  width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--lz-line); background: rgba(7, 5, 26, 0.55);
+  color: var(--lz-ink); font: inherit;
+}
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--lz-accent); outline-offset: 2px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 10px 20px; border-radius: 999px; margin-top: 20px;
+  font-weight: 600; font-size: 14px; text-decoration: none; cursor: pointer;
+  border: 1px solid transparent; background: var(--lz-grad); color: #FFFFFF; font-family: inherit;
+}
+.btn:hover { background: linear-gradient(135deg, #4C2080, #2440B0); }
+.btn:active { background: linear-gradient(135deg, #3B1768, #1F35A6); }
+.btn[disabled] { opacity: 0.6; cursor: wait; }
+.lz-status { min-height: 1.5em; margin: 14px 0 0; color: var(--lz-dim); }
+.lz-status.err { color: #F0A3A8; }
+.lz-alt { margin: 22px 0 0; color: var(--lz-faint); font-size: 14px; }
+.lz-alt a { color: var(--lz-dim); }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="lz-bar">
+  <a class="lz-brand" href="/">Macksie</a>
+</header>
+<main>
+  <section class="lz-card" aria-labelledby="signin-name">
+    <h1 id="signin-name">Sign in</h1>
+    <p class="lz-sub">Sign in with the name or email and password of your Macksie account.</p>
+    <form id="loginForm">
+      <label for="loginEmail">Name or email</label>
+      <input id="loginEmail" name="email" type="text" autocomplete="username" required>
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+      <button class="btn" id="loginBtn" type="submit">Sign in</button>
+      <p class="lz-status" id="loginStatus" role="status"></p>
+    </form>
+    <div id="loginDone" hidden>
+      <p class="lz-status" id="inLine"></p>
+      <a class="btn" href="/troll">Open your gate</a>
+    </div>
+    <p class="lz-alt">New here? <a href="/troll">Start without an account</a>, or <a href="/">go back to the butterfly</a>.</p>
+  </section>
+</main>
+<script>
+(function(){
+  var loginForm = document.getElementById("loginForm");
+  var loginStatus = document.getElementById("loginStatus");
+  var loginBtn = document.getElementById("loginBtn");
+  var loginDone = document.getElementById("loginDone");
+  var inLine = document.getElementById("inLine");
+  function showIn(name){
+    if (loginForm) loginForm.hidden = true;
+    if (loginDone) loginDone.hidden = false;
+    if (inLine) inLine.textContent = "You are signed in as " + name + ".";
+  }
+  function loginSay(text, isErr){
+    if (!loginStatus) return;
+    loginStatus.textContent = text;
+    loginStatus.classList.toggle("err", !!isErr);
+  }
+  fetch("/api/v1/trolls/me").then(function(r){
+    return r.ok ? r.json() : null;
+  }).then(function(data){
+    if (data && data.ok && data.name) showIn(data.name);
+  }).catch(function(){});
+  if (loginForm) loginForm.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var email = document.getElementById("loginEmail").value.trim();
+    var password = document.getElementById("loginPassword").value;
+    if (!email || !password){
+      loginSay("Enter your name or email, and your password.", true);
+      return;
+    }
+    if (loginBtn) loginBtn.disabled = true;
+    loginSay("Signing you in.", false);
+    fetch("/api/v1/trolls/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(email.indexOf("@") > 0 ? { email: email, password: password } : { name: email, password: password })
+    }).then(function(r){
+      return r.json().then(function(data){ return { ok: r.ok, data: data }; });
+    }).then(function(out){
+      if (out.ok && out.data && out.data.ok && out.data.name){
+        loginSay("", false);
+        showIn(out.data.name);
+      } else {
+        loginSay((out.data && out.data.error) ||
+          "Something went wrong on our side. Please try again.", true);
+      }
+    }).catch(function(){
+      loginSay("The sign-in could not be reached. Please try again.", true);
+    }).finally(function(){ if (loginBtn) loginBtn.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>

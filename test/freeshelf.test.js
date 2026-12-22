@@ -240,9 +240,12 @@ test('know free shelf: six real free knowledge places below the boards, each wit
   });
 });
 
-test('photos: the porch wires space 7 as a door, its line still honest', () => {
+test('photos: the lapis home wires Photos as a tile, its line still honest', () => {
+  // The 33-space door table is retired with the old grid
+  // (2026-12-22): Photos is a tile on the lapis grid, a plain
+  // link, and its line says where photos live: kept at home.
   const index = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  assert.ok(index.includes('7:  { sigil: "◎", word: "Photos",   href: "/photos" }'), 'space 7 is a door to /photos');
-  assert.ok(index.includes("A member's own photos live in the app, synced between their own machines; they are not public here."), 'the Photos line still says members\u2019 photos live in the app');
+  assert.ok(index.includes('href="/photos"'), 'the Photos tile opens /photos');
+  assert.ok(index.includes('Photos: Your photos and albums, kept at home.'), 'the Photos line says photos are kept at home');
   assert.ok(!index.includes('Members only: Photos lives in the app'), 'the old non-door line is gone');
 });

@@ -84,7 +84,7 @@ test('ivy, harp, podcast pages are served and the nav carries them', async () =>
     // grid's table — sign, word, and href — and the grid makes the
     // links. (The sigil chips this once pinned were struck with the
     // rest of the porch's lower sections.)
-    assert.ok(home.includes('href: "/ivy"') && home.includes('❧') && home.includes('href: "/harp"') && home.includes('♫'), 'the grid carries ivy + harp as doors');
+    assert.ok(home.includes('href="/ivy"') && home.includes('Ivy: Videos') && home.includes('href="/harp"') && home.includes('Harp: Your music'), 'the lapis grid carries ivy + harp as tiles');
     assert.ok(!home.includes('THE IVY?') && !home.includes('THE HARP?'), 'homepage nav carries no word labels');
     const enter = await (await fetch(base + '/enter.html')).text();
     assert.ok(enter.includes('href="/ivy"') && enter.includes('>❧<') && enter.includes('href="/harp"') && enter.includes('>♫<'), 'scroll nav carries ivy + harp as signs');

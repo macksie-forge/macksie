@@ -520,7 +520,7 @@ test('pages: gate, plaza, commons serve; the keepers court stands behind the Tab
     // unlisted-keepers pin: 13 THE TABLE is a canonical space and its
     // public face IS the Round Table court, so the porch now links
     // /the-keepers openly — as the Table door on the grid and a chip.
-    assert.ok(tablet.includes('/the-keepers'), 'the Table door links the keepers court in the open (Wave 1)');
+    assert.ok(tablet.includes('href="/keepers"'), 'the centre of the lapis grid links the Round Table court in the open (UI-Overhaul)');
     // The theme pass deferred this; the founder then decided (2026-11-28,
     // the sigil landing): the Bridge is one of the nine doors on the Tablet.
     // The wordless order signs it ∩ — the label lives in its aria-label.
@@ -536,10 +536,10 @@ test('pages: gate, plaza, commons serve; the keepers court stands behind the Tab
     // supersedes the chips: the porch's link to the Troll Gate is now
     // the login box's own gate button — a signed-in member's way in —
     // and the doors stand in the grid's table alone.
-    assert.ok(tablet.includes('href="/troll.html"'), 'the porch links the Troll Gate from the login box now');
+    assert.ok(tablet.includes('href="/troll"'), 'the lapis home links the Troll Gate (Start without an account)');
     assert.ok(!tablet.includes('>ᚦ<'), 'the Write chip is struck from the porch');
     assert.ok(!tablet.includes('THE BRIDGE?'), 'the Bridge door carries no word label');
-    assert.ok(tablet.includes('href: "/meet"'), 'Meet is a porch door now: 29 MEET, on its canonical space (Wave 1)');
+    assert.ok(tablet.includes('href="/meet"'), 'Talk is a tile on the lapis grid and opens Meet');
     // The porch read-faces speak on failure too (the Harp law, extended
     // 2026-11-30 by the no-account porch pass): a failed read lands a
     // plain sentence in the gate's three public regions and on the

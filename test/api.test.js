@@ -58,7 +58,10 @@ test('the door paths: tablet at the root, scroll for login and join', async (t) 
   for (let i = 0; i < 50; i++) { try { const r = await fetch(base + '/api/v1/health'); if (r.ok) break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
   const root = await fetch(base + '/');
   assert.equal(root.status, 200);
-  assert.ok((await root.text()).includes('MACKSIE · VIA LACTEA'), 'the Via Lactea porch is the entrance');
+  const rootText = await root.text();
+  assert.ok(rootText.includes('Welcome to Macksie'), 'the lapis home is the entrance (UI-Overhaul, 2026-12-22)');
+  assert.ok(rootText.includes('#5E2B97'), 'the lapis violet stands at the root');
+  assert.ok(!rootText.includes('Come in'), 'no gate modal on the front door');
   for (const p of ['/login', '/join']) {
     const r = await fetch(base + p, { redirect: 'manual' });
     assert.equal(r.status, 302, p + ' redirects');
@@ -68,6 +71,11 @@ test('the door paths: tablet at the root, scroll for login and join', async (t) 
   const scroll = await fetch(base + '/enter.html');
   assert.equal(scroll.status, 200);
   assert.ok((await scroll.text()).includes('THE SCROLL'), 'the Scroll page serves');
+  const signin = await fetch(base + '/signin');
+  assert.equal(signin.status, 200, '/signin serves');
+  const signinText = await signin.text();
+  assert.ok(signinText.includes('Sign in') && signinText.includes('/api/v1/trolls/login'), 'the sign-in page carries the real credential form (the kit road)');
+  assert.ok(!signinText.includes('\u2014'), 'the sign-in page speaks without em dashes');
   const gate = await fetch(base + '/melee.html');
   assert.equal(gate.status, 200);
   assert.ok((await gate.text()).includes('id="introRune"'), 'the journey still opens at the Gate');
@@ -76,183 +84,68 @@ test('the door paths: tablet at the root, scroll for login and join', async (t) 
   assert.ok((await lost.text()).includes('NOT WRITTEN'), 'a wrong turn gets the written 404');
 });
 
-test('the landing is the porch: the butterfly of doors and the login box, in one viewport', () => {
-  // Founder's homepage plan 2026-11-29 ~16:00 + sharpening ~16:01, and
-  // the presentation law ~20:07. The reality audit classified the old
-  // stone-matching round GOOFY — FOUNDER-FAILED ("too confusing — I
-  // didn't understand even how to beat the game") with a FULL REDESIGN
-  // LICENSE: keep only Dù's greeting, the room doors, the Scroll, and
-  // the Via Lactea heart. The round-era game assertions are therefore
-  // replaced by the porch contract at full strength: the page opens on
-  // the butterfly itself, the butterfly IS the menu (eleven doors, real
-  // links from the first second, never locked), the only game is waking
-  // it, POST is the porch's main verb, the Scroll stands at the foot,
-  // and one language stone translates the plain words.
-  //
-  // SUPERSEDED IN PART, founder's orders 2026-12-02 ~19:24 + ~19:25:
-  // "this looks dumb with the lines and shit and i don't really want
-  // it scrollable. i kinda want just the grid and a login box of
-  // sorts. very simple." — and: make it look cooler, with animations
-  // like there was at one point. The porch contract is now: NO
-  // connector lines, NO scrolling (one viewport), the grid + one
-  // plain sentence + a working login box + one invite link, and calm
-  // animation (fluttering butterflies, Xu's breathing halo, the
-  // entrance wave). The composer, the chips, the Start-here and How
-  // sections and the porch Scroll form have left the face; every one
-  // of their roads lives on at its own URL (the Scroll at /enter,
-  // the mayfly road in the API, the doors in the grid).
-  //
-  // SUPERSEDED IN PART AGAIN, founder's verdict 2026-12-03 ~11:51:
-  // "i hate this, too many words and looks stupid. there should be
-  // a picture of a butterfly behind the grid. make it fancy and
-  // beautiful totally different than this and animated. xu should
-  // fly." The porch contract is now: the title, VIA LACTEA, the
-  // great animated wings behind the grid, the named grid, Xu flying
-  // her circuit, the login box, and the one small Scroll line —
-  // and NO other words: the one plain sentence, the centre caption
-  // and the space-detail block are struck from the face.
+test('the landing is the lapis home: the butterfly grid, the greeting, plain links, no gate, no script', () => {
+  // SUPERSEDED, founder's orders 2026-12-21 evening + 2026-12-22:
+  // the landing page becomes a fresh butterfly grid in the lapis
+  // finish, the old grid stays dead, the greeting headline stands
+  // and the centre mark is the lapis butterfly. Lane UI-Overhaul
+  // built the kit (web/lapis-home, from the app's own parts) and
+  // this coordinator wired it into the entrance 2026-12-22. The
+  // porch contract is now the kit's: a static page, no script, no
+  // gate modal, sixteen tiles as plain links, the Round Table at
+  // the centre, Sign in at /signin, Join at /troll.
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  // the butterfly stands: canonical grid, centre star, the wake's key
-  for (const s of ['id="grid"', 'id: "deva"', 'role: "button"', '"data-door": String(c.n)', 'porch-wake-v1', 'VIA LACTEA'])
-    assert.ok(html.includes(s), 'porch keeps: ' + s);
-  // WAVE 1 (2026-12-01): the doors stand on their CANONICAL
-  // spaces (THIRTY-THREE.md) — space, sigil, word, href — in the
-  // butterfly's door table. (Until 2026-12-02 the same hrefs stood
-  // again as phone chips below the hero; the founder's one-viewport
-  // order struck the chips, so a door's href now stands once, in the
-  // table, and the grid's renderer makes the link of it — pinned
-  // just below.) Every one of the 32 hexagons carries its canonical
-  // name. (Gifts and the Wall are pinned in giftswall.test.js;
-  // Photos — space 7 — joined the doors with its public shelf,
-  // 2026-12-01.)
-  for (const [n, sigil, word, href] of [[3, '△', 'Melee', '/game.html'],
-    [4, '≡', 'Lantern', '/boards'], [6, '✉', 'Invite', '/troll'] /* lane W1: open doors, Invite leads to the Troll Gate */,
-    [7, '◎', 'Photos', '/photos'],
-    [8, '✦', 'Herald', '/herald'], [9, '¶', 'Library', '/library'],
-    [11, '❧', 'Ivy', '/ivy'], [12, '⬡', 'Plaza', '/plaza'],
-    [13, '⚖', 'Table', '/the-keepers'], [14, '◉', 'Commons', '/commons'],
-    [15, '▣', 'Shops', '/troll.html'], [16, '▶', 'Meetings', '/live'],
-    [17, '⚒', 'Forge', '/forge.html'], [19, '●', 'Bank', '/bank'],
-    [20, '♫', 'Harp', '/harp'], [29, '♡', 'Meet', '/meet']]) {
-    const row = new RegExp('(^|\\n)\\s*' + n + ':\\s*\\{ sigil: "' + sigil + '", word: "' + word + '",\\s+href: "' + href + '"');
-    assert.ok(row.test(html), 'door stands in the table: ' + n + ' ' + sigil + ' ' + word + ' ' + href);
-  }
-  assert.ok(html.includes('href: door.href'), 'the grid renderer makes each door a link by its table href');
-  // the old mis-keyed doors are gone: no door stands on Dù's post
-  // (22), Sentry's post (27), or any other wrong cell
-  for (const n of [1, 10, 22, 23, 26, 27, 30]) {
-    const row = new RegExp('(^|\\n)\\s*' + n + ':\\s*\\{ sigil:');
-    assert.ok(!row.test(html), 'no door stands on cell ' + n);
-  }
-  // all 32 canonical names stand in the grid's name table. Charter
-  // and Write are not spaces and no longer stand on the porch at
-  // all: their own pages carry them (/charter.html, the Troll Gate).
-  for (const name of ['"Talk"', '"Mail"', '"Melee"', '"Lantern"', '"Gifts"', '"Invite"',
-    '"Photos"', '"Herald"', '"Library"', '"Rooms"', '"Ivy"', '"Plaza"',
-    '"Table"', '"Commons"', '"Shops"', '"Meetings"', '"Forge"',
-    '"Workbench"', '"Bank"', '"Harp"', '"Fair"', '"Dù"',
-    '"Field"', '"Watchpost"', '"Beacon"', '"Wake"', '"Sentry"',
-    '"Road"', '"Meet"', '"All Apps"', '"Wall"', '"Files"'])
-    assert.ok(html.includes(name), 'canonical name stands on the grid: ' + name);
-  assert.ok(!html.includes('class="chip"'), 'the door chips are struck from the porch');
-  // every sentence has left the face — the last of them, the one
-  // plain line, was struck by the founder's verdict of 2026-12-03
-  // ("too many words"), with the centre caption and the space
-  // detail. The porch shows no sentence under the butterfly now.
-  for (const s of [
-    'Macksie is a place on the internet owned by the people who live here, no ads, no tracking, and your data stays yours.',
-    'The circle in the middle is Heaven and Hell.',
-    'Touch the ringed circle in the middle. The butterfly wakes, and every room lights up.',
-    'Anyone can write here. You do not need an account. The Round Table reads each post before it appears.',
-    'Macksie opens by invitation only. Leave your email here. If a place opens, we will write to you.'])
-    assert.ok(!html.includes(s), 'porch has shed the sentence: ' + s.slice(0, 32) + '…');
-  // and the butterfly herself stands behind the grid, moving
-  for (const s of ['id="wings"', 'wingflap-l', 'WAYPOINTS', 'xu-wing'])
-    assert.ok(html.includes(s), 'the living butterfly stands: ' + s);
-  // THE LOGIN BOX (2026-12-02): the porch's one form. It signs a
-  // member in by the website's real account road — the same
-  // /api/v1/trolls/login the Troll Gate uses — and a visitor already
-  // signed in is known by /api/v1/trolls/me. One small link under
-  // the box leads newcomers to the Scroll's own page.
-  for (const s of ['id="loginForm"', 'id="loginEmail"', 'id="loginPassword"', 'id="loginBtn"',
-    '/api/v1/trolls/login', '/api/v1/trolls/me', 'href="/troll"', 'data-i18n="loginTitle"'])
-    assert.ok(html.includes(s), 'the login box stands: ' + s);
-  assert.ok(!html.includes('id="postBtn"'), 'the post button has left the porch');
-  assert.ok(!html.includes('id="mayflyForm"'), 'the porch composer has left the porch');
-  // ONE VIEWPORT, NO LINES, ALIVE (2026-12-02): the page stands in a
-  // single viewport and cannot scroll; the connector threads are
-  // struck; Xu's halo breathes and the hexes are born dimmed for
-  // the entrance wave.
-  for (const s of ['100dvh', 'overflow:hidden', 'xu-halo', '"hex door pre"', '"hex space pre"'])
-    assert.ok(html.includes(s), 'the living one-viewport porch keeps: ' + s);
-  assert.ok(!html.includes('threadEls'), 'the connector threads are struck');
-  assert.ok(!html.includes('"class": "thread"'), 'no thread is drawn');
-  // the language stone and its five tongues (the samples ride the
-  // grid's own name table now — the porch's dictionaries carry only
-  // the porch's lines)
-  for (const s of ['id="langStone"', 'porch-lang-v1', 'Biblioteca', 'La Fragua',
-    'La Bibliothèque', 'Die Schmiede', 'A Biblioteca'])
-    assert.ok(html.includes(s), 'language stone carries: ' + s);
-  // the Scroll stands at its own page now (/enter): the porch keeps
-  // only the one small link to it — no Scroll form, no consent line,
-  // and no identity select on the homepage
-  for (const s of ['id="scroll"', 'id="scrollForm"', 'id="website"', '/api/v1/signup',
-    'source: "the-scroll"',
-    'Record my interest in an invitation — a petition, not a promise. It is not membership, and it may never be called. Your address is never sold or shared.'])
-    assert.ok(!html.includes(s), 'the porch has shed the Scroll piece: ' + s.slice(0, 40));
-  assert.ok(!html.includes('id="identity"'), 'no identity select on the homepage form');
-  // the founder-failed round is gone, whole
-  for (const s of ['id="beginAgain"', 'id="roundDone"', 'id="scribeStar"', 'id="whisper"',
-    'first-tablet-marks-v1', 'first-tablet-secret-v1', 'first-tablet-scribe-v1',
-    'first-tablet-order-v1', 'class="stone"', 'THE FIRST TABLET', '>DEVA<'])
-    assert.ok(!html.includes(s), 'porch has shed: ' + s);
+  // the greeting stands
+  for (const s of ['Welcome to Macksie', 'Pick a space to open it. No account needed.',
+    'Every tile opens. Sign in later and what you made comes with you.'])
+    assert.ok(html.includes(s), 'lapis home keeps: ' + s);
+  // the lapis tokens, and no teal anywhere
+  for (const s of ['#5E2B97', '#4C2080', '#3B1768', '#2B47C4', '#B391F0', '#EDE5F7', '#07051A'])
+    assert.ok(html.includes(s), 'lapis token stands: ' + s);
+  assert.ok(!/teal|#2FD6B5|#0E5F50/i.test(html), 'no teal, no retired mint');
+  // sixteen tiles, two shapes of one butterfly (wide + narrow)
+  assert.equal((html.match(/class="bfly-hex lz-tile door"/g) || []).length, 32, 'sixteen tiles on each of the two grids');
+  assert.ok(html.includes('lapis-grid is-wide') && html.includes('lapis-grid is-narrow'), 'two shapes of one butterfly');
+  assert.ok(html.includes('sixteen apps in four wings, around the Round Table'), 'the grid names itself plainly');
+  // every routed tile opens its page (web/lapis-home/routes.json)
+  for (const [name, href] of [['Talk', '/meet'], ['Plaza', '/plaza'], ['Ivy', '/ivy'],
+    ['Harp', '/harp'], ['Herald', '/herald'], ['Library', '/library'], ['Photos', '/photos'],
+    ['Melee', '/melee.html'], ['Bank', '/bank'], ['Forge', '/forge']])
+    assert.ok(html.includes('href="' + href + '"'), name + ' tile opens ' + href);
+  // tiles with no page yet go to the coming page, plainly
+  assert.equal((html.match(/href="\/soon\.html"/g) || []).length, 12, 'six tiles ride to /soon.html on each grid');
+  // the centre is the Round Table, a plain link
+  assert.ok(html.includes('class="bfly-centre" href="/keepers"'), 'the centre opens the Round Table');
+  assert.ok(html.includes('The Round Table keeps Macksie fair: reports, holds and appeals, in the open.'), 'the Table explains itself in one plain sentence');
+  // the header roads, exactly as the kit specifies
+  assert.ok(html.includes('<a class="btn" href="/troll">Start without an account</a>'), 'join rides to the Troll Gate');
+  assert.ok(html.includes('<a class="btn btn-primary" href="/signin">Sign in</a>'), 'sign in rides to the credential form');
+  // the footer: the Accords stands at its own page, Source code at the repo root
+  for (const s of ['href="/commons"', 'href="/tally"', 'href="/proof"', 'href="/charter"',
+    'href="/accords"', 'href="https://github.com/macksie-forge/macksie"'])
+    assert.ok(html.includes(s), 'footer keeps: ' + s);
+  // no gate, no script, no old porch machinery
+  assert.ok(!html.includes('Come in'), 'the gate text is gone');
+  assert.ok(!html.includes('<script'), 'the home page is static: no script at all');
+  for (const s of ['id="grid"', 'id="wings"', 'id="loginForm"', 'porch-wake-v1', 'VIA LACTEA',
+    'id="langStone"', 'SPACE_NAMES', 'class="chip"', 'id="duLine"', 'DU_BEATS'])
+    assert.ok(!html.includes(s), 'the old porch has shed: ' + s);
   assert.ok(!/members online|active now|users joined/i.test(html), 'no faked presence');
+  assert.ok(!html.includes('\u2014'), 'no em dash on the home page');
 });
 
-test('Dù greets the first visitor, three signs, then her post', () => {
-  // Founder's order 2026-11-28 ~18:25 made Dù the landing's host; the
-  // wordless order (~18:31) supersedes her spoken lines: she signs now.
-  // The corpus names her: Dù, the Macksie Fairy (Du Fairy APPROVED v1;
-  // Codex of Three — she flies one slow arc around the butterfly, and
-  // her first lesson is also the first question: "are you coming?").
-  // Her three beats keep that order as pure gesture: her sunflower
-  // sign ✿ as she wakes; the slow arc — follow me; and the bare
-  // question mark, her lesson with the words taken away. She greets a
-  // first visitor only, then flies home to hexagon 22, the guide's post.
+test('the old porch host is retired: no greeting machinery on the lapis home', () => {
+  // Du's porch greeting belonged to the old grid, which the founder
+  // ordered dead (2026-12-21: the landing becomes a fresh butterfly
+  // grid, the old grid stays dead). The lapis home is static and
+  // speaks in plain words; Du lives in the app (the Du tile rides
+  // to /soon.html until her page stands). Nothing of the greeting
+  // machinery may regrow on the front door.
   const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-  // her sign-line stands on the tablet, with a way to let her wait
-  for (const s of ['id="duLine"', 'id="duText"', 'id="duSkip"', 'aria-live="polite"'])
-    assert.ok(html.includes(s), 'Dù’s line keeps: ' + s);
-  // her own key, apart from the marks and the secrets
-  assert.ok(html.includes('first-tablet-intro-v1'), 'the greeting has its own key');
-  assert.ok(html.includes('INTRO_KEY, "met"'), 'the greeting is remembered under its own key');
-  // the beats, enforced: signs only, no letters, no numerals
-  const m = html.match(/var DU_BEATS = \[([\s\S]*?)\];/);
-  assert.ok(m, 'her beats are written on the page');
-  const beats = [...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]);
-  assert.ok(beats.length >= 1 && beats.length <= 3, 'she signs at most three beats, signed ' + beats.length);
-  for (const beat of beats) {
-    assert.ok(!/[A-Za-zÀ-ÿ]/.test(beat), 'no letters in her signs: "' + beat + '"');
-    assert.ok(!/\d/.test(beat), 'no numerals in her signs: "' + beat + '"');
-  }
-  assert.ok(beats[0].includes('✿'), 'she wakes with her sunflower sign');
-  assert.ok(beats[beats.length - 1].includes('?'), 'her last beat is the question');
-  // the slow arc: her middle beat sweeps out and back around the round
-  assert.ok(html.includes('introStep === 1'), 'her middle beat is the arc');
-  assert.ok(html.includes('HOME.y - 88'), 'the arc rises over the round');
-  // the guide's post: she flies to hexagon 22 and it pulses
-  assert.ok(html.includes('centreByNum[22]'), 'she flies home to hexagon 22');
-  assert.ok(html.includes('classList.add("guide")'), 'her post is lit for the first touch');
-  assert.ok(html.includes('.hex.guide'), 'the guided pulse is styled');
-  // the ways out: the ✕, Escape, and never twice
-  assert.ok(html.includes('ev.key === "Escape"'), 'Escape lets her wait');
-  assert.ok(html.includes('function endIntro'), 'the greeting can end');
-  // The porch plan (2026-11-29) supersedes the round-era trigger and
-  // Deva's dream: she greets only when the intro key is unset, and the
-  // first touch anywhere on the page ends the greeting — she flies home.
-  assert.ok(html.includes('if (!introSeen) startIntro();'), 'she greets only when the intro key is unset');
-  assert.ok(html.includes('addEventListener("pointerdown"'), 'a touch is listened for from the first second');
-  assert.ok(html.includes('if (introActive) endIntro(false);'), 'the first touch ends the greeting');
+  for (const s of ['id="duLine"', 'id="duText"', 'id="duSkip"', 'DU_BEATS', 'first-tablet-intro-v1',
+    'INTRO_KEY', 'startIntro', 'endIntro', 'centreByNum[22]'])
+    assert.ok(!html.includes(s), 'retired from the home page: ' + s);
+  assert.ok(html.includes('Dù: Your settings'), 'Du stands as a tile line on the grid');
 });
 
 test('the charter stands on the site: whole, numbered, and kept', async (t) => {
