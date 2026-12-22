@@ -11,12 +11,19 @@ const src = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src')
 const room = readFileSync(path.join(src, 'styles', 'room.css'), 'utf8');
 const harp = readFileSync(path.join(src, 'pages', 'HarpPage.jsx'), 'utf8');
 
-test('the Harp player bar lays its four children on four columns', () => {
-  const player = harp.match(/<aside className="harp-player">([\s\S]*?)<\/aside>/)[1];
-  assert.match(player, /<small>NOW PLAYING/);
-  assert.match(player, /<label>Speed/);
-  assert.match(player, />Close<\/button>/);
-  assert.match(room, /\.harp-player \{ grid-template-columns: minmax\(140px, 1fr\) minmax\(220px, 2fr\) auto auto; \}/);
+/* Lane Harp (2026-12-22): the finished player keeps that lesson. Its three
+ * groups (what is playing, the controls, speed/sleep/Close) sit on three
+ * columns of the room's own sheet, and Close stays a quiet button. */
+const harpCss = readFileSync(path.join(src, 'styles', 'HarpPage.css'), 'utf8');
+test('the Harp player bar lays its three groups on three columns', () => {
+  const player = harp.match(/<aside className="hp-player" aria-label="Now playing">([\s\S]*?)<\/aside>/)[1];
+  assert.match(player, /className="hp-player__now"/);
+  assert.match(player, /className="hp-player__controls"/);
+  assert.match(player, /className="hp-player__more"/);
+  assert.match(player, /<span className="hp-sr">Speed<\/span>/);
+  assert.match(player, /className="hp-close" onClick=\{closePlayer\}><FiX aria-hidden="true" \/> Close<\/button>/);
+  assert.match(harpCss, /\.hp-player \{[^}]*grid-template-columns: minmax\(180px, 1fr\) minmax\(280px, 1\.6fr\) auto;/);
+  assert.match(harpCss, /\.hp-ghost, \.hp-close \{[^}]*background: var\(--m-panel-raised\)/);
 });
 
 test('Close is a quiet in-system button, not a purple slab; phones stack the bar', () => {
