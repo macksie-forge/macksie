@@ -382,7 +382,8 @@ mod tests {
         store.append(&request, "127.0.0.1", 1_700_000_000).unwrap();
         store.append(&request, "127.0.0.1", 1_700_000_001).unwrap();
 
-        let contents = crate::state_seal::read_to_string(directory.path().join(SIGNUP_QUEUE_FILE)).unwrap();
+        let contents =
+            crate::state_seal::read_to_string(directory.path().join(SIGNUP_QUEUE_FILE)).unwrap();
         let lines: Vec<&str> = contents.lines().collect();
         assert_eq!(lines.len(), 2);
         for line in lines {

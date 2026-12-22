@@ -82,7 +82,10 @@ fn default_cache_dir() -> PathBuf {
         return PathBuf::from(dir).join("macksie").join("books");
     }
     if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-        return PathBuf::from(home).join(".cache").join("macksie").join("books");
+        return PathBuf::from(home)
+            .join(".cache")
+            .join("macksie")
+            .join("books");
     }
     std::env::temp_dir().join("macksie-books")
 }
@@ -129,7 +132,11 @@ pub fn parse_csv(text: &str) -> Vec<Vec<String>> {
 pub fn tidy_author(name: &str) -> String {
     let parts: Vec<&str> = name
         .split(", ")
-        .filter(|p| !p.chars().next().is_some_and(|c| c.is_ascii_digit() || c == '-'))
+        .filter(|p| {
+            !p.chars()
+                .next()
+                .is_some_and(|c| c.is_ascii_digit() || c == '-')
+        })
         .map(|p| p.split(" [").next().unwrap_or(p).trim())
         .collect();
     match parts.as_slice() {
@@ -205,12 +212,24 @@ pub fn top_ids(html: &str) -> Vec<u64> {
 /// The search itself, pure so it is tested: every word must appear in
 /// the title or authors; a topic must appear in the subjects or
 /// shelves; a language narrows; title matches rank first.
-fn find(rows: &[Row], top: &[u64], words: &str, topic: &str, language: &str, page: u32) -> BookPage {
+fn find(
+    rows: &[Row],
+    top: &[u64],
+    words: &str,
+    topic: &str,
+    language: &str,
+    page: u32,
+) -> BookPage {
     let page = page.max(1);
-    let terms: Vec<String> = words.to_lowercase().split_whitespace().map(str::to_string).collect();
+    let terms: Vec<String> = words
+        .to_lowercase()
+        .split_whitespace()
+        .map(str::to_string)
+        .collect();
     let topic = topic.trim().to_lowercase();
     let language = language.trim().to_lowercase();
-    let lang_ok = |row: &Row| language.is_empty() || row.card.languages.iter().any(|l| *l == language);
+    let lang_ok =
+        |row: &Row| language.is_empty() || row.card.languages.iter().any(|l| *l == language);
     let mut hits: Vec<&Row> = if terms.is_empty() && topic.is_empty() {
         // Most read: the top list, in its own order.
         top.iter()
@@ -234,7 +253,12 @@ fn find(rows: &[Row], top: &[u64], words: &str, topic: &str, language: &str, pag
     }
     let count = hits.len();
     let from = (page as usize - 1) * PAGE_SIZE;
-    let books = hits.into_iter().skip(from).take(PAGE_SIZE).map(|r| r.card.clone()).collect();
+    let books = hits
+        .into_iter()
+        .skip(from)
+        .take(PAGE_SIZE)
+        .map(|r| r.card.clone())
+        .collect();
     BookPage {
         count: count as u64,
         page,
@@ -251,13 +275,19 @@ pub fn strip_gutenberg_frame(text: &str) -> String {
         .find("*** START OF")
         .and_then(|at| text[at..].find('\n').map(|nl| at + nl + 1))
         .unwrap_or(0);
-    let end = text[start..].find("*** END OF").map(|at| start + at).unwrap_or(text.len());
+    let end = text[start..]
+        .find("*** END OF")
+        .map(|at| start + at)
+        .unwrap_or(text.len());
     text[start..end].trim().to_string()
 }
 
 fn file_age(path: &std::path::Path, now: u64) -> Option<u64> {
     let modified = std::fs::metadata(path).ok()?.modified().ok()?;
-    let at = modified.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs();
+    let at = modified
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs();
     Some(now.saturating_sub(at))
 }
 
@@ -282,7 +312,9 @@ impl OpenStacks {
             .get(url)
             .send()
             .await
-            .map_err(|_| "Project Gutenberg could not be reached. Try again in a moment.".to_string())?
+            .map_err(|_| {
+                "Project Gutenberg could not be reached. Try again in a moment.".to_string()
+            })?
             .error_for_status()
             .map_err(|_| "Project Gutenberg did not answer. Try again in a moment.".to_string())?
             .bytes()
@@ -296,7 +328,14 @@ impl OpenStacks {
 
     /// A cached file if it is young enough, else the network (saved),
     /// else an old copy: offline, an old answer beats none.
-    async fn cached_or_fetched(&self, name: &str, url: &str, ttl: u64, cap: usize, now: u64) -> Option<String> {
+    async fn cached_or_fetched(
+        &self,
+        name: &str,
+        url: &str,
+        ttl: u64,
+        cap: usize,
+        now: u64,
+    ) -> Option<String> {
         let path = self.cache_dir.join(name);
         if file_age(&path, now).is_some_and(|age| age < ttl)
             && let Ok(text) = tokio::fs::read_to_string(&path).await
@@ -335,7 +374,13 @@ impl OpenStacks {
         };
         if need_rows {
             if let Some(text) = self
-                .cached_or_fetched("pg_catalog.csv", CATALOG_CSV, CATALOG_TTL, MAX_CATALOG_BYTES, now)
+                .cached_or_fetched(
+                    "pg_catalog.csv",
+                    CATALOG_CSV,
+                    CATALOG_TTL,
+                    MAX_CATALOG_BYTES,
+                    now,
+                )
                 .await
             {
                 let rows = tokio::task::spawn_blocking(move || rows_from_csv(&text))
@@ -358,7 +403,9 @@ impl OpenStacks {
         }
         let c = self.catalog.lock().map_err(|_| "busy")?;
         if c.rows.is_empty() {
-            return Err("The Library's catalogue could not be fetched. Try again in a moment.".to_string());
+            return Err(
+                "The Library's catalogue could not be fetched. Try again in a moment.".to_string(),
+            );
         }
         Ok(snapshot(&c))
     }
@@ -395,7 +442,9 @@ impl OpenStacks {
             Err(_) => self
                 .fetch_bytes(&second, MAX_TEXT_BYTES)
                 .await
-                .map_err(|_| "This book could not be fetched. Try again in a moment.".to_string())?,
+                .map_err(|_| {
+                    "This book could not be fetched. Try again in a moment.".to_string()
+                })?,
         };
         let text = strip_gutenberg_frame(&String::from_utf8_lossy(&bytes));
         if tokio::fs::create_dir_all(&self.cache_dir).await.is_ok() {
@@ -411,7 +460,10 @@ impl OpenStacks {
             return Ok(bytes);
         }
         let url = format!("https://www.gutenberg.org/cache/epub/{id}/pg{id}.cover.medium.jpg");
-        let bytes = self.fetch_bytes(&url, MAX_COVER_BYTES).await.map_err(|_| "no cover".to_string())?;
+        let bytes = self
+            .fetch_bytes(&url, MAX_COVER_BYTES)
+            .await
+            .map_err(|_| "no cover".to_string())?;
         if !bytes.starts_with(&[0xFF, 0xD8]) {
             return Err("no cover".to_string());
         }
@@ -440,26 +492,42 @@ mod tests {
         let alice = rows.iter().find(|r| r.card.id == 11).expect("alice");
         assert_eq!(alice.card.authors, vec!["Lewis Carroll".to_string()]);
         let bill = rows.iter().find(|r| r.card.id == 2).expect("bill");
-        assert!(bill.card.title.contains(" — "), "a title's second line is joined: {}", bill.card.title);
+        assert!(
+            bill.card.title.contains(" — "),
+            "a title's second line is joined: {}",
+            bill.card.title
+        );
     }
 
     #[test]
     fn search_needs_every_word_and_topics_read_the_shelves() {
         let rows = rows_from_csv(SAMPLE);
         let hit = find(&rows, &[], "austen pride", "", "", 1);
-        assert_eq!(hit.books.iter().map(|b| b.id).collect::<Vec<_>>(), vec![1342]);
+        assert_eq!(
+            hit.books.iter().map(|b| b.id).collect::<Vec<_>>(),
+            vec![1342]
+        );
         assert_eq!(find(&rows, &[], "austen alice", "", "", 1).count, 0);
         let kids = find(&rows, &[], "", "children", "", 1);
-        assert_eq!(kids.books.iter().map(|b| b.id).collect::<Vec<_>>(), vec![11]);
+        assert_eq!(
+            kids.books.iter().map(|b| b.id).collect::<Vec<_>>(),
+            vec![11]
+        );
         let french = find(&rows, &[], "", "romance", "fr", 1);
-        assert_eq!(french.books.iter().map(|b| b.id).collect::<Vec<_>>(), vec![17]);
+        assert_eq!(
+            french.books.iter().map(|b| b.id).collect::<Vec<_>>(),
+            vec![17]
+        );
     }
 
     #[test]
     fn most_read_follows_the_top_list() {
         let rows = rows_from_csv(SAMPLE);
         let top = find(&rows, &[1342, 11, 999], "", "", "", 1);
-        assert_eq!(top.books.iter().map(|b| b.id).collect::<Vec<_>>(), vec![1342, 11]);
+        assert_eq!(
+            top.books.iter().map(|b| b.id).collect::<Vec<_>>(),
+            vec![1342, 11]
+        );
         assert!(!top.has_next);
     }
 
@@ -472,7 +540,10 @@ mod tests {
     #[test]
     fn the_gutenberg_frame_is_cut_and_the_book_kept() {
         let raw = "The Project Gutenberg eBook\r\nlicence words\r\n*** START OF THE PROJECT GUTENBERG EBOOK ALICE ***\r\n\r\nCHAPTER I.\r\nDown the Rabbit-Hole\r\n*** END OF THE PROJECT GUTENBERG EBOOK ALICE ***\r\nmore licence";
-        assert_eq!(strip_gutenberg_frame(raw), "CHAPTER I.\nDown the Rabbit-Hole");
+        assert_eq!(
+            strip_gutenberg_frame(raw),
+            "CHAPTER I.\nDown the Rabbit-Hole"
+        );
         assert_eq!(strip_gutenberg_frame("just words"), "just words");
     }
 

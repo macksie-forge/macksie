@@ -217,8 +217,10 @@ mod tests {
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700)).unwrap();
 
         let secret = provision_with_program(Some(directory.path()), &program).unwrap();
-        let arguments = crate::state_seal::read_to_string(format!("{}.args", program.display())).unwrap();
-        let stdin = crate::state_seal::read_to_string(format!("{}.stdin", program.display())).unwrap();
+        let arguments =
+            crate::state_seal::read_to_string(format!("{}.args", program.display())).unwrap();
+        let stdin =
+            crate::state_seal::read_to_string(format!("{}.stdin", program.display())).unwrap();
 
         assert_eq!(stdin, secret.as_str());
         assert!(!arguments.contains(secret.as_str()));

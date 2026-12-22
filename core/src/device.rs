@@ -14,8 +14,8 @@ pub struct Device {
 }
 
 pub fn load_device(base_dir: Option<&Path>, device_type: &str) -> AppResult<Device> {
-    let hostname =
-        crate::state_seal::read_to_string("/etc/hostname").unwrap_or_else(|_| "macksie-device".to_string());
+    let hostname = crate::state_seal::read_to_string("/etc/hostname")
+        .unwrap_or_else(|_| "macksie-device".to_string());
 
     let device_name = match hostname.trim() {
         "" => "macksie-device",

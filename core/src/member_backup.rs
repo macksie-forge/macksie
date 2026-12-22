@@ -315,7 +315,8 @@ fn load_mbk(base_dir: Option<&Path>) -> AppResult<Option<Zeroizing<[u8; 32]>>> {
     if !path.exists() {
         return Ok(None);
     }
-    let bytes = crate::state_seal::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+    let bytes = crate::state_seal::read(&path)
+        .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
     let key: [u8; 32] = bytes
         .try_into()
         .map_err(|_| "backup-key is not 32 bytes; refusing to use it".to_string())?;
@@ -413,8 +414,8 @@ pub fn setup_backup(base_dir: Option<&Path>, reset: bool) -> AppResult<Option<St
 
 fn load_recovery_envelope(base_dir: Option<&Path>) -> AppResult<RecoveryEnvelope> {
     let path = state_dir(base_dir)?.join(RECOVERY_FILE);
-    let text =
-        crate::state_seal::read_to_string(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+    let text = crate::state_seal::read_to_string(&path)
+        .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
     serde_json::from_str(&text).map_err(|e| format!("Invalid recovery envelope: {e}"))
 }
 
@@ -1629,10 +1630,12 @@ fn handle_holder_request(holder: &HolderState, stream: &mut TcpStream) {
                 Err(_) => respond(stream, 500, b"store failed"),
             }
         }
-        ("GET", ["chunks", id]) => match crate::state_seal::read(member_dir.join("chunks").join(id)) {
-            Ok(bytes) => respond(stream, 200, &bytes),
-            Err(_) => respond(stream, 404, b"not held"),
-        },
+        ("GET", ["chunks", id]) => {
+            match crate::state_seal::read(member_dir.join("chunks").join(id)) {
+                Ok(bytes) => respond(stream, 200, &bytes),
+                Err(_) => respond(stream, 404, b"not held"),
+            }
+        }
         ("PUT", ["snapshots", id]) => {
             let envelope: SnapshotEnvelope = match serde_json::from_slice(&body) {
                 Ok(parsed) => parsed,

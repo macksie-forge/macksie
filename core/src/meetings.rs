@@ -2150,7 +2150,14 @@ mod tests {
         }
         let (_dir, store) = store(12);
         let live = store
-            .create_live(&accounts, "knight", "Our podcast", LiveDoor::Public, &[], 100)
+            .create_live(
+                &accounts,
+                "knight",
+                "Our podcast",
+                LiveDoor::Public,
+                &[],
+                100,
+            )
             .unwrap();
         assert_eq!(live.kind, "video");
         assert_eq!(live.app, "ivy");
@@ -2160,8 +2167,16 @@ mod tests {
         assert_eq!(styled.kind, "audio");
         assert_eq!(styled.app, "harp");
         assert_eq!(styled.stage, vec!["knight".to_string(), "dame".to_string()]);
-        assert!(store.style_live(&live.id, "dame", "audio", "harp", &[]).is_err());
-        assert!(store.style_live(&live.id, "knight", "smell", "harp", &[]).is_err());
+        assert!(
+            store
+                .style_live(&live.id, "dame", "audio", "harp", &[])
+                .is_err()
+        );
+        assert!(
+            store
+                .style_live(&live.id, "knight", "smell", "harp", &[])
+                .is_err()
+        );
 
         assert!(store.reported_lives().unwrap().is_empty());
         store
@@ -2174,12 +2189,14 @@ mod tests {
             .table_end_live(&live.id, "alyssa", "Not for this house", 200)
             .unwrap();
         assert_eq!(ended.ended_at, Some(200));
-        assert!(ended
-            .posts
-            .last()
-            .unwrap()
-            .body
-            .contains("The Round Table ended this live: Not for this house"));
+        assert!(
+            ended
+                .posts
+                .last()
+                .unwrap()
+                .body
+                .contains("The Round Table ended this live: Not for this house")
+        );
         assert!(store.reported_lives().unwrap().is_empty());
     }
 

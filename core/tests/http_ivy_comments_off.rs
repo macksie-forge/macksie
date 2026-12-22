@@ -132,20 +132,60 @@ async fn maker_turns_comments_off_and_on_over_http() {
     let comments = format!("/api/v1/ivy/videos/{video_id}/comments");
 
     // Only the maker may change it.
-    let (status, _) = call(&client, base, "POST", &setting, Some(&viewer), Some(json!({ "on": false }))).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        &setting,
+        Some(&viewer),
+        Some(json!({ "on": false })),
+    )
+    .await;
     assert_eq!(status, 404, "a viewer cannot turn comments off");
 
-    let (status, off) = call(&client, base, "POST", &setting, Some(&maker), Some(json!({ "on": false }))).await;
+    let (status, off) = call(
+        &client,
+        base,
+        "POST",
+        &setting,
+        Some(&maker),
+        Some(json!({ "on": false })),
+    )
+    .await;
     assert_eq!(status, 200, "maker turns comments off: {off}");
     assert_eq!(off["comments_off"], true);
 
-    let (status, refused) = call(&client, base, "POST", &comments, Some(&viewer), Some(json!({ "body": "hi" }))).await;
+    let (status, refused) = call(
+        &client,
+        base,
+        "POST",
+        &comments,
+        Some(&viewer),
+        Some(json!({ "body": "hi" })),
+    )
+    .await;
     assert_eq!(status, 400, "comment refused while off: {refused}");
 
-    let (status, on) = call(&client, base, "POST", &setting, Some(&maker), Some(json!({ "on": true }))).await;
+    let (status, on) = call(
+        &client,
+        base,
+        "POST",
+        &setting,
+        Some(&maker),
+        Some(json!({ "on": true })),
+    )
+    .await;
     assert_eq!(status, 200, "maker turns comments on: {on}");
     assert_eq!(on["comments_off"], false);
 
-    let (status, comment) = call(&client, base, "POST", &comments, Some(&viewer), Some(json!({ "body": "hi" }))).await;
+    let (status, comment) = call(
+        &client,
+        base,
+        "POST",
+        &comments,
+        Some(&viewer),
+        Some(json!({ "body": "hi" })),
+    )
+    .await;
     assert_eq!(status, 200, "comment stands once on: {comment}");
 }

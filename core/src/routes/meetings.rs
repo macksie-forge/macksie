@@ -84,7 +84,11 @@ fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Str
 /// A member by session, or a visitor when no key is presented at all.
 /// A key that is presented and refused still answers 401, so a stale
 /// session is told to sign in again rather than silently shrinking.
-fn member_or_visitor(state: &AppState, headers: &HeaderMap, now: u64) -> Result<Option<String>, ApiError> {
+fn member_or_visitor(
+    state: &AppState,
+    headers: &HeaderMap,
+    now: u64,
+) -> Result<Option<String>, ApiError> {
     if headers.get(header::AUTHORIZATION).is_none() {
         return Ok(None);
     }
@@ -658,7 +662,13 @@ async fn create_live(
         .map_err(bad_request)?;
     let live = state
         .meetings
-        .style_live(&live.id, &member, &request.kind, &request.app, &request.cohosts)
+        .style_live(
+            &live.id,
+            &member,
+            &request.kind,
+            &request.app,
+            &request.cohosts,
+        )
         .map_err(bad_request)?;
     announce(&state, &live).await;
     Ok(Json(live_json(&live, Some(0))))
@@ -775,18 +785,32 @@ async fn join_live(
         // A visitor watches a public live from the crowd under a passing
         // name; they cannot take the stage, speak in the thread or mark.
         if request.role != "watch" {
-            return Err(api_error(StatusCode::UNAUTHORIZED, "Sign in to take the stage."));
+            return Err(api_error(
+                StatusCode::UNAUTHORIZED,
+                "Sign in to take the stage.",
+            ));
         }
         let live = public_live(&state, &id)?;
         let participants = relay.list_participants(&live.id, now).await.map_err(|_| {
-            bad_request("The live could not be reached just now, so no one can be let in.".to_string())
+            bad_request(
+                "The live could not be reached just now, so no one can be let in.".to_string(),
+            )
         })?;
         if participants.len() >= live.cap as usize {
-            return Err(bad_request(format!("This live is full: {} watching of {} it can hold.", participants.len(), live.cap)));
+            return Err(bad_request(format!(
+                "This live is full: {} watching of {} it can hold.",
+                participants.len(),
+                live.cap
+            )));
         }
-        let identity = format!("visitor-{}", &uuid::Uuid::new_v4().simple().to_string()[..8]);
+        let identity = format!(
+            "visitor-{}",
+            &uuid::Uuid::new_v4().simple().to_string()[..8]
+        );
         let token = relay.access_token(&live.id, &identity, &grant_for(false, false), now);
-        return Ok(Json(json!({ "url": relay.client_url, "token": token, "identity": identity, "visitor": true })));
+        return Ok(Json(
+            json!({ "url": relay.client_url, "token": token, "identity": identity, "visitor": true }),
+        ));
     };
     let live = visible_live(&state, &id, &member)?;
     if live.ended_at.is_some() {
@@ -1012,15 +1036,27 @@ async fn golive_from_room(
     relay_lit(&state)?;
     let room = member_room(&state.meetings, &id, &member)?;
     if room.host != member {
-        return Err(bad_request("Only the call's host may take it live.".to_string()));
+        return Err(bad_request(
+            "Only the call's host may take it live.".to_string(),
+        ));
     }
-    let app = match request.app.trim() { "harp" => "harp", "plaza" => "plaza", _ => "ivy" };
+    let app = match request.app.trim() {
+        "harp" => "harp",
+        "plaza" => "plaza",
+        _ => "ivy",
+    };
     let kind = if app == "harp" { "audio" } else { "video" };
-    let door_word = if request.door.trim().is_empty() { "public" } else { request.door.trim() };
+    let door_word = if request.door.trim().is_empty() {
+        "public"
+    } else {
+        request.door.trim()
+    };
     let door = LiveDoor::parse(door_word)
         .ok_or_else(|| bad_request("a live's door is 'public' or 'members'".to_string()))?;
     if matches!(door, LiveDoor::Invited) {
-        return Err(bad_request("A call goes live to 'public' or 'members'.".to_string()));
+        return Err(bad_request(
+            "A call goes live to 'public' or 'members'.".to_string(),
+        ));
     }
     let title = if request.title.trim().is_empty() {
         room.name.clone()
@@ -1045,7 +1081,15 @@ async fn golive_from_room(
     let _ = state.meetings.post(
         &room.id,
         &member,
-        &format!("This call is live on {}: \"{}\"", match app { "harp" => "Harp", "plaza" => "the Plaza", _ => "Ivy" }, live.title),
+        &format!(
+            "This call is live on {}: \"{}\"",
+            match app {
+                "harp" => "Harp",
+                "plaza" => "the Plaza",
+                _ => "Ivy",
+            },
+            live.title
+        ),
         now,
     );
     announce(&state, &live).await;

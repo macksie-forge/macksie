@@ -203,7 +203,10 @@ impl AccountsStore {
                 AccountsError::Internal(format!("Could not draw randomness: {error}"))
             })?;
             let mask = MASKS[usize::from(bytes[0]) % MASKS.len()];
-            let candidate = format!("troll:{mask}-{:02x}{:02x}{:02x}", bytes[1], bytes[2], bytes[3]);
+            let candidate = format!(
+                "troll:{mask}-{:02x}{:02x}{:02x}",
+                bytes[1], bytes[2], bytes[3]
+            );
             if !data.name_taken(&candidate) {
                 break candidate;
             }

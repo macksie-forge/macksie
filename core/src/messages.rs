@@ -922,7 +922,8 @@ impl TalkMediaStore {
     /// The recording's bytes, for the download route.
     pub fn read(&self, entry: &MediaEntry) -> AppResult<Vec<u8>> {
         let path = self.dir.join(&entry.file_name);
-        crate::state_seal::read(&path).map_err(|error| format!("Could not read {}: {error}", path.display()))
+        crate::state_seal::read(&path)
+            .map_err(|error| format!("Could not read {}: {error}", path.display()))
     }
 
     /// Take a recording out of the store entirely — the index

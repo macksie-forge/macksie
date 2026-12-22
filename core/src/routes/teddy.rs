@@ -1260,7 +1260,9 @@ pub(crate) async fn push_museum(state: &AppState) {
         let bytes = state
             .library
             .resolve_bytes(Shelf::Pictures, &photo_path)
-            .and_then(|resolved| crate::state_seal::read(&resolved).map_err(|error| error.to_string()));
+            .and_then(|resolved| {
+                crate::state_seal::read(&resolved).map_err(|error| error.to_string())
+            });
         // The Meet ladder holds on the porch too (founder
         // rule, 2026-11-30; see `crate::meet_photo`): a
         // photograph that is its owner's Meet photo rides the

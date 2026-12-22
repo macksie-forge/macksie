@@ -1590,8 +1590,8 @@ pub fn strip_image_bytes(name: &str, bytes: &[u8]) -> Result<(Vec<u8>, StripOutc
 /// Strip one picture resting in a temp file; rewrites the file
 /// only when something was actually removed.
 fn strip_picture_file(temp: &Path, name: &str) -> Result<&'static str, String> {
-    let bytes =
-        crate::state_seal::read(temp).map_err(|error| format!("The upload would not read back: {error}"))?;
+    let bytes = crate::state_seal::read(temp)
+        .map_err(|error| format!("The upload would not read back: {error}"))?;
     let (stripped, outcome) = strip_image_bytes(name, &bytes)?;
     if outcome == StripOutcome::Stripped {
         std::fs::write(temp, &stripped)
@@ -2799,7 +2799,10 @@ mod tests {
         assert_eq!(stripped, "yes");
         assert_eq!(path, "Inbox/2023-11/gate.jpg");
         assert_eq!(size as usize, clean.len());
-        assert_eq!(crate::state_seal::read(pictures.join(&path)).unwrap(), clean);
+        assert_eq!(
+            crate::state_seal::read(pictures.join(&path)).unwrap(),
+            clean
+        );
         // A named folder inside the root is honoured (the
         // recordings lift's road), and a folder that steps
         // outside is refused.
@@ -2855,9 +2858,20 @@ mod tests {
         // A script claiming to be a song.
         assert!(attempt(&store, Shelf::Files, "song.mp3", b"#!/bin/sh\necho hi\n").is_err());
         // Refusals take their temp files with them.
-        let stray: Vec<_> = std::fs::read_dir(dir.path()).unwrap().flatten()
-            .filter(|e| e.file_name().to_string_lossy().starts_with("library-upload-")).collect();
-        assert!(stray.is_empty(), "refused uploads left {} temp files", stray.len());
+        let stray: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("library-upload-")
+            })
+            .collect();
+        assert!(
+            stray.is_empty(),
+            "refused uploads left {} temp files",
+            stray.len()
+        );
         // A truncated header is refused, not crashed on.
         assert!(attempt(&store, Shelf::Files, "half.jpg", &[0xFF, 0xD8]).is_err());
         assert!(attempt(&store, Shelf::Files, "half.png", &[137, 80, 78]).is_err());
@@ -3057,7 +3071,10 @@ mod tests {
         assert_eq!(crate::state_seal::read(&copy).unwrap(), clean);
         assert!(store.plaza_copy_for("no-such-id").is_none());
         // The original in the root is byte-identical.
-        assert_eq!(crate::state_seal::read(pictures.join("trip.jpg")).unwrap(), full);
+        assert_eq!(
+            crate::state_seal::read(pictures.join("trip.jpg")).unwrap(),
+            full
+        );
         // Publishing again answers with the standing mark.
         let again = store
             .publish_picture("knight", "trip.jpg", 1_700_000_100)
@@ -3107,7 +3124,10 @@ mod tests {
         assert!(store.plaza_copy_for(&id).is_none());
         assert!(!copy.exists(), "the stripped copy is deleted");
         // The original still stands, byte-identical.
-        assert_eq!(crate::state_seal::read(pictures.join("trip.jpg")).unwrap(), full);
+        assert_eq!(
+            crate::state_seal::read(pictures.join("trip.jpg")).unwrap(),
+            full
+        );
         assert_eq!(
             store.unpublish_picture("trip.jpg").unwrap_err(),
             PLAZA_NOT_PUBLISHED_WORDS

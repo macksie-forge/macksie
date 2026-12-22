@@ -88,15 +88,24 @@ async fn adjust(
         .is_seated(&me)
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     if !seated {
-        return Err(api_error(StatusCode::FORBIDDEN, "Only the Round Table adjusts a Score."));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the Round Table adjusts a Score.",
+        ));
     }
     if body.points.abs() > 1000 {
-        return Err(api_error(StatusCode::BAD_REQUEST, "One adjustment moves at most 1000 points."));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "One adjustment moves at most 1000 points.",
+        ));
     }
     let who = name.trim().to_lowercase();
     let note = format!("{} (the Round Table, {me})", body.reason.trim());
     if body.reason.trim().is_empty() || !state.score.adjust(&who, body.points, &note) {
-        return Err(api_error(StatusCode::BAD_REQUEST, "An adjustment needs points and a reason."));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "An adjustment needs points and a reason.",
+        ));
     }
     Ok(Json(page_json(&state, &who)))
 }

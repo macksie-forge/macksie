@@ -312,8 +312,11 @@ impl NotificationStore {
             .mode(0o600)
             .open(&self.path)
             .map_err(|e| format!("Could not open {}: {e}", self.path.display()))?;
-        file.write_all(&crate::state_seal::seal_for(&self.path, format!("{text}\n").as_bytes())?)
-            .map_err(|e| format!("Could not write {}: {e}", self.path.display()))?;
+        file.write_all(&crate::state_seal::seal_for(
+            &self.path,
+            format!("{text}\n").as_bytes(),
+        )?)
+        .map_err(|e| format!("Could not write {}: {e}", self.path.display()))?;
         fs::set_permissions(&self.path, fs::Permissions::from_mode(0o600))
             .map_err(|e| format!("Could not secure {}: {e}", self.path.display()))
     }

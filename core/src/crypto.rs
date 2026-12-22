@@ -1128,7 +1128,8 @@ mod tests {
 
         encrypt_device_key_file(&path, "correct horse battery staple").expect("encrypt keys");
 
-        let encrypted_text = crate::state_seal::read_to_string(&path).expect("read encrypted key file");
+        let encrypted_text =
+            crate::state_seal::read_to_string(&path).expect("read encrypted key file");
         let encrypted: EncryptedDeviceKeyV3 =
             serde_json::from_str(&encrypted_text).expect("encrypted key document");
         assert_eq!(encrypted.version, 3);
@@ -1244,7 +1245,8 @@ mod tests {
         let encrypted_path = directory.path().join("encrypted.json");
         let original = load_or_create_device_keys(&plaintext_path).unwrap();
         let stored: StoredDeviceKey =
-            serde_json::from_str(&crate::state_seal::read_to_string(&plaintext_path).unwrap()).unwrap();
+            serde_json::from_str(&crate::state_seal::read_to_string(&plaintext_path).unwrap())
+                .unwrap();
         let encrypted =
             encrypt_stored_key_v3(&stored, "platform secret", Some("recovery words")).unwrap();
         write_encrypted_v3(&encrypted_path, &encrypted).unwrap();
@@ -1560,9 +1562,10 @@ mod tests {
         // pass it to device_keys_from_stored with the path. The
         // function should detect the missing exchange key, generate a
         // fresh one, persist it as plaintext v1, and return valid DeviceKeys.
-        let encrypted_value: serde_json::Value =
-            serde_json::from_str(&crate::state_seal::read_to_string(&path).expect("read v3 payload"))
-                .expect("parse v3 payload as JSON");
+        let encrypted_value: serde_json::Value = serde_json::from_str(
+            &crate::state_seal::read_to_string(&path).expect("read v3 payload"),
+        )
+        .expect("parse v3 payload as JSON");
         let encrypted_v3: EncryptedDeviceKeyV3 =
             serde_json::from_value(encrypted_value).expect("parse as EncryptedDeviceKeyV3");
         let passphrase = "test-passphrase";
@@ -1587,9 +1590,10 @@ mod tests {
         // Second load: the completed file is now a plaintext v1
         // StoredDeviceKey. Read and parse it directly, then pass it
         // to device_keys_from_stored again.
-        let stored2: StoredDeviceKey =
-            serde_json::from_str(&crate::state_seal::read_to_string(&path).expect("read plaintext v1 again"))
-                .expect("parse plaintext v1 StoredDeviceKey again");
+        let stored2: StoredDeviceKey = serde_json::from_str(
+            &crate::state_seal::read_to_string(&path).expect("read plaintext v1 again"),
+        )
+        .expect("parse plaintext v1 StoredDeviceKey again");
 
         let second =
             device_keys_from_stored(stored2, Some(&path)).expect("reload plaintext v1 payload");

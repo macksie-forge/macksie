@@ -34,7 +34,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
-pub const SENTENCE: &str = "People bring claims here. Together we find the proof and stamp the answer.";
+pub const SENTENCE: &str =
+    "People bring claims here. Together we find the proof and stamp the answer.";
 const DAY: u64 = 86_400;
 
 pub fn router(state: Arc<AppState>) -> Router {
@@ -257,7 +258,10 @@ async fn ask(
                 yes_no: false,
                 choices: proof::POLL_WORDS
                     .iter()
-                    .map(|w| NewChoice { label: (*w).to_string(), photo: None })
+                    .map(|w| NewChoice {
+                        label: (*w).to_string(),
+                        photo: None,
+                    })
                     .collect(),
                 closes_in: Some("never".to_string()),
                 allow_change: true,
@@ -302,7 +306,11 @@ async fn add_evidence(
         .proof
         .add_evidence(&id, &member, request, now)
         .map_err(|error| {
-            if error.contains("No such claim") { not_found() } else { bad(error) }
+            if error.contains("No such claim") {
+                not_found()
+            } else {
+                bad(error)
+            }
         })?;
     Ok(Json(full(&state, &load(&state, &id)?, &member, now)))
 }
@@ -355,7 +363,12 @@ async fn vote(
         .ok_or_else(|| bad("Vote True, False, Mixed, or Unproven.".to_string()))?;
     state
         .tally
-        .cast_vote(&poll.poll_id, &member, Answer::Choices(vec![choice.id.clone()]), now)
+        .cast_vote(
+            &poll.poll_id,
+            &member,
+            Answer::Choices(vec![choice.id.clone()]),
+            now,
+        )
         .map_err(bad)?;
     Ok(Json(full(&state, &claim, &member, now)))
 }
@@ -397,7 +410,15 @@ async fn stamp(
         .unwrap_or(Value::Null);
     let stamped = state
         .proof
-        .stamp(&id, &member, &request.verdict, request.key_evidence, &request.note, counted, now)
+        .stamp(
+            &id,
+            &member,
+            &request.verdict,
+            request.key_evidence,
+            &request.note,
+            counted,
+            now,
+        )
         .map_err(|error| {
             let status = if error.contains("already wears") {
                 StatusCode::CONFLICT
@@ -466,7 +487,11 @@ async fn reopen(
         .proof
         .reopen(&id, &member, request.evidence, now)
         .map_err(|error| {
-            if error.contains("No such claim") { not_found() } else { bad(error) }
+            if error.contains("No such claim") {
+                not_found()
+            } else {
+                bad(error)
+            }
         })?;
     Ok(Json(full(&state, &claim, &member, now)))
 }
@@ -482,18 +507,25 @@ async fn home(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResu
     // "Gathering now": not settled, newest activity (a claim or a
     // piece of evidence) first. Activity time, not activity amount.
     let last_move = |c: &Claim| {
-        c.evidence
-            .last()
-            .map_or(c.created_at_unix, |e| e.added_at_unix.max(c.created_at_unix))
+        c.evidence.last().map_or(c.created_at_unix, |e| {
+            e.added_at_unix.max(c.created_at_unix)
+        })
     };
     let mut gathering: Vec<&Claim> = claims.iter().filter(|c| !c.is_settled()).collect();
     gathering.sort_by_key(|c| std::cmp::Reverse(last_move(c)));
     let mut settled: Vec<&Claim> = claims.iter().filter(|c| c.is_settled()).collect();
     settled.sort_by_key(|c| std::cmp::Reverse(c.settled_at()));
     let show = |list: Vec<&Claim>| -> Vec<Value> {
-        list.into_iter().take(50).map(|c| card(&state, c, now)).collect()
+        list.into_iter()
+            .take(50)
+            .map(|c| card(&state, c, now))
+            .collect()
     };
-    let mine: Vec<&Claim> = newest.iter().copied().filter(|c| c.asker == member).collect();
+    let mine: Vec<&Claim> = newest
+        .iter()
+        .copied()
+        .filter(|c| c.asker == member)
+        .collect();
     Ok(Json(json!({
         "sentence": SENTENCE,
         "order": "Newest first. Never ranked by heat, votes, or talk.",
@@ -521,7 +553,11 @@ async fn book(
 ) -> ApiResult<Value> {
     let now = now()?;
     session_member(&state, &headers, now)?;
-    let needle = query.q.as_deref().map(|q| q.trim().to_lowercase()).filter(|q| !q.is_empty());
+    let needle = query
+        .q
+        .as_deref()
+        .map(|q| q.trim().to_lowercase())
+        .filter(|q| !q.is_empty());
     let mut entries: Vec<Claim> = state
         .proof
         .all()

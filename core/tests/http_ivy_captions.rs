@@ -154,7 +154,13 @@ async fn upload(client: &reqwest::Client, base: &str, node: &str, audience: &str
 }
 
 /// Upload on a chosen road: the node's, or a member's own ("/api/v1/ivy/mine").
-async fn upload_on(client: &reqwest::Client, base: &str, road: &str, token: &str, audience: &str) -> String {
+async fn upload_on(
+    client: &reqwest::Client,
+    base: &str,
+    road: &str,
+    token: &str,
+    audience: &str,
+) -> String {
     let (status, value) = call(
         client,
         base,
@@ -373,7 +379,12 @@ async fn only_the_owner_writes_captions_and_private_or_held_ones_stay_private() 
     // A visitor is asked to sign in; a signed-in member is told the
     // road is the owner's (403, never counted as a wrong key).
     assert_eq!(add(&client, base, None, &id, VTT.as_bytes()).await.0, 401);
-    assert_eq!(add(&client, base, Some(member.as_str()), &id, VTT.as_bytes()).await.0, 403);
+    assert_eq!(
+        add(&client, base, Some(member.as_str()), &id, VTT.as_bytes())
+            .await
+            .0,
+        403
+    );
     assert_eq!(
         add(&client, base, Some(&node), &id, VTT.as_bytes()).await.0,
         200

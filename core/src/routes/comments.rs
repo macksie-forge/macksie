@@ -129,7 +129,11 @@ pub fn router(state: Arc<AppState>) -> Router {
 /// The member behind the presented access token — the same
 /// resolution the boards and Ivy roads perform. One vague 401
 /// for every failure.
-pub(super) fn session_member(state: &AppState, headers: &HeaderMap, now: u64) -> Result<String, ApiError> {
+pub(super) fn session_member(
+    state: &AppState,
+    headers: &HeaderMap,
+    now: u64,
+) -> Result<String, ApiError> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())

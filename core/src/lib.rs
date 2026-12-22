@@ -7,6 +7,7 @@ pub mod backup;
 pub mod bank;
 pub mod beacon;
 pub mod benevolence;
+pub mod books;
 pub mod bridge;
 pub mod calendar;
 pub mod calls;
@@ -53,7 +54,6 @@ pub mod identity_signer;
 pub mod iptv;
 pub mod ivy;
 pub mod ivy_crypto;
-pub mod state_seal;
 pub mod joining;
 mod key_derivation;
 pub mod kid_reports;
@@ -61,16 +61,6 @@ pub mod kin;
 pub mod lantern;
 pub mod ledger;
 pub mod library;
-pub mod books;
-pub mod news;
-pub mod notes;
-pub mod office;
-pub mod tipjar;
-pub mod playlists;
-pub mod passwords;
-pub mod score;
-pub mod sms;
-pub mod square;
 pub mod library_public;
 pub mod location;
 pub mod mail;
@@ -85,6 +75,7 @@ pub mod messages;
 pub mod mrcp;
 pub mod mrcp_resolver;
 pub mod nav;
+pub mod news;
 /// Keep / Identity Node boundary traits (H-05).
 ///
 /// Pure trait definitions + request/response types. Today they are
@@ -93,44 +84,53 @@ pub mod nav;
 /// handlers are meant to program against these traits from the start
 /// so the migration is a non-event at the HTTP layer.
 pub mod node_api;
+pub mod notes;
 pub mod notification;
+pub mod office;
 pub mod outbox;
 pub mod pairing;
 pub mod papers;
+pub mod passwords;
 mod paths;
 pub mod patronage;
 pub mod personal_node;
 pub mod phone;
 pub mod photoscreen;
 pub mod pic;
-pub mod proof;
 pub mod places;
 pub mod planner;
 mod platform_secret;
 pub mod play;
+pub mod playlists;
 pub mod plaza;
 pub mod podcast_index;
+pub mod proof;
 pub mod protocol;
 pub mod rate_limit;
 pub mod replicator;
 pub mod resource;
 pub mod sanctuary;
 pub mod saves;
+pub mod score;
 pub mod security_log;
 pub mod seeds;
 pub mod sentinel;
 pub mod server;
 pub mod shop;
+pub mod sms;
 /// The local API's Unix-domain socket. Linux only: the peer-credential check
 /// it relies on has no portable equivalent, and every other platform keeps
 /// the loopback TCP listener.
 #[cfg(target_os = "linux")]
 mod socket;
 pub mod split;
+pub mod square;
+pub mod state_seal;
 pub mod sync;
 pub mod table;
 pub mod tally;
 pub mod teddy;
+pub mod tipjar;
 pub mod tls;
 pub mod value;
 pub mod vault_crypto;
@@ -299,7 +299,11 @@ async fn start_inner(
             done.videos,
             done.covers,
             done.captions,
-            if done.records { " and the record file" } else { "" }
+            if done.records {
+                " and the record file"
+            } else {
+                ""
+            }
         ),
         Ok(_) => {}
         Err(error) => eprintln!("Ivy: {error}"),

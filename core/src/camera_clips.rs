@@ -380,7 +380,8 @@ impl ClipStore {
 
     pub fn archive_of(&self, camera_id: &str) -> Option<Archive> {
         let dir = self.camera_dir(camera_id)?;
-        serde_json::from_str(&crate::state_seal::read_to_string(dir.join("archive.json")).ok()?).ok()
+        serde_json::from_str(&crate::state_seal::read_to_string(dir.join("archive.json")).ok()?)
+            .ok()
     }
 
     /// The owner's archived (removed-but-kept) cameras.

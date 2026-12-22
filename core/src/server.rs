@@ -880,16 +880,50 @@ pub async fn bind(
         open_stacks: crate::books::OpenStacks::default(),
         // Both live in the Core's own state folder (a test's temp dir
         // included), never a guessed home folder.
-        news_desk: crate::news::NewsDesk::new(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("news-feeds.json"))),
-        square: crate::square::SquareStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("square.json"))),
-        score: crate::score::ScoreStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("score.json"))),
-        notes: crate::notes::NotesStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("notes.json"))),
-        office: crate::office::OfficeStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("office"))),
-        tipjars: crate::tipjar::TipJars::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("tipjars.json"))),
-        playlists: crate::playlists::PlaylistStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("playlists.json"))),
-        passwords: crate::passwords::PasswordStore::load(crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("passwords.json"))),
+        news_desk: crate::news::NewsDesk::new(
+            crate::paths::state_dir(state_dir.as_deref())
+                .ok()
+                .map(|d| d.join("news-feeds.json")),
+        ),
+        square: crate::square::SquareStore::load(
+            crate::paths::state_dir(state_dir.as_deref())
+                .ok()
+                .map(|d| d.join("square.json")),
+        ),
+        score: crate::score::ScoreStore::load(
+            crate::paths::state_dir(state_dir.as_deref())
+                .ok()
+                .map(|d| d.join("score.json")),
+        ),
+        notes: crate::notes::NotesStore::load(
+            crate::paths::state_dir(state_dir.as_deref())
+                .ok()
+                .map(|d| d.join("notes.json")),
+        ),
+        office: crate::office::OfficeStore::load(
+            crate::paths::state_dir(state_dir.as_deref())
+                .ok()
+                .map(|d| d.join("office")),
+        ),
+        tipjars: crate::tipjar::TipJars::load(
+            crate::paths::state_dir(state_dir.as_deref())
+                .ok()
+                .map(|d| d.join("tipjars.json")),
+        ),
+        playlists: crate::playlists::PlaylistStore::load(
+            crate::paths::state_dir(state_dir.as_deref())
+                .ok()
+                .map(|d| d.join("playlists.json")),
+        ),
+        passwords: crate::passwords::PasswordStore::load(
+            crate::paths::state_dir(state_dir.as_deref())
+                .ok()
+                .map(|d| d.join("passwords.json")),
+        ),
         sms: crate::sms::SmsDesk::new(
-            crate::paths::state_dir(state_dir.as_deref()).ok().map(|d| d.join("texts.json")),
+            crate::paths::state_dir(state_dir.as_deref())
+                .ok()
+                .map(|d| d.join("texts.json")),
             &config.telnyx_numbers,
             config.telnyx_api_key_file.as_deref(),
             config.telnyx_public_key.as_deref(),
@@ -2150,9 +2184,7 @@ async fn require_local_auth(
 
     state.auth.record_failure();
 
-    let mut response = Response::new(Body::from(
-        r#"{"error":"Sign in to open this."}"#,
-    ));
+    let mut response = Response::new(Body::from(r#"{"error":"Sign in to open this."}"#));
     *response.status_mut() = StatusCode::UNAUTHORIZED;
     response.headers_mut().insert(
         header::CONTENT_TYPE,
@@ -2759,7 +2791,9 @@ mod tests {
             scroll_hands: crate::places::ScrollHands::new(),
             scroll_waiting: crate::places::ScrollWaiting::new(),
             library_shelf: crate::library_public::PublicShelf::new(),
-            open_stacks: crate::books::OpenStacks::new(std::env::temp_dir().join("macksie-books-test")),
+            open_stacks: crate::books::OpenStacks::new(
+                std::env::temp_dir().join("macksie-books-test"),
+            ),
             news_desk: crate::news::NewsDesk::new(None),
             square: crate::square::SquareStore::load(None),
             score: crate::score::ScoreStore::load(None),
@@ -2768,7 +2802,13 @@ mod tests {
             tipjars: crate::tipjar::TipJars::load(None),
             playlists: crate::playlists::PlaylistStore::load(None),
             passwords: crate::passwords::PasswordStore::load(None),
-            sms: crate::sms::SmsDesk::new(None, &std::collections::BTreeMap::new(), None, None, reqwest::Client::new()),
+            sms: crate::sms::SmsDesk::new(
+                None,
+                &std::collections::BTreeMap::new(),
+                None,
+                None,
+                reqwest::Client::new(),
+            ),
             aerial: crate::aerial::AerialHouse::new(),
             cameras: crate::camera::load_camera_store(Some(
                 &std::env::temp_dir().join(format!("macksie-cameras-test-{suffix}")),
@@ -3149,7 +3189,10 @@ mod tests {
             "/api/v1/ivy/follows",
             "/api/v1/files/abc/cover",
         ] {
-            assert!(!is_public_ivy_read(path), "unexpected public read for {path}");
+            assert!(
+                !is_public_ivy_read(path),
+                "unexpected public read for {path}"
+            );
         }
     }
 
@@ -4690,7 +4733,8 @@ mod tests {
         );
         assert!(ok, "second clone failed: {out}");
         assert_eq!(
-            crate::state_seal::read_to_string(work2.join("hello.txt")).expect("hello in second clone"),
+            crate::state_seal::read_to_string(work2.join("hello.txt"))
+                .expect("hello in second clone"),
             "hello forge\n"
         );
 

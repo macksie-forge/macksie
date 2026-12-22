@@ -34,10 +34,17 @@ fn shown(name: &str, jar: Option<TipJar>) -> Value {
 async fn theirs(State(state): State<Arc<AppState>>, Path(name): Path<String>) -> ApiResult<Value> {
     let name = name.trim().to_lowercase();
     if name.is_empty() || name.len() > 64 || !state.accounts.member_exists(&name) {
-        return Err(api_error(StatusCode::NOT_FOUND, "There is nobody here by that name."));
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "There is nobody here by that name.",
+        ));
     }
     // A paused account's jar is closed while the Table looks.
-    let jar = if state.accounts.is_frozen(&name) { None } else { state.tipjars.get(&name) };
+    let jar = if state.accounts.is_frozen(&name) {
+        None
+    } else {
+        state.tipjars.get(&name)
+    };
     Ok(Json(shown(&name, jar)))
 }
 
@@ -46,15 +53,28 @@ async fn mine(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResu
     Ok(Json(shown(&name, state.tipjars.get(&name))))
 }
 
-async fn set_mine(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(jar): Json<TipJar>) -> ApiResult<Value> {
+async fn set_mine(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(jar): Json<TipJar>,
+) -> ApiResult<Value> {
     let name = crate::server::routes::notes::member_or_owner(&state, &headers)?;
     if state.accounts.is_troll_state(&name) {
-        return Err(api_error(StatusCode::FORBIDDEN, "Save your account first, then you can open a tip jar."));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Save your account first, then you can open a tip jar.",
+        ));
     }
     if state.accounts.is_frozen(&name) {
-        return Err(api_error(StatusCode::FORBIDDEN, "This account is paused, so its tip jar is closed for now."));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "This account is paused, so its tip jar is closed for now.",
+        ));
     }
     let now = now_unix().map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let saved = state.tipjars.set(&name, &jar, now).map_err(|e| api_error(StatusCode::BAD_REQUEST, e))?;
+    let saved = state
+        .tipjars
+        .set(&name, &jar, now)
+        .map_err(|e| api_error(StatusCode::BAD_REQUEST, e))?;
     Ok(Json(shown(&name, Some(saved))))
 }

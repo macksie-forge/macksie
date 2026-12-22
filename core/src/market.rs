@@ -2802,8 +2802,9 @@ pub fn assemble_job_input(state: &Path, job_id: &str, expected_hash: &str) -> Ap
     }
     let mut bytes = Vec::new();
     for chunk_id in &index {
-        let chunk = crate::state_seal::read(job_input_dir(state, &job_id).join("chunks").join(chunk_id))
-            .map_err(|error| format!("Could not read a job input chunk: {error}"))?;
+        let chunk =
+            crate::state_seal::read(job_input_dir(state, &job_id).join("chunks").join(chunk_id))
+                .map_err(|error| format!("Could not read a job input chunk: {error}"))?;
         bytes.extend_from_slice(&chunk);
     }
     if sha256_hex(&bytes) != expected_hash.to_lowercase() {

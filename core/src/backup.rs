@@ -411,7 +411,8 @@ mod tests {
             "device-key-wrapping-secret",
         )
         .expect("wrap device keys before backup");
-        let wrapped_keys = crate::state_seal::read_to_string(state.join("keys.json")).expect("read wrapped keys");
+        let wrapped_keys =
+            crate::state_seal::read_to_string(state.join("keys.json")).expect("read wrapped keys");
 
         fs::write(
             state.join("device.json"),
@@ -548,7 +549,8 @@ mod tests {
 
         restore_from_backup(Some(state), &bundle, true).expect("force overwrite");
 
-        let keys_content = crate::state_seal::read_to_string(state.join("keys.json")).expect("read keys");
+        let keys_content =
+            crate::state_seal::read_to_string(state.join("keys.json")).expect("read keys");
         assert_eq!(keys_content, "{\"version\":1}");
     }
 }

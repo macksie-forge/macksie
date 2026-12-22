@@ -154,11 +154,18 @@ impl PasswordStore {
             .and_then(|p| crate::state_seal::read(p).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
-        Self { path, data: Mutex::new(data), unlocked: Mutex::new(HashMap::new()), wrong: Mutex::new(HashMap::new()) }
+        Self {
+            path,
+            data: Mutex::new(data),
+            unlocked: Mutex::new(HashMap::new()),
+            wrong: Mutex::new(HashMap::new()),
+        }
     }
 
     fn save(&self, data: &Data) -> Result<(), String> {
-        let Some(path) = &self.path else { return Ok(()) };
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
         let bytes = serde_json::to_vec(data).map_err(|e| e.to_string())?;
         let bytes = crate::state_seal::seal_for(path, &bytes)?; // sealed at rest (state_seal)
         let temp = path.with_extension("json.tmp");
@@ -169,7 +176,8 @@ impl PasswordStore {
             .mode(0o600)
             .open(&temp)
             .map_err(|e| format!("Could not save the vault: {e}"))?;
-        file.write_all(&bytes).map_err(|e| format!("Could not save the vault: {e}"))?;
+        file.write_all(&bytes)
+            .map_err(|e| format!("Could not save the vault: {e}"))?;
         file.sync_all().ok();
         fs::rename(&temp, path).map_err(|e| format!("Could not save the vault: {e}"))
     }
@@ -183,10 +191,16 @@ impl PasswordStore {
 
     pub fn create(&self, who: &str, setup: &Setup, now: u64) -> Result<(), String> {
         check_setup(setup)?;
-        let mut data = self.data.lock().map_err(|_| "The vault is busy.".to_string())?;
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "The vault is busy.".to_string())?;
         let who = norm(who);
         if data.safes.contains_key(&who) {
-            return Err("You already have a vault. Unlock it, or change its master password from inside.".to_string());
+            return Err(
+                "You already have a vault. Unlock it, or change its master password from inside."
+                    .to_string(),
+            );
         }
         data.safes.insert(
             who,
@@ -218,13 +232,25 @@ impl PasswordStore {
     /// Unlock with the master's proof (or, with `recovery`, the recovery
     /// key's proof). Returns the unlock token and the wrapped vault key
     /// the device can open.
-    pub fn unlock(&self, who: &str, proof: &str, recovery: bool, now: u64) -> Result<(String, String), String> {
+    pub fn unlock(
+        &self,
+        who: &str,
+        proof: &str,
+        recovery: bool,
+        now: u64,
+    ) -> Result<(String, String), String> {
         let who = norm(who);
         if self.locked_out(&who, now) {
             return Err("Too many wrong tries. The vault is locked for 15 minutes.".to_string());
         }
-        let data = self.data.lock().map_err(|_| "The vault is busy.".to_string())?;
-        let safe = data.safes.get(&who).ok_or("You have no vault yet.".to_string())?;
+        let data = self
+            .data
+            .lock()
+            .map_err(|_| "The vault is busy.".to_string())?;
+        let safe = data
+            .safes
+            .get(&who)
+            .ok_or("You have no vault yet.".to_string())?;
         let (expected, wrapped) = if recovery {
             (&safe.recovery_hash, &safe.wrapped_by_recovery)
         } else {
@@ -257,24 +283,43 @@ impl PasswordStore {
     }
 
     pub fn lock(&self, token: &str) {
-        self.unlocked.lock().expect("vault unlock lock").remove(token);
+        self.unlocked
+            .lock()
+            .expect("vault unlock lock")
+            .remove(token);
     }
 
     pub fn items(&self, member: &str) -> Vec<Item> {
         let data = self.data.lock().expect("vault lock");
-        data.safes.get(member).map(|s| s.items.clone()).unwrap_or_default()
+        data.safes
+            .get(member)
+            .map(|s| s.items.clone())
+            .unwrap_or_default()
     }
 
     pub fn put(&self, member: &str, id: &str, blob: &str, now: u64) -> Result<Item, String> {
         if blob.is_empty() || blob.len() > MAX_BLOB {
             return Err("That item is too large for the vault.".to_string());
         }
-        if id.is_empty() || id.len() > 64 || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        if id.is_empty()
+            || id.len() > 64
+            || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        {
             return Err("That is not a vault item name.".to_string());
         }
-        let mut data = self.data.lock().map_err(|_| "The vault is busy.".to_string())?;
-        let safe = data.safes.get_mut(member).ok_or("You have no vault yet.".to_string())?;
-        let item = Item { id: id.to_string(), blob: blob.to_string(), updated_at_unix: now };
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "The vault is busy.".to_string())?;
+        let safe = data
+            .safes
+            .get_mut(member)
+            .ok_or("You have no vault yet.".to_string())?;
+        let item = Item {
+            id: id.to_string(),
+            blob: blob.to_string(),
+            updated_at_unix: now,
+        };
         if let Some(held) = safe.items.iter_mut().find(|i| i.id == id) {
             *held = item.clone();
         } else {
@@ -288,8 +333,14 @@ impl PasswordStore {
     }
 
     pub fn remove(&self, member: &str, id: &str) -> Result<(), String> {
-        let mut data = self.data.lock().map_err(|_| "The vault is busy.".to_string())?;
-        let safe = data.safes.get_mut(member).ok_or("You have no vault yet.".to_string())?;
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "The vault is busy.".to_string())?;
+        let safe = data
+            .safes
+            .get_mut(member)
+            .ok_or("You have no vault yet.".to_string())?;
         safe.items.retain(|i| i.id != id);
         self.save(&data)
     }
@@ -299,8 +350,14 @@ impl PasswordStore {
     /// Every other unlock of this member ends.
     pub fn rekey(&self, member: &str, setup: &Setup) -> Result<(), String> {
         check_setup(setup)?;
-        let mut data = self.data.lock().map_err(|_| "The vault is busy.".to_string())?;
-        let safe = data.safes.get_mut(member).ok_or("You have no vault yet.".to_string())?;
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "The vault is busy.".to_string())?;
+        let safe = data
+            .safes
+            .get_mut(member)
+            .ok_or("You have no vault yet.".to_string())?;
         safe.kdf = setup.kdf.clone();
         safe.proof_hash = hash_hex(&setup.proof);
         safe.wrapped_by_master = setup.wrapped_by_master.clone();
@@ -308,7 +365,10 @@ impl PasswordStore {
         safe.recovery_hash = hash_hex(&setup.recovery_proof);
         self.save(&data)?;
         drop(data);
-        self.unlocked.lock().expect("vault unlock lock").retain(|_, (m, _)| m != member);
+        self.unlocked
+            .lock()
+            .expect("vault unlock lock")
+            .retain(|_, (m, _)| m != member);
         Ok(())
     }
 }
@@ -319,7 +379,13 @@ mod tests {
 
     fn setup(proof: &str) -> Setup {
         Setup {
-            kdf: Kdf { algorithm: "argon2id".into(), memory_kib: 64 * 1024, iterations: 3, parallelism: 1, salt: "a".repeat(24) },
+            kdf: Kdf {
+                algorithm: "argon2id".into(),
+                memory_kib: 64 * 1024,
+                iterations: 3,
+                parallelism: 1,
+                salt: "a".repeat(24),
+            },
             proof: proof.repeat(40),
             wrapped_by_master: "wrapped-master".into(),
             wrapped_by_recovery: "wrapped-recovery".into(),
@@ -332,23 +398,37 @@ mod tests {
         let v = PasswordStore::load(None);
         assert!(v.status("ann").is_none());
         v.create("Ann", &setup("p"), 1).unwrap();
-        assert!(v.create("ann", &setup("q"), 2).is_err(), "one vault per member");
+        assert!(
+            v.create("ann", &setup("q"), 2).is_err(),
+            "one vault per member"
+        );
         assert_eq!(v.status("ann").unwrap().memory_kib, 64 * 1024);
         let (t, wrapped) = v.unlock("ann", &"p".repeat(40), false, 10).unwrap();
         assert_eq!(wrapped, "wrapped-master");
         assert_eq!(v.check("ann", &t, 11).unwrap(), "ann");
-        assert!(v.check("bob", &t, 11).is_err(), "a token is bound to its member");
-        assert!(v.check("ann", &t, 10 + UNLOCK_SECONDS + 1).is_err(), "unlocks expire");
+        assert!(
+            v.check("bob", &t, 11).is_err(),
+            "a token is bound to its member"
+        );
+        assert!(
+            v.check("ann", &t, 10 + UNLOCK_SECONDS + 1).is_err(),
+            "unlocks expire"
+        );
         let (_, by_recovery) = v.unlock("ann", &"r".repeat(48), true, 12).unwrap();
         assert_eq!(by_recovery, "wrapped-recovery");
         for i in 0..WRONG_LIMIT as u64 {
             assert!(v.unlock("ann", &"x".repeat(40), false, 20 + i).is_err());
         }
         assert!(
-            v.unlock("ann", &"p".repeat(40), false, 30).unwrap_err().contains("locked"),
+            v.unlock("ann", &"p".repeat(40), false, 30)
+                .unwrap_err()
+                .contains("locked"),
             "five wrong tries lock even the right password out"
         );
-        assert!(v.unlock("ann", &"p".repeat(40), false, 30 + WRONG_WINDOW).is_ok());
+        assert!(
+            v.unlock("ann", &"p".repeat(40), false, 30 + WRONG_WINDOW)
+                .is_ok()
+        );
     }
 
     #[test]
@@ -356,7 +436,10 @@ mod tests {
         let v = PasswordStore::load(None);
         let mut weak = setup("p");
         weak.kdf.memory_kib = 1024;
-        assert!(v.create("ann", &weak, 1).is_err(), "weak stretching refused");
+        assert!(
+            v.create("ann", &weak, 1).is_err(),
+            "weak stretching refused"
+        );
         v.create("ann", &setup("p"), 1).unwrap();
         v.put("ann", "item-1", "sealed-blob", 2).unwrap();
         v.put("ann", "item-1", "sealed-blob-2", 3).unwrap();

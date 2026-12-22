@@ -1012,7 +1012,11 @@ fn save_snapshot(path: &Path, ledger: &KinLedger) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(&KinSnapshot::from_ledger(ledger))
         .map_err(|error| format!("Could not serialize Kin store: {error}"))?;
     // The trailing newline goes inside the sealed box (sealed at rest, state_seal).
-    let bytes = { let mut plain = bytes; plain.push(b'\n'); crate::state_seal::seal_for(path, &plain)? };
+    let bytes = {
+        let mut plain = bytes;
+        plain.push(b'\n');
+        crate::state_seal::seal_for(path, &plain)?
+    };
     let temporary = path.with_extension("json.tmp");
     let mut file = OpenOptions::new()
         .create(true)

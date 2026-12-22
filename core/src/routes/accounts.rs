@@ -251,7 +251,9 @@ async fn troll_save(
         .accounts
         .save_troll(&key, &request.name, &request.password, now)
         .map_err(fail)?;
-    Ok(Json(json!({ "account_name": key, "display_name": name, "troll": false })))
+    Ok(Json(
+        json!({ "account_name": key, "display_name": name, "troll": false }),
+    ))
 }
 
 #[derive(Debug, Deserialize)]
@@ -269,10 +271,7 @@ fn pass_json(pass: &crate::accounts::Pass) -> Value {
     })
 }
 
-async fn passes_list(
-    State(state): State<Arc<AppState>>,
-    headers: HeaderMap,
-) -> ApiResult<Value> {
+async fn passes_list(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let (member, _family) = session_member(&state, &headers, now)?;
     Ok(Json(

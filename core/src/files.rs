@@ -838,8 +838,11 @@ fn save_index(path: &Path, files: &[StoredFile]) -> AppResult<()> {
         .open(path)
         .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
 
-    file.write_all(&crate::state_seal::seal_for(path, format!("{text}\n").as_bytes())?)
-        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+    file.write_all(&crate::state_seal::seal_for(
+        path,
+        format!("{text}\n").as_bytes(),
+    )?)
+    .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
 
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))
         .map_err(|error| format!("Could not secure {}: {error}", path.display()))
@@ -1201,19 +1204,31 @@ mod tests {
             .expect("save file");
 
         let on_disk = std::fs::read(&index_path).expect("index on disk");
-        assert!(crate::state_seal::is_sealed(&on_disk), "the index rests sealed");
+        assert!(
+            crate::state_seal::is_sealed(&on_disk),
+            "the index rests sealed"
+        );
         let plain_read = std::fs::read_to_string(&index_path).expect_err("not UTF-8 text");
-        assert!(plain_read.to_string().contains("valid UTF-8"), "{plain_read}");
-        assert!(!on_disk.windows(14).any(|w| w == b"film-notes.txt"), "no file name in the clear");
+        assert!(
+            plain_read.to_string().contains("valid UTF-8"),
+            "{plain_read}"
+        );
+        assert!(
+            !on_disk.windows(14).any(|w| w == b"film-notes.txt"),
+            "no file name in the clear"
+        );
 
-        let reloaded = FileStore::load_from_paths(index_path.clone(), files_dir.clone()).expect("reload sealed index");
+        let reloaded = FileStore::load_from_paths(index_path.clone(), files_dir.clone())
+            .expect("reload sealed index");
         assert_eq!(reloaded.list().expect("list"), vec![stored.clone()]);
         let (_, bytes) = reloaded.read(&stored.file_id).expect("read file");
         assert_eq!(bytes, b"notes for the film night".to_vec());
 
         // Without the device key opened, the sealed index is refused in words.
         crate::state_seal::unregister(directory.path());
-        let error = FileStore::load_from_paths(index_path, files_dir).err().expect("refused without the key");
+        let error = FileStore::load_from_paths(index_path, files_dir)
+            .err()
+            .expect("refused without the key");
         assert!(error.contains("sealed"), "{error}");
     }
 

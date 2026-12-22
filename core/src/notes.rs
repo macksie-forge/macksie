@@ -10,11 +10,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
-    fs,
-    io::Write as _,
-    os::unix::fs::OpenOptionsExt,
-    path::PathBuf,
+    collections::BTreeMap, fs, io::Write as _, os::unix::fs::OpenOptionsExt, path::PathBuf,
     sync::Mutex,
 };
 
@@ -23,7 +19,9 @@ pub const MAX_BODY: usize = 100_000;
 pub const MAX_TITLE: usize = 200;
 pub const MAX_ITEMS: usize = 200;
 pub const MAX_LABELS: usize = 12;
-const COLOURS: [&str; 8] = ["plain", "violet", "rose", "amber", "moss", "sky", "slate", "gold"];
+const COLOURS: [&str; 8] = [
+    "plain", "violet", "rose", "amber", "moss", "sky", "slate", "gold",
+];
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Item {
@@ -87,7 +85,10 @@ pub struct NotesStore {
 }
 
 fn clean(text: &str, max: usize) -> String {
-    text.chars().filter(|c| *c == '\n' || *c == '\t' || !c.is_control()).take(max).collect()
+    text.chars()
+        .filter(|c| *c == '\n' || *c == '\t' || !c.is_control())
+        .take(max)
+        .collect()
 }
 
 fn checked(draft: &Draft) -> Result<Draft, String> {
@@ -102,13 +103,20 @@ fn checked(draft: &Draft) -> Result<Draft, String> {
     let items: Vec<Item> = draft
         .items
         .iter()
-        .map(|i| Item { text: clean(i.text.trim(), 500), done: i.done })
+        .map(|i| Item {
+            text: clean(i.text.trim(), 500),
+            done: i.done,
+        })
         .filter(|i| !i.text.is_empty())
         .collect();
     if title.is_empty() && body.trim().is_empty() && items.is_empty() {
         return Err("Write something first.".to_string());
     }
-    let colour = if draft.colour.is_empty() { "plain".to_string() } else { draft.colour.clone() };
+    let colour = if draft.colour.is_empty() {
+        "plain".to_string()
+    } else {
+        draft.colour.clone()
+    };
     if !COLOURS.contains(&colour.as_str()) {
         return Err("That is not one of the note colours.".to_string());
     }
@@ -123,7 +131,15 @@ fn checked(draft: &Draft) -> Result<Draft, String> {
     if labels.len() > MAX_LABELS {
         return Err(format!("A note carries up to {MAX_LABELS} labels."));
     }
-    Ok(Draft { title, body, items, colour, labels, pinned: draft.pinned, archived: draft.archived })
+    Ok(Draft {
+        title,
+        body,
+        items,
+        colour,
+        labels,
+        pinned: draft.pinned,
+        archived: draft.archived,
+    })
 }
 
 fn new_id() -> String {
@@ -137,11 +153,16 @@ impl NotesStore {
             .and_then(|p| crate::state_seal::read(p).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
-        Self { path, data: Mutex::new(data) }
+        Self {
+            path,
+            data: Mutex::new(data),
+        }
     }
 
     fn save(&self, data: &Data) -> Result<(), String> {
-        let Some(path) = &self.path else { return Ok(()) };
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
         let bytes = serde_json::to_vec(data).map_err(|e| e.to_string())?;
         let bytes = crate::state_seal::seal_for(path, &bytes)?; // sealed at rest (state_seal)
         let temp = path.with_extension("json.tmp");
@@ -152,7 +173,8 @@ impl NotesStore {
             .mode(0o600)
             .open(&temp)
             .map_err(|e| format!("Could not save notes: {e}"))?;
-        file.write_all(&bytes).map_err(|e| format!("Could not save notes: {e}"))?;
+        file.write_all(&bytes)
+            .map_err(|e| format!("Could not save notes: {e}"))?;
         file.sync_all().ok();
         fs::rename(&temp, path).map_err(|e| format!("Could not save notes: {e}"))
     }
@@ -174,24 +196,35 @@ impl NotesStore {
                         query.is_empty()
                             || n.title.to_lowercase().contains(&query)
                             || n.body.to_lowercase().contains(&query)
-                            || n.items.iter().any(|i| i.text.to_lowercase().contains(&query))
+                            || n.items
+                                .iter()
+                                .any(|i| i.text.to_lowercase().contains(&query))
                             || n.labels.iter().any(|l| l.contains(&query))
                     })
                     .cloned()
                     .collect()
             })
             .unwrap_or_default();
-        out.sort_by(|a, b| b.pinned.cmp(&a.pinned).then(b.updated_at_unix.cmp(&a.updated_at_unix)));
+        out.sort_by(|a, b| {
+            b.pinned
+                .cmp(&a.pinned)
+                .then(b.updated_at_unix.cmp(&a.updated_at_unix))
+        });
         out
     }
 
     pub fn create(&self, who: &str, draft: &Draft, now: u64) -> Result<Note, String> {
         let who = who.trim().to_lowercase();
         let d = checked(draft)?;
-        let mut data = self.data.lock().map_err(|_| "Notes are busy.".to_string())?;
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "Notes are busy.".to_string())?;
         let notes = data.people.entry(who).or_default();
         if notes.len() >= MAX_NOTES {
-            return Err(format!("You have {MAX_NOTES} notes, the most one person keeps. Remove some first."));
+            return Err(format!(
+                "You have {MAX_NOTES} notes, the most one person keeps. Remove some first."
+            ));
         }
         let note = Note {
             id: new_id(),
@@ -213,7 +246,10 @@ impl NotesStore {
     pub fn update(&self, who: &str, id: &str, draft: &Draft, now: u64) -> Result<Note, String> {
         let who = who.trim().to_lowercase();
         let d = checked(draft)?;
-        let mut data = self.data.lock().map_err(|_| "Notes are busy.".to_string())?;
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "Notes are busy.".to_string())?;
         let note = data
             .people
             .get_mut(&who)
@@ -234,8 +270,14 @@ impl NotesStore {
 
     pub fn remove(&self, who: &str, id: &str) -> Result<(), String> {
         let who = who.trim().to_lowercase();
-        let mut data = self.data.lock().map_err(|_| "Notes are busy.".to_string())?;
-        let notes = data.people.get_mut(&who).ok_or("That note is not here.".to_string())?;
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "Notes are busy.".to_string())?;
+        let notes = data
+            .people
+            .get_mut(&who)
+            .ok_or("That note is not here.".to_string())?;
         let before = notes.len();
         notes.retain(|n| n.id != id);
         if notes.len() == before {
@@ -251,7 +293,12 @@ impl NotesStore {
         let mut out: Vec<String> = data
             .people
             .get(&who)
-            .map(|notes| notes.iter().flat_map(|n| n.labels.iter().cloned()).collect())
+            .map(|notes| {
+                notes
+                    .iter()
+                    .flat_map(|n| n.labels.iter().cloned())
+                    .collect()
+            })
             .unwrap_or_default();
         out.sort();
         out.dedup();
@@ -264,18 +311,37 @@ mod tests {
     use super::*;
 
     fn draft(title: &str) -> Draft {
-        Draft { title: title.into(), ..Draft::default() }
+        Draft {
+            title: title.into(),
+            ..Draft::default()
+        }
     }
 
     #[test]
     fn notes_belong_to_their_owner_and_sort_pinned_first() {
         let s = NotesStore::load(None);
         let a = s.create("Ann", &draft("shopping"), 1).unwrap();
-        s.create("ann", &Draft { title: "pinned".into(), pinned: true, ..Draft::default() }, 2).unwrap();
+        s.create(
+            "ann",
+            &Draft {
+                title: "pinned".into(),
+                pinned: true,
+                ..Draft::default()
+            },
+            2,
+        )
+        .unwrap();
         s.create("bob", &draft("bob's"), 3).unwrap();
-        let titles: Vec<String> = s.list("ann", "", false).into_iter().map(|n| n.title).collect();
+        let titles: Vec<String> = s
+            .list("ann", "", false)
+            .into_iter()
+            .map(|n| n.title)
+            .collect();
         assert_eq!(titles, vec!["pinned", "shopping"]);
-        assert!(s.update("bob", &a.id, &draft("stolen"), 4).is_err(), "nobody changes another's note");
+        assert!(
+            s.update("bob", &a.id, &draft("stolen"), 4).is_err(),
+            "nobody changes another's note"
+        );
         assert!(s.remove("bob", &a.id).is_err());
         assert_eq!(s.list("bob", "", false).len(), 1);
     }
@@ -283,13 +349,25 @@ mod tests {
     #[test]
     fn checklists_labels_search_and_limits() {
         let s = NotesStore::load(None);
-        assert!(s.create("ann", &Draft::default(), 1).is_err(), "an empty note is refused");
+        assert!(
+            s.create("ann", &Draft::default(), 1).is_err(),
+            "an empty note is refused"
+        );
         let n = s
             .create(
                 "ann",
                 &Draft {
                     title: "Trip".into(),
-                    items: vec![Item { text: "tent".into(), done: false }, Item { text: "  ".into(), done: false }],
+                    items: vec![
+                        Item {
+                            text: "tent".into(),
+                            done: false,
+                        },
+                        Item {
+                            text: "  ".into(),
+                            done: false,
+                        },
+                    ],
                     labels: vec!["Travel".into(), "travel".into()],
                     colour: "moss".into(),
                     ..Draft::default()
@@ -302,9 +380,29 @@ mod tests {
         assert_eq!(s.list("ann", "tent", false).len(), 1);
         assert_eq!(s.list("ann", "travel", false).len(), 1);
         assert!(s.list("ann", "boat", false).is_empty());
-        assert!(s.create("ann", &Draft { title: "x".into(), colour: "neon".into(), ..Draft::default() }, 2).is_err());
+        assert!(
+            s.create(
+                "ann",
+                &Draft {
+                    title: "x".into(),
+                    colour: "neon".into(),
+                    ..Draft::default()
+                },
+                2
+            )
+            .is_err()
+        );
         let archived = s
-            .update("ann", &n.id, &Draft { title: "Trip".into(), archived: true, ..Draft::default() }, 3)
+            .update(
+                "ann",
+                &n.id,
+                &Draft {
+                    title: "Trip".into(),
+                    archived: true,
+                    ..Draft::default()
+                },
+                3,
+            )
             .unwrap();
         assert!(archived.archived);
         assert!(s.list("ann", "", false).is_empty());

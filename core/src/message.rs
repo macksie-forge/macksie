@@ -419,8 +419,11 @@ fn save_messages(path: &Path, messages: &[StoredMessage]) -> AppResult<()> {
         .open(path)
         .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
 
-    file.write_all(&crate::state_seal::seal_for(path, format!("{text}\n").as_bytes())?)
-        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+    file.write_all(&crate::state_seal::seal_for(
+        path,
+        format!("{text}\n").as_bytes(),
+    )?)
+    .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
 
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))
         .map_err(|error| format!("Could not secure {}: {error}", path.display()))

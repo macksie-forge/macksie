@@ -306,7 +306,8 @@ async fn the_bank_over_http() {
     .await;
     assert_eq!(view["balance_sats"], 25_000_000);
     let latches: Value = serde_json::from_str(
-        &macksie_core::state_seal::read_to_string(dir.path().join("bank-latches.json")).expect("latches file"),
+        &macksie_core::state_seal::read_to_string(dir.path().join("bank-latches.json"))
+            .expect("latches file"),
     )
     .expect("latches parse");
     assert!(latches["multisig_due"].is_object());

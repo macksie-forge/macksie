@@ -123,8 +123,6 @@ async fn call(
     (status, parsed)
 }
 
-
-
 #[tokio::test]
 async fn the_plaza_feed_reaches_exactly_each_audience() {
     let dir = TempDir::new().expect("temp dir");
@@ -139,47 +137,142 @@ async fn the_plaza_feed_reaches_exactly_each_audience() {
     let (status, body) = call(&c, u, "GET", "/api/v1/square", None, None).await;
     assert_eq!(status, 200, "visitors may read: {body}");
     assert_eq!(body["me"], Value::Null);
-    let (status, _) = call(&c, u, "POST", "/api/v1/square/posts", None, Some(json!({ "body": "hi" }))).await;
+    let (status, _) = call(
+        &c,
+        u,
+        "POST",
+        "/api/v1/square/posts",
+        None,
+        Some(json!({ "body": "hi" })),
+    )
+    .await;
     assert_eq!(status, 401, "visitors read, members post");
     let (status, _) = call(&c, u, "GET", "/api/v1/square", Some("not-a-key"), None).await;
-    assert_eq!(status, 401, "a stale key is told to sign in again, not shown a visitor's feed");
+    assert_eq!(
+        status, 401,
+        "a stale key is told to sign in again, not shown a visitor's feed"
+    );
 
-    let (status, body) = call(&c, u, "POST", "/api/v1/square/circles", Some(&ann), Some(json!({ "name": "Family", "members": ["labbob"] }))).await;
+    let (status, body) = call(
+        &c,
+        u,
+        "POST",
+        "/api/v1/square/circles",
+        Some(&ann),
+        Some(json!({ "name": "Family", "members": ["labbob"] })),
+    )
+    .await;
     assert_eq!(status, 200, "{body}");
-    let circle = body["circle"]["id"].as_str().expect("circle id").to_string();
-    let (status, _) = call(&c, u, "POST", "/api/v1/square/circles", Some(&ann), Some(json!({ "name": "X", "members": ["nobody-here"] }))).await;
+    let circle = body["circle"]["id"]
+        .as_str()
+        .expect("circle id")
+        .to_string();
+    let (status, _) = call(
+        &c,
+        u,
+        "POST",
+        "/api/v1/square/circles",
+        Some(&ann),
+        Some(json!({ "name": "X", "members": ["nobody-here"] })),
+    )
+    .await;
     assert_eq!(status, 400, "circles hold real members only");
 
-    for (words, audience) in [("to all", json!({ "audience": "everyone" })), ("to kin", json!({ "audience": "kin" })), ("to family", json!({ "audience": "circle", "circle": circle })), ("to me", json!({ "audience": "only_me" }))] {
+    for (words, audience) in [
+        ("to all", json!({ "audience": "everyone" })),
+        ("to kin", json!({ "audience": "kin" })),
+        (
+            "to family",
+            json!({ "audience": "circle", "circle": circle }),
+        ),
+        ("to me", json!({ "audience": "only_me" })),
+    ] {
         let mut post = audience;
         post["body"] = json!(words);
-        post["attachments"] = json!([{ "kind": "link", "url": "https://example.com/x", "title": "X" }]);
-        let (status, body) = call(&c, u, "POST", "/api/v1/square/posts", Some(&ann), Some(post)).await;
+        post["attachments"] =
+            json!([{ "kind": "link", "url": "https://example.com/x", "title": "X" }]);
+        let (status, body) = call(
+            &c,
+            u,
+            "POST",
+            "/api/v1/square/posts",
+            Some(&ann),
+            Some(post),
+        )
+        .await;
         assert_eq!(status, 200, "{body}");
     }
     let (status, _) = call(&c, u, "POST", "/api/v1/square/posts", Some(&ann), Some(json!({ "body": "x", "attachments": [{ "kind": "link", "url": "javascript:alert(1)" }] }))).await;
     assert_eq!(status, 400, "only web links and Macksie pages");
 
-    let seen = |body: &Value| body["posts"].as_array().unwrap().iter().map(|p| p["body"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let seen = |body: &Value| {
+        body["posts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|p| p["body"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
     let (_, body) = call(&c, u, "GET", "/api/v1/square", None, None).await;
     assert_eq!(seen(&body), vec!["to all"]);
     let (_, body) = call(&c, u, "GET", "/api/v1/square", Some(&cat), None).await;
     assert_eq!(seen(&body), vec!["to all"]);
     let (_, body) = call(&c, u, "GET", "/api/v1/square", Some(&bob), None).await;
     assert_eq!(seen(&body), vec!["to family", "to kin", "to all"]);
-    assert!(body["posts"][0]["audience"]["circle"].is_null(), "only the author learns which circle");
+    assert!(
+        body["posts"][0]["audience"]["circle"].is_null(),
+        "only the author learns which circle"
+    );
     let (_, body) = call(&c, u, "GET", "/api/v1/square", Some(&ann), None).await;
     assert_eq!(seen(&body).len(), 4);
     assert_eq!(body["circles"][0]["name"], "Family");
 
     let first = body["posts"][3]["id"].as_str().unwrap().to_string();
-    let (status, body) = call(&c, u, "POST", &format!("/api/v1/square/posts/{first}/cheer"), Some(&cat), Some(json!({}))).await;
+    let (status, body) = call(
+        &c,
+        u,
+        "POST",
+        &format!("/api/v1/square/posts/{first}/cheer"),
+        Some(&cat),
+        Some(json!({})),
+    )
+    .await;
     assert_eq!((status, body["post"]["cheers"].as_u64()), (200, Some(1)));
-    let (status, body) = call(&c, u, "POST", &format!("/api/v1/square/posts/{first}/comments"), Some(&cat), Some(json!({ "body": "nice" }))).await;
-    assert_eq!((status, body["post"]["comments"][0]["body"].as_str()), (200, Some("nice")));
-    let (status, _) = call(&c, u, "DELETE", &format!("/api/v1/square/posts/{first}"), Some(&cat), None).await;
+    let (status, body) = call(
+        &c,
+        u,
+        "POST",
+        &format!("/api/v1/square/posts/{first}/comments"),
+        Some(&cat),
+        Some(json!({ "body": "nice" })),
+    )
+    .await;
+    assert_eq!(
+        (status, body["post"]["comments"][0]["body"].as_str()),
+        (200, Some("nice"))
+    );
+    let (status, _) = call(
+        &c,
+        u,
+        "DELETE",
+        &format!("/api/v1/square/posts/{first}"),
+        Some(&cat),
+        None,
+    )
+    .await;
     assert_eq!(status, 403, "only its author takes a post down");
-    let (status, _) = call(&c, u, "DELETE", &format!("/api/v1/square/posts/{first}"), Some(&ann), None).await;
+    let (status, _) = call(
+        &c,
+        u,
+        "DELETE",
+        &format!("/api/v1/square/posts/{first}"),
+        Some(&ann),
+        None,
+    )
+    .await;
     assert_eq!(status, 200);
-    assert!(dir.path().join("square.json").exists(), "the Plaza is kept in the Core's own folder");
+    assert!(
+        dir.path().join("square.json").exists(),
+        "the Plaza is kept in the Core's own folder"
+    );
 }

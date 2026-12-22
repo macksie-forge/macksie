@@ -142,8 +142,8 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     if !path.exists() {
         return Ok(T::default());
     }
-    let bytes =
-        crate::state_seal::read(path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+    let bytes = crate::state_seal::read(path)
+        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     if bytes.is_empty() {
         return Ok(T::default());
     }

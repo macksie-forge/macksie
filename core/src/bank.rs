@@ -1360,7 +1360,8 @@ mod tests {
         assert_eq!(rows[1].balance_sats, 7000);
 
         // And the ledger on disk tells the same story.
-        let text = crate::state_seal::read_to_string(dir.path().join(ACCRUAL_FILE)).expect("ledger file");
+        let text =
+            crate::state_seal::read_to_string(dir.path().join(ACCRUAL_FILE)).expect("ledger file");
         let on_disk: Vec<AccrualRow> = serde_json::from_str(&text).expect("ledger parses");
         assert_eq!(on_disk, rows);
     }

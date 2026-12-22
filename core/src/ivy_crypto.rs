@@ -93,7 +93,15 @@ fn cipher(key: &[u8; 32]) -> Aes256Gcm {
 }
 
 fn subkey(owner_key: &[u8; 32], purpose: &str, id: &str, salt: &[u8]) -> Key {
-    hmac(owner_key, &[b"macksie-ivy-file-v1", purpose.as_bytes(), id.as_bytes(), salt])
+    hmac(
+        owner_key,
+        &[
+            b"macksie-ivy-file-v1",
+            purpose.as_bytes(),
+            id.as_bytes(),
+            salt,
+        ],
+    )
 }
 
 fn piece_nonce(index: u64) -> [u8; NONCE_BYTES] {
@@ -124,7 +132,9 @@ pub struct IvyKeyring {
 
 impl std::fmt::Debug for IvyKeyring {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("IvyKeyring").field("path", &self.path).finish_non_exhaustive()
+        f.debug_struct("IvyKeyring")
+            .field("path", &self.path)
+            .finish_non_exhaustive()
     }
 }
 
@@ -133,12 +143,19 @@ impl IvyKeyring {
     /// the device's exchange private key.
     pub fn open(path: PathBuf, device_exchange_private: &[u8; 32]) -> AppResult<Self> {
         let wrap = hmac(device_exchange_private, &[WRAP_LABEL]);
-        let ring = Self { path, wrap, open: Mutex::new(BTreeMap::new()) };
+        let ring = Self {
+            path,
+            wrap,
+            open: Mutex::new(BTreeMap::new()),
+        };
         if ring.path.exists() {
             fs::set_permissions(&ring.path, fs::Permissions::from_mode(0o600))
                 .map_err(|e| format!("Could not secure {}: {e}", ring.path.display()))?;
             let file = ring.read_file()?;
-            let mut open = ring.open.lock().map_err(|_| "Ivy keys are busy.".to_string())?;
+            let mut open = ring
+                .open
+                .lock()
+                .map_err(|_| "Ivy keys are busy.".to_string())?;
             for (label, sealed) in &file.keys {
                 open.insert(label.clone(), ring.unwrap_key(label, sealed)?);
             }
@@ -162,7 +179,9 @@ impl IvyKeyring {
     }
 
     fn unwrap_key(&self, label: &str, sealed: &str) -> AppResult<Key> {
-        let bytes = STANDARD.decode(sealed).map_err(|_| "Invalid Ivy key encoding".to_string())?;
+        let bytes = STANDARD
+            .decode(sealed)
+            .map_err(|_| "Invalid Ivy key encoding".to_string())?;
         if bytes.len() != NONCE_BYTES + 32 + TAG_BYTES {
             return Err("Invalid Ivy key length".to_string());
         }
@@ -182,21 +201,42 @@ impl IvyKeyring {
     /// The owner's key, made (and kept, sealed) the first time it is asked for.
     pub fn key_for(&self, owner: &str) -> AppResult<Key> {
         let label = self.label(owner);
-        let mut open = self.open.lock().map_err(|_| "Ivy keys are busy.".to_string())?;
+        let mut open = self
+            .open
+            .lock()
+            .map_err(|_| "Ivy keys are busy.".to_string())?;
         if let Some(key) = open.get(&label) {
             return Ok(key.clone());
         }
         let key: Key = Zeroizing::new(random::<32>());
         let nonce = random::<NONCE_BYTES>();
         let body = cipher(&self.wrap)
-            .encrypt(Nonce::from_slice(&nonce), Payload { msg: key.as_slice(), aad: label.as_bytes() })
+            .encrypt(
+                Nonce::from_slice(&nonce),
+                Payload {
+                    msg: key.as_slice(),
+                    aad: label.as_bytes(),
+                },
+            )
             .map_err(|_| "Could not seal an Ivy key".to_string())?;
         let mut sealed = nonce.to_vec();
         sealed.extend_from_slice(&body);
-        let mut file = if self.path.exists() { self.read_file()? } else { KeyFile { version: 1, keys: BTreeMap::new() } };
+        let mut file = if self.path.exists() {
+            self.read_file()?
+        } else {
+            KeyFile {
+                version: 1,
+                keys: BTreeMap::new(),
+            }
+        };
         file.version = 1;
         file.keys.insert(label.clone(), STANDARD.encode(sealed));
-        write_atomic(&self.path, serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?.as_bytes())?;
+        write_atomic(
+            &self.path,
+            serde_json::to_string_pretty(&file)
+                .map_err(|e| e.to_string())?
+                .as_bytes(),
+        )?;
         open.insert(label, key.clone());
         Ok(key)
     }
@@ -205,7 +245,10 @@ impl IvyKeyring {
     /// nothing encrypted to lose).
     pub fn has_key(&self, owner: &str) -> bool {
         let label = self.label(owner);
-        self.open.lock().map(|open| open.contains_key(&label)).unwrap_or(false)
+        self.open
+            .lock()
+            .map(|open| open.contains_key(&label))
+            .unwrap_or(false)
     }
 }
 
@@ -213,7 +256,10 @@ impl IvyKeyring {
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
     let tmp = path.with_extension(format!(
         "{}tmp",
-        path.extension().and_then(|e| e.to_str()).map(|e| format!("{e}.")).unwrap_or_default()
+        path.extension()
+            .and_then(|e| e.to_str())
+            .map(|e| format!("{e}."))
+            .unwrap_or_default()
     ));
     let _ = fs::remove_file(&tmp);
     let mut file = OpenOptions::new()
@@ -246,13 +292,24 @@ pub fn seal(owner_key: &[u8; 32], purpose: &str, id: &str, plain: &[u8]) -> AppR
     out.extend_from_slice(&nonce);
     let aad = out.clone();
     let body = cipher(&key)
-        .encrypt(Nonce::from_slice(&nonce), Payload { msg: plain, aad: &aad })
+        .encrypt(
+            Nonce::from_slice(&nonce),
+            Payload {
+                msg: plain,
+                aad: &aad,
+            },
+        )
         .map_err(|_| "Could not seal an Ivy file".to_string())?;
     out.extend_from_slice(&body);
     Ok(out)
 }
 
-pub fn open_sealed(owner_key: &[u8; 32], purpose: &str, id: &str, sealed: &[u8]) -> AppResult<Vec<u8>> {
+pub fn open_sealed(
+    owner_key: &[u8; 32],
+    purpose: &str,
+    id: &str,
+    sealed: &[u8],
+) -> AppResult<Vec<u8>> {
     let head = 8 + SALT_BYTES + NONCE_BYTES;
     if !is_sealed(sealed) || sealed.len() < head + TAG_BYTES {
         return Err("Not a sealed Ivy file".to_string());
@@ -261,8 +318,16 @@ pub fn open_sealed(owner_key: &[u8; 32], purpose: &str, id: &str, sealed: &[u8])
     let nonce = &sealed[8 + SALT_BYTES..head];
     let key = subkey(owner_key, purpose, id, salt);
     cipher(&key)
-        .decrypt(Nonce::from_slice(nonce), Payload { msg: &sealed[head..], aad: &sealed[..head] })
-        .map_err(|_| "An Ivy file did not open: it was changed, or it belongs to another key.".to_string())
+        .decrypt(
+            Nonce::from_slice(nonce),
+            Payload {
+                msg: &sealed[head..],
+                aad: &sealed[..head],
+            },
+        )
+        .map_err(|_| {
+            "An Ivy file did not open: it was changed, or it belongs to another key.".to_string()
+        })
 }
 
 // ---------------------------------------------------------------------------
@@ -272,7 +337,10 @@ pub fn open_sealed(owner_key: &[u8; 32], purpose: &str, id: &str, sealed: &[u8])
 /// Whether the file at `path` is a sealed Ivy video.
 pub fn is_sealed_video_file(path: &Path) -> bool {
     let mut magic = [0u8; 8];
-    File::open(path).and_then(|mut f| f.read_exact(&mut magic)).is_ok() && &magic == VIDEO_MAGIC
+    File::open(path)
+        .and_then(|mut f| f.read_exact(&mut magic))
+        .is_ok()
+        && &magic == VIDEO_MAGIC
 }
 
 /// The size a sealed video of `plain_len` bytes takes on disk.
@@ -283,7 +351,12 @@ pub fn sealed_video_len(plain_len: u64) -> u64 {
 
 /// Seal `plain` into a new file at `path` (0600, created fresh), one piece
 /// at a time, so a big clip is never held twice in memory.
-pub fn write_sealed_video(path: &Path, owner_key: &[u8; 32], video_id: &str, plain: &[u8]) -> AppResult<()> {
+pub fn write_sealed_video(
+    path: &Path,
+    owner_key: &[u8; 32],
+    video_id: &str,
+    plain: &[u8],
+) -> AppResult<()> {
     let salt = random::<SALT_BYTES>();
     let mut header = Vec::with_capacity(VIDEO_HEADER_BYTES);
     header.extend_from_slice(VIDEO_MAGIC);
@@ -298,15 +371,25 @@ pub fn write_sealed_video(path: &Path, owner_key: &[u8; 32], video_id: &str, pla
         .mode(0o600)
         .open(path)
         .map_err(|e| format!("Could not write file {}: {e}", path.display()))?;
-    let mut write = |bytes: &[u8]| file.write_all(bytes).map_err(|e| format!("Could not write bytes: {e}"));
+    let mut write = |bytes: &[u8]| {
+        file.write_all(bytes)
+            .map_err(|e| format!("Could not write bytes: {e}"))
+    };
     write(&header)?;
     for (index, piece) in plain.chunks(PIECE_BYTES).enumerate() {
         let sealed = aes
-            .encrypt(Nonce::from_slice(&piece_nonce(index as u64)), Payload { msg: piece, aad: &header })
+            .encrypt(
+                Nonce::from_slice(&piece_nonce(index as u64)),
+                Payload {
+                    msg: piece,
+                    aad: &header,
+                },
+            )
             .map_err(|_| "Could not seal a video piece".to_string())?;
         write(&sealed)?;
     }
-    file.sync_all().map_err(|e| format!("Could not sync file: {e}"))
+    file.sync_all()
+        .map_err(|e| format!("Could not sync file: {e}"))
 }
 
 struct VideoHeader {
@@ -317,7 +400,8 @@ struct VideoHeader {
 
 fn read_header(file: &mut File) -> AppResult<VideoHeader> {
     let mut bytes = [0u8; VIDEO_HEADER_BYTES];
-    file.read_exact(&mut bytes).map_err(|_| "Not a sealed Ivy video".to_string())?;
+    file.read_exact(&mut bytes)
+        .map_err(|_| "Not a sealed Ivy video".to_string())?;
     if &bytes[..8] != VIDEO_MAGIC {
         return Err("Not a sealed Ivy video".to_string());
     }
@@ -326,7 +410,11 @@ fn read_header(file: &mut File) -> AppResult<VideoHeader> {
     if piece == 0 || piece > 16 * 1024 * 1024 {
         return Err("A sealed Ivy video names an impossible piece size".to_string());
     }
-    Ok(VideoHeader { bytes, plain_len, piece })
+    Ok(VideoHeader {
+        bytes,
+        plain_len,
+        piece,
+    })
 }
 
 /// The plain length of the sealed video at `path`.
@@ -351,7 +439,10 @@ pub struct SealedVideoRange {
 
 impl std::fmt::Debug for SealedVideoRange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SealedVideoRange").field("start", &self.start).field("end", &self.end).finish_non_exhaustive()
+        f.debug_struct("SealedVideoRange")
+            .field("start", &self.start)
+            .field("end", &self.end)
+            .finish_non_exhaustive()
     }
 }
 
@@ -375,20 +466,39 @@ pub fn open_sealed_video_range(
     }
     // The file must be exactly as long as its header says: a cut file
     // (its last pieces dropped) is refused, never played short.
-    let on_disk = file.metadata().map_err(|e| format!("Could not read video file: {e}"))?.len();
+    let on_disk = file
+        .metadata()
+        .map_err(|e| format!("Could not read video file: {e}"))?
+        .len();
     let pieces = header.plain_len.div_ceil(header.piece);
     if on_disk != VIDEO_HEADER_BYTES as u64 + header.plain_len + pieces * TAG_BYTES as u64 {
         return Err("A sealed Ivy video is the wrong length: it was changed or cut".to_string());
     }
-    let key = subkey(owner_key, "video", video_id, &header.bytes[8..8 + SALT_BYTES]);
+    let key = subkey(
+        owner_key,
+        "video",
+        video_id,
+        &header.bytes[8..8 + SALT_BYTES],
+    );
     let aes = cipher(&key);
     let first = start / header.piece;
     let last = end / header.piece;
     let sealed_piece = header.piece + TAG_BYTES as u64;
-    file.seek(SeekFrom::Start(VIDEO_HEADER_BYTES as u64 + first * sealed_piece))
-        .map_err(|e| format!("Could not read video file: {e}"))?;
+    file.seek(SeekFrom::Start(
+        VIDEO_HEADER_BYTES as u64 + first * sealed_piece,
+    ))
+    .map_err(|e| format!("Could not read video file: {e}"))?;
     let buffer = vec![0u8; sealed_piece as usize];
-    Ok(SealedVideoRange { file, aes, header, start, end, next_index: first, last_index: last, buffer })
+    Ok(SealedVideoRange {
+        file,
+        aes,
+        header,
+        start,
+        end,
+        next_index: first,
+        last_index: last,
+        buffer,
+    })
 }
 
 impl SealedVideoRange {
@@ -497,7 +607,11 @@ impl UploadKey {
     /// Open every record read from `reader`, in order, one record at a
     /// time: a 2 GiB Saga's `.part` is never held whole beside its plain
     /// bytes. `expected_plain` only sizes the buffer up front.
-    pub fn open_records_from<R: Read>(&self, mut reader: R, expected_plain: u64) -> AppResult<Vec<u8>> {
+    pub fn open_records_from<R: Read>(
+        &self,
+        mut reader: R,
+        expected_plain: u64,
+    ) -> AppResult<Vec<u8>> {
         let aes = cipher(&self.0);
         let mut out = Vec::with_capacity(expected_plain.min(isize::MAX as u64) as usize);
         let mut record = Vec::new();
@@ -564,14 +678,30 @@ mod tests {
         let bo = ring.key_for("bo").unwrap();
         assert_ne!(*ana, *bo, "every owner has a key of their own");
         let on_disk = crate::state_seal::read(&path).unwrap();
-        assert!(!on_disk.windows(32).any(|w| w == ana.as_slice()), "no raw key rests on disk");
+        assert!(
+            !on_disk.windows(32).any(|w| w == ana.as_slice()),
+            "no raw key rests on disk"
+        );
         let text = String::from_utf8_lossy(&on_disk);
-        assert!(!text.contains("\"ana\"") && !text.contains("\"bo\""), "the key file names no owner: {text}");
-        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert!(
+            !text.contains("\"ana\"") && !text.contains("\"bo\""),
+            "the key file names no owner: {text}"
+        );
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         let again = IvyKeyring::open(path.clone(), &device_secret(7)).unwrap();
-        assert_eq!(*again.key_for("ana").unwrap(), *ana, "the same key comes back");
+        assert_eq!(
+            *again.key_for("ana").unwrap(),
+            *ana,
+            "the same key comes back"
+        );
         let error = IvyKeyring::open(path, &device_secret(8)).unwrap_err();
-        assert!(error.contains("device key"), "another device key cannot open them: {error}");
+        assert!(
+            error.contains("device key"),
+            "another device key cannot open them: {error}"
+        );
     }
 
     #[test]
@@ -581,33 +711,71 @@ mod tests {
         let boxed = seal(&key, "captions", "v1", b"WEBVTT\n\nhello").unwrap();
         assert!(is_sealed(&boxed));
         assert!(!boxed.windows(5).any(|w| w == b"hello"));
-        assert_eq!(open_sealed(&key, "captions", "v1", &boxed).unwrap(), b"WEBVTT\n\nhello");
-        assert!(open_sealed(&other, "captions", "v1", &boxed).is_err(), "another owner's key");
-        assert!(open_sealed(&key, "captions", "v2", &boxed).is_err(), "moved to another clip");
-        assert!(open_sealed(&key, "cover", "v1", &boxed).is_err(), "used for another purpose");
+        assert_eq!(
+            open_sealed(&key, "captions", "v1", &boxed).unwrap(),
+            b"WEBVTT\n\nhello"
+        );
+        assert!(
+            open_sealed(&other, "captions", "v1", &boxed).is_err(),
+            "another owner's key"
+        );
+        assert!(
+            open_sealed(&key, "captions", "v2", &boxed).is_err(),
+            "moved to another clip"
+        );
+        assert!(
+            open_sealed(&key, "cover", "v1", &boxed).is_err(),
+            "used for another purpose"
+        );
         let mut changed = boxed.clone();
         *changed.last_mut().unwrap() ^= 1;
-        assert!(open_sealed(&key, "captions", "v1", &changed).is_err(), "a changed byte");
+        assert!(
+            open_sealed(&key, "captions", "v1", &changed).is_err(),
+            "a changed byte"
+        );
     }
 
     #[test]
     fn videos_seal_in_pieces_and_any_range_opens_exactly() {
         let dir = tempdir().unwrap();
         let key = [9u8; 32];
-        for len in [1usize, 100, PIECE_BYTES - 1, PIECE_BYTES, PIECE_BYTES + 1, 3 * PIECE_BYTES + 777] {
+        for len in [
+            1usize,
+            100,
+            PIECE_BYTES - 1,
+            PIECE_BYTES,
+            PIECE_BYTES + 1,
+            3 * PIECE_BYTES + 777,
+        ] {
             let path = dir.path().join(format!("v{len}.ivy"));
             let bytes = plain(len);
             write_sealed_video(&path, &key, "vid", &bytes).unwrap();
             assert!(is_sealed_video_file(&path));
-            assert_eq!(fs::metadata(&path).unwrap().len(), sealed_video_len(len as u64));
+            assert_eq!(
+                fs::metadata(&path).unwrap().len(),
+                sealed_video_len(len as u64)
+            );
             assert_eq!(sealed_video_plain_len(&path).unwrap(), len as u64);
             assert_eq!(read_sealed_video(&path, &key, "vid").unwrap(), bytes);
             let l = len as u64;
-            for (s, e) in [(0, 0), (0, l - 1), (l / 2, l - 1), (l - 1, l - 1), (l / 3, (l / 3 + PIECE_BYTES as u64 + 5).min(l - 1))] {
+            for (s, e) in [
+                (0, 0),
+                (0, l - 1),
+                (l / 2, l - 1),
+                (l - 1, l - 1),
+                (l / 3, (l / 3 + PIECE_BYTES as u64 + 5).min(l - 1)),
+            ] {
                 let got = read_sealed_video_range(&path, &key, "vid", s, e).unwrap();
-                assert_eq!(got, bytes[s as usize..=e as usize].to_vec(), "len {len} range {s}-{e}");
+                assert_eq!(
+                    got,
+                    bytes[s as usize..=e as usize].to_vec(),
+                    "len {len} range {s}-{e}"
+                );
             }
-            assert!(read_sealed_video_range(&path, &key, "vid", 0, l).is_err(), "past the end");
+            assert!(
+                read_sealed_video_range(&path, &key, "vid", 0, l).is_err(),
+                "past the end"
+            );
         }
     }
 
@@ -619,7 +787,10 @@ mod tests {
         let bytes = plain(2 * PIECE_BYTES + 10);
         write_sealed_video(&path, &key, "vid", &bytes).unwrap();
         let raw = crate::state_seal::read(&path).unwrap();
-        assert!(!raw.windows(64).any(|w| w == &bytes[1000..1064]), "no plain run rests on disk");
+        assert!(
+            !raw.windows(64).any(|w| w == &bytes[1000..1064]),
+            "no plain run rests on disk"
+        );
         assert!(read_sealed_video(&path, &[1u8; 32], "vid").is_err());
         assert!(read_sealed_video(&path, &key, "other").is_err());
         let mut changed = raw.clone();
@@ -628,21 +799,32 @@ mod tests {
         assert!(read_sealed_video_range(&path, &key, "vid", 0, 10).is_err());
         let sealed_piece = PIECE_BYTES + TAG_BYTES;
         fs::write(&path, &raw[..raw.len() - (10 + TAG_BYTES)]).unwrap();
-        assert!(read_sealed_video_range(&path, &key, "vid", 0, 10).is_err(), "cut short");
+        assert!(
+            read_sealed_video_range(&path, &key, "vid", 0, 10).is_err(),
+            "cut short"
+        );
         // Two pieces swapped: each opens only at its own place.
         let mut swapped = raw[..VIDEO_HEADER_BYTES].to_vec();
-        swapped.extend_from_slice(&raw[VIDEO_HEADER_BYTES + sealed_piece..VIDEO_HEADER_BYTES + 2 * sealed_piece]);
+        swapped.extend_from_slice(
+            &raw[VIDEO_HEADER_BYTES + sealed_piece..VIDEO_HEADER_BYTES + 2 * sealed_piece],
+        );
         swapped.extend_from_slice(&raw[VIDEO_HEADER_BYTES..VIDEO_HEADER_BYTES + sealed_piece]);
         swapped.extend_from_slice(&raw[VIDEO_HEADER_BYTES + 2 * sealed_piece..]);
         fs::write(&path, &swapped).unwrap();
-        assert!(read_sealed_video_range(&path, &key, "vid", 0, 10).is_err(), "pieces reordered");
+        assert!(
+            read_sealed_video_range(&path, &key, "vid", 0, 10).is_err(),
+            "pieces reordered"
+        );
     }
 
     #[test]
     fn upload_records_open_in_order_and_only_with_their_key() {
         let key = UploadKey::generate();
         let mut part = Vec::new();
-        for (i, piece) in [b"first ".as_slice(), b"second ", b"third"].iter().enumerate() {
+        for (i, piece) in [b"first ".as_slice(), b"second ", b"third"]
+            .iter()
+            .enumerate()
+        {
             part.extend_from_slice(&key.seal_record(i as u64, piece).unwrap());
         }
         assert!(!part.windows(6).any(|w| w == b"second"));

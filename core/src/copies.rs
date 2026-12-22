@@ -31,9 +31,7 @@
 //! Hidden files and folders (sync bookkeeping such as `.stfolder`)
 //! and symlinks never count on either side.
 
-use crate::{
-    paths::{state_dir, write_private_file_atomic},
-};
+use crate::paths::{state_dir, write_private_file_atomic};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -58,7 +56,10 @@ pub const LIBRARIES: &[(&str, &str)] = &[
 ];
 
 pub fn library_label(id: &str) -> Option<&'static str> {
-    LIBRARIES.iter().find(|(key, _)| *key == id).map(|(_, label)| *label)
+    LIBRARIES
+        .iter()
+        .find(|(key, _)| *key == id)
+        .map(|(_, label)| *label)
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -107,7 +108,10 @@ pub fn load_copies_store(base_dir: Option<&Path>) -> CopiesStore {
         .and_then(|path| crate::state_seal::read_to_string(path).ok())
         .and_then(|text| serde_json::from_str::<Data>(&text).ok())
         .unwrap_or_default();
-    CopiesStore { path, inner: Mutex::new(data) }
+    CopiesStore {
+        path,
+        inner: Mutex::new(data),
+    }
 }
 
 /// What a library looks like on this computer: relative path → size.
@@ -129,7 +133,11 @@ pub fn scan_tree(root: &Path, skip_top: &[&str]) -> std::io::Result<Tree> {
             if kind.is_symlink() {
                 continue;
             }
-            let rel = if prefix.is_empty() { name } else { format!("{prefix}/{name}") };
+            let rel = if prefix.is_empty() {
+                name
+            } else {
+                format!("{prefix}/{name}")
+            };
             if kind.is_dir() {
                 stack.push((entry.path(), rel));
             } else if kind.is_file() {
@@ -164,7 +172,12 @@ pub fn compare(source: &Tree, target: &Path, now: u64) -> Check {
         .count() as u64;
     Check {
         verified_at: now,
-        state: if matched == expected { "current" } else { "behind" }.into(),
+        state: if matched == expected {
+            "current"
+        } else {
+            "behind"
+        }
+        .into(),
         files_expected: expected,
         files_found: matched,
         reported: false,
@@ -182,7 +195,10 @@ pub struct HolderStanding {
 impl HolderStanding {
     pub fn from_jewel(jewel: &Value) -> Self {
         HolderStanding {
-            held_by: jewel.get("held_by").and_then(|v| v.as_str()).map(String::from),
+            held_by: jewel
+                .get("held_by")
+                .and_then(|v| v.as_str())
+                .map(String::from),
             last_run_at: jewel.get("last_run_at").and_then(|v| v.as_u64()),
             current: jewel.get("holder_copy_current").and_then(|v| v.as_bool()),
         }
@@ -199,7 +215,9 @@ fn clean_name(raw: &str) -> Result<String, String> {
 
 impl CopiesStore {
     fn save(&self, data: &Data) -> Result<(), String> {
-        let Some(path) = &self.path else { return Ok(()) };
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
         let text = serde_json::to_string_pretty(data).map_err(|e| e.to_string())?;
         write_private_file_atomic(path, format!("{text}\n")).map_err(|e| e.to_string())
     }
@@ -281,7 +299,11 @@ impl CopiesStore {
             })
             .cloned()
             .ok_or("Add this computer as a copy first.")?;
-        let state = if files_held >= expected { "current" } else { "behind" };
+        let state = if files_held >= expected {
+            "current"
+        } else {
+            "behind"
+        };
         data.checks.insert(
             place.id,
             Check {
@@ -301,10 +323,13 @@ impl CopiesStore {
         let mut data = self.inner.lock().expect("copies lock");
         let places = data.places.clone();
         for place in places {
-            let Some(source) = sources.get(&place.library) else { continue };
+            let Some(source) = sources.get(&place.library) else {
+                continue;
+            };
             match place.path.as_deref() {
                 Some(path) => {
-                    data.checks.insert(place.id.clone(), compare(source, Path::new(path), now));
+                    data.checks
+                        .insert(place.id.clone(), compare(source, Path::new(path), now));
                 }
                 None => {
                     // A reporting computer: only its own report counts. An
@@ -353,12 +378,30 @@ impl CopiesStore {
             if *id == "data" {
                 if let Some(holder_name) = &holder.held_by {
                     let (state, words, at) = match (holder.last_run_at, holder.current) {
-                        (None, _) => ("unverified", "Not backed up yet — the first backup has not run.", None),
-                        (Some(at), Some(true)) => ("current", "Up to date — sealed, so only you can read it.", Some(at)),
-                        (Some(at), Some(false)) => ("behind", "Behind — the last backup did not finish; it tries again on its own.", Some(at)),
-                        (Some(at), None) => ("unverified", "Not confirmed — the last backup has not been checked.", Some(at)),
+                        (None, _) => (
+                            "unverified",
+                            "Not backed up yet — the first backup has not run.",
+                            None,
+                        ),
+                        (Some(at), Some(true)) => (
+                            "current",
+                            "Up to date — sealed, so only you can read it.",
+                            Some(at),
+                        ),
+                        (Some(at), Some(false)) => (
+                            "behind",
+                            "Behind — the last backup did not finish; it tries again on its own.",
+                            Some(at),
+                        ),
+                        (Some(at), None) => (
+                            "unverified",
+                            "Not confirmed — the last backup has not been checked.",
+                            Some(at),
+                        ),
                     };
-                    let stale = at.map(|at| now.saturating_sub(at) > STALE_AFTER_SECONDS).unwrap_or(false);
+                    let stale = at
+                        .map(|at| now.saturating_sub(at) > STALE_AFTER_SECONDS)
+                        .unwrap_or(false);
                     let (state, words) = if state == "current" && stale {
                         ("stale", "Not checked for several days.")
                     } else {
@@ -375,13 +418,27 @@ impl CopiesStore {
                 }
             }
             for place in named {
-                let kind_label = if place.kind == "backup_drive" { "backup_drive" } else { "computer" };
+                let kind_label = if place.kind == "backup_drive" {
+                    "backup_drive"
+                } else {
+                    "computer"
+                };
                 let (state, words, at, found, expected, reported) = match checks.get(&place.id) {
-                    None => ("unverified", "Never checked yet.".to_string(), None, None, None, false),
+                    None => (
+                        "unverified",
+                        "Never checked yet.".to_string(),
+                        None,
+                        None,
+                        None,
+                        false,
+                    ),
                     Some(check) => {
                         let stale = now.saturating_sub(check.verified_at) > STALE_AFTER_SECONDS;
                         let (state, words) = match check.state.as_str() {
-                            "unreachable" => ("unreachable", "Can't be reached right now — is it plugged in?".to_string()),
+                            "unreachable" => (
+                                "unreachable",
+                                "Can't be reached right now — is it plugged in?".to_string(),
+                            ),
                             "behind" => (
                                 "behind",
                                 format!(
@@ -389,11 +446,24 @@ impl CopiesStore {
                                     check.files_found, check.files_expected
                                 ),
                             ),
-                            _ if stale => ("stale", "Was complete, but not checked for several days.".to_string()),
-                            _ if check.reported => ("current", "Complete, as reported by that computer.".to_string()),
+                            _ if stale => (
+                                "stale",
+                                "Was complete, but not checked for several days.".to_string(),
+                            ),
+                            _ if check.reported => (
+                                "current",
+                                "Complete, as reported by that computer.".to_string(),
+                            ),
                             _ => ("current", "Complete — every file matches.".to_string()),
                         };
-                        (state, words, Some(check.verified_at), Some(check.files_found), Some(check.files_expected), check.reported)
+                        (
+                            state,
+                            words,
+                            Some(check.verified_at),
+                            Some(check.files_found),
+                            Some(check.files_expected),
+                            check.reported,
+                        )
                     }
                 };
                 copies.push(json!({
@@ -410,7 +480,10 @@ impl CopiesStore {
                 }));
             }
             let confirmed = copies.iter().filter(|c| c["counted"] == true).count();
-            let verified: Vec<u64> = copies.iter().filter_map(|c| c["verified_at"].as_u64()).collect();
+            let verified: Vec<u64> = copies
+                .iter()
+                .filter_map(|c| c["verified_at"].as_u64())
+                .collect();
             let oldest = verified.iter().copied().min();
             if let Some(newest) = verified.iter().copied().max() {
                 last_any = Some(last_any.map_or(newest, |l: u64| l.max(newest)));
@@ -432,17 +505,23 @@ pub fn stats(tree: &Tree) -> (u64, u64) {
     (tree.len() as u64, tree.values().sum())
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn store() -> CopiesStore {
-        CopiesStore { path: None, inner: Mutex::new(Data::default()) }
+        CopiesStore {
+            path: None,
+            inner: Mutex::new(Data::default()),
+        }
     }
 
     fn holder(last: Option<u64>, current: Option<bool>) -> HolderStanding {
-        HolderStanding { held_by: Some("knight".into()), last_run_at: last, current }
+        HolderStanding {
+            held_by: Some("knight".into()),
+            last_run_at: last,
+            current,
+        }
     }
 
     fn data_copies(report: &Value) -> Vec<Value> {
@@ -470,7 +549,11 @@ mod tests {
         let r = s.report(&locals, &holder(None, None), now);
         assert_eq!(data_copies(&r)[1]["state"], "unverified");
         assert_eq!(r["libraries"][0]["confirmed"], 1);
-        let r = s.report(&locals, &holder(Some(now - STALE_AFTER_SECONDS - 5), Some(true)), now);
+        let r = s.report(
+            &locals,
+            &holder(Some(now - STALE_AFTER_SECONDS - 5), Some(true)),
+            now,
+        );
         assert_eq!(data_copies(&r)[1]["state"], "stale");
         assert_eq!(data_copies(&r)[1]["counted"], false);
     }
@@ -478,13 +561,25 @@ mod tests {
     #[test]
     fn an_old_complete_check_goes_stale_and_leaves_the_count() {
         let s = store();
-        let place = s.add_place("data", "drive", "backup_drive", Some("/mnt/x"), 100).unwrap();
+        let place = s
+            .add_place("data", "drive", "backup_drive", Some("/mnt/x"), 100)
+            .unwrap();
         s.inner.lock().unwrap().checks.insert(
             place.id,
-            Check { verified_at: 100, state: "current".into(), files_expected: 1, files_found: 1, reported: false },
+            Check {
+                verified_at: 100,
+                state: "current".into(),
+                files_expected: 1,
+                files_found: 1,
+                reported: false,
+            },
         );
         let locals: BTreeMap<String, (u64, u64)> = [("data".to_string(), (1, 1))].into();
-        let none = HolderStanding { held_by: None, last_run_at: None, current: None };
+        let none = HolderStanding {
+            held_by: None,
+            last_run_at: None,
+            current: None,
+        };
         let fresh = s.report(&locals, &none, 200);
         assert_eq!(fresh["libraries"][0]["confirmed"], 2);
         let late = s.report(&locals, &none, 100 + STALE_AFTER_SECONDS + 1);
@@ -497,7 +592,10 @@ mod tests {
         let s = store();
         assert!(s.add_place("videos", "x", "computer", None, 1).is_err());
         assert!(s.add_place("data", "  ", "computer", None, 1).is_err());
-        assert!(s.add_place("data", "d", "backup_drive", Some("relative"), 1).is_err());
+        assert!(
+            s.add_place("data", "d", "backup_drive", Some("relative"), 1)
+                .is_err()
+        );
         s.add_place("data", "d", "computer", None, 1).unwrap();
         assert!(s.add_place("data", "D", "computer", None, 2).is_err());
     }

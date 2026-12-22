@@ -66,9 +66,15 @@ struct ListQuery {
     archived: bool,
 }
 
-async fn list(State(state): State<Arc<AppState>>, headers: HeaderMap, Query(q): Query<ListQuery>) -> ApiResult<Value> {
+async fn list(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(q): Query<ListQuery>,
+) -> ApiResult<Value> {
     let me = member_or_owner(&state, &headers)?;
-    Ok(Json(json!({ "notes": state.notes.list(&me, &q.q, q.archived) })))
+    Ok(Json(
+        json!({ "notes": state.notes.list(&me, &q.q, q.archived) }),
+    ))
 }
 
 async fn labels(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
@@ -76,7 +82,11 @@ async fn labels(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiRe
     Ok(Json(json!({ "labels": state.notes.labels(&me) })))
 }
 
-async fn create(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(d): Json<Draft>) -> ApiResult<Value> {
+async fn create(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(d): Json<Draft>,
+) -> ApiResult<Value> {
     let me = member_or_owner(&state, &headers)?;
     let note = state.notes.create(&me, &d, now()?).map_err(bad)?;
     Ok(Json(json!({ "note": note })))
@@ -93,7 +103,11 @@ async fn update(
     Ok(Json(json!({ "note": note })))
 }
 
-async fn remove(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<Value> {
+async fn remove(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
     let me = member_or_owner(&state, &headers)?;
     state.notes.remove(&me, &id).map_err(bad)?;
     Ok(Json(json!({ "removed": id })))

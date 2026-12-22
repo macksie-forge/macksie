@@ -262,7 +262,11 @@ impl OutboxStore {
         })
         .map_err(|error| format!("Could not serialize outbox store: {error}"))?;
         // The trailing newline goes inside the sealed box (sealed at rest, state_seal).
-        let bytes = { let mut plain = bytes; plain.push(b'\n'); crate::state_seal::seal_for(&self.path, &plain)? };
+        let bytes = {
+            let mut plain = bytes;
+            plain.push(b'\n');
+            crate::state_seal::seal_for(&self.path, &plain)?
+        };
         let temporary = self.path.with_extension("json.tmp");
         let mut file = OpenOptions::new()
             .create(true)

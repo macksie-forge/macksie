@@ -399,7 +399,9 @@ impl ProofStore {
             .find(|c| c.claim_id == claim_id)
             .ok_or_else(|| "No such claim.".to_string())?;
         if claim.is_settled() {
-            return Err("This claim already wears a stamp. Reopen it with new evidence first.".to_string());
+            return Err(
+                "This claim already wears a stamp. Reopen it with new evidence first.".to_string(),
+            );
         }
         if claim.evidence.is_empty() {
             return Err("No source, no stamp. Bring evidence first.".to_string());
@@ -411,7 +413,9 @@ impl ProofStore {
             return Err("No source, no stamp. Link the key evidence under the stamp.".to_string());
         }
         if keys.len() > MAX_KEY_EVIDENCE {
-            return Err(format!("Link at most {MAX_KEY_EVIDENCE} key pieces of evidence."));
+            return Err(format!(
+                "Link at most {MAX_KEY_EVIDENCE} key pieces of evidence."
+            ));
         }
         if keys
             .iter()
@@ -473,8 +477,8 @@ fn load_json<T: Default + for<'de> Deserialize<'de>>(path: &Path) -> AppResult<T
     if !path.exists() {
         return Ok(T::default());
     }
-    let bytes =
-        crate::state_seal::read(path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+    let bytes = crate::state_seal::read(path)
+        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     if bytes.is_empty() {
         return Ok(T::default());
     }
@@ -537,17 +541,60 @@ mod tests {
         let (_d, s) = store();
         let c = claim(&s);
         // No evidence at all.
-        let none = s.stamp(&c.claim_id, "knight", "TRUE", vec!["x".into()], "", json!({}), 20);
+        let none = s.stamp(
+            &c.claim_id,
+            "knight",
+            "TRUE",
+            vec!["x".into()],
+            "",
+            json!({}),
+            20,
+        );
         assert!(none.unwrap_err().contains("No source, no stamp"));
-        let e = s.add_evidence(&c.claim_id, "dame", piece("document"), 21).unwrap();
+        let e = s
+            .add_evidence(&c.claim_id, "dame", piece("document"), 21)
+            .unwrap();
         // Evidence exists but the stamp links none.
-        assert!(s.stamp(&c.claim_id, "knight", "TRUE", vec![], "", json!({}), 22).is_err());
+        assert!(
+            s.stamp(&c.claim_id, "knight", "TRUE", vec![], "", json!({}), 22)
+                .is_err()
+        );
         // Linking evidence that is not on this claim is refused.
-        assert!(s.stamp(&c.claim_id, "knight", "TRUE", vec!["nope".into()], "", json!({}), 22).is_err());
+        assert!(
+            s.stamp(
+                &c.claim_id,
+                "knight",
+                "TRUE",
+                vec!["nope".into()],
+                "",
+                json!({}),
+                22
+            )
+            .is_err()
+        );
         // A word that is not a verdict is refused.
-        assert!(s.stamp(&c.claim_id, "knight", "MAYBE", vec![e.evidence_id.clone()], "", json!({}), 22).is_err());
+        assert!(
+            s.stamp(
+                &c.claim_id,
+                "knight",
+                "MAYBE",
+                vec![e.evidence_id.clone()],
+                "",
+                json!({}),
+                22
+            )
+            .is_err()
+        );
         let done = s
-            .stamp(&c.claim_id, "knight", "true", vec![e.evidence_id], "Clear.", json!({}), 23)
+            .stamp(
+                &c.claim_id,
+                "knight",
+                "true",
+                vec![e.evidence_id],
+                "Clear.",
+                json!({}),
+                23,
+            )
             .unwrap();
         assert_eq!(done.current_stamp().unwrap().verdict, "TRUE");
     }
@@ -556,11 +603,23 @@ mod tests {
     fn evidence_must_be_labelled_and_carry_something() {
         let (_d, s) = store();
         let c = claim(&s);
-        let bad_kind = NewEvidence { kind: "rumor".into(), url: Some("https://a.b".into()), note: String::new() };
+        let bad_kind = NewEvidence {
+            kind: "rumor".into(),
+            url: Some("https://a.b".into()),
+            note: String::new(),
+        };
         assert!(s.add_evidence(&c.claim_id, "dame", bad_kind, 1).is_err());
-        let empty = NewEvidence { kind: "photo".into(), url: None, note: "  ".into() };
+        let empty = NewEvidence {
+            kind: "photo".into(),
+            url: None,
+            note: "  ".into(),
+        };
         assert!(s.add_evidence(&c.claim_id, "dame", empty, 1).is_err());
-        let bad_link = NewEvidence { kind: "photo".into(), url: Some("javascript:alert(1)".into()), note: String::new() };
+        let bad_link = NewEvidence {
+            kind: "photo".into(),
+            url: Some("javascript:alert(1)".into()),
+            note: String::new(),
+        };
         assert!(s.add_evidence(&c.claim_id, "dame", bad_link, 1).is_err());
         for kind in KINDS {
             assert!(s.add_evidence(&c.claim_id, "dame", piece(kind), 2).is_ok());
@@ -571,12 +630,23 @@ mod tests {
     fn solid_marks_count_once_and_never_reorder() {
         let (_d, s) = store();
         let c = claim(&s);
-        let first = s.add_evidence(&c.claim_id, "dame", piece("document"), 20).unwrap();
-        let second = s.add_evidence(&c.claim_id, "page", piece("photo"), 21).unwrap();
-        assert!(s.mark_solid(&c.claim_id, &first.evidence_id, "dame", true).is_err());
-        s.mark_solid(&c.claim_id, &first.evidence_id, "page", true).unwrap();
-        s.mark_solid(&c.claim_id, &first.evidence_id, "page", true).unwrap();
-        let after = s.mark_solid(&c.claim_id, &first.evidence_id, "knight", true).unwrap();
+        let first = s
+            .add_evidence(&c.claim_id, "dame", piece("document"), 20)
+            .unwrap();
+        let second = s
+            .add_evidence(&c.claim_id, "page", piece("photo"), 21)
+            .unwrap();
+        assert!(
+            s.mark_solid(&c.claim_id, &first.evidence_id, "dame", true)
+                .is_err()
+        );
+        s.mark_solid(&c.claim_id, &first.evidence_id, "page", true)
+            .unwrap();
+        s.mark_solid(&c.claim_id, &first.evidence_id, "page", true)
+            .unwrap();
+        let after = s
+            .mark_solid(&c.claim_id, &first.evidence_id, "knight", true)
+            .unwrap();
         assert_eq!(after.evidence[0].solid_by.len(), 2);
         // Store order is still time order: the marked piece did not move.
         assert_eq!(after.evidence[0].evidence_id, first.evidence_id);
@@ -587,19 +657,60 @@ mod tests {
     fn reopening_needs_new_evidence_and_keeps_every_stamp() {
         let (_d, s) = store();
         let c = claim(&s);
-        let e = s.add_evidence(&c.claim_id, "dame", piece("document"), 20).unwrap();
-        assert!(s.reopen(&c.claim_id, "page", piece("photo"), 25).is_err(), "not settled yet");
-        s.stamp(&c.claim_id, "knight", "FALSE", vec![e.evidence_id.clone()], "", json!({}), 30).unwrap();
+        let e = s
+            .add_evidence(&c.claim_id, "dame", piece("document"), 20)
+            .unwrap();
+        assert!(
+            s.reopen(&c.claim_id, "page", piece("photo"), 25).is_err(),
+            "not settled yet"
+        );
+        s.stamp(
+            &c.claim_id,
+            "knight",
+            "FALSE",
+            vec![e.evidence_id.clone()],
+            "",
+            json!({}),
+            30,
+        )
+        .unwrap();
         // Already stamped: a second stamp needs a reopening first.
-        assert!(s.stamp(&c.claim_id, "knight", "TRUE", vec![e.evidence_id.clone()], "", json!({}), 31).is_err());
+        assert!(
+            s.stamp(
+                &c.claim_id,
+                "knight",
+                "TRUE",
+                vec![e.evidence_id.clone()],
+                "",
+                json!({}),
+                31
+            )
+            .is_err()
+        );
         // Reopening with nothing new is refused.
-        let nothing = NewEvidence { kind: "photo".into(), url: None, note: String::new() };
+        let nothing = NewEvidence {
+            kind: "photo".into(),
+            url: None,
+            note: String::new(),
+        };
         assert!(s.reopen(&c.claim_id, "page", nothing, 32).is_err());
-        let reopened = s.reopen(&c.claim_id, "page", piece("original_source"), 40).unwrap();
+        let reopened = s
+            .reopen(&c.claim_id, "page", piece("original_source"), 40)
+            .unwrap();
         assert!(!reopened.is_settled());
         assert_eq!(reopened.evidence.len(), 2);
         let newer = reopened.evidence[1].evidence_id.clone();
-        let again = s.stamp(&c.claim_id, "dame", "OUTDATED", vec![newer], "", json!({}), 50).unwrap();
+        let again = s
+            .stamp(
+                &c.claim_id,
+                "dame",
+                "OUTDATED",
+                vec![newer],
+                "",
+                json!({}),
+                50,
+            )
+            .unwrap();
         // Both stamps are still there, dated, the first marked reopened.
         assert_eq!(again.stamps.len(), 2);
         assert_eq!(again.stamps[0].verdict, "FALSE");

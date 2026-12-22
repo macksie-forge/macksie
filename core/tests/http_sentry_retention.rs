@@ -361,7 +361,8 @@ async fn keep_pin_delete_and_the_auto_age_rule_that_is_off_until_asked() {
         "and its poster"
     );
     assert!(clip("ev-pinned").exists() && clip("ev-new").exists());
-    let index = macksie_core::state_seal::read_to_string(root.join(&cam).join("index.json")).unwrap();
+    let index =
+        macksie_core::state_seal::read_to_string(root.join(&cam).join("index.json")).unwrap();
     assert!(!index.contains("ev-old"));
 
     // Turning the rule back off restores "keep everything".

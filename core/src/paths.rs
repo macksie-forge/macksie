@@ -180,7 +180,10 @@ mod tests {
 
         write_private_file_atomic(&file, b"new-complete-value").expect("atomic replace");
 
-        assert_eq!(crate::state_seal::read(&file).unwrap(), b"new-complete-value");
+        assert_eq!(
+            crate::state_seal::read(&file).unwrap(),
+            b"new-complete-value"
+        );
         assert_eq!(
             fs::metadata(&file).unwrap().permissions().mode() & 0o777,
             0o600

@@ -15,8 +15,8 @@ pub struct Identity {
 pub fn load_identity(base_dir: Option<&Path>) -> AppResult<Identity> {
     let username = env::var("USER").unwrap_or_else(|_| "user".to_string());
 
-    let hostname =
-        crate::state_seal::read_to_string("/etc/hostname").unwrap_or_else(|_| "macksie-device".to_string());
+    let hostname = crate::state_seal::read_to_string("/etc/hostname")
+        .unwrap_or_else(|_| "macksie-device".to_string());
 
     let node_name = match hostname.trim() {
         "" => "macksie-device",

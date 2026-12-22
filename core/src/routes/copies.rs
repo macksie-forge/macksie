@@ -88,7 +88,9 @@ fn scan_all(state: &AppState) -> HashMap<String, Tree> {
     roots(state)
         .into_iter()
         .filter_map(|(id, root, skip)| {
-            copies::scan_tree(&root, skip).ok().map(|tree| (id.to_string(), tree))
+            copies::scan_tree(&root, skip)
+                .ok()
+                .map(|tree| (id.to_string(), tree))
         })
         .collect()
 }
@@ -113,7 +115,9 @@ async fn report(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiRe
     let n = now()?;
     let member = owner(&state, &headers, n)?;
     let answer = tokio::task::spawn_blocking(move || {
-        state.copies.report(&locals(&state), &holder(&state, &member), n)
+        state
+            .copies
+            .report(&locals(&state), &holder(&state, &member), n)
     })
     .await
     .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
@@ -126,8 +130,10 @@ async fn verify(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiRe
     let answer = tokio::task::spawn_blocking(move || -> Result<Value, String> {
         let sources = scan_all(&state);
         state.copies.verify_all(&sources, n)?;
-        let numbers: BTreeMap<String, (u64, u64)> =
-            sources.iter().map(|(k, t)| (k.clone(), copies::stats(t))).collect();
+        let numbers: BTreeMap<String, (u64, u64)> = sources
+            .iter()
+            .map(|(k, t)| (k.clone(), copies::stats(t)))
+            .collect();
         Ok(state.copies.report(&numbers, &holder(&state, &member), n))
     })
     .await
@@ -154,7 +160,13 @@ async fn add_place(
     owner(&state, &headers, n)?;
     let place = state
         .copies
-        .add_place(&body.library, &body.name, &body.kind, body.path.as_deref(), n)
+        .add_place(
+            &body.library,
+            &body.name,
+            &body.kind,
+            body.path.as_deref(),
+            n,
+        )
         .map_err(bad)?;
     Ok(Json(serde_json::to_value(place).unwrap_or(Value::Null)))
 }
@@ -189,7 +201,10 @@ async fn check_in(
 ) -> ApiResult<Value> {
     let n = now()?;
     owner(&state, &headers, n)?;
-    let expected = locals(&state).get(&body.library).map(|(f, _)| *f).unwrap_or(0);
+    let expected = locals(&state)
+        .get(&body.library)
+        .map(|(f, _)| *f)
+        .unwrap_or(0);
     state
         .copies
         .check_in(&body.library, &body.name, body.files, expected, n)

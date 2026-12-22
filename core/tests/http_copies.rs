@@ -100,7 +100,9 @@ fn seed_founder(dir: &Path, name: &str, now: u64) -> String {
 
 fn seed_invitee(dir: &Path, inviter: &str, name: &str, now: u64) -> String {
     let store = accounts::load_accounts_store(Some(dir)).expect("accounts store");
-    let invite = store.issue_invite(inviter, name, now).expect("issue invite");
+    let invite = store
+        .issue_invite(inviter, name, now)
+        .expect("issue invite");
     activate(&store, name, &invite.code, now)
 }
 
@@ -129,7 +131,6 @@ async fn call(
     let parsed: Value = response.json().await.unwrap_or(Value::Null);
     (status, parsed)
 }
-
 
 fn write(path: &Path, bytes: &[u8]) {
     std::fs::create_dir_all(path.parent().expect("parent")).expect("dirs");
@@ -169,10 +170,22 @@ async fn copies_are_counted_honestly_over_http() {
     let (k, d) = (Some(knight.as_str()), Some(dame.as_str()));
 
     // Closed to the tokenless and to non-owners.
-    assert_eq!(call(&client, base, "GET", "/api/v1/copies", None, None).await.0, 401);
-    assert_eq!(call(&client, base, "GET", "/api/v1/copies", d, None).await.0, 403);
     assert_eq!(
-        call(&client, base, "POST", "/api/v1/copies/verify", d, None).await.0,
+        call(&client, base, "GET", "/api/v1/copies", None, None)
+            .await
+            .0,
+        401
+    );
+    assert_eq!(
+        call(&client, base, "GET", "/api/v1/copies", d, None)
+            .await
+            .0,
+        403
+    );
+    assert_eq!(
+        call(&client, base, "POST", "/api/v1/copies/verify", d, None)
+            .await
+            .0,
         403
     );
 
@@ -182,25 +195,45 @@ async fn copies_are_counted_honestly_over_http() {
     let lib = pictures(&report);
     assert_eq!(lib["total"], 1);
     assert_eq!(lib["confirmed"], 1);
-    assert_eq!(lib["copies"][0]["files"], 2, "hidden sync folders are not files");
+    assert_eq!(
+        lib["copies"][0]["files"], 2,
+        "hidden sync folders are not files"
+    );
 
     // Name the drive: until checked it is listed but NOT counted.
     let (status, placed) = call(
-        &client, base, "POST", "/api/v1/copies/places", k,
-        Some(json!({"library": "pictures", "name": "backup drive", "kind": "backup_drive",
-                    "path": drive.to_string_lossy()})),
-    ).await;
+        &client,
+        base,
+        "POST",
+        "/api/v1/copies/places",
+        k,
+        Some(
+            json!({"library": "pictures", "name": "backup drive", "kind": "backup_drive",
+                    "path": drive.to_string_lossy()}),
+        ),
+    )
+    .await;
     assert_eq!(status, 200, "{placed}");
     let id = placed["id"].as_str().expect("id").to_string();
     let (_, report) = call(&client, base, "GET", "/api/v1/copies", k, None).await;
     let lib = pictures(&report);
-    assert_eq!((lib["total"].as_u64(), lib["confirmed"].as_u64()), (Some(2), Some(1)));
+    assert_eq!(
+        (lib["total"].as_u64(), lib["confirmed"].as_u64()),
+        (Some(2), Some(1))
+    );
     assert_eq!(lib["copies"][1]["state"], "unverified");
     assert_eq!(lib["copies"][1]["counted"], false);
 
     // Bad names are refused in plain words.
-    let (status, _) = call(&client, base, "POST", "/api/v1/copies/places", k,
-        Some(json!({"library": "pictures", "name": "x", "kind": "backup_drive"}))).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/copies/places",
+        k,
+        Some(json!({"library": "pictures", "name": "x", "kind": "backup_drive"})),
+    )
+    .await;
     assert_eq!(status, 400);
 
     // Verified complete: counted.
@@ -227,19 +260,47 @@ async fn copies_are_counted_honestly_over_http() {
     assert_eq!(lib["confirmed"], 1);
 
     // Another computer reports in: needs adding first; reports count.
-    let (status, _) = call(&client, base, "POST", "/api/v1/copies/checkin", k,
-        Some(json!({"library": "pictures", "name": "minidesk", "files": 2}))).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/copies/checkin",
+        k,
+        Some(json!({"library": "pictures", "name": "minidesk", "files": 2})),
+    )
+    .await;
     assert_eq!(status, 400);
-    call(&client, base, "POST", "/api/v1/copies/places", k,
-        Some(json!({"library": "pictures", "name": "minidesk", "kind": "computer"}))).await;
-    let (status, _) = call(&client, base, "POST", "/api/v1/copies/checkin", k,
-        Some(json!({"library": "pictures", "name": "minidesk", "files": 1}))).await;
+    call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/copies/places",
+        k,
+        Some(json!({"library": "pictures", "name": "minidesk", "kind": "computer"})),
+    )
+    .await;
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/copies/checkin",
+        k,
+        Some(json!({"library": "pictures", "name": "minidesk", "files": 1})),
+    )
+    .await;
     assert_eq!(status, 200);
     let (_, report) = call(&client, base, "GET", "/api/v1/copies", k, None).await;
     let mini = &pictures(&report)["copies"][2];
     assert_eq!(mini["state"], "behind");
-    call(&client, base, "POST", "/api/v1/copies/checkin", k,
-        Some(json!({"library": "pictures", "name": "minidesk", "files": 2}))).await;
+    call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/copies/checkin",
+        k,
+        Some(json!({"library": "pictures", "name": "minidesk", "files": 2})),
+    )
+    .await;
     let (_, report) = call(&client, base, "GET", "/api/v1/copies", k, None).await;
     let lib = pictures(&report);
     assert_eq!(lib["copies"][2]["state"], "current");
@@ -247,12 +308,25 @@ async fn copies_are_counted_honestly_over_http() {
     assert_eq!(lib["confirmed"], 2);
 
     // Forgetting a copy takes it out of the count.
-    let (status, _) = call(&client, base, "POST", "/api/v1/copies/places/remove", k, Some(json!({"id": id}))).await;
+    let (status, _) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/copies/places/remove",
+        k,
+        Some(json!({"id": id})),
+    )
+    .await;
     assert_eq!(status, 200);
     let (_, report) = call(&client, base, "GET", "/api/v1/copies", k, None).await;
     assert_eq!(pictures(&report)["total"], 2);
 
     // The Macksie data library is always present and has only this computer.
-    let data = report["libraries"].as_array().unwrap().iter().find(|l| l["id"] == "data").expect("data");
+    let data = report["libraries"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["id"] == "data")
+        .expect("data");
     assert_eq!(data["copies"][0]["where"], "This computer");
 }

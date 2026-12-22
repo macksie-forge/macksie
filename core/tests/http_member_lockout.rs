@@ -118,31 +118,74 @@ async fn call(
     (status, parsed)
 }
 
-
 #[tokio::test]
 async fn a_member_on_owner_roads_never_trips_the_lockout() {
     let dir = TempDir::new().expect("temp dir");
     let now = now_unix();
     let member = seed_founder(dir.path(), "labmember", now);
     let core = spawn_core(dir.path(), json!({})).await;
-    let owner = std::fs::read_to_string(dir.path().join("auth-token")).expect("owner key").trim().to_string();
+    let owner = std::fs::read_to_string(dir.path().join("auth-token"))
+        .expect("owner key")
+        .trim()
+        .to_string();
     let client = reqwest::Client::new();
     for _ in 0..40 {
-        let (status, body) = call(&client, &core.url, "GET", "/api/v1/plaza/topics", Some(&member), None).await;
+        let (status, body) = call(
+            &client,
+            &core.url,
+            "GET",
+            "/api/v1/plaza/topics",
+            Some(&member),
+            None,
+        )
+        .await;
         assert_eq!(status, 403, "member on an owner road: {body}");
-        assert_eq!(body["error"], "This room belongs to the owner of this house.");
+        assert_eq!(
+            body["error"],
+            "This room belongs to the owner of this house."
+        );
     }
-    let (status, _) = call(&client, &core.url, "GET", "/api/v1/identity", Some(&owner), None).await;
-    assert_eq!(status, 200, "the owner is never locked out by a member's browsing");
-    let (status, _) = call(&client, &core.url, "GET", "/api/v1/accounts/me", Some(&member), None).await;
+    let (status, _) = call(
+        &client,
+        &core.url,
+        "GET",
+        "/api/v1/identity",
+        Some(&owner),
+        None,
+    )
+    .await;
+    assert_eq!(
+        status, 200,
+        "the owner is never locked out by a member's browsing"
+    );
+    let (status, _) = call(
+        &client,
+        &core.url,
+        "GET",
+        "/api/v1/accounts/me",
+        Some(&member),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "the member keeps their own door");
 
     // Wrong keys still count toward the window.
     let mut tripped = false;
     for _ in 0..60 {
-        let (status, body) = call(&client, &core.url, "GET", "/api/v1/identity", Some("not-a-real-key"), None).await;
+        let (status, body) = call(
+            &client,
+            &core.url,
+            "GET",
+            "/api/v1/identity",
+            Some("not-a-real-key"),
+            None,
+        )
+        .await;
         if status == 429 {
-            assert_eq!(body["error"], "Too many wrong keys in a row. Wait a minute and try again.");
+            assert_eq!(
+                body["error"],
+                "Too many wrong keys in a row. Wait a minute and try again."
+            );
             tripped = true;
             break;
         }

@@ -26,7 +26,14 @@ fn now() -> Result<u64, ApiError> {
 }
 
 fn bad(e: String) -> ApiError {
-    api_error(if e.contains("not here") { StatusCode::NOT_FOUND } else { StatusCode::BAD_REQUEST }, e)
+    api_error(
+        if e.contains("not here") {
+            StatusCode::NOT_FOUND
+        } else {
+            StatusCode::BAD_REQUEST
+        },
+        e,
+    )
 }
 
 #[derive(Deserialize)]
@@ -41,19 +48,38 @@ async fn list(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResu
     Ok(Json(json!({ "lists": state.playlists.list(&who) })))
 }
 
-async fn create(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(b): Json<Body>) -> ApiResult<Value> {
+async fn create(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(b): Json<Body>,
+) -> ApiResult<Value> {
     let who = member_or_owner(&state, &headers)?;
-    let p = state.playlists.create(&who, &b.name, &b.items, now()?).map_err(bad)?;
+    let p = state
+        .playlists
+        .create(&who, &b.name, &b.items, now()?)
+        .map_err(bad)?;
     Ok(Json(json!({ "list": p })))
 }
 
-async fn update(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>, Json(b): Json<Body>) -> ApiResult<Value> {
+async fn update(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(b): Json<Body>,
+) -> ApiResult<Value> {
     let who = member_or_owner(&state, &headers)?;
-    let p = state.playlists.update(&who, &id, &b.name, &b.items, now()?).map_err(bad)?;
+    let p = state
+        .playlists
+        .update(&who, &id, &b.name, &b.items, now()?)
+        .map_err(bad)?;
     Ok(Json(json!({ "list": p })))
 }
 
-async fn remove(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<Value> {
+async fn remove(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
     let who = member_or_owner(&state, &headers)?;
     state.playlists.remove(&who, &id).map_err(bad)?;
     Ok(Json(json!({ "removed": id })))

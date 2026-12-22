@@ -107,7 +107,10 @@ fn every_file(dir: &Path) -> Vec<PathBuf> {
 fn nothing_in_the_clear(dir: &Path, needles: &[&[u8]]) {
     for path in every_file(dir) {
         let name = path.to_string_lossy().to_string();
-        assert!(!name.contains("diary-clip"), "a file is named after the clip: {name}");
+        assert!(
+            !name.contains("diary-clip"),
+            "a file is named after the clip: {name}"
+        );
         let bytes = std::fs::read(&path).unwrap_or_default();
         for needle in needles {
             assert!(
@@ -120,7 +123,12 @@ fn nothing_in_the_clear(dir: &Path, needles: &[&[u8]]) {
     }
 }
 
-async fn stream(client: &reqwest::Client, url: &str, token: &str, range: Option<&str>) -> (u16, Option<String>, Vec<u8>) {
+async fn stream(
+    client: &reqwest::Client,
+    url: &str,
+    token: &str,
+    range: Option<&str>,
+) -> (u16, Option<String>, Vec<u8>) {
     let mut request = client.get(url).bearer_auth(token);
     if let Some(range) = range {
         request = request.header("Range", range);
@@ -132,7 +140,11 @@ async fn stream(client: &reqwest::Client, url: &str, token: &str, range: Option<
         .get("content-range")
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
-    (status, content_range, response.bytes().await.expect("bytes").to_vec())
+    (
+        status,
+        content_range,
+        response.bytes().await.expect("bytes").to_vec(),
+    )
 }
 
 #[tokio::test]
@@ -185,33 +197,70 @@ async fn a_private_clip_rests_sealed_and_still_plays_for_its_owner() {
     )
     .await;
     assert_eq!(status, 200, "begin upload: {upload}");
-    let upload_id = upload["id"].as_str().or(upload["upload_id"].as_str()).expect("upload id").to_string();
+    let upload_id = upload["id"]
+        .as_str()
+        .or(upload["upload_id"].as_str())
+        .expect("upload id")
+        .to_string();
     let first = client
-        .put(format!("{}/api/v1/ivy/mine/uploads/{upload_id}?offset=0", core.url))
+        .put(format!(
+            "{}/api/v1/ivy/mine/uploads/{upload_id}?offset=0",
+            core.url
+        ))
         .bearer_auth(&maker)
         .body(chunked[..30].to_vec())
         .send()
         .await
         .expect("chunk");
-    assert!(first.status().is_success(), "first chunk: {}", first.status());
-    nothing_in_the_clear(dir.path(), &[b"chunked-bytes", b"my secret title", b"private-bytes", b"a private description"]);
+    assert!(
+        first.status().is_success(),
+        "first chunk: {}",
+        first.status()
+    );
+    nothing_in_the_clear(
+        dir.path(),
+        &[
+            b"chunked-bytes",
+            b"my secret title",
+            b"private-bytes",
+            b"a private description",
+        ],
+    );
 
     let path = format!("{}/api/v1/ivy/videos/{id}/stream", core.url);
     let (status, _, bytes) = stream(&client, &path, &node, None).await;
     assert_eq!(status, 200);
-    assert_eq!(bytes, whole, "the owner streams the very bytes that came in");
+    assert_eq!(
+        bytes, whole,
+        "the owner streams the very bytes that came in"
+    );
     let (status, range, bytes) = stream(&client, &path, &node, Some("bytes=40-59")).await;
     assert_eq!(status, 206);
-    assert_eq!(range.as_deref(), Some(format!("bytes 40-59/{}", whole.len()).as_str()));
+    assert_eq!(
+        range.as_deref(),
+        Some(format!("bytes 40-59/{}", whole.len()).as_str())
+    );
     assert_eq!(bytes, whole[40..60].to_vec());
     let (status, _, bytes) = stream(&client, &path, &node, Some("bytes=-5")).await;
     assert_eq!(status, 206);
     assert_eq!(bytes, whole[whole.len() - 5..].to_vec());
-    let (status, _, _) = stream(&client, &path, &node, Some(&format!("bytes={}-", whole.len()))).await;
+    let (status, _, _) = stream(
+        &client,
+        &path,
+        &node,
+        Some(&format!("bytes={}-", whole.len())),
+    )
+    .await;
     assert_eq!(status, 416, "a range past the end is refused");
 
     // Not public: the open road still says no.
-    let (status, _, _) = stream(&client, &format!("{}/api/v1/ivy/public/videos/{id}/stream", core.url), &node, None).await;
+    let (status, _, _) = stream(
+        &client,
+        &format!("{}/api/v1/ivy/public/videos/{id}/stream", core.url),
+        &node,
+        None,
+    )
+    .await;
     assert_eq!(status, 404);
 
     // After a restart the same Core opens it again.
@@ -222,9 +271,27 @@ async fn a_private_clip_rests_sealed_and_still_plays_for_its_owner() {
     let (status, _, bytes) = stream(&client, &path, &node, None).await;
     assert_eq!(status, 200);
     assert_eq!(bytes, whole, "the clip opens after a restart");
-    let (status, listed) = call(&client, &core.url, "GET", &format!("/api/v1/ivy/videos/{id}"), Some(node.as_str()), None).await;
+    let (status, listed) = call(
+        &client,
+        &core.url,
+        "GET",
+        &format!("/api/v1/ivy/videos/{id}"),
+        Some(node.as_str()),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "{listed}");
-    assert_eq!(listed["title"], "my secret title", "the records open after a restart");
-    nothing_in_the_clear(dir.path(), &[b"private-bytes", b"my secret title", b"a private description"]);
+    assert_eq!(
+        listed["title"], "my secret title",
+        "the records open after a restart"
+    );
+    nothing_in_the_clear(
+        dir.path(),
+        &[
+            b"private-bytes",
+            b"my secret title",
+            b"a private description",
+        ],
+    );
     core.stop().await;
 }

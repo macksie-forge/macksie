@@ -122,7 +122,9 @@ pub struct Article {
 
 fn directory() -> &'static Vec<Feed> {
     static DIR: OnceLock<Vec<Feed>> = OnceLock::new();
-    DIR.get_or_init(|| serde_json::from_str(include_str!("news_directory.json")).unwrap_or_default())
+    DIR.get_or_init(|| {
+        serde_json::from_str(include_str!("news_directory.json")).unwrap_or_default()
+    })
 }
 
 pub fn feed_id(url: &str) -> String {
@@ -198,7 +200,13 @@ pub fn url_allowed(url: &reqwest::Url) -> bool {
     match url.host() {
         Some(url::Host::Domain(d)) => {
             let d = d.trim_end_matches('.').to_ascii_lowercase();
-            !(d == "localhost" || d.ends_with(".localhost") || d.ends_with(".local") || d.ends_with(".internal") || d.ends_with(".lan") || d.ends_with(".home.arpa") || !d.contains('.'))
+            !(d == "localhost"
+                || d.ends_with(".localhost")
+                || d.ends_with(".local")
+                || d.ends_with(".internal")
+                || d.ends_with(".lan")
+                || d.ends_with(".home.arpa")
+                || !d.contains('.'))
         }
         Some(url::Host::Ipv4(ip)) => ip_is_public(IpAddr::V4(ip)),
         Some(url::Host::Ipv6(ip)) => ip_is_public(IpAddr::V6(ip)),
@@ -225,7 +233,11 @@ fn client() -> reqwest::Client {
         .unwrap_or_default()
 }
 
-async fn fetch_capped(client: &reqwest::Client, url: &str, cap: usize) -> Result<(String, String), String> {
+async fn fetch_capped(
+    client: &reqwest::Client,
+    url: &str,
+    cap: usize,
+) -> Result<(String, String), String> {
     let parsed = reqwest::Url::parse(url).map_err(|_| "That is not a web address.".to_string())?;
     if !url_allowed(&parsed) {
         return Err("Only public web addresses can be read.".to_string());
@@ -244,7 +256,11 @@ async fn fetch_capped(client: &reqwest::Client, url: &str, cap: usize) -> Result
         return Err("That page is too large to read here.".to_string());
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| "The site stopped answering.".to_string())? {
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| "The site stopped answering.".to_string())?
+    {
         if body.len() + chunk.len() > cap {
             return Err("That page is too large to read here.".to_string());
         }
@@ -268,16 +284,36 @@ pub fn unescape_entities(text: &str) -> String {
         let tail = &rest[at..];
         // Byte search: ';' is ASCII, so its index is always a char boundary
         // (a curly quote right after '&' once split a character here).
-        let end = tail.as_bytes()[..tail.len().min(12)].iter().position(|b| *b == b';');
+        let end = tail.as_bytes()[..tail.len().min(12)]
+            .iter()
+            .position(|b| *b == b';');
         let decoded = end.and_then(|end| {
             let name = &tail[1..end];
             let ch = match name {
-                "amp" => Some('&'), "lt" => Some('<'), "gt" => Some('>'), "quot" => Some('"'),
-                "apos" | "#39" => Some('\''), "nbsp" => Some(' '), "mdash" => Some('—'), "ndash" => Some('–'),
-                "hellip" => Some('…'), "rsquo" => Some('’'), "lsquo" => Some('‘'), "rdquo" => Some('”'),
-                "ldquo" => Some('“'), "copy" => Some('©'), "reg" => Some('®'), "trade" => Some('™'),
-                _ if name.starts_with("#x") || name.starts_with("#X") => u32::from_str_radix(&name[2..], 16).ok().and_then(char::from_u32),
-                _ if name.starts_with('#') => name[1..].parse::<u32>().ok().and_then(char::from_u32),
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" | "#39" => Some('\''),
+                "nbsp" => Some(' '),
+                "mdash" => Some('—'),
+                "ndash" => Some('–'),
+                "hellip" => Some('…'),
+                "rsquo" => Some('’'),
+                "lsquo" => Some('‘'),
+                "rdquo" => Some('”'),
+                "ldquo" => Some('“'),
+                "copy" => Some('©'),
+                "reg" => Some('®'),
+                "trade" => Some('™'),
+                _ if name.starts_with("#x") || name.starts_with("#X") => {
+                    u32::from_str_radix(&name[2..], 16)
+                        .ok()
+                        .and_then(char::from_u32)
+                }
+                _ if name.starts_with('#') => {
+                    name[1..].parse::<u32>().ok().and_then(char::from_u32)
+                }
                 _ => None,
             };
             ch.map(|c| (c, end + 1))
@@ -326,7 +362,10 @@ pub fn html_to_text(html: &str) -> String {
             i = next;
         }
     }
-    unescape_entities(&out).split_whitespace().collect::<Vec<_>>().join(" ")
+    unescape_entities(&out)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn clip(text: &str, max: usize) -> String {
@@ -395,13 +434,21 @@ fn zone_offset(zone: &str) -> Option<i64> {
     let z = zone.trim();
     match z.to_ascii_uppercase().as_str() {
         "" | "Z" | "GMT" | "UT" | "UTC" => return Some(0),
-        "EST" => return Some(-5 * 3600), "EDT" => return Some(-4 * 3600),
-        "CST" => return Some(-6 * 3600), "CDT" => return Some(-5 * 3600),
-        "MST" => return Some(-7 * 3600), "MDT" => return Some(-6 * 3600),
-        "PST" => return Some(-8 * 3600), "PDT" => return Some(-7 * 3600),
+        "EST" => return Some(-5 * 3600),
+        "EDT" => return Some(-4 * 3600),
+        "CST" => return Some(-6 * 3600),
+        "CDT" => return Some(-5 * 3600),
+        "MST" => return Some(-7 * 3600),
+        "MDT" => return Some(-6 * 3600),
+        "PST" => return Some(-8 * 3600),
+        "PDT" => return Some(-7 * 3600),
         _ => {}
     }
-    let sign = match z.chars().next()? { '+' => 1, '-' => -1, _ => return Some(0) };
+    let sign = match z.chars().next()? {
+        '+' => 1,
+        '-' => -1,
+        _ => return Some(0),
+    };
     let digits: String = z[1..].chars().filter(|c| c.is_ascii_digit()).collect();
     if digits.len() < 4 {
         return None;
@@ -442,7 +489,9 @@ pub fn parse_date(text: &str) -> Option<u64> {
         return None;
     }
     let d: i64 = parts[0].parse().ok()?;
-    let mon = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    let mon = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ];
     let lower = parts[1].to_ascii_lowercase();
     let mo = mon.iter().position(|m| lower.starts_with(m))? as i64 + 1;
     let mut y: i64 = parts[2].parse().ok()?;
@@ -450,7 +499,11 @@ pub fn parse_date(text: &str) -> Option<u64> {
         y += if y < 70 { 2000 } else { 1900 };
     }
     let hms: Vec<i64> = parts[3].split(':').filter_map(|p| p.parse().ok()).collect();
-    let (hh, mm, ss) = (*hms.first().unwrap_or(&0), *hms.get(1).unwrap_or(&0), *hms.get(2).unwrap_or(&0));
+    let (hh, mm, ss) = (
+        *hms.first().unwrap_or(&0),
+        *hms.get(1).unwrap_or(&0),
+        *hms.get(2).unwrap_or(&0),
+    );
     let off = parts.get(4).and_then(|z| zone_offset(z)).unwrap_or(0);
     u64::try_from(days_from_civil(y, mo, d) * 86400 + hh * 3600 + mm * 60 + ss - off).ok()
 }
@@ -503,7 +556,9 @@ pub fn parse_feed(xml: &str, feed: &Feed) -> Vec<Item> {
                     field = None;
                     continue;
                 }
-                let Some(draft) = current.as_mut() else { continue };
+                let Some(draft) = current.as_mut() else {
+                    continue;
+                };
                 let attrs = take_attrs(&e);
                 match name.as_str() {
                     "link" => {
@@ -518,16 +573,30 @@ pub fn parse_feed(xml: &str, feed: &Feed) -> Vec<Item> {
                         }
                     }
                     "media:thumbnail" | "media:content" | "enclosure" | "itunes:image" => {
-                        let url = attrs.get("url").or_else(|| attrs.get("href")).cloned().unwrap_or_default();
+                        let url = attrs
+                            .get("url")
+                            .or_else(|| attrs.get("href"))
+                            .cloned()
+                            .unwrap_or_default();
                         let kind = attrs.get("type").cloned().unwrap_or_default();
                         let medium = attrs.get("medium").cloned().unwrap_or_default();
-                        let looks_image = kind.starts_with("image/") || medium == "image" || name == "media:thumbnail" || name == "itunes:image"
-                            || [".jpg", ".jpeg", ".png", ".webp"].iter().any(|x| url.to_ascii_lowercase().split('?').next().unwrap_or("").ends_with(x));
+                        let looks_image = kind.starts_with("image/")
+                            || medium == "image"
+                            || name == "media:thumbnail"
+                            || name == "itunes:image"
+                            || [".jpg", ".jpeg", ".png", ".webp"].iter().any(|x| {
+                                url.to_ascii_lowercase()
+                                    .split('?')
+                                    .next()
+                                    .unwrap_or("")
+                                    .ends_with(x)
+                            });
                         if draft.image.is_empty() && looks_image && url.starts_with("http") {
                             draft.image = url;
                         }
                     }
-                    "title" | "description" | "summary" | "content" | "content:encoded" | "pubdate" | "published" | "updated" | "dc:date" | "guid" => {
+                    "title" | "description" | "summary" | "content" | "content:encoded"
+                    | "pubdate" | "published" | "updated" | "dc:date" | "guid" => {
                         field = Some(name.clone());
                         text.clear();
                     }
@@ -569,7 +638,9 @@ pub fn parse_feed(xml: &str, feed: &Feed) -> Vec<Item> {
                         match name.as_str() {
                             "title" => d.title = value,
                             "link" if d.link.is_empty() => d.link = value.trim().to_string(),
-                            "guid" if d.link.is_empty() && value.trim().starts_with("http") => d.link = value.trim().to_string(),
+                            "guid" if d.link.is_empty() && value.trim().starts_with("http") => {
+                                d.link = value.trim().to_string()
+                            }
                             "description" | "summary" => d.summary = value,
                             "content" | "content:encoded" => d.content = value,
                             "pubdate" | "published" | "dc:date" => d.date = value,
@@ -595,9 +666,17 @@ fn finish(d: Draft, feed: &Feed) -> Option<Item> {
     if title.is_empty() || !(link.starts_with("https://") || link.starts_with("http://")) {
         return None;
     }
-    let rich = if d.summary.trim().is_empty() { &d.content } else { &d.summary };
+    let rich = if d.summary.trim().is_empty() {
+        &d.content
+    } else {
+        &d.summary
+    };
     let rich = unescape_entities(rich);
-    let image = if d.image.is_empty() { first_img(&rich).if_empty(|| first_img(&unescape_entities(&d.content))) } else { d.image };
+    let image = if d.image.is_empty() {
+        first_img(&rich).if_empty(|| first_img(&unescape_entities(&d.content)))
+    } else {
+        d.image
+    };
     let mut summary = clip(&html_to_text(&rich), 280);
     if summary.eq_ignore_ascii_case(&title) {
         summary.clear();
@@ -631,7 +710,9 @@ pub fn discover_feed(html: &str, base: &str) -> Option<String> {
         let at = from + at;
         let end = lower[at..].find('>').map_or(lower.len(), |e| at + e);
         let tag = &html[at..end];
-        let kind = attr_in(tag, "type").unwrap_or_default().to_ascii_lowercase();
+        let kind = attr_in(tag, "type")
+            .unwrap_or_default()
+            .to_ascii_lowercase();
         let rel = attr_in(tag, "rel").unwrap_or_default().to_ascii_lowercase();
         if rel.contains("alternate") && (kind.contains("rss") || kind.contains("atom")) {
             if let Some(href) = attr_in(tag, "href") {
@@ -646,13 +727,20 @@ pub fn discover_feed(html: &str, base: &str) -> Option<String> {
 }
 
 fn looks_like_feed(body: &str) -> bool {
-    let head: String = body.chars().take(2000).collect::<String>().to_ascii_lowercase();
+    let head: String = body
+        .chars()
+        .take(2000)
+        .collect::<String>()
+        .to_ascii_lowercase();
     head.contains("<rss") || head.contains("<feed") || head.contains("<rdf:rdf")
 }
 
 fn feed_title(xml: &str) -> String {
     let lower = xml.to_ascii_lowercase();
-    let first_item = lower.find("<item").or_else(|| lower.find("<entry")).unwrap_or(lower.len());
+    let first_item = lower
+        .find("<item")
+        .or_else(|| lower.find("<entry"))
+        .unwrap_or(lower.len());
     if let Some(at) = lower[..first_item].find("<title") {
         if let Some(open_end) = lower[at..].find('>') {
             let start = at + open_end + 1;
@@ -671,9 +759,10 @@ fn feed_title(xml: &str) -> String {
 // ---------------------------------------------------------------------
 
 const STOP: &[&str] = &[
-    "the", "and", "for", "with", "from", "that", "this", "after", "about", "into", "over", "says", "said", "will",
-    "what", "when", "where", "have", "has", "are", "was", "were", "been", "their", "they", "your", "you", "how",
-    "why", "who", "new", "news", "more", "than", "amid", "live", "update", "updates", "video", "watch",
+    "the", "and", "for", "with", "from", "that", "this", "after", "about", "into", "over", "says",
+    "said", "will", "what", "when", "where", "have", "has", "are", "was", "were", "been", "their",
+    "they", "your", "you", "how", "why", "who", "new", "news", "more", "than", "amid", "live",
+    "update", "updates", "video", "watch",
 ];
 
 fn words(title: &str) -> BTreeSet<String> {
@@ -701,14 +790,22 @@ pub fn group_stories(mut items: Vec<Item>) -> Vec<Story> {
     for item in items {
         let key = words(&item.title);
         if let Some((_, story)) = stories.iter_mut().find(|(k, s)| {
-            s.lead.feed_id != item.feed_id && !s.also.iter().any(|o| o.feed_id == item.feed_id) && same_story(k, &key)
+            s.lead.feed_id != item.feed_id
+                && !s.also.iter().any(|o| o.feed_id == item.feed_id)
+                && same_story(k, &key)
         }) {
             if story.also.len() < 12 {
                 story.also.push(item);
             }
             continue;
         }
-        stories.push((key, Story { lead: item, also: Vec::new() }));
+        stories.push((
+            key,
+            Story {
+                lead: item,
+                also: Vec::new(),
+            },
+        ));
     }
     stories.into_iter().map(|(_, s)| s).collect()
 }
@@ -732,7 +829,9 @@ pub struct NewsDesk {
 
 impl Default for NewsDesk {
     fn default() -> Self {
-        let path = crate::paths::state_dir(None).ok().map(|d| d.join("news-feeds.json"));
+        let path = crate::paths::state_dir(None)
+            .ok()
+            .map(|d| d.join("news-feeds.json"));
         Self::new(path)
     }
 }
@@ -750,7 +849,12 @@ impl NewsDesk {
             .and_then(|b| serde_json::from_slice::<CustomFile>(&b).ok())
             .map(|f| f.feeds)
             .unwrap_or_default();
-        Self { client: client(), custom_path, custom: Mutex::new(custom), cache: Mutex::new(HashMap::new()) }
+        Self {
+            client: client(),
+            custom_path,
+            custom: Mutex::new(custom),
+            cache: Mutex::new(HashMap::new()),
+        }
     }
 
     /// The whole directory, built-in first, then the feeds members added.
@@ -761,11 +865,25 @@ impl NewsDesk {
     }
 
     pub fn find(&self, id: &str) -> Option<Feed> {
-        directory().iter().find(|f| f.id == id).cloned().or_else(|| self.custom.lock().ok()?.iter().find(|f| f.id == id).cloned())
+        directory()
+            .iter()
+            .find(|f| f.id == id)
+            .cloned()
+            .or_else(|| {
+                self.custom
+                    .lock()
+                    .ok()?
+                    .iter()
+                    .find(|f| f.id == id)
+                    .cloned()
+            })
     }
 
     pub fn defaults(&self) -> Vec<Feed> {
-        DEFAULT_FEEDS.iter().filter_map(|u| directory().iter().find(|f| f.url == *u).cloned()).collect()
+        DEFAULT_FEEDS
+            .iter()
+            .filter_map(|u| directory().iter().find(|f| f.url == *u).cloned())
+            .collect()
     }
 
     async fn items_of(&self, feed: &Feed, now: u64) -> (Arc<Vec<Item>>, bool) {
@@ -782,12 +900,23 @@ impl NewsDesk {
             Ok((body, _)) if looks_like_feed(&body) => (Arc::new(parse_feed(&body, feed)), false),
             _ => {
                 // Keep yesterday's stories if today's fetch failed.
-                let old = self.cache.lock().ok().and_then(|c| c.get(&feed.id).map(|c| c.items.clone()));
+                let old = self
+                    .cache
+                    .lock()
+                    .ok()
+                    .and_then(|c| c.get(&feed.id).map(|c| c.items.clone()));
                 (old.unwrap_or_default(), true)
             }
         };
         if let Ok(mut cache) = self.cache.lock() {
-            cache.insert(feed.id.clone(), Cached { fetched_at: now, failed, items: items.clone() });
+            cache.insert(
+                feed.id.clone(),
+                Cached {
+                    fetched_at: now,
+                    failed,
+                    items: items.clone(),
+                },
+            );
             if cache.len() > 4000 {
                 let cutoff = now.saturating_sub(6 * 3600);
                 cache.retain(|_, c| c.fetched_at >= cutoff);
@@ -798,7 +927,14 @@ impl NewsDesk {
 
     /// Stories from the named feeds (or the defaults), newest first,
     /// grouped, filtered by words, paged.
-    pub async fn read(&self, feed_ids: &[String], q: &str, extra: Vec<Item>, page: usize, now: u64) -> NewsPage {
+    pub async fn read(
+        &self,
+        feed_ids: &[String],
+        q: &str,
+        extra: Vec<Item>,
+        page: usize,
+        now: u64,
+    ) -> NewsPage {
         let mut feeds: Vec<Feed> = feed_ids.iter().filter_map(|id| self.find(id)).collect();
         if feeds.is_empty() {
             feeds = self.defaults();
@@ -807,7 +943,8 @@ impl NewsDesk {
         let mut all = extra;
         let mut failed = Vec::new();
         for chunk in feeds.chunks(PARALLEL) {
-            let results = futures_util::future::join_all(chunk.iter().map(|f| self.items_of(f, now))).await;
+            let results =
+                futures_util::future::join_all(chunk.iter().map(|f| self.items_of(f, now))).await;
             for (feed, (items, did_fail)) in chunk.iter().zip(results) {
                 if did_fail && items.is_empty() {
                     failed.push(feed.title.clone());
@@ -833,7 +970,11 @@ impl NewsDesk {
         let pages = stories.len().div_ceil(PAGE_SIZE).max(1);
         let page = page.clamp(1, pages);
         NewsPage {
-            stories: stories.into_iter().skip((page - 1) * PAGE_SIZE).take(PAGE_SIZE).collect(),
+            stories: stories
+                .into_iter()
+                .skip((page - 1) * PAGE_SIZE)
+                .take(PAGE_SIZE)
+                .collect(),
             page,
             pages,
             feeds_read: feeds.len(),
@@ -855,7 +996,8 @@ impl NewsDesk {
         let (feed_url, xml) = if looks_like_feed(&body) {
             (final_url, body)
         } else {
-            let found = discover_feed(&body, &final_url).ok_or("That site does not offer a news feed.".to_string())?;
+            let found = discover_feed(&body, &final_url)
+                .ok_or("That site does not offer a news feed.".to_string())?;
             let (xml, url) = fetch_capped(&self.client, &found, MAX_FEED_BYTES).await?;
             if !looks_like_feed(&xml) {
                 return Err("That site's feed could not be read.".to_string());
@@ -869,15 +1011,33 @@ impl NewsDesk {
         if let Some(existing) = self.find(&id) {
             return Ok(existing);
         }
-        let host = reqwest::Url::parse(&feed_url).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();
+        let host = reqwest::Url::parse(&feed_url)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_string))
+            .unwrap_or_default();
         let title = feed_title(&xml).if_empty(|| host.trim_start_matches("www.").to_string());
-        let topic = if topic.trim().is_empty() { "Added by members".to_string() } else { clip(topic.trim(), 40) };
-        let feed = Feed { id, title, url: feed_url, topic, country: String::new(), about: String::new(), custom: true };
+        let topic = if topic.trim().is_empty() {
+            "Added by members".to_string()
+        } else {
+            clip(topic.trim(), 40)
+        };
+        let feed = Feed {
+            id,
+            title,
+            url: feed_url,
+            topic,
+            country: String::new(),
+            about: String::new(),
+            custom: true,
+        };
         if parse_feed(&xml, &feed).is_empty() {
             return Err("That feed has no stories in it yet.".to_string());
         }
         let snapshot = {
-            let mut custom = self.custom.lock().map_err(|_| "The feed list is busy.".to_string())?;
+            let mut custom = self
+                .custom
+                .lock()
+                .map_err(|_| "The feed list is busy.".to_string())?;
             if custom.len() >= 5000 {
                 return Err("The feed list is full.".to_string());
             }
@@ -889,8 +1049,13 @@ impl NewsDesk {
     }
 
     fn save(&self, feeds: &[Feed]) -> AppResult<()> {
-        let Some(path) = &self.custom_path else { return Ok(()) };
-        let bytes = serde_json::to_vec_pretty(&CustomFile { feeds: feeds.to_vec() }).map_err(|e| e.to_string())?;
+        let Some(path) = &self.custom_path else {
+            return Ok(());
+        };
+        let bytes = serde_json::to_vec_pretty(&CustomFile {
+            feeds: feeds.to_vec(),
+        })
+        .map_err(|e| e.to_string())?;
         let bytes = crate::state_seal::seal_for(path, &bytes)?; // sealed at rest (state_seal)
         let tmp = path.with_extension("json.tmp");
         std::fs::write(&tmp, bytes).map_err(|e| format!("Could not save the feed list: {e}"))?;
@@ -921,11 +1086,21 @@ fn strip_blocks(html: &str) -> String {
             break;
         };
         out.push_str(&html[i..at]);
-        let close = if tag == "<!--" { "-->".to_string() } else { format!("</{}", &tag[1..]) };
+        let close = if tag == "<!--" {
+            "-->".to_string()
+        } else {
+            format!("</{}", &tag[1..])
+        };
         i = match lower[at..].find(&close) {
             Some(end) => {
                 let after = at + end + close.len();
-                if tag == "<!--" { after } else { lower[after..].find('>').map_or(lower.len(), |e| after + e + 1) }
+                if tag == "<!--" {
+                    after
+                } else {
+                    lower[after..]
+                        .find('>')
+                        .map_or(lower.len(), |e| after + e + 1)
+                }
             }
             None => html.len(),
         };
@@ -943,7 +1118,10 @@ pub fn extract_article(html: &str, url: &str) -> Article {
             let at = from + at;
             let end = lower[at..].find('>').map_or(lower.len(), |e| at + e);
             let tag = &html[at..end];
-            let key = attr_in(tag, "property").or_else(|| attr_in(tag, "name")).unwrap_or_default().to_ascii_lowercase();
+            let key = attr_in(tag, "property")
+                .or_else(|| attr_in(tag, "name"))
+                .unwrap_or_default()
+                .to_ascii_lowercase();
             if key == prop {
                 return attr_in(tag, "content").unwrap_or_default();
             }
@@ -952,13 +1130,24 @@ pub fn extract_article(html: &str, url: &str) -> Article {
         String::new()
     };
     let title = meta("og:title").if_empty(|| {
-        lower.find("<title").and_then(|at| {
-            let start = at + lower[at..].find('>')? + 1;
-            let end = start + lower[start..].find("</title")?;
-            Some(html_to_text(&html[start..end]))
-        }).unwrap_or_default()
+        lower
+            .find("<title")
+            .and_then(|at| {
+                let start = at + lower[at..].find('>')? + 1;
+                let end = start + lower[start..].find("</title")?;
+                Some(html_to_text(&html[start..end]))
+            })
+            .unwrap_or_default()
     });
-    let site = meta("og:site_name").if_empty(|| reqwest::Url::parse(url).ok().and_then(|u| u.host_str().map(|h| h.trim_start_matches("www.").to_string())).unwrap_or_default());
+    let site = meta("og:site_name").if_empty(|| {
+        reqwest::Url::parse(url)
+            .ok()
+            .and_then(|u| {
+                u.host_str()
+                    .map(|h| h.trim_start_matches("www.").to_string())
+            })
+            .unwrap_or_default()
+    });
     let image = meta("og:image");
     // The article body: prefer <article>, else <main>, else the page.
     let scope = ["<article", "<main"]
@@ -981,7 +1170,9 @@ pub fn extract_article(html: &str, url: &str) -> Article {
             continue;
         }
         let open_end = lower[at..end].find('>').map_or(end, |e| at + e + 1);
-        let close = lower[open_end..end].find("</p").map_or(end, |e| open_end + e);
+        let close = lower[open_end..end]
+            .find("</p")
+            .map_or(end, |e| open_end + e);
         let text = html_to_text(&html[open_end..close]);
         if text.chars().count() >= 40 && !paragraphs.contains(&text) {
             paragraphs.push(text);
@@ -991,7 +1182,13 @@ pub fn extract_article(html: &str, url: &str) -> Article {
         }
         from = close.max(at + 2);
     }
-    Article { title: clip(&title, 220), site, image, paragraphs, link: url.to_string() }
+    Article {
+        title: clip(&title, 220),
+        site,
+        image,
+        paragraphs,
+        link: url.to_string(),
+    }
 }
 
 #[cfg(test)]
@@ -999,7 +1196,15 @@ mod tests {
     use super::*;
 
     fn feed() -> Feed {
-        Feed { id: "f1".into(), title: "Test Daily".into(), url: "https://example.com/rss".into(), topic: "News".into(), country: String::new(), about: String::new(), custom: false }
+        Feed {
+            id: "f1".into(),
+            title: "Test Daily".into(),
+            url: "https://example.com/rss".into(),
+            topic: "News".into(),
+            country: String::new(),
+            about: String::new(),
+            custom: false,
+        }
     }
 
     #[test]
@@ -1025,7 +1230,10 @@ mod tests {
         assert_eq!(items[0].title, "Storm & flood hit coast");
         assert_eq!(items[0].summary, "Rain fell all night.");
         assert_eq!(items[0].image, "https://img.example.com/x.jpg");
-        assert_eq!(items[0].published_unix, parse_date("2026-12-15T10:00:00Z").unwrap());
+        assert_eq!(
+            items[0].published_unix,
+            parse_date("2026-12-15T10:00:00Z").unwrap()
+        );
         assert_eq!(items[1].summary, "Plain words");
         assert_eq!(items[1].image, "https://img.example.com/t.jpg");
         assert_eq!(items[1].published_unix, items[0].published_unix);
@@ -1040,13 +1248,19 @@ mod tests {
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].title, "Hello world");
         assert_eq!(items[0].link, "https://blog.example.com/1");
-        assert_eq!(items[0].published_unix, parse_date("2026-12-16T06:30:00Z").unwrap());
+        assert_eq!(
+            items[0].published_unix,
+            parse_date("2026-12-16T06:30:00Z").unwrap()
+        );
         assert_eq!(feed_title(xml), "Blog");
     }
 
     #[test]
     fn stray_ampersands_beside_wide_letters_never_split_a_character() {
-        assert_eq!(unescape_entities("Tom &’s café & bar &amp; grill"), "Tom &’s café & bar & grill");
+        assert_eq!(
+            unescape_entities("Tom &’s café & bar &amp; grill"),
+            "Tom &’s café & bar & grill"
+        );
         assert_eq!(unescape_entities("&ééééé;"), "&ééééé;");
         assert_eq!(html_to_text("<p>Q&’A — “ok”</p>"), "Q&’A — “ok”");
         assert_eq!(parse_date("16 déc 2026"), None);
@@ -1057,13 +1271,24 @@ mod tests {
         assert_eq!(parse_date("1970-01-01T00:00:00Z"), Some(0));
         assert_eq!(parse_date("Thu, 01 Jan 1970 00:00:00 GMT"), Some(0));
         assert_eq!(parse_date("01 Jan 1970 01:00:00 +0100"), Some(0));
-        assert_eq!(parse_date("2026-12-16"), Some(days_from_civil(2026, 12, 16) as u64 * 86400));
+        assert_eq!(
+            parse_date("2026-12-16"),
+            Some(days_from_civil(2026, 12, 16) as u64 * 86400)
+        );
         assert_eq!(parse_date("nonsense"), None);
     }
 
     #[test]
     fn same_story_from_two_outlets_folds_into_one() {
-        let mk = |title: &str, feed: &str, t: u64| Item { title: title.into(), link: format!("https://{feed}.example/{t}"), summary: String::new(), image: String::new(), published_unix: t, feed_id: feed.into(), source: feed.into() };
+        let mk = |title: &str, feed: &str, t: u64| Item {
+            title: title.into(),
+            link: format!("https://{feed}.example/{t}"),
+            summary: String::new(),
+            image: String::new(),
+            published_unix: t,
+            feed_id: feed.into(),
+            source: feed.into(),
+        };
         let stories = group_stories(vec![
             mk("Senate passes sweeping farm bill vote Tuesday", "a", 10),
             mk("Farm bill passes Senate in Tuesday vote", "b", 9),
@@ -1076,11 +1301,24 @@ mod tests {
 
     #[test]
     fn nothing_inside_the_house_is_fetchable() {
-        for bad in ["http://127.0.0.1:7331/api/v1/identity", "http://localhost/", "http://10.0.0.1/", "http://192.168.1.239/", "http://[::1]/", "file:///etc/passwd", "http://100.100.100.100/", "http://router.local/", "http://user:pw@example.com/", "http://169.254.169.254/latest/meta-data/"] {
+        for bad in [
+            "http://127.0.0.1:7331/api/v1/identity",
+            "http://localhost/",
+            "http://10.0.0.1/",
+            "http://192.168.1.239/",
+            "http://[::1]/",
+            "file:///etc/passwd",
+            "http://100.100.100.100/",
+            "http://router.local/",
+            "http://user:pw@example.com/",
+            "http://169.254.169.254/latest/meta-data/",
+        ] {
             let url = reqwest::Url::parse(bad).unwrap();
             assert!(!url_allowed(&url), "{bad} must be refused");
         }
-        assert!(url_allowed(&reqwest::Url::parse("https://feeds.npr.org/1001/rss.xml").unwrap()));
+        assert!(url_allowed(
+            &reqwest::Url::parse("https://feeds.npr.org/1001/rss.xml").unwrap()
+        ));
         assert!(!ip_is_public("::ffff:127.0.0.1".parse().unwrap()));
         assert!(!ip_is_public("fd00::1".parse().unwrap()));
         assert!(ip_is_public("1.1.1.1".parse().unwrap()));
@@ -1089,8 +1327,14 @@ mod tests {
     #[test]
     fn a_page_names_its_feed() {
         let html = r#"<html><head><link rel="alternate" type="application/rss+xml" title="x" href="/feed.xml"></head></html>"#;
-        assert_eq!(discover_feed(html, "https://site.example/blog/").as_deref(), Some("https://site.example/feed.xml"));
-        assert_eq!(discover_feed("<html></html>", "https://site.example/"), None);
+        assert_eq!(
+            discover_feed(html, "https://site.example/blog/").as_deref(),
+            Some("https://site.example/feed.xml")
+        );
+        assert_eq!(
+            discover_feed("<html></html>", "https://site.example/"),
+            None
+        );
     }
 
     #[test]

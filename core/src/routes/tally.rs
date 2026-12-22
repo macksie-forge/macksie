@@ -40,7 +40,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/tally/polls/{id}/close", post(close))
         .route("/api/v1/tally/polls/{id}/pin", post(pin))
         .route("/api/v1/tally/daily", get(daily_read).post(daily_post))
-        .route("/api/v1/tally/attached/{surface}/{target_id}", get(attached))
+        .route(
+            "/api/v1/tally/attached/{surface}/{target_id}",
+            get(attached),
+        )
         .route("/api/v1/tally/wall/{member}", get(wall))
         .with_state(state)
 }
@@ -94,7 +97,9 @@ fn check_attach(state: &AppState, attach: &Attach, member: &str) -> Result<(), A
                 .plaza
                 .post_by_id(&attach.target_id)
                 .map_err(internal)?;
-            found.map(|_| ()).ok_or_else(|| bad("That Plaza post does not stand."))
+            found
+                .map(|_| ())
+                .ok_or_else(|| bad("That Plaza post does not stand."))
         }
         "commons" => {
             let topics = state.plaza.list_topics().map_err(internal)?;
@@ -173,7 +178,11 @@ pub(crate) fn view(poll: &Poll, caller: &str) -> Value {
 }
 
 fn lookup(state: &AppState, id: &str, member: &str, now: u64) -> Result<Poll, ApiError> {
-    let poll = state.tally.get(id, now).map_err(internal)?.ok_or_else(not_found)?;
+    let poll = state
+        .tally
+        .get(id, now)
+        .map_err(internal)?
+        .ok_or_else(not_found)?;
     if !may_see(state, &poll, member) {
         return Err(not_found());
     }
@@ -325,7 +334,10 @@ async fn pin(
 async fn daily_read(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
     let now = now()?;
     let member = session_member(&state, &headers, now)?;
-    let today = state.tally.daily_for(now / tally::DAY, now).map_err(internal)?;
+    let today = state
+        .tally
+        .daily_for(now / tally::DAY, now)
+        .map_err(internal)?;
     Ok(Json(json!({ "daily": today.map(|p| view(&p, &member)) })))
 }
 
@@ -390,10 +402,17 @@ async fn home(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResu
         .collect();
     seen.sort_by_key(|p| std::cmp::Reverse(p.created_at_unix));
     let show = |polls: Vec<&Poll>| -> Vec<Value> {
-        polls.into_iter().take(50).map(|p| view(p, &member)).collect()
+        polls
+            .into_iter()
+            .take(50)
+            .map(|p| view(p, &member))
+            .collect()
     };
     let mine: Vec<&Poll> = seen.iter().filter(|p| p.asker == member).collect();
-    let voted: Vec<&Poll> = seen.iter().filter(|p| p.votes.contains_key(&member)).collect();
+    let voted: Vec<&Poll> = seen
+        .iter()
+        .filter(|p| p.votes.contains_key(&member))
+        .collect();
     let mut closing: Vec<&Poll> = seen
         .iter()
         .filter(|p| !p.is_closed() && p.closes_at_unix.is_some())
@@ -474,5 +493,7 @@ async fn wall(
             })
         })
         .collect();
-    Ok(Json(json!({ "member": who, "pinned": pinned, "named_votes": named_votes })))
+    Ok(Json(
+        json!({ "member": who, "pinned": pinned, "named_votes": named_votes }),
+    ))
 }

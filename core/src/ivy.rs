@@ -36,8 +36,8 @@
 //! and validated in the pulse-follows spirit (deduped, capped, one list
 //! per member, effective at once).
 
-use crate::table::{COLLAPSE_NET_SINK, Mark, MarkCounts};
 use crate::ivy_crypto::{self, IvyKeyring, UploadKey};
+use crate::table::{COLLAPSE_NET_SINK, Mark, MarkCounts};
 use crate::{crypto::DeviceKeys, error::AppResult, paths::state_dir};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
@@ -596,7 +596,11 @@ impl IvyStore {
     fn cover_disk_path(&self, video: &SignedVideo) -> Option<PathBuf> {
         let cover = video.cover_file_name.as_ref()?;
         let sealed = self.sealed_cover_path(&video.video_id);
-        Some(if sealed.exists() { sealed } else { self.videos_dir.join(cover) })
+        Some(if sealed.exists() {
+            sealed
+        } else {
+            self.videos_dir.join(cover)
+        })
     }
 
     fn owner_key(&self, video: &SignedVideo) -> AppResult<zeroize::Zeroizing<[u8; 32]>> {
@@ -631,7 +635,8 @@ impl IvyStore {
             let key = self.owner_key(&video)?;
             return ivy_crypto::read_sealed_video_range(&path, &key, video_id, start, end);
         }
-        let bytes = crate::state_seal::read(&path).map_err(|error| format!("Could not read video file: {error}"))?;
+        let bytes = crate::state_seal::read(&path)
+            .map_err(|error| format!("Could not read video file: {error}"))?;
         if start > end || end as usize >= bytes.len() {
             return Err("That range is outside the video".to_string());
         }
@@ -655,20 +660,27 @@ impl IvyStore {
         }
         // An unsealed clip (only before the sealing pass ran). A file
         // sealed whole by state_seal is opened in memory, as before.
-        let mut file = fs::File::open(&path).map_err(|error| format!("Could not read video file: {error}"))?;
+        let mut file =
+            fs::File::open(&path).map_err(|error| format!("Could not read video file: {error}"))?;
         let mut magic = [0u8; 16];
         let head = std::io::Read::read(&mut file, &mut magic).unwrap_or(0);
         if crate::state_seal::is_sealed(&magic[..head]) {
             let bytes = self.read_video_range(video_id, start, end)?;
             return Ok(VideoRange::Memory(Some(bytes)));
         }
-        let len = file.metadata().map_err(|error| format!("Could not read video file: {error}"))?.len();
+        let len = file
+            .metadata()
+            .map_err(|error| format!("Could not read video file: {error}"))?
+            .len();
         if start > end || end >= len {
             return Err("That range is outside the video".to_string());
         }
         std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(start))
             .map_err(|error| format!("Could not read video file: {error}"))?;
-        Ok(VideoRange::Plain { file, remaining: end - start + 1 })
+        Ok(VideoRange::Plain {
+            file,
+            remaining: end - start + 1,
+        })
     }
 
     /// A clip's whole plain bytes.
@@ -686,7 +698,8 @@ impl IvyStore {
         let path = self
             .cover_disk_path(&video)
             .ok_or_else(|| "Video has no cover frame".to_string())?;
-        let bytes = crate::state_seal::read(&path).map_err(|_| "Cover file missing on disk".to_string())?;
+        let bytes =
+            crate::state_seal::read(&path).map_err(|_| "Cover file missing on disk".to_string())?;
         if ivy_crypto::is_sealed(&bytes) {
             ivy_crypto::open_sealed(&*self.owner_key(&video)?, "cover", video_id, &bytes)
         } else {
@@ -698,7 +711,8 @@ impl IvyStore {
     pub fn read_captions(&self, video_id: &str) -> AppResult<Vec<u8>> {
         let video = self.get_video(video_id)?;
         let path = self.captions_file_path(video_id)?;
-        let bytes = crate::state_seal::read(&path).map_err(|error| format!("Could not read captions file: {error}"))?;
+        let bytes = crate::state_seal::read(&path)
+            .map_err(|error| format!("Could not read captions file: {error}"))?;
         if ivy_crypto::is_sealed(&bytes) {
             ivy_crypto::open_sealed(&*self.owner_key(&video)?, "captions", video_id, &bytes)
         } else {
@@ -722,7 +736,10 @@ impl IvyStore {
             }
         }
         let raw = crate::state_seal::read(&self.metadata_path).ok();
-        if raw.as_deref().is_some_and(|bytes| !ivy_crypto::is_sealed(bytes)) {
+        if raw
+            .as_deref()
+            .is_some_and(|bytes| !ivy_crypto::is_sealed(bytes))
+        {
             let data = self.lock()?;
             self.save(&data)?;
             done.records = true;
@@ -804,28 +821,62 @@ impl IvyStore {
     /// The bytes a person's clips already take on the shelf.
     pub fn bytes_of(&self, person: &str) -> u64 {
         self.lock()
-            .map(|d| d.items.iter().filter(|v| v.author_identity == person).map(|v| v.file_size_bytes).sum())
+            .map(|d| {
+                d.items
+                    .iter()
+                    .filter(|v| v.author_identity == person)
+                    .map(|v| v.file_size_bytes)
+                    .sum()
+            })
             .unwrap_or(0)
     }
 
     /// Open a chunked upload for a clip of `size_bytes`.
-    pub fn begin_upload(&self, owner: &str, file_name: &str, format: &str, size_bytes: u64, now: u64) -> AppResult<Upload> {
+    pub fn begin_upload(
+        &self,
+        owner: &str,
+        file_name: &str,
+        format: &str,
+        size_bytes: u64,
+        now: u64,
+    ) -> AppResult<Upload> {
         if max_duration_for_format(format).is_none() {
-            return Err(format!("Invalid format '{format}': it must be short, medium, or long"));
+            return Err(format!(
+                "Invalid format '{format}': it must be short, medium, or long"
+            ));
         }
         let max = max_bytes_for_format(format) as u64;
         if size_bytes == 0 || size_bytes > max {
-            return Err(format!("A {} clip can be up to {}.", match format { "short" => "Glimpse", "medium" => "Tale", _ => "Saga" }, size_words(max)));
+            return Err(format!(
+                "A {} clip can be up to {}.",
+                match format {
+                    "short" => "Glimpse",
+                    "medium" => "Tale",
+                    _ => "Saga",
+                },
+                size_words(max)
+            ));
         }
-        let extension = Path::new(file_name).extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
+        let extension = Path::new(file_name)
+            .extension()
+            .and_then(|v| v.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
         if !matches!(extension.as_str(), "mp4" | "webm" | "ogv" | "ogg") {
             return Err("Video format must be MP4, WebM, or Ogg video".to_string());
         }
         if self.bytes_of(owner).saturating_add(size_bytes) > MAX_VIDEO_BYTES_PER_PERSON {
             return Err(PERSON_SHELF_FULL.to_string());
         }
-        let mut uploads = self.uploads.lock().map_err(|_| "Ivy is busy.".to_string())?;
-        let stale: Vec<String> = uploads.values().filter(|u| now.saturating_sub(u.started_at_unix) > UPLOAD_STALE_SECS).map(|u| u.id.clone()).collect();
+        let mut uploads = self
+            .uploads
+            .lock()
+            .map_err(|_| "Ivy is busy.".to_string())?;
+        let stale: Vec<String> = uploads
+            .values()
+            .filter(|u| now.saturating_sub(u.started_at_unix) > UPLOAD_STALE_SECS)
+            .map(|u| u.id.clone())
+            .collect();
         for id in stale {
             uploads.remove(&id);
             let _ = fs::remove_file(self.upload_path(&id));
@@ -834,36 +885,69 @@ impl IvyStore {
             return Err("Finish or cancel one of your uploads first.".to_string());
         }
         let id = Uuid::new_v4().simple().to_string();
-        fs::create_dir_all(self.videos_dir.join("uploads")).map_err(|e| format!("Could not start the upload: {e}"))?;
+        fs::create_dir_all(self.videos_dir.join("uploads"))
+            .map_err(|e| format!("Could not start the upload: {e}"))?;
         write_new_file(&self.upload_path(&id), &[])?;
-        let upload = Upload { id: id.clone(), owner: owner.to_string(), file_name: file_name.to_string(), format: format.to_string(), size_bytes, received: 0, started_at_unix: now, key: UploadKey::generate(), pieces: 0 };
+        let upload = Upload {
+            id: id.clone(),
+            owner: owner.to_string(),
+            file_name: file_name.to_string(),
+            format: format.to_string(),
+            size_bytes,
+            received: 0,
+            started_at_unix: now,
+            key: UploadKey::generate(),
+            pieces: 0,
+        };
         uploads.insert(id, upload.clone());
         Ok(upload)
     }
 
     /// The upload, if it is the owner's.
     pub fn upload_of(&self, owner: &str, id: &str) -> Option<Upload> {
-        self.uploads.lock().ok()?.get(id).filter(|u| u.owner == owner).cloned()
+        self.uploads
+            .lock()
+            .ok()?
+            .get(id)
+            .filter(|u| u.owner == owner)
+            .cloned()
     }
 
     /// Add the next chunk; it must start exactly where the last one ended.
     pub fn add_chunk(&self, owner: &str, id: &str, offset: u64, bytes: &[u8]) -> AppResult<Upload> {
         use std::io::Write as _;
         if bytes.is_empty() || bytes.len() > UPLOAD_CHUNK_BYTES {
-            return Err(format!("A chunk is 1 byte to {} MB.", UPLOAD_CHUNK_BYTES / (1024 * 1024)));
+            return Err(format!(
+                "A chunk is 1 byte to {} MB.",
+                UPLOAD_CHUNK_BYTES / (1024 * 1024)
+            ));
         }
-        let mut uploads = self.uploads.lock().map_err(|_| "Ivy is busy.".to_string())?;
-        let upload = uploads.get_mut(id).filter(|u| u.owner == owner).ok_or("That upload is not here.".to_string())?;
+        let mut uploads = self
+            .uploads
+            .lock()
+            .map_err(|_| "Ivy is busy.".to_string())?;
+        let upload = uploads
+            .get_mut(id)
+            .filter(|u| u.owner == owner)
+            .ok_or("That upload is not here.".to_string())?;
         if offset != upload.received {
-            return Err(format!("Expected the chunk at {}, not {offset}.", upload.received));
+            return Err(format!(
+                "Expected the chunk at {}, not {offset}.",
+                upload.received
+            ));
         }
         if upload.received + bytes.len() as u64 > upload.size_bytes {
             return Err("That is more than the size you said.".to_string());
         }
-        let mut file = fs::OpenOptions::new().append(true).open(self.upload_path(id)).map_err(|e| format!("Could not keep the chunk: {e}"))?;
+        let mut file = fs::OpenOptions::new()
+            .append(true)
+            .open(self.upload_path(id))
+            .map_err(|e| format!("Could not keep the chunk: {e}"))?;
         // Each piece rests sealed with the upload's in-memory key.
         let record = upload.key.seal_record(upload.pieces, bytes)?;
-        file.write_all(&record).and_then(|_| file.sync_data()).map_err(|e| format!("Could not keep the chunk: {e}"))?;
+        file.write_all(&record)
+            .and_then(|_| file.sync_data())
+            .map_err(|e| format!("Could not keep the chunk: {e}"))?;
         upload.pieces += 1;
         upload.received += bytes.len() as u64;
         Ok(upload.clone())
@@ -871,15 +955,28 @@ impl IvyStore {
 
     /// Take the whole upload's bytes (it must be complete) and close it.
     pub fn take_upload(&self, owner: &str, id: &str) -> AppResult<(Upload, Vec<u8>)> {
-        let mut uploads = self.uploads.lock().map_err(|_| "Ivy is busy.".to_string())?;
-        let upload = uploads.get(id).filter(|u| u.owner == owner).cloned().ok_or("That upload is not here.".to_string())?;
+        let mut uploads = self
+            .uploads
+            .lock()
+            .map_err(|_| "Ivy is busy.".to_string())?;
+        let upload = uploads
+            .get(id)
+            .filter(|u| u.owner == owner)
+            .cloned()
+            .ok_or("That upload is not here.".to_string())?;
         if upload.received != upload.size_bytes {
-            return Err(format!("The upload is not finished ({} of {} bytes).", upload.received, upload.size_bytes));
+            return Err(format!(
+                "The upload is not finished ({} of {} bytes).",
+                upload.received, upload.size_bytes
+            ));
         }
         // The `.part` is only ever written by `add_chunk` (never through
         // state_seal), so it is read raw, one sealed record at a time.
-        let part = fs::File::open(self.upload_path(id)).map_err(|e| format!("Could not read the upload: {e}"))?;
-        let bytes = upload.key.open_records_from(std::io::BufReader::new(part), upload.size_bytes)?;
+        let part = fs::File::open(self.upload_path(id))
+            .map_err(|e| format!("Could not read the upload: {e}"))?;
+        let bytes = upload
+            .key
+            .open_records_from(std::io::BufReader::new(part), upload.size_bytes)?;
         if bytes.len() as u64 != upload.size_bytes {
             return Err("The upload's pieces do not add up; start it again.".to_string());
         }
@@ -889,7 +986,10 @@ impl IvyStore {
     }
 
     pub fn cancel_upload(&self, owner: &str, id: &str) -> AppResult<()> {
-        let mut uploads = self.uploads.lock().map_err(|_| "Ivy is busy.".to_string())?;
+        let mut uploads = self
+            .uploads
+            .lock()
+            .map_err(|_| "Ivy is busy.".to_string())?;
         if uploads.get(id).is_some_and(|u| u.owner == owner) {
             uploads.remove(id);
             let _ = fs::remove_file(self.upload_path(id));
@@ -1119,8 +1219,9 @@ impl IvyStore {
                 description.len()
             ));
         }
-        let max = max_duration_for_format(&format)
-            .ok_or_else(|| format!("Invalid format '{format}': it must be short, medium, or long"))?;
+        let max = max_duration_for_format(&format).ok_or_else(|| {
+            format!("Invalid format '{format}': it must be short, medium, or long")
+        })?;
         if duration_seconds > max {
             return Err(format!(
                 "Duration {duration_seconds}s exceeds {format} limit of {max}s"
@@ -1392,7 +1493,10 @@ impl IvyStore {
         data.comments.retain(|comment| comment.video_id != video_id);
         data.marks.retain(|mark| mark.video_id != video_id);
         self.save(&data)?;
-        for file_path in [self.sealed_video_path(video_id), self.videos_dir.join(&removed.file_name)] {
+        for file_path in [
+            self.sealed_video_path(video_id),
+            self.videos_dir.join(&removed.file_name),
+        ] {
             if file_path.exists() {
                 fs::remove_file(&file_path).map_err(|error| {
                     format!("Video metadata was deleted but its file could not be removed: {error}")
@@ -1400,7 +1504,10 @@ impl IvyStore {
             }
         }
         if let Some(cover) = &removed.cover_file_name {
-            for cover_path in [self.sealed_cover_path(video_id), self.videos_dir.join(cover)] {
+            for cover_path in [
+                self.sealed_cover_path(video_id),
+                self.videos_dir.join(cover),
+            ] {
                 if cover_path.exists() {
                     let _ = fs::remove_file(&cover_path);
                 }
@@ -1438,7 +1545,14 @@ impl IvyStore {
         adult_ok: bool,
     ) -> AppResult<FeedPage> {
         let data = self.lock()?;
-        Ok(feed_page(&data, None, known_format(format), cursor, limit, adult_ok))
+        Ok(feed_page(
+            &data,
+            None,
+            known_format(format),
+            cursor,
+            limit,
+            adult_ok,
+        ))
     }
 
     /// For You (founder 2026-12-18: "the most badass butterfly video
@@ -1486,7 +1600,9 @@ impl IvyStore {
                     .iter()
                     .filter(|x| x.video_id == v.video_id && !x.held)
                     .count() as f64;
-                let pull = c.rise as f64 + 2.0 * c.witness as f64 + 1.5 * comments
+                let pull = c.rise as f64
+                    + 2.0 * c.witness as f64
+                    + 1.5 * comments
                     + 0.5 * c.protect as f64
                     - c.sink as f64
                     + 1.0;
@@ -1577,7 +1693,14 @@ impl IvyStore {
             .filter(|follow| follow.member == member)
             .map(|follow| follow.creator.as_str())
             .collect();
-        Ok(feed_page(&data, Some(&creators), format, cursor, limit, adult_ok))
+        Ok(feed_page(
+            &data,
+            Some(&creators),
+            format,
+            cursor,
+            limit,
+            adult_ok,
+        ))
     }
 
     /// A creator's page: their public clips, newest first, under the
@@ -1591,7 +1714,14 @@ impl IvyStore {
     ) -> AppResult<FeedPage> {
         let data = self.lock()?;
         let creators: HashSet<&str> = [creator].into_iter().collect();
-        Ok(feed_page(&data, Some(&creators), None, cursor, limit, adult_ok))
+        Ok(feed_page(
+            &data,
+            Some(&creators),
+            None,
+            cursor,
+            limit,
+            adult_ok,
+        ))
     }
 
     // ---- The Ten Marks on clips ----
@@ -2100,7 +2230,11 @@ fn feed_page(
 pub fn load_ivy_store(base_dir: Option<&Path>, device_keys: &DeviceKeys) -> AppResult<IvyStore> {
     let dir = state_dir(base_dir)?;
     let videos_dir = dir.join("videos");
-    IvyStore::load_from_paths(dir.join("ivy.json"), videos_dir, device_keys.exchange_private())
+    IvyStore::load_from_paths(
+        dir.join("ivy.json"),
+        videos_dir,
+        device_keys.exchange_private(),
+    )
 }
 
 /// WebVTT, plainly: within the cap, UTF-8, no NUL bytes, and opening
@@ -2157,13 +2291,15 @@ fn load_records(path: &Path, keys: &IvyKeyring) -> AppResult<IvyFile> {
     if !path.exists() {
         return Ok(IvyFile::default());
     }
-    let bytes = crate::state_seal::read(path).map_err(|error| format!("Could not read {}: {error}", path.display()))?;
+    let bytes = crate::state_seal::read(path)
+        .map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     let json = if ivy_crypto::is_sealed(&bytes) {
         ivy_crypto::open_sealed(&*keys.key_for(ivy_crypto::HOUSE)?, "records", "ivy", &bytes)?
     } else {
         bytes
     };
-    serde_json::from_slice(&json).map_err(|error| format!("Invalid file {}: {error}", path.display()))
+    serde_json::from_slice(&json)
+        .map_err(|error| format!("Invalid file {}: {error}", path.display()))
 }
 
 #[cfg(test)]
@@ -2334,15 +2470,30 @@ mod tests {
         let off = store.set_comments_on(&video.video_id, false).expect("off");
         assert!(off.comments_off);
         let refused = store
-            .create_comment(&video.video_id, None, "hello".to_string(), "viewer", 101, &keys)
+            .create_comment(
+                &video.video_id,
+                None,
+                "hello".to_string(),
+                "viewer",
+                101,
+                &keys,
+            )
             .expect_err("comments are off");
         assert_eq!(refused, "The maker turned comments off for this clip.");
         // The setting is not in the signed proof: the clip still verifies.
-        off.verify_signature(&keys.public_key_base64()).expect("verifies when off");
+        off.verify_signature(&keys.public_key_base64())
+            .expect("verifies when off");
         let on = store.set_comments_on(&video.video_id, true).expect("on");
         assert!(!on.comments_off);
         store
-            .create_comment(&video.video_id, None, "hello".to_string(), "viewer", 102, &keys)
+            .create_comment(
+                &video.video_id,
+                None,
+                "hello".to_string(),
+                "viewer",
+                102,
+                &keys,
+            )
             .expect("comments are on again");
         assert!(store.set_comments_on("no-such-clip", false).is_err());
     }
@@ -2756,21 +2907,47 @@ mod tests {
         let a2 = public_clip(&store, &keys, "ana.macksie.local", 1001);
         let a3 = public_clip(&store, &keys, "ana.macksie.local", 1002);
         for fan in ["f1", "f2", "f3", "f4"] {
-            store.toggle_mark(fan, &loved.video_id, Mark::Rise, 1100).expect("rise");
+            store
+                .toggle_mark(fan, &loved.video_id, Mark::Rise, 1100)
+                .expect("rise");
         }
         let now = 1000 + 3600;
-        let page = store.feed_for_you(None, None, None, 3, true, now).expect("feed");
-        let ids: Vec<&str> = page.items.iter().map(|c| c.video.video_id.as_str()).collect();
+        let page = store
+            .feed_for_you(None, None, None, 3, true, now)
+            .expect("feed");
+        let ids: Vec<&str> = page
+            .items
+            .iter()
+            .map(|c| c.video.video_id.as_str())
+            .collect();
         assert_eq!(ids[0], loved.video_id, "four rises beat being newest");
-        let ana_on_page = page.items.iter().filter(|c| c.video.author_identity == quiet.author_identity).count();
+        let ana_on_page = page
+            .items
+            .iter()
+            .filter(|c| c.video.author_identity == quiet.author_identity)
+            .count();
         assert_eq!(ana_on_page, 2, "two per creator on a page");
         assert_eq!(page.next_cursor.as_deref(), Some("fy:3"));
-        let rest = store.feed_for_you(None, None, page.next_cursor.as_deref(), 3, true, now).expect("page 2");
+        let rest = store
+            .feed_for_you(None, None, page.next_cursor.as_deref(), 3, true, now)
+            .expect("page 2");
         assert_eq!(rest.items.len(), 1);
-        let all: HashSet<String> = page.items.iter().chain(rest.items.iter()).map(|c| c.video.video_id.clone()).collect();
-        assert_eq!(all.len(), 4, "every clip once: {:?}", [&quiet.video_id, &a2.video_id, &a3.video_id]);
+        let all: HashSet<String> = page
+            .items
+            .iter()
+            .chain(rest.items.iter())
+            .map(|c| c.video.video_id.clone())
+            .collect();
+        assert_eq!(
+            all.len(),
+            4,
+            "every clip once: {:?}",
+            [&quiet.video_id, &a2.video_id, &a3.video_id]
+        );
         // What f1 already marked falls back for f1.
-        let mine = store.feed_for_you(Some("f1"), None, None, 4, true, now).expect("f1");
+        let mine = store
+            .feed_for_you(Some("f1"), None, None, 4, true, now)
+            .expect("f1");
         assert_ne!(mine.items[0].video.video_id, loved.video_id);
     }
 
@@ -2986,7 +3163,10 @@ mod tests {
             .expect("verifies with cover in proof");
         let path = store.cover_file_path(&video.video_id).expect("cover path");
         let on_disk = crate::state_seal::read(&path).expect("read cover");
-        assert!(crate::ivy_crypto::is_sealed(&on_disk), "the cover rests sealed");
+        assert!(
+            crate::ivy_crypto::is_sealed(&on_disk),
+            "the cover rests sealed"
+        );
         let stored = store.read_cover(&video.video_id).expect("read cover");
         assert!(
             !stored.windows(4).any(|w| w == b"Exif"),
@@ -3415,14 +3595,22 @@ mod tests {
             .expect("medium clip");
         let all = store.feed_latest(None, 20, true).expect("all");
         assert_eq!(all.items.len(), 2);
-        let short = store.feed_latest_of(Some("short"), None, 20, true).expect("short");
+        let short = store
+            .feed_latest_of(Some("short"), None, 20, true)
+            .expect("short");
         assert_eq!(short.items.len(), 1);
         assert_eq!(short.items[0].video.format, "short");
-        let medium = store.feed_latest_of(Some("medium"), None, 20, true).expect("medium");
+        let medium = store
+            .feed_latest_of(Some("medium"), None, 20, true)
+            .expect("medium");
         assert_eq!(medium.items[0].video.title, "a tale");
-        let long = store.feed_latest_of(Some("long"), None, 20, true).expect("long");
+        let long = store
+            .feed_latest_of(Some("long"), None, 20, true)
+            .expect("long");
         assert!(long.items.is_empty());
-        let mixed = store.feed_latest_of(Some("nonsense"), None, 20, true).expect("any");
+        let mixed = store
+            .feed_latest_of(Some("nonsense"), None, 20, true)
+            .expect("any");
         assert_eq!(mixed.items.len(), 2);
     }
 
@@ -3434,11 +3622,20 @@ mod tests {
         let id = video.video_id.clone();
         store.toggle_mark("a", &id, Mark::Flag, 101).expect("a");
         store.toggle_mark("b", &id, Mark::Flag, 102).expect("b");
-        assert!(!store.get_video(&id).unwrap().held, "two reports do not hold");
+        assert!(
+            !store.get_video(&id).unwrap().held,
+            "two reports do not hold"
+        );
         assert_eq!(store.table_queue().unwrap()[0].mark_counts.flag, 2);
         store.toggle_mark("c", &id, Mark::Flag, 103).expect("c");
-        assert!(store.get_video(&id).unwrap().held, "the third report holds it");
-        assert!(store.feed_latest(None, 20, true).unwrap().items.is_empty(), "held clips leave the feed");
+        assert!(
+            store.get_video(&id).unwrap().held,
+            "the third report holds it"
+        );
+        assert!(
+            store.feed_latest(None, 20, true).unwrap().items.is_empty(),
+            "held clips leave the feed"
+        );
         // The Table places it; more reports don't hold it again.
         store.place_video(&id, "maxwell", true).expect("placed");
         store.toggle_mark("d", &id, Mark::Flag, 104).expect("d");
@@ -3467,29 +3664,60 @@ mod tests {
     fn a_private_clip_rests_sealed_and_plays_back_whole_and_in_ranges() {
         let (dir, store) = test_store();
         let keys = keys("seal");
-        let video = clip(&store, &keys, "ana.macksie.local", 10, VideoAudience::Private, false);
+        let video = clip(
+            &store,
+            &keys,
+            "ana.macksie.local",
+            10,
+            VideoAudience::Private,
+            false,
+        );
         let plain = test_mp4("ana.macksie.local 10");
 
         // On disk: a sealed file under a name that says nothing, and
         // neither the clip's bytes nor its title nor its original name.
         let path = store.video_file_path(&video.video_id).expect("path");
-        assert_eq!(path.file_name().unwrap().to_str().unwrap(), format!("{}.ivy", video.video_id));
+        assert_eq!(
+            path.file_name().unwrap().to_str().unwrap(),
+            format!("{}.ivy", video.video_id)
+        );
         let on_disk = crate::state_seal::read(&path).expect("read sealed");
         assert!(crate::ivy_crypto::is_sealed_video_file(&path));
-        assert!(!contains(&on_disk, b"ana.macksie.local 10"), "the clip's bytes are not readable on disk");
+        assert!(
+            !contains(&on_disk, b"ana.macksie.local 10"),
+            "the clip's bytes are not readable on disk"
+        );
         assert!(!contains(&on_disk, b"ftyp"));
-        assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
-        for entry in std::fs::read_dir(dir.path().join("videos")).unwrap().flatten() {
+        assert_eq!(
+            std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        for entry in std::fs::read_dir(dir.path().join("videos"))
+            .unwrap()
+            .flatten()
+        {
             let name = entry.file_name().to_string_lossy().to_string();
-            assert!(!name.contains("clip.mp4"), "no file is named after the original: {name}");
+            assert!(
+                !name.contains("clip.mp4"),
+                "no file is named after the original: {name}"
+            );
         }
 
         // Through the store: the very bytes that came in.
         assert_eq!(store.read_video(&video.video_id).expect("open"), plain);
-        assert_eq!(store.video_plain_len(&video.video_id).unwrap(), plain.len() as u64);
-        let mid = store.read_video_range(&video.video_id, 3, 20).expect("range");
+        assert_eq!(
+            store.video_plain_len(&video.video_id).unwrap(),
+            plain.len() as u64
+        );
+        let mid = store
+            .read_video_range(&video.video_id, 3, 20)
+            .expect("range");
         assert_eq!(mid, plain[3..=20].to_vec());
-        assert!(store.read_video_range(&video.video_id, 0, plain.len() as u64).is_err());
+        assert!(
+            store
+                .read_video_range(&video.video_id, 0, plain.len() as u64)
+                .is_err()
+        );
     }
 
     #[test]
@@ -3499,23 +3727,52 @@ mod tests {
         let keys = keys("records");
         let video = {
             let store = store_at(dir.path(), &device).expect("store");
-            clip(&store, &keys, "bo.macksie.local", 5, VideoAudience::Private, false)
+            clip(
+                &store,
+                &keys,
+                "bo.macksie.local",
+                5,
+                VideoAudience::Private,
+                false,
+            )
         };
         let records = crate::state_seal::read(dir.path().join("ivy.json")).expect("records");
-        assert!(crate::ivy_crypto::is_sealed(&records), "ivy.json rests sealed");
-        assert!(!contains(&records, video.title.as_bytes()), "no title in the clear");
-        assert!(!contains(&records, b"bo.macksie.local"), "no maker in the clear");
+        assert!(
+            crate::ivy_crypto::is_sealed(&records),
+            "ivy.json rests sealed"
+        );
+        assert!(
+            !contains(&records, video.title.as_bytes()),
+            "no title in the clear"
+        );
+        assert!(
+            !contains(&records, b"bo.macksie.local"),
+            "no maker in the clear"
+        );
         assert_eq!(
-            std::fs::metadata(dir.path().join("ivy.json")).unwrap().permissions().mode() & 0o777,
+            std::fs::metadata(dir.path().join("ivy.json"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
             0o600
         );
         let keyring = crate::state_seal::read(dir.path().join("ivy_keys.json")).expect("keyring");
-        assert!(!contains(&keyring, b"bo.macksie.local"), "the keyring names no maker in the clear");
+        assert!(
+            !contains(&keyring, b"bo.macksie.local"),
+            "the keyring names no maker in the clear"
+        );
 
         // The same device key opens everything again.
         let again = store_at(dir.path(), &device).expect("reopen");
-        assert_eq!(again.get_video(&video.video_id).expect("record").title, video.title);
-        assert_eq!(again.read_video(&video.video_id).expect("clip"), test_mp4("bo.macksie.local 5"));
+        assert_eq!(
+            again.get_video(&video.video_id).expect("record").title,
+            video.title
+        );
+        assert_eq!(
+            again.read_video(&video.video_id).expect("clip"),
+            test_mp4("bo.macksie.local 5")
+        );
 
         // Another device key opens nothing, and says so plainly.
         let error = store_at(dir.path(), &[1u8; 32]).err().expect("refused");
@@ -3526,8 +3783,22 @@ mod tests {
     fn makers_keys_are_their_own() {
         let (_dir, store) = test_store();
         let keys = keys("two");
-        let a = clip(&store, &keys, "ana.macksie.local", 1, VideoAudience::Private, false);
-        let b = clip(&store, &keys, "bo.macksie.local", 2, VideoAudience::Private, false);
+        let a = clip(
+            &store,
+            &keys,
+            "ana.macksie.local",
+            1,
+            VideoAudience::Private,
+            false,
+        );
+        let b = clip(
+            &store,
+            &keys,
+            "bo.macksie.local",
+            2,
+            VideoAudience::Private,
+            false,
+        );
         let path_a = store.video_file_path(&a.video_id).unwrap();
         let path_b = store.video_file_path(&b.video_id).unwrap();
         let key_a = store.keys.key_for("ana.macksie.local").unwrap();
@@ -3542,7 +3813,14 @@ mod tests {
     fn captions_rest_sealed_and_open_as_sent() {
         let (_dir, store) = test_store();
         let keys = keys("cap");
-        let video = clip(&store, &keys, "ana.macksie.local", 3, VideoAudience::Private, false);
+        let video = clip(
+            &store,
+            &keys,
+            "ana.macksie.local",
+            3,
+            VideoAudience::Private,
+            false,
+        );
         let vtt = b"WEBVTT\n\n00:00.000 --> 00:01.000\nA private whisper\n";
         store.set_captions(&video.video_id, vtt).expect("captions");
         let path = store.captions_file_path(&video.video_id).unwrap();
@@ -3557,16 +3835,33 @@ mod tests {
         let (dir, store) = test_store();
         let plain = test_mp4("a chunked clip that should not be readable");
         let upload = store
-            .begin_upload("ana.macksie.local", "c.mp4", "short", plain.len() as u64, 10)
+            .begin_upload(
+                "ana.macksie.local",
+                "c.mp4",
+                "short",
+                plain.len() as u64,
+                10,
+            )
             .expect("begin");
         let (head, tail) = plain.split_at(20);
-        store.add_chunk("ana.macksie.local", &upload.id, 0, head).expect("first");
-        store.add_chunk("ana.macksie.local", &upload.id, 20, tail).expect("second");
-        let part = crate::state_seal::read(dir.path().join("videos").join("uploads").join(format!("{}.part", upload.id)))
-            .expect("part file");
+        store
+            .add_chunk("ana.macksie.local", &upload.id, 0, head)
+            .expect("first");
+        store
+            .add_chunk("ana.macksie.local", &upload.id, 20, tail)
+            .expect("second");
+        let part = crate::state_seal::read(
+            dir.path()
+                .join("videos")
+                .join("uploads")
+                .join(format!("{}.part", upload.id)),
+        )
+        .expect("part file");
         assert!(!contains(&part, b"should not be readable"));
         assert!(!contains(&part, b"ftyp"));
-        let (_, bytes) = store.take_upload("ana.macksie.local", &upload.id).expect("take");
+        let (_, bytes) = store
+            .take_upload("ana.macksie.local", &upload.id)
+            .expect("take");
         assert_eq!(bytes, plain);
     }
 
@@ -3583,7 +3878,14 @@ mod tests {
         // the clip under its original name, a plain cover and captions.
         let video_id = {
             let store = store_at(dir.path(), &device).expect("store");
-            let mut video = clip(&store, &keys, "ana.macksie.local", 7, VideoAudience::Private, false);
+            let mut video = clip(
+                &store,
+                &keys,
+                "ana.macksie.local",
+                7,
+                VideoAudience::Private,
+                false,
+            );
             let videos = dir.path().join("videos");
             std::fs::remove_file(videos.join(format!("{}.ivy", video.video_id))).unwrap();
             std::fs::write(videos.join(&video.file_name), &plain).unwrap();
@@ -3593,8 +3895,15 @@ mod tests {
             std::fs::write(videos.join(&captions_name), &vtt).unwrap();
             video.cover_file_name = Some(cover_name);
             video.captions_file_name = Some(captions_name);
-            let data = IvyFile { items: vec![video.clone()], ..IvyFile::default() };
-            std::fs::write(dir.path().join("ivy.json"), serde_json::to_vec(&data).unwrap()).unwrap();
+            let data = IvyFile {
+                items: vec![video.clone()],
+                ..IvyFile::default()
+            };
+            std::fs::write(
+                dir.path().join("ivy.json"),
+                serde_json::to_vec(&data).unwrap(),
+            )
+            .unwrap();
             video.video_id
         };
 
@@ -3602,24 +3911,55 @@ mod tests {
         // Before the move, the old files still play.
         assert_eq!(store.read_video(&video_id).unwrap(), plain);
         let done = store.migrate_to_encrypted().expect("migrate");
-        assert_eq!(done, IvyMigration { videos: 1, covers: 1, captions: 1, records: true });
+        assert_eq!(
+            done,
+            IvyMigration {
+                videos: 1,
+                covers: 1,
+                captions: 1,
+                records: true
+            }
+        );
 
         let videos = dir.path().join("videos");
         let video = store.get_video(&video_id).unwrap();
-        assert!(!videos.join(&video.file_name).exists(), "the plain clip is gone");
-        assert!(!videos.join(video.cover_file_name.as_ref().unwrap()).exists(), "the plain cover is gone");
-        assert!(crate::ivy_crypto::is_sealed(&crate::state_seal::read(dir.path().join("ivy.json")).unwrap()));
-        assert!(crate::ivy_crypto::is_sealed(&crate::state_seal::read(videos.join(video.captions_file_name.as_ref().unwrap())).unwrap()));
+        assert!(
+            !videos.join(&video.file_name).exists(),
+            "the plain clip is gone"
+        );
+        assert!(
+            !videos
+                .join(video.cover_file_name.as_ref().unwrap())
+                .exists(),
+            "the plain cover is gone"
+        );
+        assert!(crate::ivy_crypto::is_sealed(
+            &crate::state_seal::read(dir.path().join("ivy.json")).unwrap()
+        ));
+        assert!(crate::ivy_crypto::is_sealed(
+            &crate::state_seal::read(videos.join(video.captions_file_name.as_ref().unwrap()))
+                .unwrap()
+        ));
         for entry in std::fs::read_dir(&videos).unwrap().flatten() {
             let bytes = crate::state_seal::read(entry.path()).unwrap_or_default();
-            assert!(!contains(&bytes, b"an old plain clip"), "plain bytes remain in {:?}", entry.path());
-            assert!(!entry.file_name().to_string_lossy().ends_with(".tmp"), "no staging file is left");
+            assert!(
+                !contains(&bytes, b"an old plain clip"),
+                "plain bytes remain in {:?}",
+                entry.path()
+            );
+            assert!(
+                !entry.file_name().to_string_lossy().ends_with(".tmp"),
+                "no staging file is left"
+            );
         }
         assert_eq!(store.read_video(&video_id).unwrap(), plain);
         assert_eq!(store.read_captions(&video_id).unwrap(), vtt);
 
         // Running it again changes nothing.
-        assert_eq!(store.migrate_to_encrypted().unwrap(), IvyMigration::default());
+        assert_eq!(
+            store.migrate_to_encrypted().unwrap(),
+            IvyMigration::default()
+        );
         // And it all opens after a restart.
         let again = store_at(dir.path(), &device).expect("reopen");
         assert_eq!(again.read_video(&video_id).unwrap(), plain);
@@ -3629,7 +3969,14 @@ mod tests {
     fn deleting_a_clip_removes_its_sealed_files() {
         let (dir, store) = test_store();
         let keys = keys("del");
-        let video = clip(&store, &keys, "ana.macksie.local", 8, VideoAudience::Private, false);
+        let video = clip(
+            &store,
+            &keys,
+            "ana.macksie.local",
+            8,
+            VideoAudience::Private,
+            false,
+        );
         store
             .set_captions(&video.video_id, b"WEBVTT\n\n00:00.000 --> 00:01.000\nx\n")
             .unwrap();
@@ -3680,16 +4027,36 @@ mod tests {
         let (_dir, store) = test_store();
         for (i, (bytes, _)) in RUN21_FILMS.iter().enumerate().take(3) {
             let upload = store
-                .begin_upload("ana.macksie.local", "film.mp4", "long", *bytes, 10 + i as u64)
+                .begin_upload(
+                    "ana.macksie.local",
+                    "film.mp4",
+                    "long",
+                    *bytes,
+                    10 + i as u64,
+                )
                 .expect("a feature film opens a Saga upload");
-            store.cancel_upload("ana.macksie.local", &upload.id).expect("cancel");
+            store
+                .cancel_upload("ana.macksie.local", &upload.id)
+                .expect("cancel");
         }
         let too_big = store
-            .begin_upload("ana.macksie.local", "film.mp4", "long", 2 * 1024 * 1024 * 1024 + 1, 20)
+            .begin_upload(
+                "ana.macksie.local",
+                "film.mp4",
+                "long",
+                2 * 1024 * 1024 * 1024 + 1,
+                20,
+            )
             .expect_err("over 2 GiB");
         assert_eq!(too_big, "A Saga clip can be up to 2 GB.");
         let glimpse = store
-            .begin_upload("ana.macksie.local", "film.mp4", "short", 64 * 1024 * 1024 + 1, 20)
+            .begin_upload(
+                "ana.macksie.local",
+                "film.mp4",
+                "short",
+                64 * 1024 * 1024 + 1,
+                20,
+            )
             .expect_err("a Glimpse stays small");
         assert_eq!(glimpse, "A Glimpse clip can be up to 64 MB.");
     }
@@ -3725,7 +4092,9 @@ mod tests {
         let (_dir, store) = test_store();
         let keys = keys("blocks");
         // Over 2 MiB: more than one streaming block of 16 x 64 KiB pieces.
-        let tag: String = (0..(2 * 1024 * 1024 + 12_345)).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
+        let tag: String = (0..(2 * 1024 * 1024 + 12_345))
+            .map(|i| char::from(b'a' + (i % 26) as u8))
+            .collect();
         let video = store
             .create_video(
                 "blocks".to_string(),
@@ -3744,9 +4113,20 @@ mod tests {
             .expect("clip");
         let whole = store.read_video(&video.video_id).expect("whole");
         let len = whole.len() as u64;
-        for (start, end) in [(0, len - 1), (1, len - 2), (65_535, 65_537), (1_048_570, 1_048_580), (len - 1, len - 1)] {
-            let mut range = store.open_video_range(&video.video_id, start, end).expect("open range");
-            assert!(matches!(range, VideoRange::Sealed(_)), "a sealed clip streams sealed");
+        for (start, end) in [
+            (0, len - 1),
+            (1, len - 2),
+            (65_535, 65_537),
+            (1_048_570, 1_048_580),
+            (len - 1, len - 1),
+        ] {
+            let mut range = store
+                .open_video_range(&video.video_id, start, end)
+                .expect("open range");
+            assert!(
+                matches!(range, VideoRange::Sealed(_)),
+                "a sealed clip streams sealed"
+            );
             let mut got = Vec::new();
             let mut blocks = 0;
             while let Some(block) = range.next_block().expect("block") {
@@ -3754,29 +4134,51 @@ mod tests {
                 got.extend_from_slice(&block);
                 blocks += 1;
             }
-            assert_eq!(got, whole[start as usize..=end as usize].to_vec(), "range {start}-{end}");
+            assert_eq!(
+                got,
+                whole[start as usize..=end as usize].to_vec(),
+                "range {start}-{end}"
+            );
             if start == 0 && end == len - 1 {
                 assert!(blocks >= 3, "the whole clip came in blocks ({blocks})");
             }
         }
-        assert!(store.open_video_range(&video.video_id, 0, len).is_err(), "past the end");
-        assert!(store.open_video_range(&video.video_id, 5, 4).is_err(), "backwards");
+        assert!(
+            store.open_video_range(&video.video_id, 0, len).is_err(),
+            "past the end"
+        );
+        assert!(
+            store.open_video_range(&video.video_id, 5, 4).is_err(),
+            "backwards"
+        );
     }
 
     #[test]
     fn a_chunked_upload_of_many_pieces_opens_whole_from_the_part_file() {
         let (_dir, store) = test_store();
-        let tag: String = (0..(3 * UPLOAD_CHUNK_BYTES / 2)).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
+        let tag: String = (0..(3 * UPLOAD_CHUNK_BYTES / 2))
+            .map(|i| char::from(b'a' + (i % 26) as u8))
+            .collect();
         let plain = test_mp4(&tag);
         let upload = store
-            .begin_upload("ana.macksie.local", "c.mp4", "medium", plain.len() as u64, 10)
+            .begin_upload(
+                "ana.macksie.local",
+                "c.mp4",
+                "medium",
+                plain.len() as u64,
+                10,
+            )
             .expect("begin");
         let mut offset = 0;
         for chunk in plain.chunks(UPLOAD_CHUNK_BYTES) {
-            store.add_chunk("ana.macksie.local", &upload.id, offset, chunk).expect("chunk");
+            store
+                .add_chunk("ana.macksie.local", &upload.id, offset, chunk)
+                .expect("chunk");
             offset += chunk.len() as u64;
         }
-        let (_, bytes) = store.take_upload("ana.macksie.local", &upload.id).expect("take");
+        let (_, bytes) = store
+            .take_upload("ana.macksie.local", &upload.id)
+            .expect("take");
         assert_eq!(bytes, plain);
     }
 }

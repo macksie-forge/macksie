@@ -1465,7 +1465,11 @@ impl AccountsStore {
         let bytes = serde_json::to_vec_pretty(data)
             .map_err(|error| format!("Could not serialize accounts store: {error}"))?;
         // The trailing newline goes inside the sealed box (sealed at rest, state_seal).
-        let bytes = { let mut plain = bytes; plain.push(b'\n'); crate::state_seal::seal_for(&self.path, &plain)? };
+        let bytes = {
+            let mut plain = bytes;
+            plain.push(b'\n');
+            crate::state_seal::seal_for(&self.path, &plain)?
+        };
         let temporary = self.path.with_extension("json.tmp");
         let mut file = OpenOptions::new()
             .create(true)
@@ -4606,7 +4610,11 @@ pub fn year_of_unix(now: u64) -> u32 {
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
     let march_based = yoe as i64 + era * 400;
-    (if mp >= 10 { march_based + 1 } else { march_based }) as u32
+    (if mp >= 10 {
+        march_based + 1
+    } else {
+        march_based
+    }) as u32
 }
 
 /// Account names are case-insensitive and trimmed, everywhere, always —
@@ -6506,7 +6514,8 @@ mod tests {
             "the bool-only mark still reads family"
         );
         // Loading and reading wrote nothing back.
-        let after = crate::state_seal::read_to_string(dir.path().join(ACCOUNTS_FILE)).expect("reread");
+        let after =
+            crate::state_seal::read_to_string(dir.path().join(ACCOUNTS_FILE)).expect("reread");
         assert_eq!(after, text, "a load must never rewrite accounts.json");
     }
 
@@ -6690,14 +6699,22 @@ mod tests {
         let (_dir, store) = temp_store();
         let now = 1_800_500_000; // 2027
         activate_named_key(&store, "knight", TEST_SPKI_B64, now);
-        store.bring_in_child("knight", "little", 2019, true, now).expect("bring in");
-        store.bring_in_child("knight", "teen", 2012, true, now).expect("bring in");
+        store
+            .bring_in_child("knight", "little", 2019, true, now)
+            .expect("bring in");
+        store
+            .bring_in_child("knight", "teen", 2012, true, now)
+            .expect("bring in");
         let year = year_of_unix(now);
         assert_eq!(store.age_band("little", year), "kid");
         assert_eq!(store.age_band("teen", year), "teen");
         assert_eq!(store.age_band("knight", year), "adult");
         assert_eq!(store.age_band("nobody", year), "adult");
-        assert_eq!(store.age_band("teen", 2012 + 18), "adult", "a teen grows up");
+        assert_eq!(
+            store.age_band("teen", 2012 + 18),
+            "adult",
+            "a teen grows up"
+        );
         assert_eq!(store.age_band("teen", 2012 + 17), "teen");
     }
 

@@ -360,7 +360,8 @@ mod tests {
             .expect("cast");
         assert!(store.purge_for_case(3).expect("purge"));
         assert!(store.standing().expect("standing").is_empty());
-        let raw = crate::state_seal::read_to_string(dir.path().join("darkside.json")).expect("read file");
+        let raw =
+            crate::state_seal::read_to_string(dir.path().join("darkside.json")).expect("read file");
         assert!(
             !raw.contains("forbidden words"),
             "purged words survive in the file: {raw}"

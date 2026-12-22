@@ -446,7 +446,8 @@ async fn read_kart_board(
     let _member = session_member(&state, &headers, now()?)?;
     let board = state.kart_store_path.as_deref().and_then(|dir| {
         let text =
-            crate::state_seal::read_to_string(std::path::Path::new(dir).join("leaderboard.json")).ok()?;
+            crate::state_seal::read_to_string(std::path::Path::new(dir).join("leaderboard.json"))
+                .ok()?;
         let store: Value = serde_json::from_str(&text).ok()?;
         let nights = store.get("nights")?.clone();
         let tracks = store.get("tracks")?.clone();

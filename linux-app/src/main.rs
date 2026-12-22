@@ -20,11 +20,11 @@ static CORE_HANDLE: Mutex<Option<macksie_core::CoreHandle>> = Mutex::new(None);
 const CORE_URL: &str = "http://127.0.0.1:7331";
 const CORE_ADDR: &str = "127.0.0.1:7331";
 
-mod opened_pass;
 mod arena;
 mod device_key;
 mod kart;
 mod launcher;
+mod opened_pass;
 mod syncthing;
 mod transport;
 
@@ -719,7 +719,8 @@ const DESKTOP_APPS: &[(&str, &str, &str, f64, f64)] = &[
 ];
 
 /// `--app <name>` (or `--app=<name>`) from the command line, if it names one of ours.
-fn desktop_app_from_args() -> Option<&'static (&'static str, &'static str, &'static str, f64, f64)> {
+fn desktop_app_from_args() -> Option<&'static (&'static str, &'static str, &'static str, f64, f64)>
+{
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut wanted = None;
     for (i, arg) in args.iter().enumerate() {
@@ -755,7 +756,8 @@ fn allow_media(window: &tauri::WebviewWindow) {
                 let ours = view
                     .uri()
                     .map(|uri| {
-                        uri.starts_with("tauri://localhost") || uri.starts_with("http://tauri.localhost")
+                        uri.starts_with("tauri://localhost")
+                            || uri.starts_with("http://tauri.localhost")
                     })
                     .unwrap_or(false);
                 let media = request.is::<webkit2gtk::UserMediaPermissionRequest>()
@@ -773,7 +775,10 @@ fn allow_media(window: &tauri::WebviewWindow) {
     let _ = window;
 }
 
-fn arcade_csp(request: tauri::http::Request<Vec<u8>>, response: &mut tauri::http::Response<std::borrow::Cow<'static, [u8]>>) {
+fn arcade_csp(
+    request: tauri::http::Request<Vec<u8>>,
+    response: &mut tauri::http::Response<std::borrow::Cow<'static, [u8]>>,
+) {
     if request.uri().path() == "/ui/melee-runtime.html" {
         response.headers_mut().insert("Content-Security-Policy", "default-src 'self' blob: data: https://cdn.emulatorjs.org; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.emulatorjs.org; style-src 'self' 'unsafe-inline' https://cdn.emulatorjs.org; connect-src 'self' blob: https://cdn.emulatorjs.org; worker-src blob:; media-src blob: data:; frame-src 'none'; object-src 'none'; base-uri 'none'".parse().expect("static arcade CSP"));
     }

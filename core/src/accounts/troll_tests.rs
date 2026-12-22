@@ -25,7 +25,10 @@ fn enter(store: &AccountsStore, device: &Device, now: u64) -> AccountsResult<Iss
     let nonce = store.troll_challenge(&device.public, now)?;
     let signature = device
         .pair
-        .sign(&SystemRandom::new(), &decode_b64_lenient(&nonce).expect("nonce"))
+        .sign(
+            &SystemRandom::new(),
+            &decode_b64_lenient(&nonce).expect("nonce"),
+        )
         .expect("sign");
     store.troll_enter(
         &device.public,
@@ -72,7 +75,12 @@ fn a_nonce_is_spent_once_and_only_its_own_key_may_answer() {
     let right = owner.pair.sign(&SystemRandom::new(), &bytes).expect("sign");
     assert!(
         store
-            .troll_enter(&owner.public, &nonce, &URL_SAFE_NO_PAD.encode(right.as_ref()), NOW)
+            .troll_enter(
+                &owner.public,
+                &nonce,
+                &URL_SAFE_NO_PAD.encode(right.as_ref()),
+                NOW
+            )
             .is_err()
     );
 }
@@ -102,26 +110,44 @@ fn saving_takes_a_name_and_a_password_and_keeps_the_key_and_everything_on_it() {
     let key = troll.account_name.clone();
     store.set_tongue(&key, "fr", NOW).expect("tongue");
     store
-        .set_pins(&key, [(7_u32, "com.example.maps".to_string())].into_iter().collect(), NOW)
+        .set_pins(
+            &key,
+            [(7_u32, "com.example.maps".to_string())]
+                .into_iter()
+                .collect(),
+            NOW,
+        )
         .expect("pins");
     let pins = store.pins(&key);
 
-    assert_eq!(store.save_troll(&key, "  Bramble ", WORD, NOW).expect("saved"), "bramble");
+    assert_eq!(
+        store
+            .save_troll(&key, "  Bramble ", WORD, NOW)
+            .expect("saved"),
+        "bramble"
+    );
 
     assert_eq!(store.display_name(&key), "bramble");
     assert!(!store.is_unsaved_troll(&key));
-    assert!(!store.is_troll_state(&key), "a saved troll may hold a number");
+    assert!(
+        !store.is_troll_state(&key),
+        "a saved troll may hold a number"
+    );
     assert_eq!(store.tongue(&key), Some(Some("fr".to_string())));
     assert_eq!(store.pins(&key), pins);
     // The session from before the save still stands.
     assert_eq!(
-        store.authenticate_access(&troll.access_token, NOW + 1).map(|s| s.0),
+        store
+            .authenticate_access(&troll.access_token, NOW + 1)
+            .map(|s| s.0),
         Some(key.clone())
     );
     // It survives a restart, and signs in by the saved name.
     drop(store);
     let store = load_accounts_store(Some(dir.path())).expect("reload");
-    let session = store.login("Bramble", WORD, "test", NOW + 2).expect("login by name");
+    let session = store
+        .login("Bramble", WORD, "test", NOW + 2)
+        .expect("login by name");
     assert_eq!(session.account_name, key);
     assert_eq!(session.display_name, "bramble");
     assert!(!session.troll);
@@ -140,14 +166,25 @@ fn a_save_refuses_weak_or_taken_names_and_weak_passwords_and_changes_nothing() {
     let (_dir, store) = store();
     store.seed_account("sir-real", NOW).expect("seed");
     let key = enter(&store, &device(), NOW).expect("in").account_name;
-    for name in ["sir-real", "knight", "dame", "maxwell", "two words", "x", "troll:moth"] {
+    for name in [
+        "sir-real",
+        "knight",
+        "dame",
+        "maxwell",
+        "two words",
+        "x",
+        "troll:moth",
+    ] {
         assert!(store.save_troll(&key, name, WORD, NOW).is_err(), "{name}");
     }
     assert!(store.save_troll(&key, "bramble", "short", NOW).is_err());
     assert!(store.is_unsaved_troll(&key));
 
     store.save_troll(&key, "bramble", WORD, NOW).expect("saved");
-    assert!(store.save_troll(&key, "other", WORD, NOW).is_err(), "once only");
+    assert!(
+        store.save_troll(&key, "other", WORD, NOW).is_err(),
+        "once only"
+    );
     // The saved name is spoken for everywhere a name is given out.
     assert!(!store.seed_account("bramble", NOW).expect("seed answers"));
     let second = enter(&store, &device(), NOW).expect("second").account_name;

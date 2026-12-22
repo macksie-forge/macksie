@@ -30,7 +30,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/square/tags", get(tags))
         .route("/api/v1/square/posts/{id}/cheer", post(cheer))
         .route("/api/v1/square/posts/{id}/comments", post(comment))
-        .route("/api/v1/square/posts/{id}/comments/{comment}", delete(remove_comment))
+        .route(
+            "/api/v1/square/posts/{id}/comments/{comment}",
+            delete(remove_comment),
+        )
         .route("/api/v1/square/posts/{id}/report", post(report))
         .route("/api/v1/square/posts/{id}/mark", post(mark))
         .route("/api/v1/square/posts/{id}/place", post(place))
@@ -50,11 +53,21 @@ struct Caller {
 }
 
 fn caller(state: &AppState, headers: &HeaderMap) -> Result<Caller, ApiError> {
-    let presented = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok());
-    let Some(presented) = presented else { return Ok(Caller { name: None, is_owner: false }) };
+    let presented = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok());
+    let Some(presented) = presented else {
+        return Ok(Caller {
+            name: None,
+            is_owner: false,
+        });
+    };
     let owner = state.library.plaza_publisher().map(str::to_string);
     if state.auth.verify_header(Some(presented)) {
-        return Ok(Caller { name: owner, is_owner: true });
+        return Ok(Caller {
+            name: owner,
+            is_owner: true,
+        });
     }
     let token = presented
         .strip_prefix("Bearer ")
@@ -65,11 +78,16 @@ fn caller(state: &AppState, headers: &HeaderMap) -> Result<Caller, ApiError> {
         .authenticate_access(token, now)
         .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Sign in again to go on."))?;
     let is_owner = owner.as_deref() == Some(name.as_str());
-    Ok(Caller { name: Some(name), is_owner })
+    Ok(Caller {
+        name: Some(name),
+        is_owner,
+    })
 }
 
 fn member(c: &Caller) -> Result<&str, ApiError> {
-    c.name.as_deref().ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Sign in to do that."))
+    c.name
+        .as_deref()
+        .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Sign in to do that."))
 }
 
 fn now() -> Result<u64, ApiError> {
@@ -98,7 +116,12 @@ fn shown(state: &AppState, p: &Post, c: &Caller) -> Value {
         Audience::Kin => json!({ "kind": "kin" }),
         Audience::OnlyMe => json!({ "kind": "only_me" }),
         Audience::Circle(id) if mine => {
-            let name = state.square.circles_of(&p.author).into_iter().find(|x| &x.id == id).map(|x| x.name);
+            let name = state
+                .square
+                .circles_of(&p.author)
+                .into_iter()
+                .find(|x| &x.id == id)
+                .map(|x| x.name);
             json!({ "kind": "circle", "circle": id, "name": name })
         }
         Audience::Circle(_) => json!({ "kind": "circle" }),
@@ -169,14 +192,27 @@ fn audience_of(audience: Option<&str>, circle: Option<&String>) -> Result<Audien
         "everyone" => Audience::Everyone,
         "kin" => Audience::Kin,
         "only_me" => Audience::OnlyMe,
-        "circle" => Audience::Circle(circle.cloned().ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "Pick a circle."))?),
-        _ => return Err(api_error(StatusCode::BAD_REQUEST, "Pick who sees it: Everyone, Kin, a circle or Only me.")),
+        "circle" => Audience::Circle(
+            circle
+                .cloned()
+                .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "Pick a circle."))?,
+        ),
+        _ => {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                "Pick who sees it: Everyone, Kin, a circle or Only me.",
+            ));
+        }
     })
 }
 
 fn who<'a>(state: &'a AppState, c: &'a Caller, family: &'a dyn Fn(&str) -> Vec<String>) -> Who<'a> {
     let _ = state;
-    Who { viewer: c.name.as_deref(), is_owner: c.is_owner, family_of: family }
+    Who {
+        viewer: c.name.as_deref(),
+        is_owner: c.is_owner,
+        family_of: family,
+    }
 }
 
 async fn feed(
@@ -188,14 +224,24 @@ async fn feed(
     let family = |n: &str| state.accounts.family_circle(n);
     let view = q.get("view").map(String::as_str).unwrap_or("everyone");
     if view.len() > 80 {
-        return Err(api_error(StatusCode::BAD_REQUEST, "That view is not known."));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "That view is not known.",
+        ));
     }
     let before = q.get("before").and_then(|b| b.parse::<u64>().ok());
     let (posts, next) = state.square.feed(&who(&state, &c, &family), view, before);
     let circles = c
         .name
         .as_deref()
-        .map(|n| state.square.circles_of(n).into_iter().map(|x| json!({ "id": x.id, "name": x.name, "count": x.members.len() })).collect::<Vec<_>>())
+        .map(|n| {
+            state
+                .square
+                .circles_of(n)
+                .into_iter()
+                .map(|x| json!({ "id": x.id, "name": x.name, "count": x.members.len() }))
+                .collect::<Vec<_>>()
+        })
         .unwrap_or_default();
     Ok(Json(json!({
         "posts": posts.iter().map(|p| shown(&state, p, &c)).collect::<Vec<_>>(),
@@ -226,40 +272,73 @@ struct PollIn {
     days: Option<u64>,
 }
 
-async fn create(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(r): Json<NewPost>) -> ApiResult<Value> {
+async fn create(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(r): Json<NewPost>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     let name = member(&c)?.to_string();
     if state.accounts.is_frozen(&name) {
-        return Err(api_error(StatusCode::FORBIDDEN, "This account is paused, so it cannot post right now."));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "This account is paused, so it cannot post right now.",
+        ));
     }
     let audience = audience_of(r.audience.as_deref(), r.circle.as_ref())?;
     // A demoted member's posts wait for the Table before anyone else
     // sees them, as on the boards.
     let held = state.accounts.demotion(&name).is_some();
     let p = match &r.poll {
-        Some(poll) => state.square.post_poll(&name, &r.body, &poll.options, poll.days.unwrap_or(3), audience, held, now()?),
-        None => state.square.post(&name, &r.body, &r.attachments, audience, held, now()?),
+        Some(poll) => state.square.post_poll(
+            &name,
+            &r.body,
+            &poll.options,
+            poll.days.unwrap_or(3),
+            audience,
+            held,
+            now()?,
+        ),
+        None => state
+            .square
+            .post(&name, &r.body, &r.attachments, audience, held, now()?),
     }
     .map_err(bad)?;
     if !p.held {
-        state.score.record(&p.author, crate::score::Kind::Posted, Some(&p.id));
+        state
+            .score
+            .record(&p.author, crate::score::Kind::Posted, Some(&p.id));
     }
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
 
-async fn remove(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<Value> {
+async fn remove(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     member(&c)?;
     let family = |n: &str| state.accounts.family_circle(n);
-    state.square.delete(&id, &who(&state, &c, &family)).map_err(bad)?;
+    state
+        .square
+        .delete(&id, &who(&state, &c, &family))
+        .map_err(bad)?;
     Ok(Json(json!({ "removed": id })))
 }
 
-async fn cheer(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<Value> {
+async fn cheer(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     member(&c)?;
     let family = |n: &str| state.accounts.family_circle(n);
-    let p = state.square.cheer(&id, &who(&state, &c, &family)).map_err(bad)?;
+    let p = state
+        .square
+        .cheer(&id, &who(&state, &c, &family))
+        .map_err(bad)?;
     score_rise(&state, &c, &p);
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
@@ -278,13 +357,21 @@ async fn comment(
     let c = caller(&state, &headers)?;
     let name = member(&c)?.to_string();
     if state.accounts.is_frozen(&name) || state.accounts.demotion(&name).is_some() {
-        return Err(api_error(StatusCode::FORBIDDEN, "Answers from this account wait for the Table right now."));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Answers from this account wait for the Table right now.",
+        ));
     }
     let family = |n: &str| state.accounts.family_circle(n);
-    let p = state.square.comment(&id, &who(&state, &c, &family), &r.body, now()?).map_err(bad)?;
+    let p = state
+        .square
+        .comment(&id, &who(&state, &c, &family), &r.body, now()?)
+        .map_err(bad)?;
     if let Some(me) = c.name.as_deref() {
         if me != p.author {
-            state.score.record(me, crate::score::Kind::Answered, Some(&p.id));
+            state
+                .score
+                .record(me, crate::score::Kind::Answered, Some(&p.id));
         }
     }
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
@@ -297,15 +384,27 @@ async fn remove_comment(
 ) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     let family = |n: &str| state.accounts.family_circle(n);
-    let p = state.square.delete_comment(&id, &comment, &who(&state, &c, &family)).map_err(bad)?;
+    let p = state
+        .square
+        .delete_comment(&id, &comment, &who(&state, &c, &family))
+        .map_err(bad)?;
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
 
-async fn report(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<Value> {
+async fn report(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     let family = |n: &str| state.accounts.family_circle(n);
-    state.square.report(&id, &who(&state, &c, &family)).map_err(bad)?;
-    Ok(Json(json!({ "reported": id, "words": "Thank you. The Table will look at it." })))
+    state
+        .square
+        .report(&id, &who(&state, &c, &family))
+        .map_err(bad)?;
+    Ok(Json(
+        json!({ "reported": id, "words": "Thank you. The Table will look at it." }),
+    ))
 }
 
 async fn circles(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiResult<Value> {
@@ -323,15 +422,26 @@ struct CircleIn {
     members: Vec<String>,
 }
 
-async fn save_circle(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(r): Json<CircleIn>) -> ApiResult<Value> {
+async fn save_circle(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(r): Json<CircleIn>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     let name = member(&c)?.to_string();
     let exists = |n: &str| state.accounts.member_exists(n);
-    let circle = state.square.save_circle(&name, r.id.as_deref(), &r.name, &r.members, &exists).map_err(bad)?;
+    let circle = state
+        .square
+        .save_circle(&name, r.id.as_deref(), &r.name, &r.members, &exists)
+        .map_err(bad)?;
     Ok(Json(json!({ "circle": circle })))
 }
 
-async fn remove_circle(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<Value> {
+async fn remove_circle(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     let name = member(&c)?.to_string();
     state.square.delete_circle(&name, &id).map_err(bad)?;
@@ -352,7 +462,10 @@ async fn mark(
 ) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     let family = |n: &str| state.accounts.family_circle(n);
-    let p = state.square.mark(&id, &who(&state, &c, &family), &body.mark).map_err(bad)?;
+    let p = state
+        .square
+        .mark(&id, &who(&state, &c, &family), &body.mark)
+        .map_err(bad)?;
     if body.mark.trim().eq_ignore_ascii_case("rise") {
         score_rise(&state, &c, &p);
     }
@@ -366,7 +479,10 @@ fn seated(state: &AppState, c: &Caller) -> Result<(), ApiError> {
     let name = member(c)?;
     match state.table.is_seated(name) {
         Ok(true) => Ok(()),
-        _ => Err(api_error(StatusCode::FORBIDDEN, "Only the Round Table may do that.".to_string())),
+        _ => Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the Round Table may do that.".to_string(),
+        )),
     }
 }
 
@@ -407,7 +523,9 @@ async fn place(
     };
     let p = state.square.place(&id, stand).map_err(bad)?;
     if !stand {
-        state.score.record(&p.author, crate::score::Kind::HeldByTable, Some(&p.id));
+        state
+            .score
+            .record(&p.author, crate::score::Kind::HeldByTable, Some(&p.id));
     }
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
@@ -434,11 +552,19 @@ struct EditBody {
 }
 
 /// The author changes their words; the post shows "edited".
-async fn edit(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>, Json(r): Json<EditBody>) -> ApiResult<Value> {
+async fn edit(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(r): Json<EditBody>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     member(&c)?;
     let family = |n: &str| state.accounts.family_circle(n);
-    let p = state.square.edit(&id, &who(&state, &c, &family), &r.body, now()?).map_err(bad)?;
+    let p = state
+        .square
+        .edit(&id, &who(&state, &c, &family), &r.body, now()?)
+        .map_err(bad)?;
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
 
@@ -453,19 +579,41 @@ struct RepostBody {
 }
 
 /// Pass a public post along, with your own words on top if you like.
-async fn repost(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>, Json(r): Json<RepostBody>) -> ApiResult<Value> {
+async fn repost(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(r): Json<RepostBody>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     let name = member(&c)?.to_string();
     if state.accounts.is_frozen(&name) {
-        return Err(api_error(StatusCode::FORBIDDEN, "This account is paused, so it cannot post right now."));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "This account is paused, so it cannot post right now.",
+        ));
     }
     let audience = audience_of(r.audience.as_deref(), r.circle.as_ref())?;
     let held = state.accounts.demotion(&name).is_some();
     let family = |n: &str| state.accounts.family_circle(n);
-    let p = state.square.repost(&id, &who(&state, &c, &family), &r.body, audience, held, now()?).map_err(bad)?;
+    let p = state
+        .square
+        .repost(
+            &id,
+            &who(&state, &c, &family),
+            &r.body,
+            audience,
+            held,
+            now()?,
+        )
+        .map_err(bad)?;
     if let Some(original) = state.square.original_of(&p, &who(&state, &c, &family)) {
         if original.author != name {
-            state.score.record(&original.author, crate::score::Kind::Cheered, Some(&original.id));
+            state.score.record(
+                &original.author,
+                crate::score::Kind::Cheered,
+                Some(&original.id),
+            );
         }
     }
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
@@ -476,11 +624,19 @@ struct VoteBody {
     option: usize,
 }
 
-async fn vote(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>, Json(r): Json<VoteBody>) -> ApiResult<Value> {
+async fn vote(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(r): Json<VoteBody>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     member(&c)?;
     let family = |n: &str| state.accounts.family_circle(n);
-    let p = state.square.vote(&id, &who(&state, &c, &family), r.option, now()?).map_err(bad)?;
+    let p = state
+        .square
+        .vote(&id, &who(&state, &c, &family), r.option, now()?)
+        .map_err(bad)?;
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
 
@@ -493,11 +649,19 @@ fn yes() -> bool {
     true
 }
 
-async fn pin(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>, Json(r): Json<OnBody>) -> ApiResult<Value> {
+async fn pin(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(r): Json<OnBody>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     member(&c)?;
     let family = |n: &str| state.accounts.family_circle(n);
-    let p = state.square.pin(&id, &who(&state, &c, &family), r.on).map_err(bad)?;
+    let p = state
+        .square
+        .pin(&id, &who(&state, &c, &family), r.on)
+        .map_err(bad)?;
     Ok(Json(json!({ "post": shown(&state, &p, &c) })))
 }
 
@@ -508,24 +672,41 @@ struct FollowBody {
     on: bool,
 }
 
-async fn follow(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(r): Json<FollowBody>) -> ApiResult<Value> {
+async fn follow(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(r): Json<FollowBody>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     let me = member(&c)?.to_string();
     let exists = |n: &str| state.accounts.member_exists(n);
-    let on = state.square.follow(&me, &r.name, r.on, &exists).map_err(bad)?;
-    Ok(Json(json!({ "name": r.name.trim().to_lowercase(), "following": on, "count": state.square.following_of(&me).len() })))
+    let on = state
+        .square
+        .follow(&me, &r.name, r.on, &exists)
+        .map_err(bad)?;
+    Ok(Json(
+        json!({ "name": r.name.trim().to_lowercase(), "following": on, "count": state.square.following_of(&me).len() }),
+    ))
 }
 
 /// A person's Plaza page: counts, whether you follow them, and (for
 /// your own page) who you follow.
-async fn person(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(name): Path<String>) -> ApiResult<Value> {
+async fn person(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(name): Path<String>,
+) -> ApiResult<Value> {
     let c = caller(&state, &headers)?;
     let name = name.trim().to_lowercase();
     if name.is_empty() || name.len() > 64 || !state.accounts.member_exists(&name) {
-        return Err(api_error(StatusCode::NOT_FOUND, "There is nobody here by that name."));
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "There is nobody here by that name.",
+        ));
     }
     let family = |n: &str| state.accounts.family_circle(n);
-    let (posts, followers, following, followed) = state.square.person(&name, &who(&state, &c, &family));
+    let (posts, followers, following, followed) =
+        state.square.person(&name, &who(&state, &c, &family));
     let mine = c.name.as_deref() == Some(name.as_str());
     Ok(Json(json!({
         "name": name,
@@ -540,5 +721,7 @@ async fn person(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(nam
 
 async fn tags(State(state): State<Arc<AppState>>) -> ApiResult<Value> {
     let now = now()?;
-    Ok(Json(json!({ "tags": state.square.trending(now).into_iter().map(|(t, n)| json!({ "tag": t, "people": n })).collect::<Vec<_>>() })))
+    Ok(Json(
+        json!({ "tags": state.square.trending(now).into_iter().map(|(t, n)| json!({ "tag": t, "people": n })).collect::<Vec<_>>() }),
+    ))
 }

@@ -5,8 +5,8 @@
 //! arrive wrapped, items arrive sealed.
 
 use crate::passwords::Setup;
-use crate::server::routes::notes::member_or_owner;
 use crate::server::AppState;
+use crate::server::routes::notes::member_or_owner;
 use crate::server::util::{ApiError, ApiResult, api_error, now_unix};
 use axum::{
     Json, Router,
@@ -55,7 +55,11 @@ async fn status(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiRe
     Ok(Json(json!({ "exists": kdf.is_some(), "kdf": kdf })))
 }
 
-async fn create(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(s): Json<Setup>) -> ApiResult<Value> {
+async fn create(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(s): Json<Setup>,
+) -> ApiResult<Value> {
     let me = member_or_owner(&state, &headers)?;
     state.passwords.create(&me, &s, now()?).map_err(bad)?;
     Ok(Json(json!({ "made": true })))
@@ -68,10 +72,19 @@ struct UnlockBody {
     recovery: bool,
 }
 
-async fn unlock(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(b): Json<UnlockBody>) -> ApiResult<Value> {
+async fn unlock(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(b): Json<UnlockBody>,
+) -> ApiResult<Value> {
     let me = member_or_owner(&state, &headers)?;
-    let (token, wrapped) = state.passwords.unlock(&me, &b.proof, b.recovery, now()?).map_err(bad)?;
-    Ok(Json(json!({ "unlock": token, "wrapped_key": wrapped, "seconds": crate::passwords::UNLOCK_SECONDS })))
+    let (token, wrapped) = state
+        .passwords
+        .unlock(&me, &b.proof, b.recovery, now()?)
+        .map_err(bad)?;
+    Ok(Json(
+        json!({ "unlock": token, "wrapped_key": wrapped, "seconds": crate::passwords::UNLOCK_SECONDS }),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -91,13 +104,21 @@ struct RekeyBody {
     setup: Setup,
 }
 
-async fn rekey(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(b): Json<RekeyBody>) -> ApiResult<Value> {
+async fn rekey(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(b): Json<RekeyBody>,
+) -> ApiResult<Value> {
     let me = unlocked(&state, &headers, &b.unlock)?;
     state.passwords.rekey(&me, &b.setup).map_err(bad)?;
     Ok(Json(json!({ "rekeyed": true })))
 }
 
-async fn items(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(b): Json<Token>) -> ApiResult<Value> {
+async fn items(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(b): Json<Token>,
+) -> ApiResult<Value> {
     let me = unlocked(&state, &headers, &b.unlock)?;
     Ok(Json(json!({ "items": state.passwords.items(&me) })))
 }
@@ -115,7 +136,10 @@ async fn put_item(
     Json(b): Json<ItemBody>,
 ) -> ApiResult<Value> {
     let me = unlocked(&state, &headers, &b.unlock)?;
-    let item = state.passwords.put(&me, &id, &b.blob, now()?).map_err(bad)?;
+    let item = state
+        .passwords
+        .put(&me, &id, &b.blob, now()?)
+        .map_err(bad)?;
     Ok(Json(json!({ "item": item })))
 }
 

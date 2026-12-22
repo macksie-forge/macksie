@@ -86,8 +86,16 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/videos/{video_id}/like", post(like_ivy_video))
         .route("/api/v1/ivy/feed/latest", get(feed_latest))
         .route("/api/v1/ivy/feed/foryou", get(feed_for_you))
-        .route("/api/v1/ivy/mine", get(list_my_ivy_videos).post(create_my_ivy_video).layer(DefaultBodyLimit::max(MAX_MINE_BODY_BYTES)))
-        .route("/api/v1/ivy/mine/{video_id}", axum::routing::delete(delete_my_ivy_video))
+        .route(
+            "/api/v1/ivy/mine",
+            get(list_my_ivy_videos)
+                .post(create_my_ivy_video)
+                .layer(DefaultBodyLimit::max(MAX_MINE_BODY_BYTES)),
+        )
+        .route(
+            "/api/v1/ivy/mine/{video_id}",
+            axum::routing::delete(delete_my_ivy_video),
+        )
         .route("/api/v1/ivy/mine/uploads", post(begin_upload))
         .route(
             "/api/v1/ivy/mine/uploads/{upload_id}",
@@ -96,14 +104,22 @@ pub fn router(state: Arc<AppState>) -> Router {
                 // POST too: the desktop's raw-bytes bridge speaks only POST.
                 .post(put_chunk)
                 .delete(cancel_upload)
-                .layer(DefaultBodyLimit::max(crate::ivy::UPLOAD_CHUNK_BYTES + 64 * 1024)),
+                .layer(DefaultBodyLimit::max(
+                    crate::ivy::UPLOAD_CHUNK_BYTES + 64 * 1024,
+                )),
         )
         .route(
             "/api/v1/ivy/mine/uploads/{upload_id}/finish",
             post(finish_upload).layer(DefaultBodyLimit::max(4 * 1024 * 1024)),
         )
-        .route("/api/v1/ivy/mine/{video_id}/stream", get(stream_my_ivy_video))
-        .route("/api/v1/ivy/mine/{video_id}/comments", post(set_my_ivy_comments))
+        .route(
+            "/api/v1/ivy/mine/{video_id}/stream",
+            get(stream_my_ivy_video),
+        )
+        .route(
+            "/api/v1/ivy/mine/{video_id}/comments",
+            post(set_my_ivy_comments),
+        )
         .route("/api/v1/ivy/feed/following", get(feed_following))
         .route("/api/v1/ivy/creators/{creator}", get(creator_page))
         .route(
@@ -150,10 +166,11 @@ fn session_member(
 ) -> Result<String, crate::server::util::ApiError> {
     // The house key belongs to the owner on their own machine: their
     // desktop Ivy acts as them, as Notes and Plaza already do.
-    if state
-        .auth
-        .verify_header(headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()))
-    {
+    if state.auth.verify_header(
+        headers
+            .get(header::AUTHORIZATION)
+            .and_then(|v| v.to_str().ok()),
+    ) {
         if let Some(owner) = state.library.plaza_publisher() {
             return Ok(owner.to_string());
         }
@@ -348,7 +365,13 @@ async fn list_my_ivy_videos(
     state
         .ivy
         .list_videos(None)
-        .map(|all| Json(all.into_iter().filter(|v| makes(&state, &member, v)).collect()))
+        .map(|all| {
+            Json(
+                all.into_iter()
+                    .filter(|v| makes(&state, &member, v))
+                    .collect(),
+            )
+        })
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
@@ -359,7 +382,10 @@ async fn delete_my_ivy_video(
 ) -> ApiResult<SignedVideo> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
-    let video = state.ivy.get_video(&video_id).map_err(|_| api_error(StatusCode::NOT_FOUND, "Unknown video"))?;
+    let video = state
+        .ivy
+        .get_video(&video_id)
+        .map_err(|_| api_error(StatusCode::NOT_FOUND, "Unknown video"))?;
     if !makes(&state, &member, &video) {
         return Err(api_error(StatusCode::NOT_FOUND, "Unknown video"));
     }
@@ -385,7 +411,10 @@ async fn set_my_ivy_comments(
 ) -> ApiResult<SignedVideo> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
-    let video = state.ivy.get_video(&video_id).map_err(|_| api_error(StatusCode::NOT_FOUND, "Unknown video"))?;
+    let video = state
+        .ivy
+        .get_video(&video_id)
+        .map_err(|_| api_error(StatusCode::NOT_FOUND, "Unknown video"))?;
     if !makes(&state, &member, &video) {
         return Err(api_error(StatusCode::NOT_FOUND, "Unknown video"));
     }
@@ -406,8 +435,11 @@ fn makes(state: &AppState, member: &str, video: &SignedVideo) -> bool {
 
 /// The body bound of the owner's one-piece road: a 2 GiB Saga and a
 /// 2 MiB cover as base64, plus 1 MiB for the rest of the JSON.
-const MAX_CREATE_BODY_BYTES: usize =
-    crate::ivy::MAX_LONG_VIDEO_BYTES / 3 * 4 + 4 + crate::ivy::MAX_COVER_BYTES / 3 * 4 + 4 + 1024 * 1024;
+const MAX_CREATE_BODY_BYTES: usize = crate::ivy::MAX_LONG_VIDEO_BYTES / 3 * 4
+    + 4
+    + crate::ivy::MAX_COVER_BYTES / 3 * 4
+    + 4
+    + 1024 * 1024;
 /// The body bound of the member's one-piece road: a Glimpse and a cover.
 const MAX_MINE_BODY_BYTES: usize = MAX_VIDEO_BYTES * 4 / 3 + 4 * 1024 * 1024;
 
@@ -421,7 +453,12 @@ fn size_words(bytes: usize) -> String {
     }
 }
 
-async fn make_video(state: &AppState, mut request: CreateVideoRequest, author: &str, cap: usize) -> ApiResult<SignedVideo> {
+async fn make_video(
+    state: &AppState,
+    mut request: CreateVideoRequest,
+    author: &str,
+    cap: usize,
+) -> ApiResult<SignedVideo> {
     if request.file_base64.len() > cap / 3 * 4 + 8 {
         return Err(api_error(
             StatusCode::PAYLOAD_TOO_LARGE,
@@ -579,7 +616,9 @@ fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> 
 /// A body that hands out `first`, then the rest of `range` block by
 /// block, each block read and opened off the async workers.
 fn range_body(first: Option<Vec<u8>>, range: crate::ivy::VideoRange) -> Body {
-    let head = futures_util::stream::iter(first.map(|b| Ok::<_, std::io::Error>(axum::body::Bytes::from(b))));
+    let head = futures_util::stream::iter(
+        first.map(|b| Ok::<_, std::io::Error>(axum::body::Bytes::from(b))),
+    );
     let rest = futures_util::stream::unfold(Some(range), |state| async move {
         let mut range = state?;
         let step = tokio::task::spawn_blocking(move || {
@@ -843,7 +882,12 @@ async fn feed_for_you(
             see_adult,
             now,
         )
-        .map(|page| Json(feed_json(page, crate::bank::tip_json(state.bank.address().as_deref()))))
+        .map(|page| {
+            Json(feed_json(
+                page,
+                crate::bank::tip_json(state.bank.address().as_deref()),
+            ))
+        })
         .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))
 }
 
@@ -1007,7 +1051,9 @@ async fn publish_ivy_video(
         eprintln!("ivy: the Centre's intake of a held clip failed: {error}");
     }
     if !video.held && video.audience == crate::ivy::VideoAudience::Public {
-        state.score.record(&member, crate::score::Kind::Posted, Some(&video.video_id));
+        state
+            .score
+            .record(&member, crate::score::Kind::Posted, Some(&video.video_id));
     }
     Ok(Json(video))
 }
@@ -1240,9 +1286,18 @@ fn mark_response(
         .toggle_mark(member, video_id, mark, now)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     // A Rise on a member's clip moves the maker's Score, both ways.
-    if mark == Mark::Rise && video.author_identity != member && state.accounts.member_exists(&video.author_identity) {
-        let kind = if placed { crate::score::Kind::Cheered } else { crate::score::Kind::Uncheered };
-        state.score.record(&video.author_identity, kind, Some(video_id));
+    if mark == Mark::Rise
+        && video.author_identity != member
+        && state.accounts.member_exists(&video.author_identity)
+    {
+        let kind = if placed {
+            crate::score::Kind::Cheered
+        } else {
+            crate::score::Kind::Uncheered
+        };
+        state
+            .score
+            .record(&video.author_identity, kind, Some(video_id));
     }
     // Marks toggle: only a placement is an event. A second call
     // with the same mark withdraws it and notifies no one; the
@@ -1441,18 +1496,32 @@ fn upload_error(error: String) -> crate::server::util::ApiError {
     }
 }
 
-async fn begin_upload(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(r): Json<BeginUpload>) -> ApiResult<Value> {
+async fn begin_upload(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(r): Json<BeginUpload>,
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     require_unfrozen(&state, &member)?;
-    let upload = state.ivy.begin_upload(&member, &r.file_name, &r.format, r.size_bytes, now).map_err(upload_error)?;
+    let upload = state
+        .ivy
+        .begin_upload(&member, &r.file_name, &r.format, r.size_bytes, now)
+        .map_err(upload_error)?;
     Ok(Json(upload_json(&upload)))
 }
 
-async fn upload_status(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(upload_id): Path<String>) -> ApiResult<Value> {
+async fn upload_status(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(upload_id): Path<String>,
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
-    let upload = state.ivy.upload_of(&member, &upload_id).ok_or_else(|| upload_error("That upload is not here.".to_string()))?;
+    let upload = state
+        .ivy
+        .upload_of(&member, &upload_id)
+        .ok_or_else(|| upload_error("That upload is not here.".to_string()))?;
     Ok(Json(upload_json(&upload)))
 }
 
@@ -1470,14 +1539,24 @@ async fn put_chunk(
 ) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
-    let upload = state.ivy.add_chunk(&member, &upload_id, q.offset, &body).map_err(upload_error)?;
+    let upload = state
+        .ivy
+        .add_chunk(&member, &upload_id, q.offset, &body)
+        .map_err(upload_error)?;
     Ok(Json(upload_json(&upload)))
 }
 
-async fn cancel_upload(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(upload_id): Path<String>) -> ApiResult<Value> {
+async fn cancel_upload(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(upload_id): Path<String>,
+) -> ApiResult<Value> {
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
-    state.ivy.cancel_upload(&member, &upload_id).map_err(upload_error)?;
+    state
+        .ivy
+        .cancel_upload(&member, &upload_id)
+        .map_err(upload_error)?;
     Ok(Json(json!({ "cancelled": upload_id })))
 }
 
@@ -1516,13 +1595,26 @@ async fn finish_upload(
     require_unfrozen(&state, &member)?;
     let cover = match (r.cover_base64, r.cover_file_name) {
         (Some(base64), Some(name)) => Some((
-            STANDARD.decode(&base64).map_err(|error| api_error(StatusCode::BAD_REQUEST, format!("Invalid cover base64: {error}")))?,
+            STANDARD.decode(&base64).map_err(|error| {
+                api_error(
+                    StatusCode::BAD_REQUEST,
+                    format!("Invalid cover base64: {error}"),
+                )
+            })?,
             name,
         )),
         (None, None) => None,
-        _ => return Err(api_error(StatusCode::BAD_REQUEST, "A cover frame needs both its bytes and its file name")),
+        _ => {
+            return Err(api_error(
+                StatusCode::BAD_REQUEST,
+                "A cover frame needs both its bytes and its file name",
+            ));
+        }
     };
-    let (upload, bytes) = state.ivy.take_upload(&member, &upload_id).map_err(upload_error)?;
+    let (upload, bytes) = state
+        .ivy
+        .take_upload(&member, &upload_id)
+        .map_err(upload_error)?;
     let ivy = &state.ivy;
     let keys = &state.device_keys;
     let video = ivy
@@ -1539,7 +1631,11 @@ async fn finish_upload(
             &member,
             now,
             keys,
-            NewVideoMeta { width: r.width, height: r.height, cover },
+            NewVideoMeta {
+                width: r.width,
+                height: r.height,
+                cover,
+            },
         )
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, error))?;
     Ok(Json(video))

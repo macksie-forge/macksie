@@ -308,8 +308,8 @@ async fn device_copy_walk_over_http() {
     // that dir carries sealed with the rest of the member's
     // world, so a copy survives a backup round-trip by the
     // same road the shared arrangement does.
-    let on_disk =
-        macksie_core::state_seal::read_to_string(dir.path().join("arrangements.json")).expect("arrangements file");
+    let on_disk = macksie_core::state_seal::read_to_string(dir.path().join("arrangements.json"))
+        .expect("arrangements file");
     assert!(on_disk.contains("lab-desk"), "{on_disk}");
     assert!(on_disk.contains("pinned"), "{on_disk}");
 

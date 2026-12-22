@@ -48,9 +48,21 @@ fn view(p: &Paper, access: &str) -> Value {
     })
 }
 
-async fn list(State(state): State<Arc<AppState>>, headers: HeaderMap, Query(q): Query<HashMap<String, String>>) -> ApiResult<Value> {
+async fn list(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(q): Query<HashMap<String, String>>,
+) -> ApiResult<Value> {
     let who = member_or_owner(&state, &headers)?;
-    let papers: Vec<Value> = state.office.list(&who, q.get("kind").map(String::as_str).filter(|k| !k.is_empty())).iter().map(|(p, a)| view(p, a)).collect();
+    let papers: Vec<Value> = state
+        .office
+        .list(
+            &who,
+            q.get("kind").map(String::as_str).filter(|k| !k.is_empty()),
+        )
+        .iter()
+        .map(|(p, a)| view(p, a))
+        .collect();
     Ok(Json(json!({ "papers": papers })))
 }
 
@@ -63,13 +75,24 @@ struct NewPaper {
     body: String,
 }
 
-async fn create(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(r): Json<NewPaper>) -> ApiResult<Value> {
+async fn create(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(r): Json<NewPaper>,
+) -> ApiResult<Value> {
     let who = member_or_owner(&state, &headers)?;
-    let p = state.office.create(&who, &r.kind, &r.title, &r.body, now()?).map_err(refuse)?;
+    let p = state
+        .office
+        .create(&who, &r.kind, &r.title, &r.body, now()?)
+        .map_err(refuse)?;
     Ok(Json(json!({ "paper": view(&p, "owner") })))
 }
 
-async fn open(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<Value> {
+async fn open(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
     let who = member_or_owner(&state, &headers)?;
     let (p, access, body) = state.office.open(&who, &id).map_err(refuse)?;
     Ok(Json(json!({ "paper": view(&p, access), "body": body })))
@@ -83,14 +106,30 @@ struct SavePaper {
     version: u64,
 }
 
-async fn save(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>, Json(r): Json<SavePaper>) -> ApiResult<Value> {
+async fn save(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(r): Json<SavePaper>,
+) -> ApiResult<Value> {
     let who = member_or_owner(&state, &headers)?;
-    let p = state.office.save(&who, &id, r.title.as_deref(), &r.body, r.version, now()?).map_err(refuse)?;
-    let access = if p.owner == who.trim().to_lowercase() { "owner" } else { "edit" };
+    let p = state
+        .office
+        .save(&who, &id, r.title.as_deref(), &r.body, r.version, now()?)
+        .map_err(refuse)?;
+    let access = if p.owner == who.trim().to_lowercase() {
+        "owner"
+    } else {
+        "edit"
+    };
     Ok(Json(json!({ "paper": view(&p, access) })))
 }
 
-async fn remove(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>) -> ApiResult<Value> {
+async fn remove(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<Value> {
     let who = member_or_owner(&state, &headers)?;
     state.office.remove(&who, &id).map_err(refuse)?;
     Ok(Json(json!({ "removed": id })))
@@ -102,11 +141,22 @@ struct Share {
     level: String,
 }
 
-async fn share(State(state): State<Arc<AppState>>, headers: HeaderMap, Path(id): Path<String>, Json(r): Json<Share>) -> ApiResult<Value> {
+async fn share(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(r): Json<Share>,
+) -> ApiResult<Value> {
     let who = member_or_owner(&state, &headers)?;
     if r.level != "none" && !state.accounts.member_exists(&r.with) {
-        return Err(api_error(StatusCode::BAD_REQUEST, format!("No member named '{}'.", r.with.trim())));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            format!("No member named '{}'.", r.with.trim()),
+        ));
     }
-    let p = state.office.share(&who, &id, &r.with, &r.level).map_err(refuse)?;
+    let p = state
+        .office
+        .share(&who, &id, &r.with, &r.level)
+        .map_err(refuse)?;
     Ok(Json(json!({ "paper": view(&p, "owner") })))
 }

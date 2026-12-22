@@ -26,7 +26,9 @@ pub fn router(state: Arc<AppState>) -> Router {
 
 /// Soapbox pieces Proclaimed on this Core, as stories beside the news.
 fn soapbox(state: &AppState) -> Vec<crate::news::Item> {
-    let Ok(published) = state.herald.published() else { return Vec::new() };
+    let Ok(published) = state.herald.published() else {
+        return Vec::new();
+    };
     published
         .into_iter()
         .take(40)
@@ -62,19 +64,32 @@ async fn read(
             .news_desk
             .directory()
             .into_iter()
-            .filter(|f| f.topic.eq_ignore_ascii_case(topic) && (country.is_empty() || f.country.eq_ignore_ascii_case(country)))
+            .filter(|f| {
+                f.topic.eq_ignore_ascii_case(topic)
+                    && (country.is_empty() || f.country.eq_ignore_ascii_case(country))
+            })
             .map(|f| f.id)
             .collect()
     } else {
         ids
     };
     let with_soapbox = get("soapbox") != "0";
-    let extra = if with_soapbox { soapbox(&state) } else { Vec::new() };
+    let extra = if with_soapbox {
+        soapbox(&state)
+    } else {
+        Vec::new()
+    };
     let only_soapbox = get("feeds") == "soapbox";
     let page = get("page").parse::<usize>().unwrap_or(1);
     let result = if only_soapbox {
         let stories = crate::news::group_stories(extra);
-        crate::news::NewsPage { pages: 1, page: 1, feeds_read: 0, feeds_failed: Vec::new(), stories }
+        crate::news::NewsPage {
+            pages: 1,
+            page: 1,
+            feeds_read: 0,
+            feeds_failed: Vec::new(),
+            stories,
+        }
     } else {
         state.news_desk.read(&ids, get("q"), extra, page, now).await
     };
@@ -102,7 +117,12 @@ async fn directory(
         .into_iter()
         .filter(|f| topic.is_empty() || f.topic.eq_ignore_ascii_case(topic))
         .filter(|f| country.is_empty() || f.country.eq_ignore_ascii_case(country))
-        .filter(|f| q.is_empty() || format!("{} {} {}", f.title, f.about, f.url).to_lowercase().contains(&q))
+        .filter(|f| {
+            q.is_empty()
+                || format!("{} {} {}", f.title, f.about, f.url)
+                    .to_lowercase()
+                    .contains(&q)
+        })
         .take(5000)
         .collect();
     Ok(Json(json!({
@@ -148,7 +168,10 @@ async fn add_feed(
     {
         if let Some((member, _)) = state.accounts.authenticate_access(token, now) {
             if state.accounts.is_troll_state(&member) {
-                return Err(api_error(StatusCode::FORBIDDEN, "Save your account to add a feed for everyone."));
+                return Err(api_error(
+                    StatusCode::FORBIDDEN,
+                    "Save your account to add a feed for everyone.",
+                ));
             }
         }
     }

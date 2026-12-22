@@ -1500,7 +1500,8 @@ mod tests {
         let (_view, plain) = store
             .create_git_token("knight", "ci", &[], 100)
             .expect("mint");
-        let ledger = crate::state_seal::read_to_string(dir.path().join("forge.json")).expect("ledger");
+        let ledger =
+            crate::state_seal::read_to_string(dir.path().join("forge.json")).expect("ledger");
         assert!(
             !ledger.contains(&plain),
             "the plain git token must never rest in the ledger"

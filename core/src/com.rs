@@ -260,8 +260,11 @@ fn save_publications(
         .open(path)
         .map_err(|error| format!("Could not open {}: {error}", path.display()))?;
 
-    f.write_all(&crate::state_seal::seal_for(path, format!("{text}\n").as_bytes())?)
-        .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
+    f.write_all(&crate::state_seal::seal_for(
+        path,
+        format!("{text}\n").as_bytes(),
+    )?)
+    .map_err(|error| format!("Could not write {}: {error}", path.display()))?;
 
     fs::set_permissions(path, fs::Permissions::from_mode(0o600))
         .map_err(|error| format!("Could not secure {}: {error}", path.display()))

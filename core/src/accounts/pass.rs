@@ -60,11 +60,19 @@ pub struct PassRow {
 }
 
 fn new_pass_id() -> AppResult<String> {
-    Ok(format!("ps_{}", &sha256_hex(random_token()?.as_bytes())[..12]))
+    Ok(format!(
+        "ps_{}",
+        &sha256_hex(random_token()?.as_bytes())[..12]
+    ))
 }
 
 impl ActivationCode {
-    pub(super) fn new(account: &str, secret: &str, now: u64, ttl: u64) -> AppResult<ActivationCode> {
+    pub(super) fn new(
+        account: &str,
+        secret: &str,
+        now: u64,
+        ttl: u64,
+    ) -> AppResult<ActivationCode> {
         Ok(ActivationCode {
             account: account.to_string(),
             code_hash: sha256_hex(secret.as_bytes()),
@@ -146,7 +154,12 @@ impl AccountsStore {
             .find(|code| code.account == seat && code.code_hash == hash)?;
         Some(Pass {
             v: 1,
-            kind: if account.founding { "persona" } else { "member" }.to_string(),
+            kind: if account.founding {
+                "persona"
+            } else {
+                "member"
+            }
+            .to_string(),
             pass_id: code.pass_id.clone(),
             node: node.to_string(),
             seat: seat.clone(),
@@ -193,7 +206,13 @@ impl AccountsStore {
             data.close_ways_in(&seat);
             data.codes
                 .push(ActivationCode::new(&seat, &secret, now, ttl).map_err(AccountsError::from)?);
-            data.audit(now, "pass.issued", &seat, caller.unwrap_or("founder"), "issued");
+            data.audit(
+                now,
+                "pass.issued",
+                &seat,
+                caller.unwrap_or("founder"),
+                "issued",
+            );
             self.save(&data).map_err(AccountsError::from)?;
         }
         self.pass_for(&seat, &secret, node)
@@ -232,7 +251,13 @@ impl AccountsStore {
             data.accounts.retain(|account| account.name != seat);
             data.codes.retain(|code| code.account != seat);
         }
-        data.audit(now, "pass.taken_back", &seat, caller.unwrap_or("founder"), pass_id);
+        data.audit(
+            now,
+            "pass.taken_back",
+            &seat,
+            caller.unwrap_or("founder"),
+            pass_id,
+        );
         self.save(&data).map_err(AccountsError::from)?;
         Ok(())
     }
@@ -245,9 +270,11 @@ impl AccountsStore {
             .iter()
             .filter(|account| may_manage(account, caller))
             .filter_map(|account| {
-                let code = data.codes.iter().rev().find(|code| {
-                    code.account == account.name && !code.pass_id.is_empty()
-                })?;
+                let code = data
+                    .codes
+                    .iter()
+                    .rev()
+                    .find(|code| code.account == account.name && !code.pass_id.is_empty())?;
                 let ticket_live = data.tickets.iter().any(|ticket| {
                     ticket.account == account.name
                         && ticket.consumed_at.is_none()
@@ -298,14 +325,22 @@ impl AccountsStore {
                 code.pass_id == pass_id && code.consumed_at.is_none() && code.expires_at > now
             })
             .ok_or_else(|| {
-                AccountsError::Policy("That pass is spent or out of date. Send it again.".to_string())
+                AccountsError::Policy(
+                    "That pass is spent or out of date. Send it again.".to_string(),
+                )
             })?;
         code.short_hash = Some(sha256_hex(short.as_bytes()));
         code.short_expires_at = now
             .saturating_add(SHORT_CODE_TTL_SECONDS)
             .min(code.expires_at);
         code.short_tries = 0;
-        data.audit(now, "pass.short_code", &seat, caller.unwrap_or("founder"), pass_id);
+        data.audit(
+            now,
+            "pass.short_code",
+            &seat,
+            caller.unwrap_or("founder"),
+            pass_id,
+        );
         self.save(&data).map_err(AccountsError::from)?;
         Ok(format!("{}-{}", &short[..4], &short[4..]))
     }

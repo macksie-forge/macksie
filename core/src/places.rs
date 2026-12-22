@@ -1815,7 +1815,8 @@ mod tests {
         petitions
             .write_overlay_artifact(dir.path(), "world-fixture")
             .expect("write overlay");
-        let text = crate::state_seal::read_to_string(dir.path().join(OVERLAY_FILE)).expect("read overlay");
+        let text =
+            crate::state_seal::read_to_string(dir.path().join(OVERLAY_FILE)).expect("read overlay");
         let lines: Vec<serde_json::Value> = text
             .lines()
             .map(|line| serde_json::from_str(line).expect("overlay line parses"))

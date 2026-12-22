@@ -96,21 +96,40 @@ async fn a_core_seals_its_plain_state_and_keeps_working() {
     // Seeded before any Core opened the folder: plain on disk.
     let member = seed_member(dir.path(), "statekeeper.macksie.local", now);
     let accounts_before = std::fs::read(dir.path().join("accounts.json")).expect("accounts");
-    assert!(!macksie_core::state_seal::is_sealed(&accounts_before), "seeded plain");
-    assert!(String::from_utf8_lossy(&accounts_before).contains("statekeeper.macksie.local@example.com"));
+    assert!(
+        !macksie_core::state_seal::is_sealed(&accounts_before),
+        "seeded plain"
+    );
+    assert!(
+        String::from_utf8_lossy(&accounts_before).contains("statekeeper.macksie.local@example.com")
+    );
 
     let core = common::TestCore::spawn_in_dir(dir.path().to_path_buf()).await;
     let client = reqwest::Client::new();
 
     // The member's session (kept in accounts.json, now sealed) still works.
-    let (status, mine) = call(&client, &core.url, "GET", "/api/v1/ivy/mine", Some(&member), None).await;
+    let (status, mine) = call(
+        &client,
+        &core.url,
+        "GET",
+        "/api/v1/ivy/mine",
+        Some(&member),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "a member still signs in: {mine}");
 
     let accounts = std::fs::read(dir.path().join("accounts.json")).expect("accounts");
-    assert!(macksie_core::state_seal::is_sealed(&accounts), "accounts.json rests sealed");
+    assert!(
+        macksie_core::state_seal::is_sealed(&accounts),
+        "accounts.json rests sealed"
+    );
     for name in ["keys.json", "identity.json", "device.json", "core.json"] {
         if let Ok(bytes) = std::fs::read(dir.path().join(name)) {
-            assert!(!macksie_core::state_seal::is_sealed(&bytes), "{name} stays plain");
+            assert!(
+                !macksie_core::state_seal::is_sealed(&bytes),
+                "{name} stays plain"
+            );
         }
     }
     // No `.json` state directly in the folder is plain, except the ones
@@ -118,7 +137,10 @@ async fn a_core_seals_its_plain_state_and_keeps_working() {
     for entry in std::fs::read_dir(dir.path()).unwrap().flatten() {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
-        if path.is_file() && name.ends_with(".json") && !macksie_core::state_seal::PLAIN_NAMES.contains(&name.as_str()) {
+        if path.is_file()
+            && name.ends_with(".json")
+            && !macksie_core::state_seal::PLAIN_NAMES.contains(&name.as_str())
+        {
             let bytes = std::fs::read(&path).unwrap();
             assert!(
                 macksie_core::state_seal::is_sealed(&bytes) || bytes.is_empty(),
@@ -129,7 +151,9 @@ async fn a_core_seals_its_plain_state_and_keeps_working() {
     for path in every_file(dir.path()) {
         let bytes = std::fs::read(&path).unwrap_or_default();
         assert!(
-            !bytes.windows(b"statekeeper.macksie.local@example.com".len()).any(|w| w == b"statekeeper.macksie.local@example.com"),
+            !bytes
+                .windows(b"statekeeper.macksie.local@example.com".len())
+                .any(|w| w == b"statekeeper.macksie.local@example.com"),
             "{} holds the member's email in the clear",
             path.display()
         );
@@ -138,9 +162,21 @@ async fn a_core_seals_its_plain_state_and_keeps_working() {
     // After a restart the same Core opens it all again.
     core.stop().await;
     let core = common::TestCore::spawn_in_dir(dir.path().to_path_buf()).await;
-    let (status, mine) = call(&client, &core.url, "GET", "/api/v1/ivy/mine", Some(&member), None).await;
+    let (status, mine) = call(
+        &client,
+        &core.url,
+        "GET",
+        "/api/v1/ivy/mine",
+        Some(&member),
+        None,
+    )
+    .await;
     assert_eq!(status, 200, "still signs in after a restart: {mine}");
-    let opened = macksie_core::state_seal::read_to_string(dir.path().join("accounts.json")).expect("opens");
-    assert!(opened.contains("statekeeper.macksie.local@example.com"), "the sealed accounts open to the same records");
+    let opened =
+        macksie_core::state_seal::read_to_string(dir.path().join("accounts.json")).expect("opens");
+    assert!(
+        opened.contains("statekeeper.macksie.local@example.com"),
+        "the sealed accounts open to the same records"
+    );
     core.stop().await;
 }

@@ -46,7 +46,11 @@ struct SendBody {
     body: String,
 }
 
-async fn send(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(b): Json<SendBody>) -> ApiResult<Value> {
+async fn send(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Json(b): Json<SendBody>,
+) -> ApiResult<Value> {
     let me = member_or_owner(&state, &headers)?;
     let text = state
         .sms
@@ -56,13 +60,31 @@ async fn send(State(state): State<Arc<AppState>>, headers: HeaderMap, Json(b): J
     Ok(Json(json!({ "text": text })))
 }
 
-async fn webhook(State(state): State<Arc<AppState>>, headers: HeaderMap, body: Bytes) -> ApiResult<Value> {
-    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("");
+async fn webhook(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> ApiResult<Value> {
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+    };
     state
         .sms
-        .verify(header("telnyx-signature-ed25519"), header("telnyx-timestamp"), &body, now()?)
+        .verify(
+            header("telnyx-signature-ed25519"),
+            header("telnyx-timestamp"),
+            &body,
+            now()?,
+        )
         .map_err(|e| api_error(StatusCode::UNAUTHORIZED, e))?;
-    let event: Value = serde_json::from_slice(&body).map_err(|_| api_error(StatusCode::BAD_REQUEST, "Not JSON."))?;
-    let kept = state.sms.receive(&event, now()?).map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let event: Value = serde_json::from_slice(&body)
+        .map_err(|_| api_error(StatusCode::BAD_REQUEST, "Not JSON."))?;
+    let kept = state
+        .sms
+        .receive(&event, now()?)
+        .map_err(|e| api_error(StatusCode::INTERNAL_SERVER_ERROR, e))?;
     Ok(Json(json!({ "kept": kept.is_some() })))
 }

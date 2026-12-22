@@ -103,7 +103,10 @@ const WRITES: &[(&str, &str)] = &[
     ("DELETE", "/api/v1/forge/git-tokens/{id}"),
     ("DELETE", "/api/v1/forge/repos/{owner}/{name}"),
     ("DELETE", "/api/v1/harp/playlists/{playlist_id}"),
-    ("DELETE", "/api/v1/harp/playlists/{playlist_id}/tracks/{track_id}"),
+    (
+        "DELETE",
+        "/api/v1/harp/playlists/{playlist_id}/tracks/{track_id}",
+    ),
     ("DELETE", "/api/v1/harp/saved-shows"),
     ("DELETE", "/api/v1/harp/tracks/{track_id}"),
     ("DELETE", "/api/v1/ivy/follows/{creator}"),
@@ -209,7 +212,10 @@ const WRITES: &[(&str, &str)] = &[
     ("POST", "/api/v1/copies/places/remove"),
     ("POST", "/api/v1/copies/verify"),
     ("POST", "/api/v1/directory/businesses/{biz_id}/comments"),
-    ("POST", "/api/v1/directory/businesses/{biz_id}/comments/{post_id}/mark"),
+    (
+        "POST",
+        "/api/v1/directory/businesses/{biz_id}/comments/{post_id}/mark",
+    ),
     ("POST", "/api/v1/door/device-join"),
     ("POST", "/api/v1/door/device-join/poll"),
     ("POST", "/api/v1/family/arrangement"),
@@ -236,7 +242,10 @@ const WRITES: &[(&str, &str)] = &[
     ("POST", "/api/v1/forge/git-tokens"),
     ("POST", "/api/v1/forge/repos"),
     ("POST", "/api/v1/forge/repos/{owner}/{name}/comments"),
-    ("POST", "/api/v1/forge/repos/{owner}/{name}/comments/{comment_id}/place"),
+    (
+        "POST",
+        "/api/v1/forge/repos/{owner}/{name}/comments/{comment_id}/place",
+    ),
     ("POST", "/api/v1/game/bloom"),
     ("POST", "/api/v1/game/rendezvous/answer"),
     ("POST", "/api/v1/game/rendezvous/ask"),
@@ -269,13 +278,25 @@ const WRITES: &[(&str, &str)] = &[
     ("POST", "/api/v1/harp/queue"),
     ("POST", "/api/v1/harp/saved-shows"),
     ("POST", "/api/v1/harp/shows/{show_id}/comments"),
-    ("POST", "/api/v1/harp/shows/{show_id}/comments/{comment_id}/place"),
+    (
+        "POST",
+        "/api/v1/harp/shows/{show_id}/comments/{comment_id}/place",
+    ),
     ("POST", "/api/v1/harp/tracks"),
     ("POST", "/api/v1/herald/publications"),
     ("POST", "/api/v1/herald/publications/{id}/comments"),
-    ("POST", "/api/v1/herald/publications/{id}/comments/{comment_id}/place"),
-    ("POST", "/api/v1/herald/publications/{publication_id}/publish"),
-    ("POST", "/api/v1/herald/publications/{publication_id}/unpublish"),
+    (
+        "POST",
+        "/api/v1/herald/publications/{id}/comments/{comment_id}/place",
+    ),
+    (
+        "POST",
+        "/api/v1/herald/publications/{publication_id}/publish",
+    ),
+    (
+        "POST",
+        "/api/v1/herald/publications/{publication_id}/unpublish",
+    ),
     ("POST", "/api/v1/houses"),
     ("POST", "/api/v1/houses/{id}/hands"),
     ("POST", "/api/v1/houses/{id}/room"),
@@ -284,7 +305,10 @@ const WRITES: &[(&str, &str)] = &[
     ("POST", "/api/v1/ivy/videos"),
     ("POST", "/api/v1/ivy/videos/{video_id}/captions"),
     ("POST", "/api/v1/ivy/videos/{video_id}/comments"),
-    ("POST", "/api/v1/ivy/videos/{video_id}/comments/{comment_id}/place"),
+    (
+        "POST",
+        "/api/v1/ivy/videos/{video_id}/comments/{comment_id}/place",
+    ),
     ("POST", "/api/v1/ivy/videos/{video_id}/like"),
     ("POST", "/api/v1/ivy/videos/{video_id}/mark"),
     ("POST", "/api/v1/ivy/videos/{video_id}/place"),
@@ -307,7 +331,10 @@ const WRITES: &[(&str, &str)] = &[
     ("POST", "/api/v1/library/albums/{id}/remove"),
     ("POST", "/api/v1/library/label"),
     ("POST", "/api/v1/library/plaza/{id}/comments"),
-    ("POST", "/api/v1/library/plaza/{id}/comments/{comment_id}/place"),
+    (
+        "POST",
+        "/api/v1/library/plaza/{id}/comments/{comment_id}/place",
+    ),
     ("POST", "/api/v1/library/publish"),
     ("POST", "/api/v1/library/rescan"),
     ("POST", "/api/v1/library/unpublish"),
@@ -410,9 +437,15 @@ const WRITES: &[(&str, &str)] = &[
     ("POST", "/api/v1/plaza/topics/{topic_id}/posts"),
     ("POST", "/api/v1/proof/claims"),
     ("POST", "/api/v1/proof/claims/{id}/comments"),
-    ("POST", "/api/v1/proof/claims/{id}/comments/{comment_id}/place"),
+    (
+        "POST",
+        "/api/v1/proof/claims/{id}/comments/{comment_id}/place",
+    ),
     ("POST", "/api/v1/proof/claims/{id}/evidence"),
-    ("POST", "/api/v1/proof/claims/{id}/evidence/{evidence_id}/solid"),
+    (
+        "POST",
+        "/api/v1/proof/claims/{id}/evidence/{evidence_id}/solid",
+    ),
     ("POST", "/api/v1/proof/claims/{id}/reopen"),
     ("POST", "/api/v1/proof/claims/{id}/stamp"),
     ("POST", "/api/v1/proof/claims/{id}/vote"),
@@ -476,7 +509,10 @@ const WRITES: &[(&str, &str)] = &[
     ("POST", "/api/v1/tally/polls"),
     ("POST", "/api/v1/tally/polls/{id}/close"),
     ("POST", "/api/v1/tally/polls/{id}/comments"),
-    ("POST", "/api/v1/tally/polls/{id}/comments/{comment_id}/place"),
+    (
+        "POST",
+        "/api/v1/tally/polls/{id}/comments/{comment_id}/place",
+    ),
     ("POST", "/api/v1/tally/polls/{id}/pin"),
     ("POST", "/api/v1/tally/polls/{id}/suggest"),
     ("POST", "/api/v1/tally/polls/{id}/suggestions/{choice_id}"),
@@ -499,7 +535,10 @@ const WRITES: &[(&str, &str)] = &[
     ("POST", "/api/v1/teddy/quests/offer"),
     ("POST", "/api/v1/treasury/blocks"),
     ("POST", "/api/v1/vault/files/{file_id}/share"),
-    ("POST", "/api/v1/vault/files/{file_id}/shares/{share_id}/revoke"),
+    (
+        "POST",
+        "/api/v1/vault/files/{file_id}/shares/{share_id}/revoke",
+    ),
     ("POST", "/api/v1/wall/install"),
     ("POST", "/api/v1/wall/remove"),
     ("POST", "/api/v1/work"),
@@ -530,8 +569,14 @@ async fn no_write_road_succeeds_without_a_real_key() {
     let dir = TempDir::new().expect("temp dir");
     let _ = seed_founder(dir.path(), "labowner", now_unix());
     let core = spawn_core(dir.path(), json!({})).await;
-    let owner = std::fs::read_to_string(dir.path().join("auth-token")).expect("owner key").trim().to_string();
-    let c = reqwest::Client::builder().timeout(Duration::from_secs(20)).build().unwrap();
+    let owner = std::fs::read_to_string(dir.path().join("auth-token"))
+        .expect("owner key")
+        .trim()
+        .to_string();
+    let c = reqwest::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .build()
+        .unwrap();
     let mut opened = Vec::new();
     let mut seen: std::collections::BTreeMap<u16, usize> = std::collections::BTreeMap::new();
     for (method, path) in WRITES {
@@ -554,13 +599,19 @@ async fn no_write_road_succeeds_without_a_real_key() {
             if let Some(k) = key {
                 req = req.bearer_auth(k);
             }
-            let Ok(resp) = req.json(&json!({})).send().await else { continue };
+            let Ok(resp) = req.json(&json!({})).send().await else {
+                continue;
+            };
             let status = resp.status().as_u16();
             *seen.entry(status).or_default() += 1;
             if key.is_some() {
                 // One right key clears the house's wrong-key count, so the
                 // lockout never hides a road from the probe.
-                let _ = c.get(format!("{}/api/v1/identity", core.url)).bearer_auth(&owner).send().await;
+                let _ = c
+                    .get(format!("{}/api/v1/identity", core.url))
+                    .bearer_auth(&owner)
+                    .send()
+                    .await;
             }
             if (200..300).contains(&status) {
                 opened.push(format!("{method} {path} key={key:?} -> {status}"));
@@ -569,7 +620,15 @@ async fn no_write_road_succeeds_without_a_real_key() {
     }
     eprintln!("answers: {seen:?}");
     // The probe must really reach the roads: most answers are refusals.
-    assert_eq!(seen.get(&429), None, "the lockout hid roads from the probe: {seen:?}");
+    assert_eq!(
+        seen.get(&429),
+        None,
+        "the lockout hid roads from the probe: {seen:?}"
+    );
     // 422 means the body was refused before the handler ran: nothing changed.
-    assert!(opened.is_empty(), "write roads that opened without a real key:\n{}", opened.join("\n"));
+    assert!(
+        opened.is_empty(),
+        "write roads that opened without a real key:\n{}",
+        opened.join("\n")
+    );
 }

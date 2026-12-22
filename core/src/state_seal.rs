@@ -159,7 +159,13 @@ fn seal_with(key: &[u8; 32], name: &str, plain: &[u8]) -> AppResult<Vec<u8>> {
     UnwrapErr(SysRng).fill_bytes(&mut nonce);
     let cipher = Aes256Gcm::new_from_slice(key).expect("a 32-byte key");
     let body = cipher
-        .encrypt(Nonce::from_slice(&nonce), Payload { msg: plain, aad: &aad(name) })
+        .encrypt(
+            Nonce::from_slice(&nonce),
+            Payload {
+                msg: plain,
+                aad: &aad(name),
+            },
+        )
         .map_err(|_| "Could not seal a state file".to_string())?;
     let mut out = Vec::with_capacity(MAGIC.len() + NONCE_BYTES + body.len());
     out.extend_from_slice(MAGIC);
@@ -203,10 +209,14 @@ pub fn open_bytes(path: &Path, bytes: Vec<u8>) -> io::Result<Vec<u8>> {
     let (key, name) = key_for(path).ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::PermissionDenied,
-            format!("{} is sealed and this Core has not opened its device key", path.display()),
+            format!(
+                "{} is sealed and this Core has not opened its device key",
+                path.display()
+            ),
         )
     })?;
-    open_with(&key, &name, &bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    open_with(&key, &name, &bytes)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
 /// `fs::read`, opening a sealed file.
@@ -217,7 +227,8 @@ pub fn read(path: impl AsRef<Path>) -> io::Result<Vec<u8>> {
 
 /// `fs::read_to_string`, opening a sealed file.
 pub fn read_to_string(path: impl AsRef<Path>) -> io::Result<String> {
-    String::from_utf8(read(path)?).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+    String::from_utf8(read(path)?)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
 }
 
 /// Write `bytes` to `path` (sealed when its folder is registered) through a
@@ -226,7 +237,8 @@ pub fn write(path: impl AsRef<Path>, bytes: &[u8]) -> AppResult<()> {
     let path = path.as_ref();
     let resting = seal_for(path, bytes)?;
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        fs::create_dir_all(parent).map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("Could not create {}: {e}", parent.display()))?;
     }
     let file_name = path
         .file_name()
@@ -265,7 +277,10 @@ pub fn seal_in_place(path: &Path) -> AppResult<bool> {
     let sealed = seal_for(path, &plain)?;
     let check = open_bytes(path, sealed.clone()).map_err(|e| e.to_string())?;
     if check != plain {
-        return Err(format!("The sealed copy of {} did not open to the same bytes", path.display()));
+        return Err(format!(
+            "The sealed copy of {} did not open to the same bytes",
+            path.display()
+        ));
     }
     write_raw_atomic(path, &sealed)?;
     Ok(true)
@@ -328,7 +343,10 @@ mod tests {
         write(&path, b"{\"a\":1}").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"{\"a\":1}");
         assert_eq!(read_to_string(&path).unwrap(), "{\"a\":1}");
-        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 
     #[test]
@@ -363,14 +381,20 @@ mod tests {
         let dir = tempdir().unwrap();
         let path = dir.path().join("accounts.json");
         fs::write(&path, b"{\"email\":\"me@example.com\"}").unwrap();
-        assert!(!seal_in_place(&path).unwrap(), "an unregistered folder is left alone");
+        assert!(
+            !seal_in_place(&path).unwrap(),
+            "an unregistered folder is left alone"
+        );
         register(dir.path(), &[5u8; 32]);
         assert!(seal_in_place(&path).unwrap());
         assert!(!seal_in_place(&path).unwrap(), "already sealed");
         let raw = fs::read(&path).unwrap();
         assert!(!raw.windows(7).any(|w| w == b"example"));
         assert_eq!(read(&path).unwrap(), b"{\"email\":\"me@example.com\"}");
-        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         let leftovers: Vec<_> = fs::read_dir(dir.path())
             .unwrap()
             .flatten()
@@ -384,9 +408,16 @@ mod tests {
     fn startup_and_shared_files_stay_plain_and_only_json_is_sealed() {
         let dir = tempdir().unwrap();
         register(dir.path(), &[8u8; 32]);
-        for name in PLAIN_NAMES.iter().copied().chain(["auth-token", "events.jsonl", "save.srm"]) {
+        for name in PLAIN_NAMES
+            .iter()
+            .copied()
+            .chain(["auth-token", "events.jsonl", "save.srm"])
+        {
             write(dir.path().join(name), b"{\"plain\":true}").unwrap();
-            assert!(!is_sealed(&fs::read(dir.path().join(name)).unwrap()), "{name} stays plain");
+            assert!(
+                !is_sealed(&fs::read(dir.path().join(name)).unwrap()),
+                "{name} stays plain"
+            );
         }
         fs::write(dir.path().join("kin.json"), b"{\"name\":\"Ana\"}").unwrap();
         fs::create_dir(dir.path().join("sub")).unwrap();
@@ -395,8 +426,13 @@ mod tests {
         assert_eq!((sealed, failed.len()), (1, 0), "only kin.json: {failed:?}");
         assert!(is_sealed(&fs::read(dir.path().join("kin.json")).unwrap()));
         assert!(!is_sealed(&fs::read(dir.path().join("keys.json")).unwrap()));
-        assert!(!is_sealed(&fs::read(dir.path().join("sub").join("deep.json")).unwrap()));
-        assert_eq!(read(dir.path().join("kin.json")).unwrap(), b"{\"name\":\"Ana\"}");
+        assert!(!is_sealed(
+            &fs::read(dir.path().join("sub").join("deep.json")).unwrap()
+        ));
+        assert_eq!(
+            read(dir.path().join("kin.json")).unwrap(),
+            b"{\"name\":\"Ana\"}"
+        );
         unregister(dir.path());
     }
 
@@ -408,7 +444,11 @@ mod tests {
         write(&path, b"{\"day\":1}").unwrap();
         let once = fs::read(&path).unwrap();
         write(&path, &once).unwrap();
-        assert_eq!(fs::read(&path).unwrap(), once, "a restored sealed file is kept as it came");
+        assert_eq!(
+            fs::read(&path).unwrap(),
+            once,
+            "a restored sealed file is kept as it came"
+        );
         assert_eq!(read(&path).unwrap(), b"{\"day\":1}");
         unregister(dir.path());
     }

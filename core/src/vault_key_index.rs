@@ -126,8 +126,8 @@ impl VaultKeyIndex {
     fn load(path: PathBuf) -> Result<Self, String> {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600))
             .map_err(|e| format!("Could not secure {}: {e}", path.display()))?;
-        let bytes =
-            crate::state_seal::read(&path).map_err(|e| format!("Could not read {}: {e}", path.display()))?;
+        let bytes = crate::state_seal::read(&path)
+            .map_err(|e| format!("Could not read {}: {e}", path.display()))?;
         let data: VaultKeyFile = serde_json::from_slice(&bytes)
             .map_err(|e| format!("Invalid vault key index {}: {e}", path.display()))?;
 
@@ -465,7 +465,11 @@ impl VaultKeyIndex {
         let bytes = serde_json::to_vec_pretty(&*guard)
             .map_err(|e| format!("Could not serialize vault key index: {e}"))?;
         // The trailing newline goes inside the sealed box (sealed at rest, state_seal).
-        let bytes = { let mut plain = bytes; plain.push(b'\n'); crate::state_seal::seal_for(&self.path, &plain)? };
+        let bytes = {
+            let mut plain = bytes;
+            plain.push(b'\n');
+            crate::state_seal::seal_for(&self.path, &plain)?
+        };
 
         let temporary = self.path.with_extension("json.tmp");
         let mut file = OpenOptions::new()

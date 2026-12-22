@@ -17,11 +17,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeMap,
-    fs,
-    io::Write as _,
-    os::unix::fs::OpenOptionsExt,
-    path::PathBuf,
+    collections::BTreeMap, fs, io::Write as _, os::unix::fs::OpenOptionsExt, path::PathBuf,
     sync::Mutex,
 };
 
@@ -114,11 +110,20 @@ impl SmsDesk {
             .and_then(|k| B64.decode(k.trim()).ok())
             .and_then(|bytes| <[u8; 32]>::try_from(bytes.as_slice()).ok())
             .and_then(|bytes| VerifyingKey::from_bytes(&bytes).ok());
-        Self { path, data: Mutex::new(data), numbers, api_key, public_key, http }
+        Self {
+            path,
+            data: Mutex::new(data),
+            numbers,
+            api_key,
+            public_key,
+            http,
+        }
     }
 
     fn save(&self, data: &Data) -> Result<(), String> {
-        let Some(path) = &self.path else { return Ok(()) };
+        let Some(path) = &self.path else {
+            return Ok(());
+        };
         let bytes = serde_json::to_vec(data).map_err(|e| e.to_string())?;
         let temp = path.with_extension("json.tmp");
         let mut file = fs::OpenOptions::new()
@@ -128,7 +133,8 @@ impl SmsDesk {
             .mode(0o600)
             .open(&temp)
             .map_err(|e| format!("Could not save texts: {e}"))?;
-        file.write_all(&bytes).map_err(|e| format!("Could not save texts: {e}"))?;
+        file.write_all(&bytes)
+            .map_err(|e| format!("Could not save texts: {e}"))?;
         file.sync_all().ok();
         fs::rename(&temp, path).map_err(|e| format!("Could not save texts: {e}"))
     }
@@ -136,7 +142,11 @@ impl SmsDesk {
     /// The member's own Macksie numbers.
     pub fn numbers_of(&self, member: &str) -> Vec<String> {
         let member = member.trim().to_lowercase();
-        self.numbers.iter().filter(|(_, m)| **m == member).map(|(n, _)| n.clone()).collect()
+        self.numbers
+            .iter()
+            .filter(|(_, m)| **m == member)
+            .map(|(n, _)| n.clone())
+            .collect()
     }
 
     pub fn can_send(&self) -> bool {
@@ -154,7 +164,9 @@ impl SmsDesk {
         let mut by: BTreeMap<(String, String), Vec<Text>> = BTreeMap::new();
         for number in &mine {
             for t in data.texts.get(number).into_iter().flatten() {
-                by.entry((t.ours.clone(), t.peer.clone())).or_default().push(t.clone());
+                by.entry((t.ours.clone(), t.peer.clone()))
+                    .or_default()
+                    .push(t.clone());
             }
         }
         let mut out: Vec<Thread> = by
@@ -162,7 +174,12 @@ impl SmsDesk {
             .map(|((ours, peer), mut texts)| {
                 texts.sort_by_key(|t| t.at_unix);
                 let last = texts.last().map(|t| t.at_unix).unwrap_or(0);
-                Thread { ours, peer, last_at_unix: last, texts }
+                Thread {
+                    ours,
+                    peer,
+                    last_at_unix: last,
+                    texts,
+                }
             })
             .collect();
         out.sort_by(|a, b| b.last_at_unix.cmp(&a.last_at_unix));
@@ -170,7 +187,10 @@ impl SmsDesk {
     }
 
     fn keep(&self, text: Text) -> Result<Text, String> {
-        let mut data = self.data.lock().map_err(|_| "Texts are busy.".to_string())?;
+        let mut data = self
+            .data
+            .lock()
+            .map_err(|_| "Texts are busy.".to_string())?;
         let list = data.texts.entry(text.ours.clone()).or_default();
         list.push(text.clone());
         if list.len() > MAX_PER_NUMBER {
@@ -183,13 +203,24 @@ impl SmsDesk {
 
     /// Check a send before anything leaves: the member owns `from`, `to`
     /// is a number, the words fit.
-    pub fn check_send(&self, member: &str, from: Option<&str>, to: &str, body: &str) -> Result<(String, String, String), String> {
+    pub fn check_send(
+        &self,
+        member: &str,
+        from: Option<&str>,
+        to: &str,
+        body: &str,
+    ) -> Result<(String, String, String), String> {
         let mine = self.numbers_of(member);
         if mine.is_empty() {
-            return Err("You have no Macksie number yet. Numbers come with a seat at the Round Table.".to_string());
+            return Err(
+                "You have no Macksie number yet. Numbers come with a seat at the Round Table."
+                    .to_string(),
+            );
         }
         let from = match from {
-            Some(f) => normalize(f).filter(|f| mine.contains(f)).ok_or("That number is not yours.".to_string())?,
+            Some(f) => normalize(f)
+                .filter(|f| mine.contains(f))
+                .ok_or("That number is not yours.".to_string())?,
             None => mine[0].clone(),
         };
         let to = normalize(to).ok_or("That is not a phone number.".to_string())?;
@@ -208,7 +239,14 @@ impl SmsDesk {
 
     /// Send through Telnyx, then keep it. The words leave the house only
     /// here, to Telnyx, as any text message must.
-    pub async fn send(&self, member: &str, from: Option<&str>, to: &str, body: &str, now: u64) -> Result<Text, String> {
+    pub async fn send(
+        &self,
+        member: &str,
+        from: Option<&str>,
+        to: &str,
+        body: &str,
+        now: u64,
+    ) -> Result<Text, String> {
         let (from, to, body) = self.check_send(member, from, to, body)?;
         let key = self.api_key.clone().unwrap_or_default();
         let response = self
@@ -222,31 +260,60 @@ impl SmsDesk {
         let status = response.status();
         if !status.is_success() {
             let detail: serde_json::Value = response.json().await.unwrap_or_default();
-            let words = detail["errors"][0]["detail"].as_str().unwrap_or("the text was refused");
+            let words = detail["errors"][0]["detail"]
+                .as_str()
+                .unwrap_or("the text was refused");
             return Err(format!("Telnyx refused the text: {words}"));
         }
-        self.keep(Text { id: new_id(), ours: from, peer: to, dir: "out".into(), body, at_unix: now, status: "sent".into() })
+        self.keep(Text {
+            id: new_id(),
+            ours: from,
+            peer: to,
+            dir: "out".into(),
+            body,
+            at_unix: now,
+            status: "sent".into(),
+        })
     }
 
     /// Verify a Telnyx webhook: Ed25519 over `timestamp|body`, fresh.
-    pub fn verify(&self, signature_b64: &str, timestamp: &str, body: &[u8], now: u64) -> Result<(), String> {
-        let key = self.public_key.as_ref().ok_or("Texts are not switched on yet.".to_string())?;
-        let ts: u64 = timestamp.trim().parse().map_err(|_| "Bad timestamp.".to_string())?;
+    pub fn verify(
+        &self,
+        signature_b64: &str,
+        timestamp: &str,
+        body: &[u8],
+        now: u64,
+    ) -> Result<(), String> {
+        let key = self
+            .public_key
+            .as_ref()
+            .ok_or("Texts are not switched on yet.".to_string())?;
+        let ts: u64 = timestamp
+            .trim()
+            .parse()
+            .map_err(|_| "Bad timestamp.".to_string())?;
         if now.abs_diff(ts) > SIGNATURE_WINDOW {
             return Err("Stale webhook.".to_string());
         }
-        let sig_bytes = B64.decode(signature_b64.trim()).map_err(|_| "Bad signature.".to_string())?;
+        let sig_bytes = B64
+            .decode(signature_b64.trim())
+            .map_err(|_| "Bad signature.".to_string())?;
         let sig = Signature::from_slice(&sig_bytes).map_err(|_| "Bad signature.".to_string())?;
         let mut signed = Vec::with_capacity(timestamp.len() + 1 + body.len());
         signed.extend_from_slice(timestamp.trim().as_bytes());
         signed.push(b'|');
         signed.extend_from_slice(body);
-        key.verify(&signed, &sig).map_err(|_| "Bad signature.".to_string())
+        key.verify(&signed, &sig)
+            .map_err(|_| "Bad signature.".to_string())
     }
 
     /// Take a verified `message.received` event. Other events, and texts
     /// to numbers that are not ours, are ignored (answered, not kept).
-    pub fn receive(&self, event: &serde_json::Value, now: u64) -> Result<Option<(String, Text)>, String> {
+    pub fn receive(
+        &self,
+        event: &serde_json::Value,
+        now: u64,
+    ) -> Result<Option<(String, Text)>, String> {
         let data = &event["data"];
         if data["event_type"].as_str() != Some("message.received") {
             return Ok(None);
@@ -254,10 +321,27 @@ impl SmsDesk {
         let p = &data["payload"];
         let from = p["from"]["phone_number"].as_str().and_then(normalize);
         let to = p["to"][0]["phone_number"].as_str().and_then(normalize);
-        let (Some(peer), Some(ours)) = (from, to) else { return Ok(None) };
-        let Some(member) = self.numbers.get(&ours).cloned() else { return Ok(None) };
-        let body: String = p["text"].as_str().unwrap_or("").chars().take(MAX_TEXT).collect();
-        let text = self.keep(Text { id: new_id(), ours, peer, dir: "in".into(), body, at_unix: now, status: "received".into() })?;
+        let (Some(peer), Some(ours)) = (from, to) else {
+            return Ok(None);
+        };
+        let Some(member) = self.numbers.get(&ours).cloned() else {
+            return Ok(None);
+        };
+        let body: String = p["text"]
+            .as_str()
+            .unwrap_or("")
+            .chars()
+            .take(MAX_TEXT)
+            .collect();
+        let text = self.keep(Text {
+            id: new_id(),
+            ours,
+            peer,
+            dir: "in".into(),
+            body,
+            at_unix: now,
+            status: "received".into(),
+        })?;
         Ok(Some((member, text)))
     }
 }
@@ -276,14 +360,30 @@ mod tests {
     #[test]
     fn numbers_normalize_and_belong_to_one_member() {
         assert_eq!(normalize("(850) 555-0100").as_deref(), Some("+18505550100"));
-        assert_eq!(normalize("+44 20 7946 0958").as_deref(), Some("+442079460958"));
+        assert_eq!(
+            normalize("+44 20 7946 0958").as_deref(),
+            Some("+442079460958")
+        );
         assert!(normalize("123").is_none());
         let d = desk(None);
         assert_eq!(d.numbers_of("maxwell"), vec!["+18505550100"]);
         assert!(d.numbers_of("alyssa").is_empty());
-        assert!(d.check_send("alyssa", None, "+15551234567", "hi").unwrap_err().contains("no Macksie number"));
-        assert!(d.check_send("maxwell", Some("+15550000000"), "+15551234567", "hi").unwrap_err().contains("not yours"));
-        assert!(d.check_send("maxwell", None, "+15551234567", "hi").unwrap_err().contains("not switched on"), "no key, no send");
+        assert!(
+            d.check_send("alyssa", None, "+15551234567", "hi")
+                .unwrap_err()
+                .contains("no Macksie number")
+        );
+        assert!(
+            d.check_send("maxwell", Some("+15550000000"), "+15551234567", "hi")
+                .unwrap_err()
+                .contains("not yours")
+        );
+        assert!(
+            d.check_send("maxwell", None, "+15551234567", "hi")
+                .unwrap_err()
+                .contains("not switched on"),
+            "no key, no send"
+        );
     }
 
     #[test]
@@ -298,8 +398,15 @@ mod tests {
         signed.extend_from_slice(body);
         let sig = B64.encode(signing.sign(&signed).to_bytes());
         assert!(d.verify(&sig, ts, body, 1_800_000_010).is_ok());
-        assert!(d.verify(&sig, ts, body, 1_800_000_000 + SIGNATURE_WINDOW + 1).is_err(), "stale refused");
-        assert!(d.verify(&sig, ts, b"{}", 1_800_000_010).is_err(), "tampered refused");
+        assert!(
+            d.verify(&sig, ts, body, 1_800_000_000 + SIGNATURE_WINDOW + 1)
+                .is_err(),
+            "stale refused"
+        );
+        assert!(
+            d.verify(&sig, ts, b"{}", 1_800_000_010).is_err(),
+            "tampered refused"
+        );
         let event: serde_json::Value = serde_json::from_slice(body).unwrap();
         let (member, text) = d.receive(&event, 5).unwrap().unwrap();
         assert_eq!(member, "maxwell");

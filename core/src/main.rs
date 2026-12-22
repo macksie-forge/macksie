@@ -19,7 +19,18 @@ async fn main() {
     let tool = arguments.first().map(String::as_str);
     if matches!(
         tool,
-        Some("federate" | "backup" | "accounts" | "mail" | "member-backup" | "seeds" | "bank" | "split" | "nav" | "forge")
+        Some(
+            "federate"
+                | "backup"
+                | "accounts"
+                | "mail"
+                | "member-backup"
+                | "seeds"
+                | "bank"
+                | "split"
+                | "nav"
+                | "forge"
+        )
     ) {
         if let Err(error) = macksie_core::open_state_for_tool(None) {
             eprintln!("Note: the device key did not open ({error}); sealed state cannot be read.");
@@ -66,7 +77,9 @@ fn accounts_words(error: macksie_core::accounts::AccountsError) -> String {
         | AccountsError::Forbidden(message)
         | AccountsError::Internal(message) => message,
         AccountsError::Rejected => "Not accepted.".to_string(),
-        AccountsError::Throttled { retry_after_seconds } => {
+        AccountsError::Throttled {
+            retry_after_seconds,
+        } => {
             format!("Too many attempts. Wait {retry_after_seconds} seconds.")
         }
         AccountsError::Disabled => "This door is closed for now.".to_string(),

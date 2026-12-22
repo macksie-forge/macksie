@@ -132,7 +132,10 @@ impl ScoreStore {
             .and_then(|p| crate::state_seal::read(p).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
-        Self { path, data: Mutex::new(data) }
+        Self {
+            path,
+            data: Mutex::new(data),
+        }
     }
 
     fn save(&self, data: &Data) {
@@ -298,7 +301,10 @@ mod tests {
         assert!(!s.adjust("di", 10, "  "));
         assert!(!s.adjust("di", 0, "nothing"));
         assert!(s.adjust("di", 10, "Ran the game night"));
-        assert_eq!(s.page("di").1[0].note.as_deref(), Some("Ran the game night"));
+        assert_eq!(
+            s.page("di").1[0].note.as_deref(),
+            Some("Ran the game night")
+        );
     }
 
     #[test]
