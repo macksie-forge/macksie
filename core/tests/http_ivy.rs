@@ -501,3 +501,136 @@ async fn ivy_publish_and_cover_over_http() {
     assert!(!cover.windows(4).any(|w| w == b"tEXt"), "cover metadata stripped");
     assert!(cover.len() < png.len());
 }
+
+/// Run 21 (2026-12-22): feature films fit. One clip larger than the
+/// old 64 MiB Ivy cap AND the server-wide 70 MiB body limit rides the
+/// loader's road (create, then a member's publish), as a 97-minute
+/// "long" film. The Watch feed's <video> element then plays it through
+/// the public stream road with no token at all, whole and by range,
+/// while the owner's roads still ask for the token.
+#[tokio::test]
+async fn ivy_feature_film_uploads_publishes_and_plays_without_a_token() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let now = now_unix();
+    let member = seed_member(dir.path(), "ivyfilms", now);
+    let core = spawn_core(dir.path()).await;
+    let client = reqwest::Client::new();
+    let base = &core.url;
+    let node = node_token(dir.path());
+
+    // 72 MiB of mdat: over 64 MiB and over the 70 MiB outer limit.
+    let filler: String = (0..72 * 1024 * 1024)
+        .map(|i| char::from(b'a' + (i % 26) as u8))
+        .collect();
+    let film = mp4(&filler);
+    drop(filler);
+    assert!(film.len() > 70 * 1024 * 1024);
+
+    let create = |duration: u64, audience: &str| {
+        json!({
+            "title": "Night of the Living Dead (1968)",
+            "description": "Source: Internet Archive. Licence: Public domain.",
+            "format": "long", "duration_seconds": duration,
+            "audience": audience, "rights_attested": false, "adult_content": false,
+            "file_name": "night-of-the-living-dead.mp4", "file_base64": b64(&film),
+        })
+    };
+
+    // Longer than the 4-hour "long" bound is still refused, in words.
+    let (status, refused) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/ivy/videos",
+        Some(&node),
+        Some(create(4 * 60 * 60 + 1, "private")),
+    )
+    .await;
+    assert_eq!(status, 400, "over 4 hours: {refused}");
+
+    let (status, draft) = call(
+        &client,
+        base,
+        "POST",
+        "/api/v1/ivy/videos",
+        Some(&node),
+        Some(create(5796, "private")),
+    )
+    .await;
+    assert_eq!(status, 200, "feature upload: {draft}");
+    assert_eq!(draft["file_size_bytes"].as_u64(), Some(film.len() as u64));
+    let video_id = draft["video_id"].as_str().expect("id").to_string();
+    let public_stream = format!("{base}/api/v1/ivy/public/videos/{video_id}/stream");
+
+    // A private draft does not play on the public road.
+    let response = client
+        .get(&public_stream)
+        .send()
+        .await
+        .expect("draft stream");
+    assert_eq!(response.status(), 404);
+
+    let (status, published) = call(
+        &client,
+        base,
+        "POST",
+        &format!("/api/v1/ivy/videos/{video_id}/publish"),
+        Some(&member),
+        Some(json!({ "rights_attested": true })),
+    )
+    .await;
+    assert_eq!(status, 200, "publish: {published}");
+
+    let (status, feed) = call(&client, base, "GET", "/api/v1/ivy/feed/latest", None, None).await;
+    assert_eq!(status, 200);
+    assert_eq!(feed["items"][0]["video_id"], video_id.as_str());
+
+    // The player's first ask (a head range) and a seek near the end,
+    // with no Authorization header, as a <video> element sends them.
+    let response = client
+        .get(&public_stream)
+        .header("Range", "bytes=0-262143")
+        .send()
+        .await
+        .expect("head range");
+    assert_eq!(response.status(), 206);
+    assert_eq!(
+        response.headers()["content-range"],
+        format!("bytes 0-262143/{}", film.len()).as_str()
+    );
+    assert_eq!(&response.bytes().await.expect("head")[..], &film[..262_144]);
+    let seek = film.len() - 1000;
+    let response = client
+        .get(&public_stream)
+        .header("Range", format!("bytes={seek}-"))
+        .send()
+        .await
+        .expect("seek range");
+    assert_eq!(response.status(), 206);
+    assert_eq!(&response.bytes().await.expect("tail")[..], &film[seek..]);
+    let response = client.get(&public_stream).send().await.expect("whole");
+    assert_eq!(response.status(), 200);
+    assert_eq!(response.content_length(), Some(film.len() as u64));
+    assert_eq!(&response.bytes().await.expect("whole bytes")[..], &film[..]);
+
+    // The owner's roads still want the token.
+    let response = client
+        .get(format!("{base}/api/v1/ivy/videos/{video_id}/stream"))
+        .send()
+        .await
+        .expect("owner stream");
+    assert_eq!(response.status(), 401);
+    let response = client
+        .delete(format!("{base}/api/v1/ivy/videos/{video_id}"))
+        .send()
+        .await
+        .expect("delete without token");
+    assert_eq!(response.status(), 401);
+    // A cover ask with no cover is a plain 404, not a 401.
+    let response = client
+        .get(format!("{base}/api/v1/ivy/videos/{video_id}/cover"))
+        .send()
+        .await
+        .expect("cover");
+    assert_eq!(response.status(), 404);
+}

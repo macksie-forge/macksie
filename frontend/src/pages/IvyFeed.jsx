@@ -26,8 +26,11 @@ const FEEDS = [
 ];
 const RANGE_HEADER = "bytes=0-262143";
 
+/* The feed plays through the public stream road: a <video> element
+ * cannot send the Core's auth header, and the owner's road asks for
+ * it, so every clip used to fail to play. Feed clips are all public. */
 function streamUrl(videoId) {
-  return `${coreBaseUrl()}/api/v1/ivy/videos/${encodeURIComponent(videoId)}/stream`;
+  return `${coreBaseUrl()}/api/v1/ivy/public/videos/${encodeURIComponent(videoId)}/stream`;
 }
 function coverUrl(videoId) {
   return `${coreBaseUrl()}/api/v1/ivy/videos/${encodeURIComponent(videoId)}/cover`;

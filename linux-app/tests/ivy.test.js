@@ -129,6 +129,7 @@ test("the preload window is the clip and its successor only", () => {
   assert.equal(ivy.prefetchTarget(feed.items, 2), null);
   assert.equal(ivy.RANGE_HEADER, "bytes=0-262143");
   assert.equal(ivy.streamPath("a b"), "/ivy/videos/a%20b/stream");
+  assert.equal(ivy.publicStreamPath("a b"), "/ivy/public/videos/a%20b/stream");
   assert.equal(ivy.coverPath("v1"), "/ivy/videos/v1/cover");
   assert.equal(ivy.captionsPath("a b"), "/ivy/videos/a%20b/captions");
 });
@@ -139,7 +140,10 @@ test("upload guards mirror the Core", () => {
   assert.equal(ivy.uploadProblem({ ...base, audience: "public", rightsAttested: true }), null);
   assert.match(ivy.uploadProblem({ ...base, title: " " }), /title/);
   assert.match(ivy.uploadProblem({ ...base, fileName: "a.mov" }), /MP4/);
-  assert.match(ivy.uploadProblem({ ...base, fileBytes: ivy.MAX_VIDEO_BYTES + 1 }), /64 MiB/);
+  assert.equal(ivy.MAX_VIDEO_BYTES, 2 * 1024 * 1024 * 1024);
+  assert.match(ivy.uploadProblem({ ...base, fileBytes: ivy.MAX_VIDEO_BYTES + 1 }), /2 GB/);
+  // A feature film (Charade, 1,687,779,538 bytes, 6816 s) passes the guard.
+  assert.equal(ivy.uploadProblem({ ...base, fileBytes: 1687779538, durationSeconds: 6816 }), null);
   assert.match(ivy.uploadProblem({ ...base, audience: "public" }), /rights/);
   assert.equal(ivy.formatForDuration(30), "short");
   assert.equal(ivy.formatForDuration(31), "medium");

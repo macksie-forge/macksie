@@ -7,7 +7,7 @@ import { useManorState } from "../hooks/useManorState";
 import "../styles/IvyPage.css";
 import XuEmpty from "../components/XuEmpty";
 
-const MAX_VIDEO_BYTES = 64 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_CAPTION_BYTES = 256 * 1024;
 const CAPTION_REFUSAL = "Captions must be a WebVTT file, up to 256 KB.";
 
@@ -77,12 +77,16 @@ function HeldComments({ video }) {
     </div>
   );
 }
-const MAX_SECONDS = { short: 30, medium: 300, long: 1800 };
+const MAX_SECONDS = { short: 30, medium: 300, long: 4 * 60 * 60 };
 
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",", 2)[1] || "");
+    reader.onload = () => {
+      const base64 = String(reader.result).split(",", 2)[1] || "";
+      if (file.size > 0 && !base64) reject(new Error("This video is too big for the browser to send. Try a smaller file."));
+      else resolve(base64);
+    };
     reader.onerror = () => reject(new Error("The selected file could not be read."));
     reader.readAsDataURL(file);
   });
@@ -140,7 +144,7 @@ export default function IvyPage() {
   async function upload(event) {
     event.preventDefault();
     if (!selectedFile || busy) return;
-    if (selectedFile.size > MAX_VIDEO_BYTES) { setNotice({ kind: "error", text: "Choose a video under 64 MiB." }); return; }
+    if (selectedFile.size > MAX_VIDEO_BYTES) { setNotice({ kind: "error", text: "Choose a video under 2 GB." }); return; }
     if (duration < 1 || duration > MAX_SECONDS[format]) { setNotice({ kind: "error", text: `${format} videos must be ${MAX_SECONDS[format]} seconds or shorter.` }); return; }
     setBusy(true); setNotice(null);
     try {
@@ -202,10 +206,10 @@ export default function IvyPage() {
     <header className="ivy-heading"><div><span>VIDEO · CREATOR CONTROL · YOUR FEED</span><h1>Ivy</h1><p>Share a video with your LAN, or keep it in your private library. No global recommendation feed.</p></div><FiFilm aria-hidden="true"/></header>
     <IvyFeed/>
     {notice && <div className={`ivy-notice ${notice.kind}`}>{notice.kind === "ok" ? <FiCheck/> : <FiAlertTriangle/>}{notice.text}</div>}
-    <section className="ivy-upload-card"><header><div><FiUpload/><span><strong>Add a video</strong><small>MP4, WebM, or Ogg · up to 64 MiB</small></span></div><FiLock title="Private by default"/></header>
+    <section className="ivy-upload-card"><header><div><FiUpload/><span><strong>Add a video</strong><small>MP4, WebM, or Ogg · up to 2 GB</small></span></div><FiLock title="Private by default"/></header>
       <form onSubmit={upload}>
         <label className="ivy-file-picker">Choose video<input type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv,.ogg" onChange={event => selectFile(event.target.files?.[0] || null)} required/><small>{selectedFile ? `${selectedFile.name} · ${formatSize(selectedFile.size)}` : "Nothing selected"}</small></label>
-        <div className="ivy-form-row"><label>Title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={256} required/></label><label>Format<select value={format} onChange={event => setFormat(event.target.value)}><option value="short">Short · up to 30 sec</option><option value="medium">Medium · up to 5 min</option><option value="long">Long · up to 30 min</option></select></label><label>Duration (seconds)<input type="number" min="1" max={MAX_SECONDS[format]} value={duration} onChange={event => setDuration(Number(event.target.value))} required/></label></div>
+        <div className="ivy-form-row"><label>Title<input value={title} onChange={event => setTitle(event.target.value)} maxLength={256} required/></label><label>Format<select value={format} onChange={event => setFormat(event.target.value)}><option value="short">Short · up to 30 sec</option><option value="medium">Medium · up to 5 min</option><option value="long">Long · up to 4 hours</option></select></label><label>Duration (seconds)<input type="number" min="1" max={MAX_SECONDS[format]} value={duration} onChange={event => setDuration(Number(event.target.value))} required/></label></div>
         <label>Description<textarea value={description} onChange={event => setDescription(event.target.value)} rows={3} maxLength={4096}/></label>
         <label>Who can see this?<select value={audience} onChange={event => setAudience(event.target.value)}><option value="private">Only me · private on this computer</option><option value="public">Public to people on my LAN</option></select></label>
         {audience === "public" && <label className="ivy-check"><input type="checkbox" checked={rightsAttested} onChange={event => setRightsAttested(event.target.checked)} required/><span>I have the rights or permission to share this video publicly.</span></label>}
@@ -218,6 +222,6 @@ export default function IvyPage() {
       <label className="ivy-adult-filter"><input type="checkbox" checked={showAdult} onChange={event => setShowAdult(event.target.checked)}/><span>Show adult-labeled and unlabeled videos</span></label>
       {visibleVideos.length ? <div className="ivy-grid">{visibleVideos.map(video => <article key={video.video_id}><button className="ivy-card-play" onClick={() => play(video)} disabled={busy}><span><FiFilm/></span><strong>{video.title}</strong><small>{video.format} · {video.duration_seconds}s · {formatSize(video.file_size_bytes)}{video.adult_content ? " · ADULT" : video.adult_content === false ? "" : " · UNLABELED"}</small></button><div className="ivy-card-footer"><span>{video.audience === "public" && video.rights_attested ? "PUBLIC · LAN" : video.audience === "public" ? "LEGACY · LOCAL ONLY" : "PRIVATE"}</span><button onClick={() => remove(video)} disabled={busy} aria-label={`Delete ${video.title}`}><FiTrash2/></button></div><div className="ivy-captions-row"><label>{video.captions_file_name ? "Replace captions (WebVTT file)" : "Add captions (WebVTT file)"}<input type="file" accept=".vtt,text/vtt" disabled={busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (file) changeCaptions(video, file); }}/></label>{video.captions_file_name && <button type="button" disabled={busy} onClick={() => changeCaptions(video, null)}>Remove captions</button>}</div>{video.description && <p>{video.description}</p>}<HeldComments video={video} /></article>)}</div> : <XuEmpty className="ivy-empty" title={videos ? videos.length && !showAdult ? "Adult-labeled and unclassified videos are hidden." : "Your video library is ready." : "Ivy could not reach this Core."} text={videos ? videos.length && !showAdult ? "Use the filter above to reveal them on this device." : "Add a video above. New uploads start private unless you choose LAN sharing." : "Reconnect to load your videos."} />}
     </section>
-    <footer className="ivy-boundary">Video files are stored on this computer, with a 64 MiB per-file limit and a 500-video/4 GiB library cap. Ivy does not transcode or moderate video yet, and it does not write captions for you — you can add your own WebVTT file. Public means reachable on this node's LAN, not internet publishing.</footer>
+    <footer className="ivy-boundary">Video files are stored on this computer, with a 2 GB per-file limit and a 500-video/32 GB library cap. Ivy does not transcode or moderate video yet, and it does not write captions for you, but you can add your own WebVTT file. Public means reachable on this node's LAN, not internet publishing.</footer>
   </MacksieShell>;
 }

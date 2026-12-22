@@ -55,9 +55,17 @@ use uuid::Uuid;
 pub const IVY_PROTOCOL_VERSION: u8 = 3;
 const MAX_TITLE_BYTES: usize = 256;
 const MAX_DESCRIPTION_BYTES: usize = 4 * 1024;
-pub const MAX_VIDEO_BYTES: usize = 64 * 1024 * 1024;
+/// One video file: 2 GiB, so a feature-length film fits (run 21,
+/// 2026-12-22; it was 64 MiB, sized for shorts). Core targets are
+/// 64-bit only (arm64-v8a, x86_64), so this fits `usize`.
+pub const MAX_VIDEO_BYTES: usize = 2 * 1024 * 1024 * 1024;
 const MAX_VIDEO_COUNT: usize = 500;
-const MAX_VIDEO_LIBRARY_BYTES: u64 = 4 * 1024 * 1024 * 1024;
+/// The whole Ivy library on one node: 32 GiB (it was 4 GiB, which
+/// two or three feature films would fill).
+const MAX_VIDEO_LIBRARY_BYTES: u64 = 32 * 1024 * 1024 * 1024;
+/// The longest "long" video: 4 hours, so a feature film fits
+/// (it was 30 minutes).
+pub const MAX_LONG_SECONDS: u64 = 4 * 60 * 60;
 /// The Plaza comment bound, kept for Ivy comments (plaza.rs speaks the
 /// same sentence about comment bodies).
 const MAX_COMMENT_BODY_BYTES: usize = 4 * 1024;
@@ -65,7 +73,7 @@ const MAX_COMMENT_BODY_BYTES: usize = 4 * 1024;
 /// generous for a frame and keeps the door narrow.
 pub const MAX_COVER_BYTES: usize = 2 * 1024 * 1024;
 /// A captions file is plain text. It is knowingly left out of the
-/// library's 4 GiB count: 500 videos at this cap is 125 MiB at most.
+/// library's 32 GiB count: 500 videos at this cap is 125 MiB at most.
 pub const MAX_CAPTION_BYTES: usize = 256 * 1024;
 /// The one refusal for a captions file the door will not take.
 pub const CAPTION_REFUSAL: &str = "Captions must be a WebVTT file, up to 256 KB.";
@@ -91,7 +99,7 @@ pub fn max_duration_for_format(format: &str) -> Option<u64> {
     match format {
         "short" => Some(30),
         "medium" => Some(300),
-        "long" => Some(1800),
+        "long" => Some(MAX_LONG_SECONDS),
         _ => None,
     }
 }
@@ -700,7 +708,7 @@ impl IvyStore {
             if let Some(cover) = &video.cover_file_name {
                 let _ = fs::remove_file(self.videos_dir.join(cover));
             }
-            return Err(format!("Ivy library limit reached ({MAX_VIDEO_COUNT} videos or 4 GiB)"));
+            return Err(format!("Ivy library limit reached ({MAX_VIDEO_COUNT} videos or 32 GiB)"));
         }
         let mut next = IvyFile {
             items: data.items.clone(),
@@ -1412,6 +1420,20 @@ mod tests {
         let directory = tempdir().expect("temporary directory");
         let path = directory.path().join(format!("{name}-keys.json"));
         load_or_create_device_keys(&path).expect("create keys")
+    }
+
+
+    #[test]
+    fn feature_films_fit_the_caps() {
+        // Run 21: 2 GiB per file, 4 hours per "long" video, 32 GiB library.
+        assert_eq!(MAX_VIDEO_BYTES, 2 * 1024 * 1024 * 1024);
+        assert_eq!(max_duration_for_format("long"), Some(4 * 60 * 60));
+        assert_eq!(max_duration_for_format("short"), Some(30));
+        assert_eq!(max_duration_for_format("medium"), Some(300));
+        // The ten-film run-21 catalog (6,976,608,228 bytes) fits the library.
+        assert!(6_976_608_228 < MAX_VIDEO_LIBRARY_BYTES);
+        // Metropolis (1927), the longest pick: 8937 s.
+        assert!(8937 <= MAX_LONG_SECONDS);
     }
 
     fn test_store() -> (tempfile::TempDir, IvyStore) {

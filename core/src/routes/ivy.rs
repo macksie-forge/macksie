@@ -13,7 +13,7 @@
 //! own preferences say otherwise, exactly as on the Plaza surfaces.
 
 use crate::server::AppState;
-use crate::ivy::{CAPTION_REFUSAL, MAX_CAPTION_BYTES, MAX_VIDEO_BYTES, NewVideoMeta, SignedVideo, VideoAudience, DEFAULT_FEED_PAGE};
+use crate::ivy::{CAPTION_REFUSAL, MAX_CAPTION_BYTES, MAX_COVER_BYTES, MAX_VIDEO_BYTES, NewVideoMeta, SignedVideo, VideoAudience, DEFAULT_FEED_PAGE};
 use crate::server::util::{ApiResult, api_error, now_unix};
 use crate::table::Mark;
 use axum::{
@@ -29,12 +29,24 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
+/// Base64 length of `n` bytes (padded, no line breaks).
+const fn base64_len(n: usize) -> usize {
+    n.div_ceil(3) * 4
+}
+
+/// The largest create body the Ivy door reads: a full-size video and a
+/// full-size cover frame, both base64, plus 1 MiB for the JSON fields.
+/// Scoped to the create road only; every other Ivy road keeps the
+/// server-wide body limit.
+pub const MAX_CREATE_BODY_BYTES: usize =
+    base64_len(MAX_VIDEO_BYTES) + base64_len(MAX_COVER_BYTES) + 1024 * 1024;
+
 pub fn router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/api/v1/ivy/public/videos", get(list_public_ivy_videos))
         .route("/api/v1/ivy/public/videos/{video_id}", get(get_public_ivy_video))
         .route("/api/v1/ivy/public/videos/{video_id}/stream", get(stream_public_ivy_video))
-        .route("/api/v1/ivy/videos", get(list_ivy_videos).post(create_ivy_video))
+        .route("/api/v1/ivy/videos", get(list_ivy_videos).post(create_ivy_video).layer(DefaultBodyLimit::max(MAX_CREATE_BODY_BYTES)))
         .route("/api/v1/ivy/videos/{video_id}", get(get_ivy_video).delete(delete_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/stream", get(stream_ivy_video))
         .route("/api/v1/ivy/videos/{video_id}/cover", get(get_ivy_cover))
@@ -51,7 +63,6 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/creators/{creator}", get(creator_page))
         .route("/api/v1/ivy/follows", get(list_follows).post(follow_creator))
         .route("/api/v1/ivy/follows/{creator}", axum::routing::delete(unfollow_creator))
-        .layer(DefaultBodyLimit::max(MAX_VIDEO_BYTES * 4 / 3 + 1024 * 1024))
         .with_state(state)
 }
 
@@ -223,14 +234,19 @@ async fn get_public_ivy_video(
 
 async fn create_ivy_video(
     State(state): State<Arc<AppState>>,
-    Json(request): Json<CreateVideoRequest>,
+    Json(mut request): Json<CreateVideoRequest>,
 ) -> ApiResult<SignedVideo> {
-    if request.file_base64.len() > MAX_VIDEO_BYTES * 4 / 3 + 8 {
-        return Err(api_error(StatusCode::PAYLOAD_TOO_LARGE, "Video exceeds the 64 MiB upload limit"));
+    if request.file_base64.len() > base64_len(MAX_VIDEO_BYTES) {
+        return Err(api_error(StatusCode::PAYLOAD_TOO_LARGE, "Video exceeds the 2 GiB upload limit"));
     }
+    // Take the base64 text out of the request and free it as soon as
+    // it is decoded: for a feature film it is gigabytes, and holding
+    // both copies doubles the memory an upload needs.
+    let file_base64 = std::mem::take(&mut request.file_base64);
     let file_bytes = STANDARD
-        .decode(&request.file_base64)
+        .decode(&file_base64)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, format!("Invalid base64: {error}")))?;
+    drop(file_base64);
     let cover = match (request.cover_base64, request.cover_file_name) {
         (Some(base64), Some(name)) => {
             let bytes = STANDARD
@@ -269,61 +285,80 @@ async fn stream_ivy_video(
     headers: HeaderMap,
     Path(video_id): Path<String>,
 ) -> Response {
-    stream_video_bytes(&state, &video_id, &headers)
+    stream_video_bytes(&state, &video_id, &headers).await
 }
 
-fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> Response {
+/// Serve a stored video, whole or one byte range, straight from disk.
+/// Only the asked-for bytes are read, as they are sent: a feature film
+/// is gigabytes, and a player seeks with many range reads, so the
+/// file is never pulled whole into memory (it was, before run 21).
+async fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> Response {
+    use tokio::io::{AsyncReadExt, AsyncSeekExt};
     let video = match state.ivy.get_video(video_id) {
         Ok(v) => v,
         Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
     };
-    let file_path = match state.ivy.video_file_path(&video_id) {
+    let file_path = match state.ivy.video_file_path(video_id) {
         Ok(p) => p,
         Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
     };
-    let bytes = match std::fs::read(&file_path) {
-        Ok(b) => b,
-        Err(error) => {
-            return api_error(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Could not read video file: {error}"),
-            )
-            .into_response()
-        }
+    let read_error = |error: std::io::Error| {
+        api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Could not read video file: {error}"),
+        )
+        .into_response()
+    };
+    let mut file = match tokio::fs::File::open(&file_path).await {
+        Ok(f) => f,
+        Err(error) => return read_error(error),
+    };
+    let size = match file.metadata().await {
+        Ok(meta) => meta.len(),
+        Err(error) => return read_error(error),
     };
 
     let content_type = guess_content_type(&video.file_name);
     // Byte ranges let a player seek and let the next clip preload its
     // head without pulling the whole file: `Range: bytes=a-b`, `a-`,
     // or `-n`. An unsatisfiable range is a plain 416.
-    if let Some(range) = headers.get(header::RANGE).and_then(|value| value.to_str().ok()) {
-        match parse_range(range, bytes.len() as u64) {
-            Some((start, end)) => {
-                let slice = &bytes[start as usize..=end as usize];
-                return Response::builder()
-                    .status(StatusCode::PARTIAL_CONTENT)
-                    .header(header::CONTENT_TYPE, content_type)
-                    .header(header::ACCEPT_RANGES, "bytes")
-                    .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{}", bytes.len()))
-                    .header(header::CONTENT_LENGTH, slice.len())
-                    .body(Body::from(slice.to_vec()))
-                    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
-            }
+    let range = headers
+        .get(header::RANGE)
+        .and_then(|value| value.to_str().ok());
+    let (status, start, len, content_range) = match range {
+        Some(range) => match parse_range(range, size) {
+            Some((start, end)) => (
+                StatusCode::PARTIAL_CONTENT,
+                start,
+                end - start + 1,
+                Some(format!("bytes {start}-{end}/{size}")),
+            ),
             None => {
                 return Response::builder()
                     .status(StatusCode::RANGE_NOT_SATISFIABLE)
-                    .header(header::CONTENT_RANGE, format!("bytes */{}", bytes.len()))
+                    .header(header::CONTENT_RANGE, format!("bytes */{size}"))
                     .body(Body::empty())
                     .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
             }
-        }
+        },
+        None => (StatusCode::OK, 0, size, None),
+    };
+    if start > 0
+        && let Err(error) = file.seek(std::io::SeekFrom::Start(start)).await
+    {
+        return read_error(error);
     }
-    Response::builder()
-        .status(StatusCode::OK)
+    let body = Body::from_stream(tokio_util::io::ReaderStream::new(file.take(len)));
+    let mut builder = Response::builder()
+        .status(status)
         .header(header::CONTENT_TYPE, content_type)
         .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::CONTENT_LENGTH, bytes.len())
-        .body(Body::from(bytes))
+        .header(header::CONTENT_LENGTH, len);
+    if let Some(content_range) = content_range {
+        builder = builder.header(header::CONTENT_RANGE, content_range);
+    }
+    builder
+        .body(body)
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
 
@@ -368,7 +403,7 @@ async fn stream_public_ivy_video(
     Path(video_id): Path<String>,
 ) -> Response {
     match state.ivy.get_public_video(&video_id) {
-        Ok(_) => stream_video_bytes(&state, &video_id, &headers),
+        Ok(_) => stream_video_bytes(&state, &video_id, &headers).await,
         Err(error) => api_error(StatusCode::NOT_FOUND, error).into_response(),
     }
 }
