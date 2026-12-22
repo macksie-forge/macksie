@@ -4,4 +4,8 @@ version = "0.1.0"
 edition = "2024"
 description = "The Macksie development companion"
 
+# Standalone crate: its own workspace and lockfile (it already carries
+# Cargo.lock), so it builds without the repo-root workspace claiming it.
+[workspace]
+
 [dependencies]
