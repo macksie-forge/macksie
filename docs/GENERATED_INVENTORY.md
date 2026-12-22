@@ -85,6 +85,9 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/bond/propose/answer` | `core/src/routes/bond.rs:50` | local | none | no |
 | POST | `/api/v1/meet/pass` | `core/src/routes/bond.rs:51` | local | none | no |
 | GET,POST | `/api/v1/meet/photo` | `core/src/routes/bond.rs:52` | local | none | no |
+| GET | `/api/v1/books` | `core/src/routes/books.rs:21` | local | none | no |
+| GET | `/api/v1/books/{id}/text` | `core/src/routes/books.rs:22` | local | bearer | no |
+| GET | `/api/v1/books/{id}/cover` | `core/src/routes/books.rs:23` | local | bearer | no |
 | POST | `/api/v1/bridge/session` | `core/src/routes/bridge.rs:36` | local | bearer | no |
 | POST | `/api/v1/bridge/portrait` | `core/src/routes/bridge.rs:37` | local | bearer | no |
 | POST | `/api/v1/bridge/chronicle/publish` | `core/src/routes/bridge.rs:38` | local | bearer | no |
@@ -186,17 +189,20 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/houses/{id}/hands` | `core/src/routes/houses.rs:38` | local | bearer | no |
 | POST | `/api/v1/houses/{id}/room` | `core/src/routes/houses.rs:39` | local | bearer | no |
 | GET | `/api/v1/ivy/public/videos` | `core/src/routes/ivy.rs:37` | local | bearer | no |
-| GET | `/api/v1/ivy/videos/{video_id}/cover` | `core/src/routes/ivy.rs:58` | local | bearer | no |
-| POST | `/api/v1/ivy/videos/{video_id}/place` | `core/src/routes/ivy.rs:69` | local | bearer | no |
-| POST | `/api/v1/ivy/videos/{video_id}/mark` | `core/src/routes/ivy.rs:82` | local | bearer | no |
-| POST | `/api/v1/ivy/videos/{video_id}/like` | `core/src/routes/ivy.rs:83` | local | bearer | no |
-| GET | `/api/v1/ivy/feed/latest` | `core/src/routes/ivy.rs:84` | local | none | no |
-| GET | `/api/v1/ivy/feed/following` | `core/src/routes/ivy.rs:85` | local | none | no |
-| GET | `/api/v1/ivy/creators/{creator}` | `core/src/routes/ivy.rs:86` | local | bearer | no |
-| GET | `/api/v1/ivy/videos` | `core/src/routes/ivy.rs:105` | local | bearer | no |
-| GET | `/api/v1/ivy/videos/{video_id}` | `core/src/routes/ivy.rs:106` | local | bearer | no |
-| GET | `/api/v1/ivy/feed/latest` | `core/src/routes/ivy.rs:115` | local | none | no |
-| GET | `/api/v1/ivy/creators/{creator}` | `core/src/routes/ivy.rs:116` | local | bearer | no |
+| GET | `/api/v1/ivy/videos/{video_id}/cover` | `core/src/routes/ivy.rs:60` | local | bearer | no |
+| POST | `/api/v1/ivy/videos/{video_id}/place` | `core/src/routes/ivy.rs:71` | local | bearer | no |
+| POST | `/api/v1/ivy/videos/{video_id}/mark` | `core/src/routes/ivy.rs:84` | local | bearer | no |
+| GET | `/api/v1/ivy/table/queue` | `core/src/routes/ivy.rs:85` | local | bearer | no |
+| POST | `/api/v1/ivy/videos/{video_id}/like` | `core/src/routes/ivy.rs:86` | local | bearer | no |
+| GET | `/api/v1/ivy/feed/latest` | `core/src/routes/ivy.rs:87` | local | none | no |
+| GET | `/api/v1/ivy/feed/foryou` | `core/src/routes/ivy.rs:88` | local | none | no |
+| POST | `/api/v1/ivy/mine/uploads` | `core/src/routes/ivy.rs:99` | local | bearer | no |
+| GET | `/api/v1/ivy/feed/following` | `core/src/routes/ivy.rs:123` | local | none | no |
+| GET | `/api/v1/ivy/creators/{creator}` | `core/src/routes/ivy.rs:124` | local | bearer | no |
+| GET | `/api/v1/ivy/videos` | `core/src/routes/ivy.rs:143` | local | bearer | no |
+| GET | `/api/v1/ivy/videos/{video_id}` | `core/src/routes/ivy.rs:144` | local | bearer | no |
+| GET | `/api/v1/ivy/feed/latest` | `core/src/routes/ivy.rs:153` | local | none | no |
+| GET | `/api/v1/ivy/creators/{creator}` | `core/src/routes/ivy.rs:154` | local | bearer | no |
 | GET | `/api/v1/joining/waiting` | `core/src/routes/joining.rs:56` | local | none | no |
 | POST | `/api/v1/federation/kin/pull` | `core/src/routes/kin.rs:49` | local | none | no |
 | GET | `/api/v1/kin/delivery-status` | `core/src/routes/kin.rs:50` | local | bearer | no |
@@ -251,12 +257,15 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/meetings/{id}/host` | `core/src/routes/meetings.rs:56` | local | bearer | no |
 | POST | `/api/v1/meetings/{id}/leave` | `core/src/routes/meetings.rs:57` | local | bearer | no |
 | POST | `/api/v1/meetings/{id}/move` | `core/src/routes/meetings.rs:58` | local | bearer | no |
-| GET,POST | `/api/v1/lives` | `core/src/routes/meetings.rs:59` | local | none | no |
-| GET | `/api/v1/lives/{id}` | `core/src/routes/meetings.rs:60` | local | bearer | no |
-| POST | `/api/v1/lives/{id}/posts` | `core/src/routes/meetings.rs:61` | local | bearer | no |
-| POST | `/api/v1/lives/{id}/marks` | `core/src/routes/meetings.rs:62` | local | bearer | no |
-| POST | `/api/v1/lives/{id}/join` | `core/src/routes/meetings.rs:63` | local | bearer | no |
-| POST | `/api/v1/lives/{id}/host` | `core/src/routes/meetings.rs:64` | local | bearer | no |
+| POST | `/api/v1/meetings/{id}/golive` | `core/src/routes/meetings.rs:59` | local | bearer | no |
+| GET,POST | `/api/v1/lives` | `core/src/routes/meetings.rs:60` | local | none | no |
+| GET | `/api/v1/lives/{id}` | `core/src/routes/meetings.rs:61` | local | bearer | no |
+| POST | `/api/v1/lives/{id}/posts` | `core/src/routes/meetings.rs:62` | local | bearer | no |
+| POST | `/api/v1/lives/{id}/marks` | `core/src/routes/meetings.rs:63` | local | bearer | no |
+| POST | `/api/v1/lives/{id}/join` | `core/src/routes/meetings.rs:64` | local | bearer | no |
+| POST | `/api/v1/lives/{id}/host` | `core/src/routes/meetings.rs:65` | local | bearer | no |
+| GET | `/api/v1/lives/table/queue` | `core/src/routes/meetings.rs:66` | local | bearer | no |
+| POST | `/api/v1/lives/{id}/table` | `core/src/routes/meetings.rs:67` | local | bearer | no |
 | GET | `/api/v1/melee/leaderboard/{game}` | `core/src/routes/melee.rs:47` | local | bearer | no |
 | GET | `/api/v1/melee/tournaments` | `core/src/routes/melee.rs:59` | local | bearer | no |
 | GET | `/api/v1/melee/leaderboard/{game}` | `core/src/routes/melee.rs:64` | local | bearer | no |
@@ -270,9 +279,19 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | GET | `/api/v1/nav/packs/{id}` | `core/src/routes/nav.rs:30` | local | bearer | no |
 | GET | `/api/v1/nav/traffic` | `core/src/routes/nav.rs:31` | local | none | no |
 | POST | `/api/v1/nav/probes` | `core/src/routes/nav.rs:32` | local | none | no |
+| GET | `/api/v1/news` | `core/src/routes/news.rs:20` | local | none | no |
+| GET | `/api/v1/news/directory` | `core/src/routes/news.rs:21` | local | none | no |
+| GET | `/api/v1/news/article` | `core/src/routes/news.rs:22` | local | none | no |
+| POST | `/api/v1/news/feeds` | `core/src/routes/news.rs:23` | local | bearer | no |
+| GET,POST | `/api/v1/notes` | `core/src/routes/notes.rs:20` | local | none | no |
+| GET | `/api/v1/notes/labels` | `core/src/routes/notes.rs:21` | local | bearer | no |
+| DELETE,PUT | `/api/v1/notes/{id}` | `core/src/routes/notes.rs:22` | local | bearer | no |
 | GET | `/api/v1/notifications` | `core/src/routes/notifications.rs:23` | local | none | no |
 | POST | `/api/v1/notifications/{id}/read` | `core/src/routes/notifications.rs:24` | local | bearer | no |
 | POST | `/api/v1/notifications/{id}/dismiss` | `core/src/routes/notifications.rs:25` | local | bearer | no |
+| GET,POST | `/api/v1/office` | `core/src/routes/office.rs:21` | local | none | no |
+| DELETE,GET,PUT | `/api/v1/office/{id}` | `core/src/routes/office.rs:22` | local | bearer | no |
+| POST | `/api/v1/office/{id}/share` | `core/src/routes/office.rs:23` | local | bearer | no |
 | GET,POST | `/api/v1/papers` | `core/src/routes/papers.rs:38` | local | none | no |
 | POST | `/api/v1/papers/agreements` | `core/src/routes/papers.rs:39` | local | none | no |
 | GET | `/api/v1/papers/{id}` | `core/src/routes/papers.rs:40` | local | bearer | no |
@@ -281,6 +300,13 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/papers/{id}/edit` | `core/src/routes/papers.rs:43` | local | bearer | no |
 | POST | `/api/v1/papers/{id}/sign` | `core/src/routes/papers.rs:44` | local | bearer | no |
 | GET | `/api/v1/papers/{id}/verify` | `core/src/routes/papers.rs:45` | local | bearer | no |
+| GET,POST | `/api/v1/passwords` | `core/src/routes/passwords.rs:23` | local | none | no |
+| POST | `/api/v1/passwords/unlock` | `core/src/routes/passwords.rs:24` | local | bearer | no |
+| POST | `/api/v1/passwords/lock` | `core/src/routes/passwords.rs:25` | local | bearer | no |
+| POST | `/api/v1/passwords/rekey` | `core/src/routes/passwords.rs:26` | local | bearer | no |
+| POST | `/api/v1/passwords/items/list` | `core/src/routes/passwords.rs:27` | local | bearer | no |
+| POST | `/api/v1/passwords/items/{id}` | `core/src/routes/passwords.rs:28` | local | bearer | no |
+| POST | `/api/v1/passwords/items/{id}/remove` | `core/src/routes/passwords.rs:29` | local | bearer | no |
 | GET,POST | `/api/v1/patronage/campaigns` | `core/src/routes/patronage.rs:22` | local | bearer | no |
 | GET,PUT | `/api/v1/patronage/campaigns/{id}` | `core/src/routes/patronage.rs:23` | local | bearer | no |
 | POST | `/api/v1/patronage/campaigns/{id}/status` | `core/src/routes/patronage.rs:24` | local | bearer | no |
@@ -315,6 +341,8 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/planner/items/{id}/undone` | `core/src/routes/planner.rs:42` | local | bearer | no |
 | POST | `/api/v1/planner/items/{id}/remove` | `core/src/routes/planner.rs:43` | local | bearer | no |
 | POST | `/api/v1/planner/items/{id}/edit` | `core/src/routes/planner.rs:44` | local | bearer | no |
+| GET,POST | `/api/v1/harp/lists` | `core/src/routes/playlists.rs:19` | local | none | no |
+| DELETE,PUT | `/api/v1/harp/lists/{id}` | `core/src/routes/playlists.rs:20` | local | bearer | no |
 | GET | `/api/v1/play/systems` | `core/src/routes/play.rs:38` | local | none | no |
 | GET | `/api/v1/play/table` | `core/src/routes/play.rs:39` | local | none | no |
 | GET | `/api/v1/play/systems/{system}` | `core/src/routes/play.rs:44` | local | bearer | no |
@@ -328,17 +356,17 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | DELETE | `/api/v1/play/tray/{id}` | `core/src/routes/play.rs:52` | local | bearer | no |
 | GET | `/api/v1/play/kart` | `core/src/routes/play.rs:53` | local | none | no |
 | GET | `/api/v1/plaza/topics` | `core/src/routes/plaza.rs:49` | local | bearer | no |
-| GET | `/api/v1/proof/home` | `core/src/routes/proof.rs:42` | local | bearer | no |
-| POST | `/api/v1/proof/claims` | `core/src/routes/proof.rs:43` | local | bearer | no |
-| GET | `/api/v1/proof/claims/{id}` | `core/src/routes/proof.rs:44` | local | bearer | no |
-| POST | `/api/v1/proof/claims/{id}/evidence` | `core/src/routes/proof.rs:45` | local | bearer | no |
-| POST | `/api/v1/proof/claims/{id}/vote` | `core/src/routes/proof.rs:50` | local | bearer | no |
-| POST | `/api/v1/proof/claims/{id}/stamp` | `core/src/routes/proof.rs:51` | local | bearer | no |
-| POST | `/api/v1/proof/claims/{id}/reopen` | `core/src/routes/proof.rs:52` | local | bearer | no |
-| GET | `/api/v1/proof/book` | `core/src/routes/proof.rs:53` | local | bearer | no |
-| GET | `/api/v1/proof/checked-today` | `core/src/routes/proof.rs:54` | local | bearer | no |
-| GET | `/api/v1/proof/by-post/{post_id}` | `core/src/routes/proof.rs:55` | local | bearer | no |
-| GET | `/api/v1/proof/wall/{member}` | `core/src/routes/proof.rs:56` | local | bearer | no |
+| GET | `/api/v1/proof/home` | `core/src/routes/proof.rs:43` | local | bearer | no |
+| POST | `/api/v1/proof/claims` | `core/src/routes/proof.rs:44` | local | bearer | no |
+| GET | `/api/v1/proof/claims/{id}` | `core/src/routes/proof.rs:45` | local | bearer | no |
+| POST | `/api/v1/proof/claims/{id}/evidence` | `core/src/routes/proof.rs:46` | local | bearer | no |
+| POST | `/api/v1/proof/claims/{id}/vote` | `core/src/routes/proof.rs:51` | local | bearer | no |
+| POST | `/api/v1/proof/claims/{id}/stamp` | `core/src/routes/proof.rs:52` | local | bearer | no |
+| POST | `/api/v1/proof/claims/{id}/reopen` | `core/src/routes/proof.rs:53` | local | bearer | no |
+| GET | `/api/v1/proof/book` | `core/src/routes/proof.rs:54` | local | bearer | no |
+| GET | `/api/v1/proof/checked-today` | `core/src/routes/proof.rs:55` | local | bearer | no |
+| GET | `/api/v1/proof/by-post/{post_id}` | `core/src/routes/proof.rs:56` | local | bearer | no |
+| GET | `/api/v1/proof/wall/{member}` | `core/src/routes/proof.rs:57` | local | bearer | no |
 | POST | `/api/v1/protocol/discover` | `core/src/routes/protocol.rs:26` | local | bearer | no |
 | GET | `/api/v1/protocol/announce` | `core/src/routes/protocol.rs:36` | local | bearer | no |
 | POST | `/api/v1/protocol/reconcile` | `core/src/routes/protocol.rs:37` | local | bearer | no |
@@ -374,6 +402,10 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/saves/sync-now` | `core/src/routes/saves.rs:32` | local | none | no |
 | GET | `/api/v1/saves/multiplayer` | `core/src/routes/saves.rs:33` | local | none | no |
 | POST | `/api/v1/saves/local-setup` | `core/src/routes/saves.rs:38` | local | none | no |
+| GET | `/api/v1/score/me` | `core/src/routes/score.rs:22` | local | none | no |
+| GET | `/api/v1/score/board` | `core/src/routes/score.rs:23` | local | none | no |
+| GET | `/api/v1/score/people/{name}` | `core/src/routes/score.rs:24` | local | bearer | no |
+| POST | `/api/v1/score/people/{name}/adjust` | `core/src/routes/score.rs:25` | local | bearer | no |
 | POST | `/api/v1/seeds/plant` | `core/src/routes/seeds.rs:39` | local | bearer | no |
 | GET | `/api/v1/seeds/entry-state` | `core/src/routes/seeds.rs:40` | local | bearer | no |
 | GET | `/api/v1/seeds/pending` | `core/src/routes/seeds.rs:41` | local | bearer | no |
@@ -400,9 +432,29 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | GET | `/api/v1/shops/mine` | `core/src/routes/shops.rs:48` | local | none | no |
 | POST | `/api/v1/shops/announce` | `core/src/routes/shops.rs:49` | local | none | no |
 | GET | `/api/v1/pulse` | `core/src/routes/shops.rs:50` | local | none | no |
+| GET | `/api/v1/sms` | `core/src/routes/sms.rs:21` | local | none | no |
+| POST | `/api/v1/sms/send` | `core/src/routes/sms.rs:22` | local | none | no |
+| POST | `/api/v1/sms/telnyx` | `core/src/routes/sms.rs:23` | local | none | no |
 | GET | `/api/v1/split` | `core/src/routes/split.rs:33` | local | none | no |
 | GET | `/api/v1/split/table` | `core/src/routes/split.rs:34` | local | none | no |
 | GET | `/api/v1/split/ledger` | `core/src/routes/split.rs:35` | local | none | no |
+| GET | `/api/v1/square` | `core/src/routes/square.rs:22` | local | none | no |
+| POST | `/api/v1/square/posts` | `core/src/routes/square.rs:23` | local | bearer | no |
+| DELETE,PUT | `/api/v1/square/posts/{id}` | `core/src/routes/square.rs:24` | local | bearer | no |
+| POST | `/api/v1/square/posts/{id}/repost` | `core/src/routes/square.rs:25` | local | bearer | no |
+| POST | `/api/v1/square/posts/{id}/vote` | `core/src/routes/square.rs:26` | local | bearer | no |
+| POST | `/api/v1/square/posts/{id}/pin` | `core/src/routes/square.rs:27` | local | bearer | no |
+| POST | `/api/v1/square/follow` | `core/src/routes/square.rs:28` | local | bearer | no |
+| GET | `/api/v1/square/people/{name}` | `core/src/routes/square.rs:29` | local | bearer | no |
+| GET | `/api/v1/square/tags` | `core/src/routes/square.rs:30` | local | bearer | no |
+| POST | `/api/v1/square/posts/{id}/cheer` | `core/src/routes/square.rs:31` | local | bearer | no |
+| POST | `/api/v1/square/posts/{id}/comments` | `core/src/routes/square.rs:32` | local | bearer | no |
+| POST | `/api/v1/square/posts/{id}/report` | `core/src/routes/square.rs:37` | local | bearer | no |
+| POST | `/api/v1/square/posts/{id}/mark` | `core/src/routes/square.rs:38` | local | bearer | no |
+| POST | `/api/v1/square/posts/{id}/place` | `core/src/routes/square.rs:39` | local | bearer | no |
+| GET | `/api/v1/square/table/queue` | `core/src/routes/square.rs:40` | local | bearer | no |
+| GET,POST | `/api/v1/square/circles` | `core/src/routes/square.rs:41` | local | bearer | no |
+| DELETE | `/api/v1/square/circles/{id}` | `core/src/routes/square.rs:42` | local | bearer | no |
 | GET | `/` | `core/src/routes/system.rs:38` | local | none | no |
 | GET | `/health` | `core/src/routes/system.rs:39` | local | none | no |
 | GET | `/identity` | `core/src/routes/system.rs:40` | local | bearer | no |
@@ -440,8 +492,7 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/tally/polls/{id}/close` | `core/src/routes/tally.rs:40` | local | bearer | no |
 | POST | `/api/v1/tally/polls/{id}/pin` | `core/src/routes/tally.rs:41` | local | bearer | no |
 | GET,POST | `/api/v1/tally/daily` | `core/src/routes/tally.rs:42` | local | bearer | no |
-| GET | `/api/v1/tally/attached/{surface}/{target_id}` | `core/src/routes/tally.rs:43` | local | bearer | no |
-| GET | `/api/v1/tally/wall/{member}` | `core/src/routes/tally.rs:44` | local | bearer | no |
+| GET | `/api/v1/tally/wall/{member}` | `core/src/routes/tally.rs:47` | local | bearer | no |
 | GET | `/api/v1/teddy` | `core/src/routes/teddy.rs:86` | local | none | no |
 | POST | `/api/v1/teddy/catalog` | `core/src/routes/teddy.rs:87` | local | none | no |
 | POST | `/api/v1/teddy/edit` | `core/src/routes/teddy.rs:88` | local | none | no |
@@ -467,6 +518,8 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/teddy/quests/offer` | `core/src/routes/teddy.rs:108` | local | none | no |
 | POST | `/api/v1/teddy/quests/answer` | `core/src/routes/teddy.rs:109` | local | none | no |
 | GET | `/api/v1/teddy/shelves` | `core/src/routes/teddy.rs:110` | local | none | no |
+| GET,PUT | `/api/v1/tips/me` | `core/src/routes/tipjar.rs:16` | local | bearer | no |
+| GET | `/api/v1/tips/{name}` | `core/src/routes/tipjar.rs:17` | local | bearer | no |
 | GET | `/api/v1/treasury/blocks/{block_id}` | `core/src/routes/treasury.rs:24` | local | bearer | no |
 | GET | `/api/v1/treasury/blocks` | `core/src/routes/treasury.rs:31` | local | bearer | no |
 | GET | `/api/v1/treasury/blocks/{block_id}` | `core/src/routes/treasury.rs:32` | local | bearer | no |
@@ -484,9 +537,9 @@ Every `.route(...)` registration in `core/src/routes/*.rs` and
 | POST | `/api/v1/work/{id}/take` | `core/src/routes/work.rs:44` | local | bearer | no |
 | POST | `/api/v1/work/{id}/close` | `core/src/routes/work.rs:45` | local | bearer | no |
 | POST | `/api/v1/work/{id}/withdraw` | `core/src/routes/work.rs:46` | local | bearer | no |
-| ? | `/api/v1/signup` | `core/src/server.rs:1209` | ? | none | no |
+| ? | `/api/v1/signup` | `core/src/server.rs:1278` | ? | none | no |
 
-_476 route registrations._
+_529 route registrations._
 
 ## Capability Inventory
 
@@ -554,33 +607,36 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `{backup_json}\n` | 0600 | `core/src/backup.rs:103` |
 | `device.json` | 0600 | `core/src/backup.rs:156` |
 | `identity.json` | 0600 | `core/src/backup.rs:155` |
-| `loosen directory` | 0700 | `core/src/paths.rs:139` |
+| `loosen directory` | 0700 | `core/src/paths.rs:144` |
 | `\n` | 0600 | `core/src/chronicle.rs:219` |
-| `\n` | 0600 | `core/src/herald.rs:369` |
+| `\n` | 0600 | `core/src/herald.rs:368` |
 | `{}\n` | 0600 | `core/src/places.rs:1098` |
 | `\n` | 0600 | `core/src/sanctuary.rs:200` |
-| `\n` | 0600 | `core/src/sentinel.rs:230` |
-| `new-complete-value` | 0600 | `core/src/paths.rs:176` |
-| `old` | 0600 | `core/src/paths.rs:174` |
-| `private` | 0600 | `core/src/paths.rs:161` |
-| `{recovery_text}\n` | 0600 | `core/src/member_backup.rs:1371` |
+| `\n` | 0600 | `core/src/sentinel.rs:229` |
+| `new-complete-value` | 0600 | `core/src/paths.rs:181` |
+| `old` | 0600 | `core/src/paths.rs:179` |
+| `private` | 0600 | `core/src/paths.rs:166` |
+| `{recovery_text}\n` | 0600 | `core/src/member_backup.rs:1372` |
 | `(runtime)` | 0600 | `core/src/arrangement.rs:114` |
 | `(runtime)` | 0600 | `core/src/backup.rs:157` |
 | `(runtime)` | 0600 | `core/src/backup.rs:4` |
-| `(runtime)` | 0600 | `core/src/bank.rs:56` |
+| `(runtime)` | 0600 | `core/src/bank.rs:845` |
 | `(runtime)` | 0600 | `core/src/benevolence.rs:83` |
+| `(runtime)` | 0600 | `core/src/calls.rs:466` |
 | `(runtime)` | 0600 | `core/src/camera_clips.rs:258` |
 | `(runtime)` | 0600 | `core/src/camera.rs:282` |
 | `(runtime)` | 0600 | `core/src/chapters.rs:63` |
 | `(runtime)` | 0600 | `core/src/chatrooms.rs:46` |
 | `(runtime)` | 0600 | `core/src/chronicle.rs:14` |
+| `(runtime)` | 0600 | `core/src/comments.rs:345` |
 | `(runtime)` | 0600 | `core/src/config.rs:3` |
 | `(runtime)` | 0600 | `core/src/contacts.rs:22` |
-| `(runtime)` | 0600 | `core/src/copies.rs:35` |
-| `(runtime)` | 0600 | `core/src/crypto.rs:1212` |
-| `(runtime)` | 0600 | `core/src/crypto.rs:1231` |
-| `(runtime)` | 0600 | `core/src/crypto.rs:1368` |
+| `(runtime)` | 0600 | `core/src/copies.rs:34` |
+| `(runtime)` | 0600 | `core/src/crypto.rs:1213` |
+| `(runtime)` | 0600 | `core/src/crypto.rs:1232` |
+| `(runtime)` | 0600 | `core/src/crypto.rs:1370` |
 | `(runtime)` | 0600 | `core/src/crypto.rs:3` |
+| `(runtime)` | 0600 | `core/src/darkside.rs:299` |
 | `(runtime)` | 0600 | `core/src/device.rs:3` |
 | `(runtime)` | 0600 | `core/src/directory.rs:55` |
 | `(runtime)` | 0600 | `core/src/door.rs:275` |
@@ -588,69 +644,79 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `(runtime)` | 0600 | `core/src/forge.rs:40` |
 | `(runtime)` | 0600 | `core/src/friends.rs:29` |
 | `(runtime)` | 0600 | `core/src/game.rs:28` |
+| `(runtime)` | 0600 | `core/src/governance.rs:1244` |
 | `(runtime)` | 0600 | `core/src/groupings.rs:39` |
 | `(runtime)` | 0600 | `core/src/guild.rs:11` |
 | `(runtime)` | 0600 | `core/src/guild.rs:313` |
+| `(runtime)` | 0600 | `core/src/harp.rs:697` |
 | `(runtime)` | 0600 | `core/src/herald.rs:6` |
 | `(runtime)` | 0600 | `core/src/houses.rs:19` |
 | `(runtime)` | 0600 | `core/src/identity.rs:3` |
+| `(runtime)` | 0600 | `core/src/joining.rs:158` |
 | `(runtime)` | 0600 | `core/src/kid_reports.rs:33` |
 | `(runtime)` | 0600 | `core/src/ledger.rs:37` |
-| `(runtime)` | 0600 | `core/src/library.rs:1213` |
+| `(runtime)` | 0600 | `core/src/library.rs:1229` |
 | `(runtime)` | 0600 | `core/src/library.rs:43` |
 | `(runtime)` | 0600 | `core/src/location.rs:28` |
 | `(runtime)` | 0600 | `core/src/market.rs:2779` |
 | `(runtime)` | 0600 | `core/src/market.rs:38` |
 | `(runtime)` | 0600 | `core/src/meetings.rs:32` |
-| `(runtime)` | 0600 | `core/src/member_backup.rs:1366` |
-| `(runtime)` | 0600 | `core/src/member_backup.rs:1368` |
-| `(runtime)` | 0600 | `core/src/member_backup.rs:1372` |
-| `(runtime)` | 0600 | `core/src/member_backup.rs:407` |
+| `(runtime)` | 0600 | `core/src/member_backup.rs:1367` |
+| `(runtime)` | 0600 | `core/src/member_backup.rs:1369` |
+| `(runtime)` | 0600 | `core/src/member_backup.rs:1373` |
+| `(runtime)` | 0600 | `core/src/member_backup.rs:408` |
 | `(runtime)` | 0600 | `core/src/member_backup.rs:61` |
-| `(runtime)` | 0600 | `core/src/member_backup.rs:717` |
-| `(runtime)` | 0600 | `core/src/member_backup.rs:863` |
+| `(runtime)` | 0600 | `core/src/member_backup.rs:718` |
+| `(runtime)` | 0600 | `core/src/member_backup.rs:864` |
 | `(runtime)` | 0600 | `core/src/mesh.rs:19` |
 | `(runtime)` | 0600 | `core/src/mesh.rs:239` |
+| `(runtime)` | 0600 | `core/src/messages.rs:1001` |
 | `(runtime)` | 0600 | `core/src/mrcp_resolver.rs:14` |
 | `(runtime)` | 0600 | `core/src/mrcp_resolver.rs:301` |
 | `(runtime)` | 0600 | `core/src/papers.rs:34` |
 | `(runtime)` | 0600 | `core/src/paths.rs:14` |
-| `(runtime)` | 0600 | `core/src/paths.rs:37` |
+| `(runtime)` | 0600 | `core/src/paths.rs:41` |
 | `(runtime)` | 0600 | `core/src/patronage.rs:4` |
-| `(runtime)` | 0600 | `core/src/patronage.rs:502` |
+| `(runtime)` | 0600 | `core/src/patronage.rs:501` |
 | `(runtime)` | 0600 | `core/src/pic.rs:114` |
 | `(runtime)` | 0600 | `core/src/pic.rs:13` |
 | `(runtime)` | 0600 | `core/src/pic.rs:228` |
 | `(runtime)` | 0600 | `core/src/places.rs:83` |
 | `(runtime)` | 0600 | `core/src/planner.rs:50` |
+| `(runtime)` | 0600 | `core/src/plaza.rs:972` |
+| `(runtime)` | 0600 | `core/src/proof.rs:493` |
 | `(runtime)` | 0600 | `core/src/sanctuary.rs:2` |
 | `(runtime)` | 0600 | `core/src/sanctuary.rs:216` |
 | `(runtime)` | 0600 | `core/src/saves.rs:29` |
+| `(runtime)` | 0600 | `core/src/score.rs:144` |
+| `(runtime)` | 0600 | `core/src/score.rs:26` |
+| `(runtime)` | 0600 | `core/src/seeds.rs:1077` |
 | `(runtime)` | 0600 | `core/src/sentinel.rs:9` |
 | `(runtime)` | 0600 | `core/src/shop.rs:25` |
 | `(runtime)` | 0600 | `core/src/split.rs:101` |
+| `(runtime)` | 0600 | `core/src/table.rs:3432` |
+| `(runtime)` | 0600 | `core/src/tally.rs:693` |
 | `(runtime)` | 0600 | `core/src/teddy.rs:94` |
 | `(runtime)` | 0600 | `core/src/value.rs:10` |
-| `(runtime)` | 0600 | `core/src/value.rs:405` |
+| `(runtime)` | 0600 | `core/src/value.rs:404` |
 | `(runtime)` | 0600 | `core/src/wall.rs:36` |
 | `(runtime)` | 0600 | `core/src/work.rs:28` |
 | `(runtime)` | 0700 | `core/src/camera_clips.rs:133` |
 | `(runtime)` | 0700 | `core/src/camera_ingest.rs:108` |
-| `(runtime)` | 0700 | `core/src/paths.rs:91` |
+| `(runtime)` | 0700 | `core/src/paths.rs:96` |
 | `(runtime)` | 0700 | `core/src/platform_secret.rs:217` |
 | `(runtime)` | 0700 | `core/src/routes/signup.rs:139` |
 | `(runtime)` | 0700 | `core/src/security_log.rs:164` |
 | `{serialized}\n` | 0600 | `core/src/crypto.rs:743` |
 | `{text}\n` | 0600 | `core/src/arrangement.rs:491` |
 | `{text}\n` | 0600 | `core/src/bank.rs:616` |
-| `{text}\n` | 0600 | `core/src/bank.rs:844` |
-| `{text}\n` | 0600 | `core/src/bank.rs:964` |
+| `{text}\n` | 0600 | `core/src/bank.rs:965` |
 | `{text}\n` | 0600 | `core/src/benevolence.rs:1364` |
 | `{text}\n` | 0600 | `core/src/chapters.rs:323` |
 | `{text}\n` | 0600 | `core/src/chatrooms.rs:290` |
-| `{text}\n` | 0600 | `core/src/config.rs:561` |
+| `{text}\n` | 0600 | `core/src/config.rs:574` |
 | `{text}\n` | 0600 | `core/src/contacts.rs:261` |
-| `{text}\n` | 0600 | `core/src/copies.rs:204` |
+| `{text}\n` | 0600 | `core/src/copies.rs:222` |
 | `{text}\n` | 0600 | `core/src/device.rs:55` |
 | `{text}\n` | 0600 | `core/src/directory.rs:691` |
 | `{text}\n` | 0600 | `core/src/forge.rs:199` |
@@ -663,17 +729,17 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `{text}\n` | 0600 | `core/src/kid_reports.rs:141` |
 | `{text}\n` | 0600 | `core/src/ledger.rs:215` |
 | `{text}\n` | 0600 | `core/src/library.rs:681` |
-| `{text}\n` | 0600 | `core/src/library.rs:925` |
+| `{text}\n` | 0600 | `core/src/library.rs:941` |
 | `{text}\n` | 0600 | `core/src/location.rs:147` |
 | `{text}\n` | 0600 | `core/src/market.rs:410` |
-| `{text}\n` | 0600 | `core/src/meetings.rs:378` |
-| `{text}\n` | 0600 | `core/src/member_backup.rs:1003` |
-| `{text}\n` | 0600 | `core/src/member_backup.rs:1099` |
-| `{text}\n` | 0600 | `core/src/member_backup.rs:1394` |
-| `{text}\n` | 0600 | `core/src/member_backup.rs:1854` |
-| `{text}\n` | 0600 | `core/src/member_backup.rs:1915` |
-| `{text}\n` | 0600 | `core/src/member_backup.rs:410` |
-| `{text}\n` | 0600 | `core/src/member_backup.rs:878` |
+| `{text}\n` | 0600 | `core/src/meetings.rs:396` |
+| `{text}\n` | 0600 | `core/src/member_backup.rs:1004` |
+| `{text}\n` | 0600 | `core/src/member_backup.rs:1100` |
+| `{text}\n` | 0600 | `core/src/member_backup.rs:1395` |
+| `{text}\n` | 0600 | `core/src/member_backup.rs:1857` |
+| `{text}\n` | 0600 | `core/src/member_backup.rs:1918` |
+| `{text}\n` | 0600 | `core/src/member_backup.rs:411` |
+| `{text}\n` | 0600 | `core/src/member_backup.rs:879` |
 | `{text}\n` | 0600 | `core/src/papers.rs:358` |
 | `{text}\n` | 0600 | `core/src/places.rs:529` |
 | `{text}\n` | 0600 | `core/src/places.rs:868` |
@@ -699,14 +765,14 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/federation.rs:838` |
 | `protocol_version` | 1 | `core/src/federation.rs:916` |
 | `protocol_version` | 1 | `core/src/federation.rs:949` |
-| `protocol_version` | 1 | `core/src/files.rs:1222` |
-| `protocol_version` | 1 | `core/src/files.rs:1251` |
-| `protocol_version` | 1 | `core/src/governance.rs:1162` |
-| `protocol_version` | 1 | `core/src/governance.rs:350` |
-| `protocol_version` | 1 | `core/src/governance.rs:514` |
-| `protocol_version` | 1 | `core/src/governance.rs:596` |
-| `protocol_version` | 1 | `core/src/governance.rs:743` |
-| `protocol_version` | 1 | `core/src/governance.rs:784` |
+| `protocol_version` | 1 | `core/src/files.rs:1277` |
+| `protocol_version` | 1 | `core/src/files.rs:1306` |
+| `protocol_version` | 1 | `core/src/governance.rs:1158` |
+| `protocol_version` | 1 | `core/src/governance.rs:346` |
+| `protocol_version` | 1 | `core/src/governance.rs:510` |
+| `protocol_version` | 1 | `core/src/governance.rs:592` |
+| `protocol_version` | 1 | `core/src/governance.rs:739` |
+| `protocol_version` | 1 | `core/src/governance.rs:780` |
 | `protocol_version` | 1 | `core/src/melee.rs:216` |
 | `protocol_version` | 1 | `core/src/melee.rs:279` |
 | `protocol_version` | 1 | `core/src/melee.rs:909` |
@@ -715,8 +781,8 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/message.rs:213` |
 | `protocol_version` | 1 | `core/src/message.rs:264` |
 | `protocol_version` | 1 | `core/src/message.rs:298` |
-| `protocol_version` | 1 | `core/src/message.rs:458` |
-| `protocol_version` | 1 | `core/src/message.rs:561` |
+| `protocol_version` | 1 | `core/src/message.rs:461` |
+| `protocol_version` | 1 | `core/src/message.rs:564` |
 | `protocol_version` | 1 | `core/src/pairing.rs:190` |
 | `protocol_version` | 1 | `core/src/pairing.rs:345` |
 | `protocol_version` | 1 | `core/src/pic.rs:718` |
@@ -725,15 +791,15 @@ Every call site of `write_private_file` / `write_private_file_atomic`
 | `protocol_version` | 1 | `core/src/routes/com.rs:297` |
 | `protocol_version` | 1 | `core/src/routes/com.rs:307` |
 | `protocol_version` | 1 | `core/src/routes/harp.rs:1258` |
-| `protocol_version` | 1 | `core/src/server.rs:3963` |
-| `protocol_version` | 1 | `core/src/server.rs:3985` |
-| `protocol_version` | 1 | `core/src/server.rs:4007` |
-| `protocol_version` | 1 | `core/src/server.rs:4030` |
+| `protocol_version` | 1 | `core/src/server.rs:4190` |
+| `protocol_version` | 1 | `core/src/server.rs:4212` |
+| `protocol_version` | 1 | `core/src/server.rs:4234` |
+| `protocol_version` | 1 | `core/src/server.rs:4257` |
 | `protocol_version` | 1 | `core/src/sync.rs:125` |
 | `protocol_version` | 1 | `core/src/sync.rs:487` |
 | `protocol_version` | 1 | `core/src/sync.rs:84` |
 | `protocol_version` | 1 | `core/src/vault_key_index.rs:108` |
-| `protocol_version` | 2 | `core/src/governance.rs:1096` |
+| `protocol_version` | 2 | `core/src/governance.rs:1092` |
 | `protocol_version` | 3 | `core/src/mesh.rs:367` |
 
 ## Test Count
@@ -742,7 +808,7 @@ _Source: `cargo test --release`._
 
 | Binary result line | Passed | Failed | Ignored |
 |--------------------|-------:|-------:|--------:|
-| (cargo test line) | 1237 | 0 | 0 |
+| (cargo test line) | 1311 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
 | (cargo test line) | 2 | 0 | 0 |
 | (cargo test line) | 0 | 0 | 0 |
@@ -753,4 +819,4 @@ _Source: `cargo test --release`._
 | (cargo test line) | 6 | 0 | 0 |
 | (cargo test line) | 1 | 1 | 0 |
 
-**Totals:** 1252 passed, 1 failed, 0 ignored.
+**Totals:** 1326 passed, 1 failed, 0 ignored.
