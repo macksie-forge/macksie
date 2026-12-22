@@ -36,7 +36,7 @@ test('headline: the count is first, with where the copies live and when they wer
     { where: 'minidesk', counted: true, verified_at: NOW - 60 },
     { where: 'backup drive', counted: true, verified_at: NOW - 30 },
   ]), NOW);
-  assert.equal(words.headline, 'Pictures — 3 copies: this computer, minidesk and backup drive');
+  assert.equal(words.headline, 'Pictures, 3 copies: this computer, minidesk and backup drive');
   assert.equal(words.last, 'Last checked today.');
   assert.deepEqual(words.caveats, []);
 });
@@ -48,7 +48,7 @@ test('honesty: a behind, stale, unreachable or unchecked copy is never counted a
     { where: 'minidesk', counted: false, state: 'unverified', words: 'Never checked yet.' },
   ]), NOW);
   assert.equal(words.confirmed, 1);
-  assert.match(words.headline, /^Pictures — 1 copy: this computer$/);
+  assert.match(words.headline, /^Pictures, 1 copy: this computer$/);
   assert.deepEqual(words.caveats, [
     "backup drive: Can't be reached right now — is it plugged in?",
     'minidesk: Never checked yet.',
@@ -59,7 +59,7 @@ test('a lone copy is called out as one copy, and none is called none', () => {
   const one = libraryWords(lib([{ where: 'This computer', counted: true, verified_at: NOW }]), NOW);
   assert.match(one.caveats[0], /Only one copy/);
   const none = libraryWords(lib([{ where: 'backup drive', counted: false, words: 'Never checked yet.' }]), NOW);
-  assert.equal(none.headline, 'Pictures — no confirmed copies');
+  assert.equal(none.headline, 'Pictures: no confirmed copies');
   assert.equal(none.last, 'Not checked yet.');
 });
 

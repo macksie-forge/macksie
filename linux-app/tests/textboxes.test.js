@@ -46,19 +46,19 @@ test("the file choosers name themselves", () => {
 test("an empty box is refused in plain words, never a bare code or silence", () => {
   assert.ok(!app.includes('noteEl.textContent = "Required."'), "the bare Required. is gone");
   for (const words of [
-    "That box is empty \u2014 write something first, then try again.",
-    "Write a comment first \u2014 the comment box is empty.",
-    "Write your first comment first \u2014 the box is empty.",
-    "Write your post first \u2014 the box is empty.",
-    "Write the name they will stand under first \u2014 the box is empty.",
-    "Write a line first \u2014 the box is empty.",
+    "That box is empty: write something first, then try again.",
+    "Write a comment first: the comment box is empty.",
+    "Write your first comment first: the box is empty.",
+    "Write your post first: the box is empty.",
+    "Write the name they will stand under first: the box is empty.",
+    "Write a line first: the box is empty.",
     "the To box is empty.",
     "the letter box is empty.",
     "the List name box is empty.",
     "the Words box is empty.",
-    "Write something to the meeting first \u2014 the box is empty.",
-    "Give the meeting a name first \u2014 the name box is empty.",
-    "Give the work a title first \u2014 the Title box is empty.",
+    "Write something to the meeting first: the box is empty.",
+    "Give the meeting a name first: the name box is empty.",
+    "Give the work a title first: the Title box is empty.",
   ]) {
     assert.ok(app.includes(words), `refusal words stand: ${words}`);
   }

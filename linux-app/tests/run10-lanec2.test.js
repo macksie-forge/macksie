@@ -86,9 +86,9 @@ test("the faces client rides all five surfaces' roads in order", async () => {
 
 test("the panel words follow the post-sweep standard", () => {
   assert.equal(Faces.COMMENT_BOX_LABEL, "Add a comment");
-  assert.equal(Faces.COMMENT_EMPTY_WORDS, "Write a comment first — the comment box is empty.");
+  assert.equal(Faces.COMMENT_EMPTY_WORDS, "Write a comment first: the comment box is empty.");
   assert.match(Faces.COMMENT_HELD_LINE, /Release one to publish it/);
-  assert.match(Faces.COMMENTS_INTRO, /^Comments — /);
+  assert.match(Faces.COMMENTS_INTRO, /^Comments: /);
 });
 
 /* ---- The Commons business thread ---- */
@@ -187,7 +187,7 @@ test("centre verdict bodies: keep and cast carry no ground; a removal names its 
   assert.deepEqual(Faces.CENTRE_GROUNDS, ["Illegality", "Targeted harassment", "Spam or fraud", "A kids'-space breach", "Behind the wrong gate"]);
 });
 
-test("centre roads: table, vote, seat, dark, flag, ledger — exact paths and bodies", async () => {
+test("centre roads: table, vote, seat, dark, flag, ledger: exact paths and bodies", async () => {
   const calls = [];
   const faces = Faces.createFaces({
     authedRequest: async (method, p, body) => {
@@ -229,8 +229,8 @@ test("the Centre room renders and is wired to its door", () => {
   assert.ok(app.includes('if (route === "centre") bindCentreFace()'));
   assert.ok(app.includes('href="#/centre"'), "the Centre's detail panel names the room");
   assert.ok(app.includes("Take your seat") && app.includes("Leave the table"));
-  assert.ok(app.includes("Cast to the Dark Side — lawful, but behind the gate"));
-  assert.ok(app.includes("Flag — harassment is moderated even here"));
+  assert.ok(app.includes("Cast to the Dark Side: lawful, but behind the gate"));
+  assert.ok(app.includes("Flag: harassment is moderated even here"));
   assert.ok(app.includes("The public ledger"));
 });
 
@@ -238,7 +238,7 @@ test("the thread panels render on the Work board and the Plaza wall, with labell
   assert.ok(app.includes('data-thread-open="work:${escapeHtml(p.id)}"'));
   assert.ok(app.includes('data-thread-open="wall:${escapeHtml(item.id)}"'));
   assert.ok(app.includes("data-thread-post=") && app.includes("data-thread-place="));
-  assert.ok(app.includes("Release — publish this comment") && app.includes("Refuse — remove this comment"));
+  assert.ok(app.includes("Release: publish this comment") && app.includes("Refuse: remove this comment"));
   assert.ok(app.includes("<span>${escapeHtml(FacesLib.COMMENT_BOX_LABEL)}</span>"), "the comment box carries a visible label");
 });
 

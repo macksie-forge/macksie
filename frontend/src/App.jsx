@@ -107,7 +107,7 @@ function EmailSignup({ source }) {
 
 function HomePage() {
   useEffect(() => {
-    document.title = "Macksie — Your own internet";
+    document.title = "Macksie: Your own internet";
   }, []);
 
   return (
@@ -135,7 +135,7 @@ function HomePage() {
         </h1>
         <p className="hero-intro">
           One lightweight keep for your identity, people, messages, pictures,
-          files, and AI — self-hosted, yours, and open. Signups aren&apos;t
+          files, and AI: self-hosted, yours, and open. Signups aren&apos;t
           live yet; leave your email and we&apos;ll ring when the gate opens.
         </p>
 

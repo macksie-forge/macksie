@@ -35,11 +35,11 @@ export const SAVES_RESTORED = "That save is now your current progress.";
 export const SAVES_CEMU_NOT_FOUND = "Cemu was not found on this computer";
 export const SAVES_MULTIPLAYER_HEADING = "Playing Mario Kart 8 with other people";
 export const SAVES_SPLIT_SCREEN =
-  "On one screen: split-screen racing already works — up to four players on one machine, no setup needed.";
+  "On one screen: split-screen racing already works: up to four players on one machine, no setup needed.";
 export const SAVES_PRETENDO_EXPLAINER =
-  "Online races run on Pretendo, a free fan-run service that replaced Nintendo's closed one. Cemu needs two things only you can give it: your own Pretendo account (called a PNID), made on a real Wii U you own, and a small set of files copied from that same Wii U with the free Dumpling tool. Those files are your console's identity — Macksie cannot make them for you, and you should never share them or use anyone else's.";
+  "Online races run on Pretendo, a free fan-run service that replaced Nintendo's closed one. Cemu needs two things only you can give it: your own Pretendo account (called a PNID), made on a real Wii U you own, and a small set of files copied from that same Wii U with the free Dumpling tool. Those files are your console's identity: Macksie cannot make them for you, and you should never share them or use anyone else's.";
 export const SAVES_PRETENDO_SELECTED =
-  "Done — restart Cemu, then open Mario Kart 8 and sign in with your PNID. Macksie cannot promise a race works until you have actually played one.";
+  "Done: restart Cemu, then open Mario Kart 8 and sign in with your PNID. Macksie cannot promise a race works until you have actually played one.";
 
 export function formatStamp(stampSeconds) {
   const stamp = Number(stampSeconds) || 0;
@@ -114,7 +114,7 @@ export function multiplayerView(answer) {
     missing_console_files: "This computer's Cemu does not have the console files yet (otp.bin and seeprom.bin from your Wii U).",
     missing_account: "Console files are in place. The Pretendo account file from your Wii U is still missing.",
     needs_pretendo_selected: "Console files and account are in place. One step left: point Cemu at Pretendo.",
-    ready_unproven: "Everything Macksie can check is in place and Cemu is pointed at Pretendo. It still only counts as working once you have really signed in and raced — Macksie has not seen that yet.",
+    ready_unproven: "Everything Macksie can check is in place and Cemu is pointed at Pretendo. It still only counts as working once you have really signed in and raced: Macksie has not seen that yet.",
   };
   return {
     cemuFound: !!a.cemu_found, settingsFound: !!a.settings_found, onlineEnabled: !!a.online_enabled,

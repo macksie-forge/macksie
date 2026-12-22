@@ -51,7 +51,7 @@ test("the top of Sentry carries the one plain sentence, and space 27 is a door t
   assert.equal(Faces.SPACES.length, 33, "the canonical 33 are untouched");
 });
 
-test("an OFF tile makes NO snapshot or segment request — only live cameras are asked for pictures", async () => {
+test("an OFF tile makes NO snapshot or segment request, only live cameras are asked for pictures", async () => {
   const { sentry, requests } = stubNet();
   await sentry.loadCameras();
   requests.length = 0;
@@ -166,7 +166,7 @@ test("the add flow starts OFF: it never sends a watching flag and never follows 
   assert.ok(!/addCamera\([\s\S]{0,400}setWatching/.test(faceSource), "the add handler never turns anything on");
 });
 
-test("remove asks keep or delete — there is no silent default", async () => {
+test("remove asks keep or delete: there is no silent default", async () => {
   assert.equal(S.REMOVE_CHOICES.length, 2);
   assert.deepEqual(S.REMOVE_CHOICES.map((c) => c.words), ["Keep its clips", "Delete its clips too"]);
   assert.match(S.removeBody(undefined).error, /saved clips/);
@@ -246,7 +246,7 @@ test("no thumbnails or camera data on any public surface: the Wall kit and the b
   assert.ok(!/snapshot|live|rtsp|camera_id/i.test(kit.replace(/"description"[^\n]*/g, "")), "the Sentry kit tile carries no live data");
 });
 
-test("purple law: Sentry's colours are the #5E2B97 family, lavenders and black/white — zero teal, no brass", () => {
+test("purple law: Sentry's colours are the #5E2B97 family, lavenders and black/white: zero teal, no brass", () => {
   const block = css.slice(css.indexOf("/* ---- Sentry (space 27)"), css.indexOf("/* ---------- Proof (space 35)"));
   const hexes = [...new Set(block.match(/#[0-9A-Fa-f]{6}\b/g) || [])];
   assert.ok(hexes.length > 5);
@@ -272,7 +272,7 @@ test("sentry.js shares the page with the other scripts without a clash (browser-
 });
 
 test("every control speaks plain words", () => {
-  for (const words of ["Add a camera", "Find cameras on my network", "Test it — show me what it sees", "Add this camera (it will be off)", "Save the last 30 seconds", "Watch live video", "Remove this camera…", "Cancel — keep the camera", "Removed cameras"]) {
+  for (const words of ["Add a camera", "Find cameras on my network", "Test it: show me what it sees", "Add this camera (it will be off)", "Save the last 30 seconds", "Watch live video", "Remove this camera…", "Cancel: keep the camera", "Removed cameras"]) {
     assert.ok(faceSource.includes(words), `the face says “${words}”`);
   }
   assert.ok(S.SENTRY_PRIVACY_WORDS.includes("Only you can see your cameras"));

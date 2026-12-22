@@ -37,7 +37,7 @@
  * falls back to a direct connection.
  */
 
-const TOR_HONESTY = "Tor mode is on for this window. This window is separate and signed out — it carries no Macksie sign-in. Honest limit: no Tor program is installed on this computer yet, so .onion addresses are recognised and held for Tor, but nothing here travels the Tor network until a Tor transport is installed. This window will not quietly use a direct connection instead.";
+const TOR_HONESTY = "Tor mode is on for this window. This window is separate and signed out: it carries no Macksie sign-in. Honest limit: no Tor program is installed on this computer yet, so .onion addresses are recognised and held for Tor, but nothing here travels the Tor network until a Tor transport is installed. This window will not quietly use a direct connection instead.";
 
 /** Hosts that are Macksie itself: its pages are the member's own
  *  signed-in world, so they never travel over Tor or a proxy. */
@@ -101,7 +101,7 @@ function torContext() {
     separate: true,
     carriesMacksieAuth: false,
     cookiesPersist: false,
-    label: "Tor window — separate and signed out",
+    label: "Tor window: separate and signed out",
     honesty: TOR_HONESTY,
   };
 }
@@ -128,7 +128,7 @@ function planOpen(raw, opts = {}) {
     }
     return {
       input,
-      steps: [{ how: "macksie-search", label: "Search Macksie — spaces, apps, people, files and the Commons directory", route: "#/search", query: input.query }],
+      steps: [{ how: "macksie-search", label: "Search Macksie: spaces, apps, people, files and the Commons directory", route: "#/search", query: input.query }],
       chosen: "macksie-search",
       refused: null,
     };
@@ -154,7 +154,7 @@ function planOpen(raw, opts = {}) {
   // .onion: Tor mode only, and the transport gap is named.
   if (isOnionHost(u.hostname)) {
     if (!torMode) {
-      return { input, steps: [], chosen: null, refused: "That is a .onion address. It opens only in Tor mode — turn Tor mode on for this window first." };
+      return { input, steps: [], chosen: null, refused: "That is a .onion address. It opens only in Tor mode: turn Tor mode on for this window first." };
     }
     return {
       input,
@@ -197,7 +197,7 @@ function planOpen(raw, opts = {}) {
     steps,
     chosen: "native-window",
     refused: null,
-    note: authenticated ? "This looks like a signed-in page, so the public-pages proxy is not offered for it — a signed-in session is never proxied." : null,
+    note: authenticated ? "This looks like a signed-in page, so the public-pages proxy is not offered for it: a signed-in session is never proxied." : null,
   };
 }
 

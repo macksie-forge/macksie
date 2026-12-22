@@ -209,7 +209,7 @@ export default function ForgePage() {
     </section>
     <section className="forge-repos">
       <header><div><span>GIT ACCESS · THIS CORE ONLY</span><h2>Git tokens</h2></div><FiKey aria-hidden="true"/></header>
-      <p>A git token is a long-lived password for git alone: use your member name and the token when git asks. It opens nothing else in Macksie, and revoking it stops git access at once — your session and password are untouched. You may also limit a token to named repositories below; outside those it does not work at all.</p>
+      <p>A git token is a long-lived password for git alone: use your member name and the token when git asks. It opens nothing else in Macksie, and revoking it stops git access at once: your session and password are untouched. You may also limit a token to named repositories below; outside those it does not work at all.</p>
       {freshToken ? <div className="forge-fresh-token"><strong>Your new git token. Copy it now; it is shown only once:</strong><code>{freshToken}</code></div> : null}
       {tokens === null ? <p>Git tokens are not answering right now.</p> : tokens.length === 0 ? <XuEmpty className="xu-empty--compact" text="No git tokens yet." /> : (
         <ul className="forge-repo-list">{tokens.map((token) => (

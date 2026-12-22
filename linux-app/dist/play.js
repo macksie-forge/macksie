@@ -150,8 +150,8 @@ function kartSessionFacts(noteText) {
 function kartJoinRequest(address, word) {
   const text = String(address || "").trim();
   const sessionWord = String(word || "").trim();
-  if (!text) return { ok: false, reason: "Write the host's address first — the address the host's page shows." };
-  if (!sessionWord) return { ok: false, reason: "Write the session word first — the word the host's page shows." };
+  if (!text) return { ok: false, reason: "Write the host's address first: the address the host's page shows." };
+  if (!sessionWord) return { ok: false, reason: "Write the session word first: the word the host's page shows." };
   const match = text.match(/^([A-Za-z0-9._-]+)(?::(\d{1,5}))?$/);
   if (!match) return { ok: false, reason: "That address does not read as a host address. It should look like 192.168.1.138 or 192.168.1.138:2760." };
   const port = match[2] ? Number(match[2]) : 2760;

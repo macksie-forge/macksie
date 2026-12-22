@@ -9,7 +9,7 @@ const dist = path.join(__dirname, "..", "dist");
 const pass = fs.readFileSync(path.join(dist, "shell-pass.css"), "utf8");
 const round6 = pass.slice(pass.indexOf("Round 6 — the merged shell"));
 
-test("round 6: a framed room fills the page — one scrollbar, the room's own", () => {
+test("round 6: a framed room fills the page: one scrollbar, the room's own", () => {
   assert.match(round6, /\.page:has\(> \.ward-frame\)\s*\{[^}]*overflow: hidden/);
   assert.match(round6, /\.page:has\(> \.ward-frame\) > \.ward-frame\s*\{[^}]*flex: 1 1 0[^}]*height: auto/);
   assert.match(round6, /\.ward-frame:focus-visible\s*\{[^}]*outline: 2px solid var\(--gold\)/);

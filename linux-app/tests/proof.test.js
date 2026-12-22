@@ -81,7 +81,7 @@ test("stamp and count can disagree, and both stay visible", () => {
 test("lists are time-ordered only", () => {
   const claims = [{ claim_id: "a", created_at_unix: 1, evidence_count: 99 }, { claim_id: "b", created_at_unix: 3 }, { claim_id: "c", created_at_unix: 2 }];
   assert.deepEqual(P.newestFirst(claims).map((c) => c.claim_id), ["b", "c", "a"]);
-  assert.equal(P.statusWords({ status: "gathering", ever_stamped: true }), "Reopened — gathering again");
+  assert.equal(P.statusWords({ status: "gathering", ever_stamped: true }), "Reopened: gathering again");
   assert.equal(P.verdictTag({ stamp: null }), "GATHERING");
 });
 

@@ -133,14 +133,14 @@ function disagrees(stamp, people) {
 }
 
 function historyWords(stamp) {
-  const base = `${stamp.verdict} — ${stamp.stamped_by}, ${printedDate(stamp.stamped_at_unix)}`;
+  const base = `${stamp.verdict}: ${stamp.stamped_by}, ${printedDate(stamp.stamped_at_unix)}`;
   return stamp.reopened_at_unix ? `${base} · reopened ${printedDate(stamp.reopened_at_unix)} by ${stamp.reopened_by}` : `${base} · standing`;
 }
 
 /** The claim's status line. */
 function statusWords(claim) {
   if (claim.status === "settled") return "Settled";
-  return claim.ever_stamped ? "Reopened — gathering again" : "Gathering evidence";
+  return claim.ever_stamped ? "Reopened: gathering again" : "Gathering evidence";
 }
 
 /** The tag a verdict wears, in one word, for a list card. */

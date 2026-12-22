@@ -17,11 +17,11 @@ export const BANK_ROAD = "/api/v1/bank/info";
 export const BANK_INTRO =
   "The Bank is Macksie's public Bitcoin address. Tips for the free books, music and films here go to this one address, and anyone can check it is the same address everywhere it stands.";
 export const BANK_EMPTY_WORDS =
-  "No Bitcoin address stands here yet. It appears once the founder sets up his wallet and puts his address in — until then, tips cannot be taken, and nothing here pretends they can.";
+  "No Bitcoin address stands here yet. It appears once the founder sets up his wallet and puts his address in, until then, tips cannot be taken, and nothing here pretends they can.";
 export const BANK_SET_WORDS =
   "Send Bitcoin tips to this address. The code picture below is the same address, for a phone camera.";
 export const TIP_EMPTY_WORDS =
-  "Tips go through the Bank — its Bitcoin address stands there once the wallet is set up.";
+  "Tips go through the Bank: its Bitcoin address stands there once the wallet is set up.";
 
 export function bankView(answer) {
   const address =
@@ -47,7 +47,7 @@ export function tipLineView(tipBtcAddress) {
     return {
       state: "set",
       address,
-      text: `If this was worth something to you, tips in Bitcoin go to ${address} — the Bank's address.`,
+      text: `If this was worth something to you, tips in Bitcoin go to ${address}: the Bank's address.`,
       href: null,
     };
   }

@@ -53,7 +53,7 @@ test("a signed-in-looking page is never offered the proxy", () => {
   }
 });
 
-test("the proxy road, when offered, is open — the Core proxy road is built", () => {
+test("the proxy road, when offered, is open: the Core proxy road is built", () => {
   const plan = Lantern.planOpen("https://example.org/public", {});
   const proxy = plan.steps.find((s) => s.how === "proxy");
   assert.ok(proxy);
@@ -67,7 +67,7 @@ test(".onion refuses outside Tor mode", () => {
   assert.match(plan.refused, /Tor mode/);
 });
 
-test(".onion inside Tor mode is planned as Tor — and the missing transport is named", () => {
+test(".onion inside Tor mode is planned as Tor, and the missing transport is named", () => {
   const plan = Lantern.planOpen("http://abcdef.onion/page", { torMode: true });
   assert.equal(plan.chosen, "tor-onion");
   assert.equal(plan.transport, "missing");

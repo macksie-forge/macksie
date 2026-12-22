@@ -153,7 +153,7 @@ test("join: the code is shown, the poll adopts the delivered session once, and t
   assert.equal(world.secrets.get("session-device-id"), "dev-desk");
 });
 
-test("silent refresh rotates: challenge, sign, rotate — and the second refresh spends the rotated token", async () => {
+test("silent refresh rotates: challenge, sign, rotate, and the second refresh spends the rotated token", async () => {
   const world = deviceWorld();
   const session = createSession(world.deps);
   await session.startJoin();
@@ -224,7 +224,7 @@ test("a password sign-in is not a joined-device session", async () => {
   assert.equal(session.isJoinedDevice(), false);
 });
 
-test("the session hands out authedRequest — the road every desktop face rides", async () => {
+test("the session hands out authedRequest: the road every desktop face rides", async () => {
   const { session, calls } = fakeWorld();
   await session.login("knight", "correct horse battery");
   assert.equal(typeof session.authedRequest, "function");

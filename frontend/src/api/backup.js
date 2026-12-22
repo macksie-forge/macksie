@@ -27,12 +27,12 @@ export function backupWords(status) {
   if (!last) {
     lastLine = "Last backup: never yet";
   } else if (outcome === "progressing") {
-    lastLine = `Last backup: ${last} (still copying — the daily limit paused it; it resumes on its own)`;
+    lastLine = `Last backup: ${last} (still copying: the daily limit paused it; it resumes on its own)`;
   } else if (outcome === "failed") {
-    lastLine = `Last backup: ${last} (did not finish — it will try again on its own)`;
+    lastLine = `Last backup: ${last} (did not finish: it will try again on its own)`;
   } else {
     lastLine = `Last backup: ${last}`;
   }
-  const nextLine = next ? `Next backup: ${next}` : "Next backup: soon — it runs on its own, once a day";
+  const nextLine = next ? `Next backup: ${next}` : "Next backup: soon: it runs on its own, once a day";
   return { last: lastLine, next: nextLine };
 }

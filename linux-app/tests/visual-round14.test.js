@@ -100,7 +100,7 @@ test("round 14: no marking during a quiet pass, an open keyboard, or for body fo
   assert.ok(!a.set.has("bp-focused"));
 });
 
-test("round 14: quiet-pass behaviour is unchanged — a Tab-marked control that still holds focus keeps its marker", () => {
+test("round 14: quiet-pass behaviour is unchanged: a Tab-marked control that still holds focus keeps its marker", () => {
   const a = el();
   const c = setup({ active: a, listed: [{ id: "bp:A", el: a }], flags: { tabbing: true } });
   c.dp0InputFocus(a);
@@ -121,7 +121,7 @@ test("round 14: quiet pass with body focus still removes a Tab-set marker (round
   assert.equal(c.dp0.focusedEl, null);
 });
 
-test("round 14: wiring — Tab keydown/keyup, mousedown/mouseup and a capture focusin drive the flags", () => {
+test("round 14: wiring: Tab keydown/keyup, mousedown/mouseup and a capture focusin drive the flags", () => {
   const i = app.indexOf("function dp0Init()");
   const src = app.slice(i, app.indexOf("\n}\n", i));
   assert.match(src, /event\.key === "Tab"\) dp0\.tabbing = true/);

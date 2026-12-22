@@ -49,7 +49,7 @@ test("the shell's empty sentences are unchanged by the conversion", () => {
     "No one has spoken here yet. The first word opens the thread.", "No businesses stand in this list.",
     "Nothing stands on this shop's shelf.", "No words stand in this meeting yet.", "No work stands on the board.",
     "No papers rest here.", "No houses stand.", "No storage stands offered.", "No compute stands offered.",
-    "Your box stands empty. No letters have landed yet.", "No groupings yet — make the first one below."]) {
+    "Your box stands empty. No letters have landed yet.", "No groupings yet: make the first one below."]) {
     assert.ok(app.includes(words), words);
   }
 });

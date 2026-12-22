@@ -12,7 +12,7 @@ test("space 9 routes to the Library face, and the space count is unchanged", () 
 
 test("shelfView shapes the Core's answer and keeps its count", () => {
   const view = faces.publicShelfView({
-    about: "This is the public shelf — works anyone may read and keep.",
+    about: "This is the public shelf: works anyone may read and keep.",
     count: 2,
     shelf: [
       { id: "alice", kind: "book", title: "Alice's Adventures in Wonderland", author: "Lewis Carroll", year: 1865, license: "Public domain", source: "https://www.gutenberg.org/ebooks/11", source_name: "Project Gutenberg" },

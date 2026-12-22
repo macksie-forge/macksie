@@ -27,7 +27,7 @@ const SIGNED_OUT_SENTENCE = "Sign in first. What is kept here is yours, so it op
  * that one table. */
 const WARDS = [
   ["manor", "Manor", "Your digital home and front door.", "⌂", "Digital Estate"],
-  ["plaza", "Plaza", "The public forum — no platform, no algorithm.", "☰", "Social Square"],
+  ["plaza", "Plaza", "The public forum, no platform, no algorithm.", "☰", "Social Square"],
   ["herald", "Herald", "Publishing that stays connected to its author.", "☎", "Calls & Meetings"],
   ["portrait", "Portrait", "Photos, albums, profiles, and a gallery worth keeping.", "☺", "Identity & Gallery"],
   ["court", "Court", "Signed proposals, voting, results, and appeals.", "⚖", "Governance"],
@@ -38,7 +38,7 @@ const WARDS = [
   ["ivy", "Ivy", "Video for your people. No opaque feed.", "▶", "Clips & Culture"],
   ["treasury", "Treasury", "Creator terms and collaborator splits. Payments are next.", "⚡", "Funds & Balance"],
   ["patronage", "Patronage", "Signed campaigns and updates. Payments are not connected.", "♥", "Support Creators"],
-  ["benevolence", "Benevolence", "Space 5 · The Gifts — Offers & Asks by Place", "\u2740", "Offers & Asks"],
+  ["benevolence", "Benevolence", "Space 5 · The Gifts: Offers & Asks by Place", "\u2740", "Offers & Asks"],
   ["faire", "Faire", "Commerce, marketplace and auctions, Lightning-first.", "⚑", "Market & Auctions"],
   ["guild", "Guild", "Groups and shared projects that stay under members' control.", "⚙", "Plugins & Extensions"],
   ["melee", "Melee", "Bring your game files. Play in your own arcade.", "⚔", "Games & Arcade"],
@@ -322,8 +322,8 @@ function setBell() {
   badge.hidden = unread === 0;
   badge.textContent = unread > 99 ? "99+" : String(unread);
   bell.setAttribute("aria-label", unread
-    ? `Notifications — ${unread} unread, open your inbox`
-    : "Notifications — open your inbox");
+    ? `Notifications: ${unread} unread, open your inbox`
+    : "Notifications: open your inbox");
   bell.classList.toggle("has-unread", unread > 0);
 }
 
@@ -495,7 +495,7 @@ function personSync(personIdentity) {
   const pendingKinds = [...new Set(pending.map((e) => e.kind))];
   if (pending.length > 0) {
     return {
-      text: `Waiting for ${personIdentity.split(".")[0]} — ${pending.length} ${
+      text: `Waiting for ${personIdentity.split(".")[0]}: ${pending.length} ${
         pending.length === 1 ? "event" : "events"
       } pending`,
       tone: "warn",
@@ -880,7 +880,7 @@ function setSystemWard(route) {
     : wardEntry(activeWardSlug(route) || "")?.[1] || "Macksie";
   const el = document.getElementById("system-ward-name");
   if (el) el.textContent = label;
-  document.title = `Macksie — ${label}`;
+  document.title = `Macksie: ${label}`;
 }
 
 /** Wards are rooms you walk into, not pages that reload. */
@@ -1099,7 +1099,7 @@ function renderWardRail(route) {
     const drawerNodeLink = ([slug, name, tag, sigil, target, external]) =>
       `<a class="rail-ward${slug === here ? " active" : ""}" href="${escapeHtml(target)}"${external ? ' target="_blank" rel="noopener"' : ""} title="${escapeHtml(tag)}"><span aria-hidden="true">${textGlyph(sigil)}</span><b>${escapeHtml(name)}</b></a>`;
     drawer.innerHTML = FUNCTIONING_NODES.map(drawerNodeLink).join("") +
-      `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">My people &mdash; who you share with</a>` +
+      `<a class="rail-kin${route === "kin" ? " active" : ""}" href="#/kin">My people: who you share with</a>` +
       `<a class="rail-ward${route === "mylists" ? " active" : ""}" href="#/mylists" title="Your lists and habits"><span aria-hidden="true">${textGlyph("\u2630")}</span><b>My Lists</b></a>` +
       `<a class="rail-ward${route === "contacts" ? " active" : ""}" href="#/contacts" title="Your people, by name"><span aria-hidden="true">${textGlyph("\u2706")}</span><b>Kin</b></a>` +
       `<a class="rail-ward${route === "inbox" ? " active" : ""}" href="#/inbox" title="Your notifications"><span aria-hidden="true">${textGlyph("\u2709")}</span><b>${escapeHtml(FacesLib.notificationsDoorLabel(inboxUnreadCount()))}</b></a>`;
@@ -1135,7 +1135,7 @@ function resolvedSpaces() {
 function pickerInviteHtml() {
   if (!arrangementLoaded) return "";
   if (!FacesLib.pickerNeeded(window.__MACKSIE_LAYOUT__)) return "";
-  return `<p class="hint">New here? <a class="btn" href="#/picker">Pick your rooms</a> — choose what stands on your butterfly, or take the house set. You can change any of it later in Arrange my butterfly.</p>`;
+  return `<p class="hint">New here? <a class="btn" href="#/picker">Pick your rooms</a>: choose what stands on your butterfly, or take the house set. You can change any of it later in Arrange my butterfly.</p>`;
 }
 
 /* The member's arrangement, loaded once per session from the
@@ -1186,21 +1186,21 @@ function spaceCardHtml(space) {
       <span class="module-number">${num}</span>
       <span class="space-name">${escapeHtml(space.name)}</span>
       <span class="module-subtitle">${escapeHtml(space.line)}</span>
-      <span class="badge info">YOU — YOUR OWN PAGE</span></a>`;
+      <span class="badge info">YOU: YOUR OWN PAGE</span></a>`;
   }
   if (space.hungKit) {
     return `<button type="button" class="module-card space-card space-stacked${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" data-space-detail="${space.n}" aria-pressed="${spaceDetailN === space.n}">
       <span class="module-number">${num}</span>
       <span class="space-name">${escapeHtml(space.name)}</span>
       <span class="module-subtitle">Hangs here: ${escapeHtml(space.hungKit.name)}</span>
-      <span class="badge info">A STACK — THE HOME ROOM IS ONE FLIP BEHIND</span>${pinBadge}</button>`;
+      <span class="badge info">A STACK: THE HOME ROOM IS ONE FLIP BEHIND</span>${pinBadge}</button>`;
   }
   if (space.stackCards && space.stackCards.length > 1) {
     return `<button type="button" class="module-card space-card space-stacked${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" data-space-detail="${space.n}" aria-pressed="${spaceDetailN === space.n}">
       <span class="module-number">${num}</span>
       <span class="space-name">${escapeHtml(space.name)}</span>
-      <span class="module-subtitle">A stack of ${space.stackCards.length} cards — the home room first, then your groupings</span>
-      <span class="badge info">A STACK — FLIP ITS CARDS BY HAND</span>${pinBadge}</button>`;
+      <span class="module-subtitle">A stack of ${space.stackCards.length} cards: the home room first, then your groupings</span>
+      <span class="badge info">A STACK: FLIP ITS CARDS BY HAND</span>${pinBadge}</button>`;
   }
   if (space.route) {
     return `<a class="module-card space-card${space.quiet ? " space-quiet" : ""}${space.pinned ? " space-pinned" : ""}" data-module-search="${search}" href="${escapeHtml(space.route)}">
@@ -1213,7 +1213,7 @@ function spaceCardHtml(space) {
     <span class="module-number">${num}</span>
     <span class="space-name">${escapeHtml(space.name)}</span>
     <span class="module-subtitle">${escapeHtml(space.line)}</span>
-    <span class="badge neutral">NAME &amp; LINE — NO DOOR HERE</span>${pinBadge}</button>`;
+    <span class="badge neutral">NAME &amp; LINE, NO DOOR HERE</span>${pinBadge}</button>`;
 }
 
 let spaceCardIndex = 0; // the standing card of the detail stack, turned by hand only — never on a timer, never on its own
@@ -1223,13 +1223,13 @@ let spaceCardIndex = 0; // the standing card of the detail stack, turned by hand
  *  groupings with its kind and its things named. */
 function spaceCardStandingHtml(space, card) {
   if (card.kind === "kit") {
-    return `<p><b>Hangs here:</b> ${escapeHtml(card.name)}${card.route ? ` — <a href="${escapeHtml(card.route)}">open it</a>` : " — this kit has no door on this desk yet; its name stands here in words."}</p>`;
+    return `<p><b>Hangs here:</b> ${escapeHtml(card.name)}${card.route ? `: <a href="${escapeHtml(card.route)}">open it</a>` : ": this kit has no door on this desk yet; its name stands here in words."}</p>`;
   }
   if (card.kind === "group") {
     const things = card.items.length ? `: ${escapeHtml(card.items.slice(0, 6).join(", "))}${card.items.length > 6 ? ", …" : ""}` : "";
-    return `<p><b>Your grouping:</b> ${escapeHtml(card.name)} — a ${escapeHtml(FacesLib.GROUPING_KIND_WORDS[space.n] || "grouping")} holding ${card.items.length} ${card.items.length === 1 ? "thing" : "things"}${things}.${space.route ? ` <a href="${escapeHtml(space.route)}">Open ${escapeHtml(space.name)}</a> to stand inside it.` : ""}</p>`;
+    return `<p><b>Your grouping:</b> ${escapeHtml(card.name)}: a ${escapeHtml(FacesLib.GROUPING_KIND_WORDS[space.n] || "grouping")} holding ${card.items.length} ${card.items.length === 1 ? "thing" : "things"}${things}.${space.route ? ` <a href="${escapeHtml(space.route)}">Open ${escapeHtml(space.name)}</a> to stand inside it.` : ""}</p>`;
   }
-  return `<p><b>Home room:</b> ${escapeHtml(card.name)}${card.route ? ` — <a href="${escapeHtml(card.route)}">open the home room</a>` : ""}.</p>`;
+  return `<p><b>Home room:</b> ${escapeHtml(card.name)}${card.route ? `: <a href="${escapeHtml(card.route)}">open the home room</a>` : ""}.</p>`;
 }
 
 function spaceDetailHtml() {
@@ -1243,15 +1243,15 @@ function spaceDetailHtml() {
     const index = ((spaceCardIndex % cards.length) + cards.length) % cards.length;
     const card = cards[index];
     const label = card.kind === "home" ? "the home room" : card.kind === "kit" ? "the hung kit" : "your grouping";
-    standing = `<p>${escapeHtml(space.line)}</p>${spaceCardStandingHtml(space, card)}<p class="hint">Card ${index + 1} of ${cards.length} — ${escapeHtml(label)}. This space holds a stack of cards, turned by hand — nothing here rotates on its own.</p><button type="button" class="btn small" data-space-flip="1">Flip to the next card</button>`;
+    standing = `<p>${escapeHtml(space.line)}</p>${spaceCardStandingHtml(space, card)}<p class="hint">Card ${index + 1} of ${cards.length}: ${escapeHtml(label)}. This space holds a stack of cards, turned by hand, nothing here rotates on its own.</p><button type="button" class="btn small" data-space-flip="1">Flip to the next card</button>`;
   } else if (space.route) {
     standing = `<p>${escapeHtml(space.line)}</p><p class="hint">This space opens a room on this desk: <a href="${escapeHtml(space.route)}">${escapeHtml(space.face || space.name)}</a>.</p>`;
     for (const more of space.also || []) standing += `<p class="hint">It has another room: <a href="${escapeHtml(more.route)}">${escapeHtml(more.face || more.name)}</a>.</p>`;
   } else {
     standing = `<p>${escapeHtml(space.line)}</p><p class="hint">${escapeHtml(space.note || "")}</p>`;
   }
-  if (space.pinned) standing += `<p class="hint">Pinned — this space wears your accent and stands in your pinned row.</p>`;
-  if (space.quiet) standing += `<p class="hint">Quiet — this space sits quieter on your butterfly. It still opens.</p>`;
+  if (space.pinned) standing += `<p class="hint">Pinned: this space wears your accent and stands in your pinned row.</p>`;
+  if (space.quiet) standing += `<p class="hint">Quiet: this space sits quieter on your butterfly. It still opens.</p>`;
   // UI v2: the home speaks one plain sentence; the stack flip stays reachable.
   const blurb = window.MacksieIcons && window.MacksieIcons.SPACE_BLURBS && window.MacksieIcons.SPACE_BLURBS[space.n];
   const app16 = currentPage() === "home" && FacesLib.home16For ? FacesLib.HOME16.find((a) => a.n === space.n) : null;
@@ -1276,9 +1276,9 @@ function pinnedRowHtml() {
   const pinned = FacesLib.pinnedRow(resolvedSpaces());
   if (pinned.length === 0) return "";
   const chip = (space) => space.route && !space.hungKit
-    ? `<a class="pinned-chip" href="${escapeHtml(space.route)}">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}${space.hungKit ? ` — ${escapeHtml(space.hungKit.name)}` : ""}</a>`
-    : `<button type="button" class="pinned-chip" data-space-detail="${space.n}">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}${space.hungKit ? ` — ${escapeHtml(space.hungKit.name)}` : ""}</button>`;
-  return `<div class="pinned-row" aria-label="Your pinned spaces"><span class="pinned-row-label">YOUR ROW — PINNED SPACES</span>${pinned.map(chip).join("")}</div>`;
+    ? `<a class="pinned-chip" href="${escapeHtml(space.route)}">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}${space.hungKit ? `: ${escapeHtml(space.hungKit.name)}` : ""}</a>`
+    : `<button type="button" class="pinned-chip" data-space-detail="${space.n}">${escapeHtml(String(space.n).padStart(2, "0"))} · ${escapeHtml(space.name)}${space.hungKit ? `: ${escapeHtml(space.hungKit.name)}` : ""}</button>`;
+  return `<div class="pinned-row" aria-label="Your pinned spaces"><span class="pinned-row-label">YOUR ROW: PINNED SPACES</span>${pinned.map(chip).join("")}</div>`;
 }
 
 function renderSpaceGrid() {
@@ -1517,8 +1517,8 @@ function bindSpaceGrid() {
 function renderModules() {
   return `<header class="module-head"><div><span class="eyebrow">BUTTERFLY</span><h1 class="page-title">All 33 Rooms</h1><p class="page-sub">Every room in one list. Tap one to open it.</p></div><span class="badge neutral">33 SPACES</span></header>
     ${renderCoreBanner()}
-    <p class="hint"><a class="btn" href="#/arrange">Arrange my butterfly</a> — pin your favorites, quiet the rest.</p>
-    <p class="hint"><a class="btn" href="#/lantern">Lantern</a> — browse the web. <a class="btn" href="#/search">Search</a> — find anything.</p>
+    <p class="hint"><a class="btn" href="#/arrange">Arrange my butterfly</a>: pin your favorites, quiet the rest.</p>
+    <p class="hint"><a class="btn" href="#/lantern">Lantern</a>: browse the web. <a class="btn" href="#/search">Search</a>: find anything.</p>
     ${pickerInviteHtml()}
     <label class="module-search"><span>SEARCH THE SPACES</span><input id="module-search" type="search" autocomplete="off" placeholder="Name or purpose" /><small id="module-search-count">33 shown</small></label>
     ${renderSpaceGrid()}`;
@@ -1902,7 +1902,7 @@ function kartFactsHtml() {
 
 function kartBoardFullHtml(board) {
   const view = PlayLib.kartBoardView(board);
-  if (view.empty) return `${emptyStateHtml("No races yet. No night has been recorded either — the first finished race writes the first line here.", "", "compact")}`;
+  if (view.empty) return `${emptyStateHtml("No races yet. No night has been recorded either: the first finished race writes the first line here.", "", "compact")}`;
   const parts = [];
   for (const track of view.tracks) {
     parts.push(`<h3>${escapeHtml(track.display)}</h3>`);
@@ -2069,7 +2069,7 @@ function arenaFactsHtml() {
     facts.started ? ["Started", facts.started] : null,
   ].filter(Boolean);
   return `<dl class="play-facts">${rows.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v || "")}</dd></div>`).join("")}</dl>
-    <p class="hint">There is no session word for this game. The server is not listed in any public list, and it runs only while a session is hosted — this note is the invitation. The note also syncs to the other desk on its own.</p>`;
+    <p class="hint">There is no session word for this game. The server is not listed in any public list, and it runs only while a session is hosted: this note is the invitation. The note also syncs to the other desk on its own.</p>`;
 }
 
 function arenaBoardHtml() {
@@ -2139,7 +2139,7 @@ async function arenaAct(mode, statusId) {
 
 function renderBoardPage() {
   return `<p class="hint"><a href="#/games">&larr; Play</a></p>
-    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; THE BOARDS</span><h1 class="page-title">The Boards</h1><p class="page-sub">This room shows every race and match the two kingdom games have recorded. The game servers write the results; this room only reads them.</p></div></header>
+    <header class="module-head"><div><span class="eyebrow">PLAY: THE BOARDS</span><h1 class="page-title">The Boards</h1><p class="page-sub">This room shows every race and match the two kingdom games have recorded. The game servers write the results; this room only reads them.</p></div></header>
     <div class="bp-dialog-actions"><button type="button" id="board-refresh">READ THE BOARDS AGAIN</button></div>
     <p class="hint">The boards are read again each time you come back to this room, and when you press the button.</p>
     <section class="play-section"><h2>Macksie Kart</h2><div id="kart-board">${kartBoardHtml()}</div></section>
@@ -2152,7 +2152,7 @@ function nightKartHtml() {
   if (!playState.kart) return `<p class="hint">Reading the Kart session note&hellip;</p>`;
   const facts = PlayLib.kartSessionFacts(playState.kart.noteText);
   if (!facts.hosting) return `<p class="play-ready">Macksie Kart: nobody is hosting right now.</p>`;
-  return `<p class="play-ready">Macksie Kart is served by this desk. Join at ${escapeHtml(facts.address)}${facts.tailnetAddress ? ` (tailnet ${escapeHtml(facts.tailnetAddress)})` : ""} with the session word ${escapeHtml(facts.password || "")}${facts.mode === "night" ? ` — a race night${facts.night ? ` (${escapeHtml(facts.night)})` : ""}` : ""}.</p>`;
+  return `<p class="play-ready">Macksie Kart is served by this desk. Join at ${escapeHtml(facts.address)}${facts.tailnetAddress ? ` (tailnet ${escapeHtml(facts.tailnetAddress)})` : ""} with the session word ${escapeHtml(facts.password || "")}${facts.mode === "night" ? `: a race night${facts.night ? ` (${escapeHtml(facts.night)})` : ""}` : ""}.</p>`;
 }
 
 function nightArenaHtml() {
@@ -2164,14 +2164,14 @@ function nightArenaHtml() {
 
 function renderNightPage() {
   return `<p class="hint"><a href="#/games">&larr; Play</a></p>
-    <header class="module-head"><div><span class="eyebrow">PLAY &mdash; GAME NIGHT</span><h1 class="page-title">Game Night</h1><p class="page-sub">This page starts a game night on both kingdom games, shows the facts a joiner needs, and shows the boards between rounds.</p></div></header>
+    <header class="module-head"><div><span class="eyebrow">PLAY: GAME NIGHT</span><h1 class="page-title">Game Night</h1><p class="page-sub">This page starts a game night on both kingdom games, shows the facts a joiner needs, and shows the boards between rounds.</p></div></header>
     <section class="play-section"><h2>The night</h2>
       <div class="bp-dialog-actions">
         <button type="button" class="bp-primary" id="night-start">START THE NIGHT</button>
         <button type="button" id="night-refresh">READ THE BOARDS AGAIN</button>
         <button type="button" id="night-end">END THE NIGHT</button>
       </div>
-      <p class="hint">Start runs a Kart race night and a Clash session on this desk. End closes both and writes the results to the boards. The boards below are read again when this page comes back into view, and when you press the button — they change only when a race or match has finished and been written down.</p>
+      <p class="hint">Start runs a Kart race night and a Clash session on this desk. End closes both and writes the results to the boards. The boards below are read again when this page comes back into view, and when you press the button: they change only when a race or match has finished and been written down.</p>
       <p id="night-status" class="hint">${escapeHtml(playState.nightStatus || "")}</p>
     </section>
     <section class="play-section"><h2>Who is serving</h2>
@@ -2351,7 +2351,7 @@ async function playLaunch(entryId, button) {
     const request = PlayLib.launchRequest(entryId);
     const answer = await playRequest(request.method, request.path, request.body);
     playState.launchStatus = answer && answer.status === "launched"
-      ? "Launched — the game is starting on this desk."
+      ? "Launched: the game is starting on this desk."
       : "The desk took the game.";
   } catch (error) {
     playState.launchStatus = playCleanError(error);
@@ -2436,7 +2436,7 @@ function renderForetoldDoor(slug, name, sigil) {
   // button; until then they say what is true.
   const contribute = CONTRIBUTE_URL
     ? `<a class="btn secondary" href="${escapeHtml(CONTRIBUTE_URL)}" target="_blank" rel="noreferrer">Help build this &rarr;</a>`
-    : `<span class="foretold-soon">Help build this — the public repository opens when the app ships.</span>`;
+    : `<span class="foretold-soon">Help build this: the public repository opens when the app ships.</span>`;
 
   return `<section class="foretold-room">
       <div class="foretold-sigil" aria-hidden="true">${textGlyph(sigil)}</div>
@@ -2524,7 +2524,7 @@ const plazaMediaCache = new Map(); // wall id -> object URL
  *  published pictures, served as the stripped copies the
  *  Core keeps for the wall — never the library originals. */
 function renderPlazaWallSection() {
-  const intro = (FacesLib && FacesLib.PLAZA_INTRO) || "The owner's public picture wall inside this house's Macksie world — the node's members can see these pictures here; they are not on the open internet.";
+  const intro = (FacesLib && FacesLib.PLAZA_INTRO) || "The owner's public picture wall inside this house's Macksie world: the node's members can see these pictures here; they are not on the open internet.";
   const emptyWords = (FacesLib && FacesLib.PLAZA_EMPTY_WORDS) || "No pictures on the Plaza yet. Pictures the owner puts up from Photos will stand here.";
   let body = "";
   if (plazaState.wallError) {
@@ -2642,7 +2642,7 @@ function renderPlaza() {
       </div>
     </div>`;
 
-  return `${head}${renderPlazaWallSection()}${composePanel}<nav class="plaza-crumbs">${plazaCrumbs()}</nav><p class="hint plaza-apps">Also on the Plaza: <a href="#/tally">Tally — polls</a> · <a href="#/proof">Proof — fact-checking</a></p>${body}`;
+  return `${head}${renderPlazaWallSection()}${composePanel}<nav class="plaza-crumbs">${plazaCrumbs()}</nav><p class="hint plaza-apps">Also on the Plaza: <a href="#/tally">Tally: polls</a> · <a href="#/proof">Proof: fact-checking</a></p>${body}`;
 }
 
 function plazaCrumbs() {
@@ -3046,7 +3046,7 @@ async function ivyPostComment() {
   const draft = document.getElementById("ivy-comment-draft");
   const note = document.getElementById("ivy-comment-note");
   const body = draft?.value.trim();
-  if (!body) { if (note) { note.className = "form-note err"; note.textContent = "Write a comment first — the comment box is empty."; } return; }
+  if (!body) { if (note) { note.className = "form-note err"; note.textContent = "Write a comment first: the comment box is empty."; } return; }
   if (!ivyState.commentsFor) return;
   try {
     const raw = await ivyApi(
@@ -3373,7 +3373,7 @@ function renderIvy() {
       commentsPanel = `
         <section class="ivy-comments-panel">
           <div class="ivy-player-bar">
-            <h3 style="margin:0">Comments${clip ? ` — ${escapeHtml(clip.title)}` : ""}</h3>
+            <h3 style="margin:0">Comments${clip ? `: ${escapeHtml(clip.title)}` : ""}</h3>
             <button class="btn small" data-ivy-close-comments>Close</button>
           </div>
           ${list}
@@ -3491,8 +3491,8 @@ function renderIvy() {
         <div class="form-row">
           <label for="ivy-upload-audience">Who may see it</label>
           <select id="ivy-upload-audience">
-            <option value="private">Private — only me</option>
-            <option value="public">Public — on the Ivy</option>
+            <option value="private">Private, only me</option>
+            <option value="public">Public: on the Ivy</option>
           </select>
         </div>
         <div class="form-row">
@@ -3617,7 +3617,7 @@ function renderPersonCards() {
         </div>
         ${
           awaitingMe
-            ? `<div class="sync-line"><span class="badge warn">REQUEST</span><span>awaiting your decision — <a href="#/kin">review</a></span></div>`
+            ? `<div class="sync-line"><span class="badge warn">REQUEST</span><span>awaiting your decision: <a href="#/kin">review</a></span></div>`
             : ""
         }
         ${
@@ -3780,7 +3780,7 @@ function renderPhoneSection() {
       <div class="form-row">
         <label for="phone-code">Code from the text</label>
         <input id="phone-code" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="The code in the text message" />
-        <p class="hint">Type the code exactly as it arrived. Codes go stale — if it does not work, add the number again to get a fresh one.</p>
+        <p class="hint">Type the code exactly as it arrived. Codes go stale, if it does not work, add the number again to get a fresh one.</p>
       </div>
       <button class="btn primary" id="phone-verify" type="button">Prove this number is mine</button>`;
   }
@@ -3788,7 +3788,7 @@ function renderPhoneSection() {
     body += `<div style="margin-top:10px"><button class="btn" id="phone-remove" type="button">Remove my number</button></div>`;
   }
   if (off) {
-    body += `<p class="hint">The boxes stay shut until phone numbers are switched on — there is nowhere for a code to come from yet.</p>`;
+    body += `<p class="hint">The boxes stay shut until phone numbers are switched on: there is nowhere for a code to come from yet.</p>`;
   }
   return `<div class="card" id="phone-section">${body}${phoneState.note ? `<div class="form-note">${escapeHtml(phoneState.note)}</div>` : ""}</div>`;
 }
@@ -3866,7 +3866,7 @@ function renderKinPicker() {
         : null;
       const where = person.onThisNode
         ? person.accountState === "pending"
-          ? "invited — not joined yet"
+          ? "invited, not joined yet"
           : "on this node"
         : "already in your Kin world";
       const invited = person.invitedBy ? ` · invited by ${escapeHtml(person.invitedBy)}` : "";
@@ -3877,11 +3877,11 @@ function renderKinPicker() {
         return `<article class="person-card kin-person">${inner}<div class="hint">You already have a ${escapeHtml(person.relationshipState)} relationship with ${escapeHtml(person.displayName)}.</div></article>`;
       }
       const chosen = selected && selected.identity === person.identity;
-      return `<button type="button" class="person-card kin-person kin-pick${chosen ? " selected" : ""}" data-kin-pick="${escapeHtml(person.identity)}">${inner}<div class="hint">${chosen ? "Chosen — give them a label below and send the proposal." : "Tap to propose a relationship with this person."}</div></button>`;
+      return `<button type="button" class="person-card kin-person kin-pick${chosen ? " selected" : ""}" data-kin-pick="${escapeHtml(person.identity)}">${inner}<div class="hint">${chosen ? "Chosen: give them a label below and send the proposal." : "Tap to propose a relationship with this person."}</div></button>`;
     })
     .join("");
   return `
-    <p class="page-sub">Choose a person you know, give them a label, and send the proposal. This list is only people on this node and people already in your Kin world — there is no discovery and there are no strangers here.</p>
+    <p class="page-sub">Choose a person you know, give them a label, and send the proposal. This list is only people on this node and people already in your Kin world: there is no discovery and there are no strangers here.</p>
     ${view.count === 0 ? `${emptyStateHtml("No one else is on this node yet.", "", "compact")}` : `<div class="grid">${cards}</div>`}
     <div class="card" style="margin-top:12px">
       <form id="propose-form" data-nosubmit>
@@ -4149,7 +4149,7 @@ function renderCom() {
     .reverse();
   return `
     <h1 class="page-title">Com</h1>
-    <p class="page-sub">End-to-end encrypted messaging. Messages are encrypted before they reach the Core — only the recipient's X25519 key can decrypt them.</p>
+    <p class="page-sub">End-to-end encrypted messaging. Messages are encrypted before they reach the Core, only the recipient's X25519 key can decrypt them.</p>
 
     <h2 class="section-title">Key exchange</h2>
     <div class="card">
@@ -4170,7 +4170,7 @@ function renderCom() {
                 .join("") +
               `</div>`
       }
-      <p class="hint">This Core holds this device's exchange key. Asking it to publish signs that key under this node's identity — you never type a key here, and the desktop never makes one up.</p>
+      <p class="hint">This Core holds this device's exchange key. Asking it to publish signs that key under this node's identity: you never type a key here, and the desktop never makes one up.</p>
       <div class="item-actions" style="margin-top:10px">
         <button class="btn" id="com-publish">Ask this Core to publish its key</button>
       </div>
@@ -4414,7 +4414,7 @@ async function bindPage(page) {
 // One helper for all three Plaza create flows: validate the field, post to
 // the Keep, report back through the in-page note, then refresh the view.
 async function plazaSubmit(noteEl, fieldValue, path, body, okMsg, refresh) {
-  if (!fieldValue) { noteEl.className = "form-note err"; noteEl.textContent = "That box is empty — write something first, then try again."; return; }
+  if (!fieldValue) { noteEl.className = "form-note err"; noteEl.textContent = "That box is empty: write something first, then try again."; return; }
   noteEl.className = "form-note"; noteEl.textContent = "Submitting…";
   try {
     await apiPost(path, body);
@@ -4520,7 +4520,7 @@ async function onAction(e) {
         responder_label: accepted ? "accepted relation" : "declined",
         accepted,
       });
-      const msg = r.delivered === "local" ? "Recorded." : r.delivered === "remote" ? "Accepted by their Core." : "Recorded — waiting for their Core.";
+      const msg = r.delivered === "local" ? "Recorded." : r.delivered === "remote" ? "Accepted by their Core." : "Recorded: waiting for their Core.";
       toast("Relationship", msg, r.delivered === "queued" ? "" : "ok");
       refreshAll();
     } else if (action === "end") {
@@ -4574,7 +4574,7 @@ async function proposeRelationship(e) {
         label,
       ),
     );
-    const d = r.delivered === "remote" ? "their Core accepted it now." : r.delivered === "local" ? "recorded locally." : "queued — waiting for their Core to come online.";
+    const d = r.delivered === "remote" ? "their Core accepted it now." : r.delivered === "local" ? "recorded locally." : "queued: waiting for their Core to come online.";
     note.className = "form-note ok";
     note.textContent = `Proposal sent; ${d}`;
     kinPickerState.selectedIdentity = "";
@@ -4596,7 +4596,7 @@ function showRevokeModal(grantId) {
   backdrop.innerHTML = `<div class="modal" role="dialog" aria-modal="true">
     <h3>Revoke this grant?</h3>
     <p>${escapeHtml(sentence)}</p>
-    <p>Revoking stops <strong>future</strong> authorization. It cannot erase photos or files the recipient already downloaded while access was active — no software can promise that honestly. If the recipient is offline, the revocation waits in the outbox until they reconnect.</p>
+    <p>Revoking stops <strong>future</strong> authorization. It cannot erase photos or files the recipient already downloaded while access was active, no software can promise that honestly. If the recipient is offline, the revocation waits in the outbox until they reconnect.</p>
     <div class="modal-actions">
       <button class="btn" data-modal-close>Cancel</button>
       <button class="btn danger" id="revoke-confirm">Revoke access</button>
@@ -4621,7 +4621,7 @@ function showRevokeModal(grantId) {
         r.delivered === "remote"
           ? "Their Core accepted the revocation now."
           : r.delivered === "queued"
-            ? "Revocation queued — waiting for the offline peer. Future access is refused on this device."
+            ? "Revocation queued: waiting for the offline peer. Future access is refused on this device."
             : "Revocation recorded locally.",
         r.delivered === "queued" ? "" : "ok",
       );
@@ -4654,7 +4654,7 @@ async function issueAlbumGrant(e) {
       audience_device_id: device,
       constraints: {},
     });
-    const d = r.delivered === "remote" ? "their Core accepted it now." : r.delivered === "queued" ? "queued — waiting for the offline peer." : r.delivered === "local" ? "recorded locally." : "queued.";
+    const d = r.delivered === "remote" ? "their Core accepted it now." : r.delivered === "queued" ? "queued: waiting for the offline peer." : r.delivered === "local" ? "recorded locally." : "queued.";
     note.className = "form-note ok";
     note.textContent = `Grant issued; ${d}`;
     if (r.delivered === "queued") {
@@ -4849,7 +4849,7 @@ async function dp0SessionRawRequest(method, path, { bodyBase64, headers }) {
   if (!dp0.session) throw new Error("Sign in first.");
   await dp0.session.ensureFresh();
   const token = dp0.session.accessToken();
-  if (!token) throw new Error("Sign in first — these shelves belong to the member.");
+  if (!token) throw new Error("Sign in first: these shelves belong to the member.");
   const viaShell = dp0Invoke("session_raw_request", {
     method, path, bodyBase64: bodyBase64 || "", token, uploadHeaders: headers || {},
   });
@@ -4880,12 +4880,33 @@ async function dp0SessionRawRequest(method, path, { bodyBase64, headers }) {
 
 function roomErrorHtml(message) {
   if (String(message).includes(TROLL_ROOM_SENTENCE)) {
-    return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Save your account to open this room.</strong> Pick a name and a password. You stay a troll — now a named one — and everything you made stays.</p><button type="button" class="btn primary" data-signin="1">Save your account</button></div>`;
+    return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Save your account to open this room.</strong> Pick a name and a password. You stay a troll: now a named one, and everything you made stays.</p><button type="button" class="btn primary" data-signin="1">Save your account</button></div>`;
   }
   if (String(message).includes(SIGNED_OUT_SENTENCE)) {
     return `<div class="signin-card" role="status"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#xu-symbol" width="100" height="100"></use></svg><p><strong>Sign in to open this room.</strong> What is kept here is yours.</p><button type="button" class="btn primary" data-signin="1">Sign in</button></div>`;
   }
-  return `<div class="banner bad">${escapeHtml(message)}</div>`;
+  return `<div class="banner bad">${escapeHtml(plainCoreWords(message))}</div>`;
+}
+
+/** A room's error in plain words (lane UI-Overhaul, 2026-12-22). The Core's
+ *  own sentences pass through as they are; what is not a sentence (an HTTP
+ *  code, a JSON body, a browser's network message) becomes one. */
+function plainCoreWords(message) {
+  const raw = String(message && message.message ? message.message : message || "");
+  const status = Number((/HTTP (\d{3})/.exec(raw) || [])[1]) || 0;
+  let text = raw.replace(/^(Error: )?(Core returned )?(an? )?HTTP \d{3}:?\s*/, "").trim();
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed.error === "string") text = parsed.error;
+    else if (parsed && typeof parsed.message === "string") text = parsed.message;
+    else if (parsed && typeof parsed === "object") text = "";
+  } catch { /* not JSON: the words stand */ }
+  if (!status && /failed to fetch|networkerror|load failed|no shell|connection refused|timed? ?out/i.test(raw)) {
+    return "Macksie is not answering on this computer right now. Try again in a moment.";
+  }
+  if (status >= 500 && (!text || /[{}<>]/.test(text))) return "Something went wrong on this computer's Macksie. Try again in a moment.";
+  if (!text || /[{}<>]/.test(text) || /^\w*Error\b/.test(text)) return "This room could not open just now. Try again in a moment.";
+  return text;
 }
 
 /** A room that refused while signed out keeps that refusal. Once the
@@ -5024,21 +5045,21 @@ function renderLibraryPhotosSection() {
   if (libState.error && !summary) {
     return `<section class="portrait-gallery" aria-label="Your photos">
       <h2 class="section-title">Your photos</h2>
-      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
+      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library: they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
       ${roomErrorHtml(libState.error)}
     </section>`;
   }
   if (!summary) {
     return `<section class="portrait-gallery" aria-label="Your photos">
       <h2 class="section-title">Your photos</h2>
-      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
+      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library: they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
       <p class="hint">Fetching your shelves&hellip;</p>
     </section>`;
   }
   if (!summary.pictures.lit) {
     return `<section class="portrait-gallery" aria-label="Your photos">
       <h2 class="section-title">Your photos</h2>
-      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
+      <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library: they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
       ${emptyStateHtml(summary.pictures.words, "", "compact")}
     </section>`;
   }
@@ -5067,7 +5088,7 @@ function renderLibraryPhotosSection() {
     ? `<div class="banner bad">${escapeHtml(libState.plazaError)}</div>` : "";
   return `<section class="portrait-gallery" aria-label="Your photos">
     <h2 class="section-title">Your photos <span class="count">${photos.total}</span></h2>
-    <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library — they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
+    <p class="page-sub">Your pictures on this node, served to you only. Pictures uploaded through this app are stripped at the door. Pictures that arrive by sync keep their camera notes in your own library: they are your files, on your machines. Putting a picture on the Plaza strips the copy the Plaza serves, always.</p>
     ${wallLine}
     ${frames}
     <div class="card" style="margin-top:12px">
@@ -5202,7 +5223,7 @@ async function libraryUploadFrom(inputId, noteId, shelf, folder) {
     const landed = await dp0Faces().libraryUpload(shelf, file.name, bodyBase64, folder || "");
     libState.note = shelf === "pictures"
       ? (landed.stripped === "yes"
-        ? `Uploaded as ${landed.path} — the Core stripped its location and camera notes at the door.`
+        ? `Uploaded as ${landed.path}: the Core stripped its location and camera notes at the door.`
         : `Uploaded as ${landed.path}.`)
       : "";
     if (note) {
@@ -5231,7 +5252,7 @@ async function libraryPlazaAct(relPath, publish) {
     const faces = dp0Faces();
     if (publish) await faces.libraryPublish(relPath);
     else await faces.libraryUnpublish(relPath);
-    libState.plazaNote = publish ? "On your Plaza now — the copy there is stripped of location and camera notes." : "Off your Plaza — that picture is private again.";
+    libState.plazaNote = publish ? "On your Plaza now: the copy there is stripped of location and camera notes." : "Off your Plaza: that picture is private again.";
     libState.plazaNoteTone = "ok";
     try { libState.plazaWall = await faces.libraryPlaza(); libState.plazaError = null; } catch { /* the note stands; the wall reloads next visit */ }
     plazaState.wall = libState.plazaWall;
@@ -5287,7 +5308,7 @@ function renderPlayUploadCard() {
     : trayState.error
       ? roomErrorHtml(trayState.error)
       : tray.length === 0
-        ? `<p class="hint">The tray is empty. A game file the Core cannot place — its shelf is unclear, or one already stands under its name — waits here with its reason.</p>`
+        ? `<p class="hint">The tray is empty. A game file the Core cannot place: its shelf is unclear, or one already stands under its name: waits here with its reason.</p>`
         : `<div class="item-list">${tray.map((item) => `
             <div class="item">
               <div class="item-title"><span>${escapeHtml(item.filename)}</span><span class="badge warn">IN THE TRAY</span></div>
@@ -5300,9 +5321,9 @@ function renderPlayUploadCard() {
             </div>`).join("")}</div>`;
   return `<section class="card" style="margin-top:16px" aria-label="Add a game">
     <h3>Add a game you own</h3>
-    <p class="hint">Pick a game file and this desk uploads it to your Core, which shelves it under its system — or holds it in the tray below with the reason, in plain words.</p>
+    <p class="hint">Pick a game file and this desk uploads it to your Core, which shelves it under its system, or holds it in the tray below with the reason, in plain words.</p>
     <div class="form-row"><label for="play-upload-file">Choose a game file</label><input id="play-upload-file" type="file" /></div>
-    <div class="form-row"><label for="play-upload-system">Shelf (optional — the Core can usually tell from the file's ending)</label>
+    <div class="form-row"><label for="play-upload-system">Shelf (optional: the Core can usually tell from the file's ending)</label>
     <input id="play-upload-system" type="text" placeholder="e.g. gb" autocomplete="off" /></div>
     <button class="btn primary" id="play-upload-go">Upload game</button>
     <div class="form-note ${escapeHtml(trayState.uploadTone)}" id="play-upload-note">${escapeHtml(trayState.uploadNote)}</div>
@@ -5370,7 +5391,7 @@ function bindPlayUpload() {
       const system = (document.querySelector(`[data-tray-system="${CSS.escape(id)}"]`)?.value || "").trim();
       const note = document.getElementById("play-tray-note");
       if (!system) {
-        trayState.note = "Name the shelf first — the word the shelf goes by, like gb.";
+        trayState.note = "Name the shelf first: the word the shelf goes by, like gb.";
         trayState.noteTone = "err";
         if (note) { note.className = "form-note err"; note.textContent = trayState.note; }
         return;
@@ -5395,7 +5416,7 @@ function bindPlayUpload() {
       const id = button.getAttribute("data-tray-back");
       try {
         await dp0Faces().playTrayTakeBack(id);
-        trayState.note = "Taken back — it is gone from this node.";
+        trayState.note = "Taken back: it is gone from this node.";
         trayState.noteTone = "ok";
         await loadTray();
       } catch (error) {
@@ -5436,7 +5457,7 @@ function renderAllApps() {
             <span class="allapp-name">${escapeHtml(app.name)}</span>
           </button>`).join("")}</div>`;
   return `
-    <header class="module-head"><div><span class="eyebrow">MACKSIE / SPACE 30 · ALL APPS</span><h1 class="page-title">All Apps</h1><p class="page-sub">Every app on this computer, in one place. Search for an app, then choose it to open it — it opens on this computer, outside Macksie, and stays open when Macksie closes.</p></div><span class="badge neutral">${st.apps ? `${st.apps.length} APPS` : "READING"}</span></header>
+    <header class="module-head"><div><span class="eyebrow">MACKSIE / SPACE 30 · ALL APPS</span><h1 class="page-title">All Apps</h1><p class="page-sub">Every app on this computer, in one place. Search for an app, then choose it to open it: it opens on this computer, outside Macksie, and stays open when Macksie closes.</p></div><span class="badge neutral">${st.apps ? `${st.apps.length} APPS` : "READING"}</span></header>
     ${renderCoreBanner()}
     <label class="module-search"><span>SEARCH YOUR APPS</span><input id="allapps-search" type="search" autocomplete="off" placeholder="Type an app's name" value="${escapeHtml(st.query)}" /><small id="allapps-count">${st.apps ? `${shown.length} of ${st.apps.length} shown` : ""}</small></label>
     ${st.error ? (typeof roomErrorHtml === "function" ? roomErrorHtml(st.error) : `<div class="banner bad">${escapeHtml(st.error)}</div>`) : ""}
@@ -5537,7 +5558,7 @@ function renderSyncFace() {
        <dl class="kv">
          <dt>Held by</dt><dd>${backup.heldBy ? escapeHtml(backup.heldBy) : "no holder paired"}</dd>
          <dt>This member holds for</dt><dd>${backup.holdsFor ? escapeHtml(backup.holdsFor) : "nobody"}</dd>
-         <dt>Last run</dt><dd>${backup.lastRun ? (backup.lastRun.complete ? `finished — ${backup.lastRun.files} files` : "did not finish") : "none recorded"}</dd>
+         <dt>Last run</dt><dd>${backup.lastRun ? (backup.lastRun.complete ? `finished: ${backup.lastRun.files} files` : "did not finish") : "none recorded"}</dd>
        </dl>`;
   const meshSection = peers === null
     ? `<p class="hint">Asking the Core who else is on the mesh&hellip;</p>`
@@ -5549,7 +5570,7 @@ function renderSyncFace() {
   return `
     <div class="item-actions"><a class="btn small" href="#/files">&larr; Back to your Files</a></div>
     <h1 class="page-title">Sync</h1>
-    <p class="page-sub">How this machine's files stay in step: Syncthing moves the folders, the Core keeps the member backup, and the mesh names the other nodes. This face only reads — it changes nothing.</p>
+    <p class="page-sub">How this machine's files stay in step: Syncthing moves the folders, the Core keeps the member backup, and the mesh names the other nodes. This face only reads: it changes nothing.</p>
     ${syncState.error ? roomErrorHtml(syncState.error) : ""}
     <h2 class="section-title">Syncthing on this machine</h2>
     ${syncthingSection}
@@ -5651,7 +5672,7 @@ function renderMailFace() {
       ? `<p class="hint fetch-fail">The letters could not be fetched.</p>`
       : `<p class="hint">The letters are being fetched&hellip;</p>`;
   } else if (!inbox.mailSet) {
-    body = `${emptyStateHtml("No letters yet — the mail has not been tied to your name.", "", "compact")}`;
+    body = `${emptyStateHtml("No letters yet: the mail has not been tied to your name.", "", "compact")}`;
   } else {
     const inFolder = mailState.folder === "INBOX";
     const list = inbox.letters.length === 0
@@ -5682,7 +5703,7 @@ function renderMailFace() {
   }
   return `${talkTabsHtml("mail")}
     <h1 class="page-title">Mail</h1>
-    <p class="page-sub">Your letters, read and written through your home Core. The letters live on the Macksie mail server (mail.macksie.com), not on this computer — and any mail app can read them too, over IMAP. This face is one road to them, not the only one.</p>
+    <p class="page-sub">Your letters, read and written through your home Core. The letters live on the Macksie mail server (mail.macksie.com), not on this computer, and any mail app can read them too, over IMAP. This face is one road to them, not the only one.</p>
     <p class="hint">${escapeHtml(FacesLib.MAIL_INTRO)}</p>
     ${mailState.error ? roomErrorHtml(mailState.error) : ""}
     ${body}
@@ -5744,7 +5765,7 @@ function tallyList(title, polls, empty) {
 
 function tallyResultsHtml(poll) {
   const T = window.TallyLib;
-  if (!poll.results_visible) return `<p class="hint tally-hidden">The count is hidden until you vote — no bandwagoning.</p>`;
+  if (!poll.results_visible) return `<p class="hint tally-hidden">The count is hidden until you vote, no bandwagoning.</p>`;
   const rows = T.resultRows(poll);
   const modes = T.TALLY_RESULT_MODES.map((m) => `<button class="btn tally-mode${tallyState.mode === m.id ? " on" : ""}" data-tally-mode="${m.id}" aria-pressed="${tallyState.mode === m.id}">${m.name}</button>`).join("");
   const body = rows.map((r) => {
@@ -5778,7 +5799,7 @@ function tallyBallotHtml(poll) {
     inner = `<input type="range" aria-label="Slide between 0 and 100" min="0" max="100" value="${mine == null ? 50 : mine}" id="tally-scale" /><output id="tally-scale-out">${mine == null ? 50 : mine}</output><button class="btn tally-big" id="tally-send-scale">Send</button>`;
   }
   const suggest = ["pick_one", "pick_many", "ranked"].includes(poll.kind) && !poll.yes_no
-    ? `<details class="tally-suggest"><summary>Suggest another choice</summary><label class="field"><span>Your choice</span><input type="text" id="tally-suggest-label" maxlength="120" /></label><button class="btn" id="tally-suggest-send">Suggest it — the asker decides</button></details>` : "";
+    ? `<details class="tally-suggest"><summary>Suggest another choice</summary><label class="field"><span>Your choice</span><input type="text" id="tally-suggest-label" maxlength="120" /></label><button class="btn" id="tally-suggest-send">Suggest it: the asker decides</button></details>` : "";
   const waiting = (poll.waiting_suggestions || []).map((w) => poll.asker === (dp0.session && dp0.session.member && dp0.session.member())
     ? `<div class="item"><span>${escapeHtml(w.label)} <span class="hint">suggested by ${escapeHtml(w.suggested_by || "")}</span></span> <button class="btn" data-tally-approve="${escapeHtml(w.choice_id)}">Add it</button> <button class="btn" data-tally-decline="${escapeHtml(w.choice_id)}">Not this one</button></div>`
     : `<div class="item hint">Your suggestion “${escapeHtml(w.label)}” is waiting for the asker.</div>`).join("");
@@ -5794,7 +5815,7 @@ function renderTallyFace() {
   if (tallyState.view === "poll" && tallyState.poll && tallyState.poll.poll_id !== routeId) tallyState.poll = null;
   if (tallyState.error) return `${head}${roomErrorHtml(tallyState.error)}`;
   if (tallyState.view === "ask") {
-    const kinds = T.TALLY_KINDS.map((k) => `<option value="${k.id}">${escapeHtml(k.name)} — ${escapeHtml(k.hint)}</option>`).join("");
+    const kinds = T.TALLY_KINDS.map((k) => `<option value="${k.id}">${escapeHtml(k.name)}: ${escapeHtml(k.hint)}</option>`).join("");
     const closes = T.TALLY_CLOSES.map((c) => `<option value="${c.id}"${c.id === "day" ? " selected" : ""}>${c.name}</option>`).join("");
     const attach = T.TALLY_ATTACH.map((a) => `<option value="${a.id}">${a.name}</option>`).join("");
     const boxes = [1, 2, 3, 4, 5, 6].map((n) => `<label class="field"><span>Choice ${n}</span><input type="text" class="tally-choice" maxlength="120" /></label>`).join("");
@@ -6019,9 +6040,9 @@ function proofCountHtml(claim) {
 function proofStampHtml(claim) {
   const P = window.ProofLib;
   const s = claim.stamp;
-  if (!s) return `<div class="proof-stampbox proof-none"><span class="proof-stamp-word">NO STAMP YET</span><p class="hint">${escapeHtml(P.statusWords(claim))}. A knight or dame stamps once the evidence is strong — and never without a source.</p></div>`;
+  if (!s) return `<div class="proof-stampbox proof-none"><span class="proof-stamp-word">NO STAMP YET</span><p class="hint">${escapeHtml(P.statusWords(claim))}. A knight or dame stamps once the evidence is strong, and never without a source.</p></div>`;
   const keys = (s.key_evidence || []).map((id) => (claim.evidence || []).find((e) => e.evidence_id === id)).filter(Boolean)
-    .map((e) => `<li>${e.url ? `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(e.kind_label)}</a>` : escapeHtml(e.kind_label)} — ${escapeHtml(e.note || e.url || "")}</li>`).join("");
+    .map((e) => `<li>${e.url ? `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(e.kind_label)}</a>` : escapeHtml(e.kind_label)}: ${escapeHtml(e.note || e.url || "")}</li>`).join("");
   return `<div class="proof-stampbox proof-${escapeHtml(s.verdict.toLowerCase())}">
     <span class="proof-stamp-word">${escapeHtml(s.verdict)}</span>
     <p>${escapeHtml(P.stampWords(s))}</p>
@@ -6037,14 +6058,14 @@ function proofEvidenceHtml(claim) {
     <div class="item-title"><span class="badge proof-kind">${escapeHtml(e.kind_label)}</span> ${e.url ? `<a href="${escapeHtml(e.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(e.url)}</a>` : ""}</div>
     ${e.note ? `<p>${escapeHtml(e.note)}</p>` : ""}
     <div class="item-meta">brought by ${escapeHtml(e.member)} · ${escapeHtml(window.ProofLib.printedDate(e.added_at_unix))} · <span class="proof-solid-count">${e.solid_count} marked solid</span></div>
-    <button class="btn proof-solid${e.solid_by_me ? " on" : ""}" data-proof-solid="${escapeHtml(e.evidence_id)}" data-on="${e.solid_by_me ? "1" : "0"}" aria-pressed="${e.solid_by_me ? "true" : "false"}">${e.solid_by_me ? "Solid — taken back" : "Mark solid"}</button>
+    <button class="btn proof-solid${e.solid_by_me ? " on" : ""}" data-proof-solid="${escapeHtml(e.evidence_id)}" data-on="${e.solid_by_me ? "1" : "0"}" aria-pressed="${e.solid_by_me ? "true" : "false"}">${e.solid_by_me ? "Solid: taken back" : "Mark solid"}</button>
   </div>`).join("");
-  return items ? `<div class="item-list">${items}</div>` : emptyHintHtml("No evidence yet. Bring the first piece — voting opens when you do.");
+  return items ? `<div class="item-list">${items}</div>` : emptyHintHtml("No evidence yet. Bring the first piece: voting opens when you do.");
 }
 
 function proofEvidenceForm(prefix, button) {
   const P = window.ProofLib;
-  const kinds = P.PROOF_KINDS.map((k) => `<option value="${k.id}">${escapeHtml(k.name)} — ${escapeHtml(k.hint)}</option>`).join("");
+  const kinds = P.PROOF_KINDS.map((k) => `<option value="${k.id}">${escapeHtml(k.name)}: ${escapeHtml(k.hint)}</option>`).join("");
   return `<label class="field"><span>What kind of evidence</span><select id="${prefix}-kind">${kinds}</select></label>
     <label class="field"><span>A link (http:// or https://)</span><input type="url" id="${prefix}-url" maxlength="500" /></label>
     <label class="field"><span>A few words about it</span><textarea id="${prefix}-note" rows="2" maxlength="1000"></textarea></label>
@@ -6086,7 +6107,7 @@ function renderProofFace() {
       : `<p class="hint proof-locked">${escapeHtml(c.vote_note)}</p>`;
     const stampForm = c.status === "settled" ? "" : `<details class="tally-suggest"><summary>Stamp it (knights and dames)</summary>
       <label class="field"><span>The verdict</span><select id="proof-verdict">${P.PROOF_VERDICTS.map((v) => `<option>${v}</option>`).join("")}</select></label>
-      ${(c.evidence || []).map((e) => `<label class="tally-tick"><input type="checkbox" data-proof-key="${escapeHtml(e.evidence_id)}" /> ${escapeHtml(e.kind_label)} — ${escapeHtml((e.note || e.url || "").slice(0, 80))}</label>`).join("") || emptyHintHtml("No source, no stamp. Bring evidence first.")}
+      ${(c.evidence || []).map((e) => `<label class="tally-tick"><input type="checkbox" data-proof-key="${escapeHtml(e.evidence_id)}" /> ${escapeHtml(e.kind_label)}: ${escapeHtml((e.note || e.url || "").slice(0, 80))}</label>`).join("") || emptyHintHtml("No source, no stamp. Bring evidence first.")}
       <label class="field"><span>A line under the stamp (optional)</span><input type="text" id="proof-stamp-note" maxlength="500" /></label>
       <button class="btn tally-big" id="proof-stamp-send">Stamp it</button></details>`;
     const reopenForm = c.status === "settled" ? `<details class="tally-suggest"><summary>Reopen it with new evidence</summary><p class="hint">The old stamp stays in the history, dated.</p>${proofEvidenceForm("proof-reopen", "Reopen the claim")}</details>` : "";
@@ -6277,7 +6298,7 @@ function bindMailFace() {
   document.getElementById("mail-send")?.addEventListener("click", async () => {
     keepDraft();
     const to = mailState.draftTo.trim();
-    if (!to || !mailState.draftBody.trim()) { mailState.note = !to ? "Write who the letter is for first — the To box is empty." : "Write the letter first — the letter box is empty."; mailState.noteTone = "err"; repaint(); return; }
+    if (!to || !mailState.draftBody.trim()) { mailState.note = !to ? "Write who the letter is for first: the To box is empty." : "Write the letter first: the letter box is empty."; mailState.noteTone = "err"; repaint(); return; }
     try {
       const sent = await dp0Faces().mailSend(to, mailState.draftSubject.trim(), mailState.draftBody);
       if (!sent.sent) throw new Error("The letter could not be sent.");
@@ -6492,7 +6513,7 @@ function plannerCalendarHtml() {
     </div>
     <table class="pl-cal"><thead><tr>${FacesLib.PLANNER_WEEKDAY_SHORT.map((name) => `<th>${name}</th>`).join("")}</tr></thead>
     <tbody>${view.weeks.map((week) => `<tr>${week.map((cell) => cell === null ? `<td class="pl-cal-off"></td>` : `<td><button class="btn pl-cal-day${cell.isToday ? " btn-on" : ""}${cell.stamp === agendaDay ? " pl-cal-picked" : ""}" type="button" data-pl-day="${escapeHtml(cell.stamp)}">${cell.day}${cell.dueCount ? ` · ${cell.dueCount} due` : ""}${cell.habitCount ? ` · ${cell.habitCount} habit${cell.habitCount === 1 ? "" : "s"}` : ""}</button></td>`).join("")}</tr>`).join("")}</tbody></table>
-    <h2 class="section-title">That day — ${escapeHtml(agendaDay)}</h2>
+    <h2 class="section-title">That day: ${escapeHtml(agendaDay)}</h2>
     ${agenda.due.length === 0 && agenda.habits.length === 0 ? emptyHintHtml(`Nothing stands on that day.`) : `<div class="item-list">
       ${agenda.due.map((item) => `<div class="item" data-pl-agenda="${escapeHtml(item.id)}" style="cursor:pointer"><div class="item-title"><span>${escapeHtml(item.words)}</span><span class="badge neutral">Due</span></div><div class="item-meta">Pick it to change it.</div></div>`).join("")}
       ${agenda.habits.map((item) => `<div class="item" data-pl-agenda="${escapeHtml(item.id)}" style="cursor:pointer"><div class="item-title"><span>${escapeHtml(item.words)}</span><span class="badge ${item.doneThatDay ? "ok" : "neutral"}">${item.doneThatDay ? "Done that day" : "Habit"}</span></div><div class="item-meta">Pick it to change it.</div></div>`).join("")}
@@ -6595,7 +6616,7 @@ function bindPlannerFace() {
 
   document.getElementById("pl-list-create")?.addEventListener("click", async () => {
     const name = plannerState.newListName.trim();
-    if (!name) { plannerState.note = "Write the new list's name first — the List name box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
+    if (!name) { plannerState.note = "Write the new list's name first: the List name box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
     await plannerMutate(async (faces) => {
       const made = await faces.plannerCreateList(name, plannerState.newListKind);
       plannerState.newListName = "";
@@ -6606,7 +6627,7 @@ function bindPlannerFace() {
   });
   document.getElementById("pl-rename-save")?.addEventListener("click", async () => {
     const name = (plannerState.renameDraft != null ? plannerState.renameDraft : "").trim();
-    if (!name) { plannerState.note = "Write the list's new name first — the List name box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
+    if (!name) { plannerState.note = "Write the list's new name first: the List name box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
     if (!plannerState.selectedListId) return;
     await plannerMutate(async (faces) => {
       await faces.plannerRenameList(plannerState.selectedListId, name, plannerToday());
@@ -6642,7 +6663,7 @@ function bindPlannerFace() {
   document.getElementById("pl-item-save")?.addEventListener("click", async () => {
     keepForm();
     const words = plannerState.formWords.trim();
-    if (!words) { plannerState.note = "Write the item's words first — the Words box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
+    if (!words) { plannerState.note = "Write the item's words first: the Words box is empty."; plannerState.noteTone = "err"; plannerRepaint(); return; }
     const dueAt = FacesLib.plannerUnixFromInput(plannerState.formDue);
     const remindAt = FacesLib.plannerUnixFromInput(plannerState.formRemind);
     if (plannerState.editingItemId) {
@@ -7264,13 +7285,13 @@ function talkMessageHtml(message, me) {
     return `<div class="talk-system">${escapeHtml(message.body)}</div>`;
   }
   if (message.removed) {
-    return `<div class="talk-msg ${outgoing ? "out" : "in"} talk-removed"><span class="hint">Removed by the Table — its words are withheld.</span></div>`;
+    return `<div class="talk-msg ${outgoing ? "out" : "in"} talk-removed"><span class="hint">Removed by the Table: its words are withheld.</span></div>`;
   }
   const voice = message.attachment
     ? `<div class="talk-voice" data-talk-voice-slot="${escapeHtml(message.attachment.id)}"><button type="button" class="btn small" data-talk-voice="${escapeHtml(message.attachment.id)}">Hear the voice note</button> <span class="hint">${escapeHtml(message.attachment.mime)} · ${formatBytes(message.attachment.sizeBytes)}</span></div>`
     : "";
   const proposal = message.proposal
-    ? `<div class="hint">A proposal rides on this message${message.proposal.stone ? ` — its stone: ${escapeHtml(message.proposal.stone)}` : ""}.</div>`
+    ? `<div class="hint">A proposal rides on this message${message.proposal.stone ? `: its stone: ${escapeHtml(message.proposal.stone)}` : ""}.</div>`
     : "";
   const vanish = message.vanishWords ? `<div class="hint">${escapeHtml(message.vanishWords)}</div>` : "";
   let body = "";
@@ -7413,7 +7434,7 @@ async function talkUploadBlob(blob, mime) {
   const uploaded = await dp0Faces().talkUploadVoice(base64, mime);
   if (!uploaded.id) throw new Error("The Core did not name that recording.");
   talkState.attachment = { id: uploaded.id, mime: uploaded.mime };
-  talkState.note = "Voice note ready — it rides with your words when you send.";
+  talkState.note = "Voice note ready: it rides with your words when you send.";
   talkState.noteTone = "ok";
 }
 
@@ -7542,7 +7563,7 @@ function bindTalkFace() {
     const to = (talkState.composingNew ? (document.getElementById("talk-to")?.value || talkState.draftTo) : (talkState.selected || talkState.draftTo) || "").trim();
     const bodyText = talkState.draftBody;
     if (!to) { talkState.note = "Name the member these words are for."; talkState.noteTone = "err"; repaint(); return; }
-    if (!bodyText.trim() && !talkState.attachment) { talkState.note = "Write a word first — or record a voice note."; talkState.noteTone = "err"; repaint(); return; }
+    if (!bodyText.trim() && !talkState.attachment) { talkState.note = "Write a word first, or record a voice note."; talkState.noteTone = "err"; repaint(); return; }
     try {
       const sent = await dp0Faces().talkSend(to, bodyText, talkState.vanish, talkState.attachment ? talkState.attachment.id : null);
       if (!sent || !sent.id) throw new Error("The Core gave no answer about that message.");
@@ -8054,7 +8075,7 @@ function dp0ActivateDialog(opts) {
     <label for="dp0-act-email">BACKUP EMAIL</label>
     <input id="dp0-act-email" type="email" autocomplete="email" spellcheck="false" />
     <small class="bp-field-hint">Where a way back in can be sent if you ever lose your word.</small>
-    <label for="dp0-act-claim">Sealed note (optional) — only if you were given one</label>
+    <label for="dp0-act-claim">Sealed note (optional), only if you were given one</label>
     <input id="dp0-act-claim" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
     <small class="bp-field-hint">Only if another house gave you a sealed note to bring with you. Otherwise leave it empty.</small>
     <p class="bp-error" id="dp0-act-error" role="alert"></p>
@@ -8081,7 +8102,7 @@ function dp0ActivateDialog(opts) {
       const username = overlay.querySelector("#dp0-act-name").value;
       const code = overlay.querySelector("#dp0-act-code").value;
       if (!dp0CanActivateHere()) return;
-      if (!username.trim() || !code.trim()) { show("Write your name and paste your code first — a box is empty."); return; }
+      if (!username.trim() || !code.trim()) { show("Write your name and paste your code first: a box is empty."); return; }
       try {
         const begun = await dp0.session.beginActivation(username, code);
         dp0CloseDialog();
@@ -8108,7 +8129,7 @@ function dp0ActivateDialog(opts) {
       return;
     }
     if (password.length < 12) { show("Your password needs at least 12 characters."); return; }
-    if (!backupEmail.trim()) { show("Write a backup email first — the box is empty."); return; }
+    if (!backupEmail.trim()) { show("Write a backup email first: the box is empty."); return; }
     try {
       const member = await dp0.session.completeActivation({ password, backupEmail, claim });
       dp0CloseDialog();
@@ -8173,7 +8194,7 @@ async function dp0RenderPendingJoins(overlay, member) {
     const row = document.createElement("div");
     row.className = "bp-dialog-actions";
     const label = document.createElement("span");
-    label.textContent = join.name + " (" + join.class + ") — code " + join.user_code;
+    label.textContent = join.name + " (" + join.class + "): code " + join.user_code;
     const approve = document.createElement("button");
     approve.type = "button";
     approve.className = "bp-primary";
@@ -8595,7 +8616,7 @@ function sentryTileHtml(camera) {
   const t = S.tileModel(camera);
   const picture = t.wantsPicture
     ? `<img class="sentry-pic" data-sentry-pic="${escapeHtml(t.id)}" alt="Live picture from ${escapeHtml(t.name)}" />`
-    : `<div class="sentry-pic sentry-off" aria-hidden="true">${t.on ? escapeHtml(t.word) : "Off — nothing is being watched"}</div>`;
+    : `<div class="sentry-pic sentry-off" aria-hidden="true">${t.on ? escapeHtml(t.word) : "Off, nothing is being watched"}</div>`;
   return `<div class="item sentry-tile${t.on ? " on" : ""}">
     <a href="#/sentry/${escapeHtml(t.id)}" class="sentry-tile-link">${picture}</a>
     <div class="item-title">${escapeHtml(t.name)} <span class="badge sentry-state sentry-${t.on ? "watching" : "off"}">${escapeHtml(t.word)}</span>${t.recording ? ` <span class="badge sentry-rec">Saving a clip</span>` : ""}</div>
@@ -8612,7 +8633,7 @@ function sentryAddHtml() {
   const found = a.found
     ? (a.found.length
       ? `<div class="item-list">${a.found.map((c, i) => `<button class="item sentry-found" data-sentry-found="${i}"><span class="item-title">${escapeHtml(c.name || "A camera")}</span> <span class="item-meta">${escapeHtml(c.hardware || "")} ${escapeHtml(c.address)}</span></button>`).join("")}</div>`
-      : emptyHintHtml("No cameras answered. Some networks hide them — type its address below instead."))
+      : emptyHintHtml("No cameras answered. Some networks hide them: type its address below instead."))
     : "";
   const tested = a.tested
     ? `<div class="item sentry-tested"><img class="sentry-pic" alt="What the camera shows" src="data:image/jpeg;base64,${a.tested.snapshot_jpeg_base64}" />
@@ -8620,10 +8641,10 @@ function sentryAddHtml() {
   return `<p><a href="#/sentry">← Sentry</a></p><h2 class="section-title">Add a camera</h2>
     <p class="hint">Adding a camera does not start watching. It will appear switched off, and only you can turn it on.</p>
     <div class="item"><div class="item-actions"><button class="btn tally-big" id="sentry-find">${a.searching ? "Looking…" : "Find cameras on my network"}</button></div>${found}</div>
-    ${field("sentry-address", "Or type its address", f.address, "text", "For example 192.168.1.60 — a camera must be on your own network.")}
+    ${field("sentry-address", "Or type its address", f.address, "text", "For example 192.168.1.60: a camera must be on your own network.")}
     ${field("sentry-user", "The camera's own name", f.username, "text", "The one you set in the camera's own app.")}
     ${field("sentry-pass", "The camera's own word (password)", f.password, "password")}
-    <div class="item-actions"><button class="btn" id="sentry-test">${a.busy ? "Checking…" : "Test it — show me what it sees"}</button></div>
+    <div class="item-actions"><button class="btn" id="sentry-test">${a.busy ? "Checking…" : "Test it: show me what it sees"}</button></div>
     ${tested}
     <details><summary>Advanced: the stream addresses</summary>
       ${field("sentry-rtsp", "Main picture address", f.rtsp_url || (a.tested ? a.tested.rtsp_url : ""), "text")}
@@ -8639,7 +8660,7 @@ function sentryRemoveHtml(camera) {
     <h2 class="section-title">Remove ${escapeHtml(camera.name)}</h2>
     <p>${escapeHtml(S.REMOVE_QUESTION)}</p>
     ${S.REMOVE_CHOICES.map((c) => `<div class="item-actions"><button class="btn tally-big" data-sentry-remove-choice="${c.id}">${escapeHtml(c.words)}</button> <span class="item-meta">${escapeHtml(c.detail)}</span></div>`).join("")}
-    <div class="item-actions"><button class="btn" id="sentry-remove-cancel">Cancel — keep the camera</button></div>
+    <div class="item-actions"><button class="btn" id="sentry-remove-cancel">Cancel: keep the camera</button></div>
   </div>`;
 }
 
@@ -8669,7 +8690,7 @@ function sentrySingleHtml(camera) {
        <div class="item-actions"><button class="btn" id="sentry-livevideo">Watch live video</button> <button class="btn" id="sentry-savelast">Save the last 30 seconds</button></div>
        ${sentryUi.liveUrl ? `<video class="sentry-player" controls autoplay muted src="${escapeHtml(sentryUi.liveUrl)}"></video>` : ""}
        ${sentryUi.liveNote ? `<p class="hint">${escapeHtml(sentryUi.liveNote)}</p>` : ""}`
-    : `<div class="sentry-pic sentry-off sentry-big">${t.on ? escapeHtml(t.word) : "Off — nothing is being watched. Turning it on is your choice alone."}</div>`;
+    : `<div class="sentry-pic sentry-off sentry-big">${t.on ? escapeHtml(t.word) : "Off, nothing is being watched. Turning it on is your choice alone."}</div>`;
   const sens = S.SENSITIVITY_WORDS.map(([n, words]) => `<option value="${n}"${camera.sensitivity === n ? " selected" : ""}>${escapeHtml(words)}</option>`).join("");
   const chosen = S.retentionChoiceFor(camera.retention);
   const ret = S.RETENTION_CHOICES.map((c) => `<option value="${c.id}"${c.id === chosen ? " selected" : ""}>${escapeHtml(c.words)}</option>`).join("");
@@ -8697,7 +8718,7 @@ function renderSentryFace() {
   if (route.view === "add") return `${head}${note}${sentryAddHtml()}`;
   if (route.view === "removed") {
     const rows = sentryUi.archives.map((a) => `<a class="item" href="#/sentry/removed/${escapeHtml(a.camera_id)}"><span class="item-title">${escapeHtml(a.name)}</span> <span class="item-meta">${a.clips} clips kept</span></a>`).join("");
-    return `${head}${note}<p><a href="#/sentry">← Sentry</a></p><h2 class="section-title">Removed cameras — clips you kept</h2>${rows || emptyHintHtml("No clips are being kept for removed cameras.")}`;
+    return `${head}${note}<p><a href="#/sentry">← Sentry</a></p><h2 class="section-title">Removed cameras: clips you kept</h2>${rows || emptyHintHtml("No clips are being kept for removed cameras.")}`;
   }
   if (route.view === "archive") {
     return `${head}${note}<p><a href="#/sentry/removed">← Removed cameras</a></p><h2 class="section-title">Kept clips</h2>${sentryClipsHtml({ id: route.id })}
@@ -8713,7 +8734,7 @@ function renderSentryFace() {
   const tiles = sentryUi.cameras.map(sentryTileHtml).join("");
   return `${head}${note}<p class="hint">${escapeHtml(S.SENTRY_PRIVACY_WORDS)}</p>
     <div class="item-actions"><a class="btn tally-big" href="#/sentry/add">Add a camera</a> <a class="btn" href="#/sentry/removed">Removed cameras</a></div>
-    ${tiles ? `<div class="sentry-grid">${tiles}</div>` : emptyHintHtml("No cameras yet. Add one — it will be off until you turn it on.")}`;
+    ${tiles ? `<div class="sentry-grid">${tiles}</div>` : emptyHintHtml("No cameras yet. Add one: it will be off until you turn it on.")}`;
 }
 
 function bindSentryFace() {
@@ -8965,7 +8986,7 @@ function renderKnowFace() {
       </div>`;
     }
     body = knowState.list.boards.length === 0
-      ? `${emptyStateHtml("No boards stand yet — a board is founded when a seed is planted and answered.", "", "compact")}`
+      ? `${emptyStateHtml("No boards stand yet: a board is founded when a seed is planted and answered.", "", "compact")}`
       : `<div class="item-list">${knowState.list.boards.map((b) => `
         <div class="item" data-know-board="${escapeHtml(b.topicId)}" style="cursor:pointer">
           <div class="item-title"><span>${escapeHtml(b.name || b.gift || "A board")}</span></div>
@@ -9001,7 +9022,7 @@ function bindKnowFace() {
   document.getElementById("know-first-body")?.addEventListener("input", (e) => { knowState.firstDraft = e.target.value; });
   document.getElementById("know-first-post")?.addEventListener("click", async () => {
     const text = (document.getElementById("know-first-body")?.value ?? knowState.firstDraft).trim();
-    if (!text) { knowState.note = "Write your first comment first — the box is empty."; knowState.noteTone = "err"; bbRepaint("know", renderKnowFace, bindKnowFace); return; }
+    if (!text) { knowState.note = "Write your first comment first: the box is empty."; knowState.noteTone = "err"; bbRepaint("know", renderKnowFace, bindKnowFace); return; }
     knowState.firstDraft = text;
     try {
       await dp0Faces().joiningPostFirstComment(text);
@@ -9012,7 +9033,7 @@ function bindKnowFace() {
   document.getElementById("know-body")?.addEventListener("input", (e) => { knowState.draftBody = e.target.value; });
   document.getElementById("know-post")?.addEventListener("click", async () => {
     const bodyText = (document.getElementById("know-body")?.value ?? knowState.draftBody).trim();
-    if (!bodyText) { knowState.note = "Write your post first — the box is empty."; knowState.noteTone = "err"; bbRepaint("know", renderKnowFace, bindKnowFace); return; }
+    if (!bodyText) { knowState.note = "Write your post first: the box is empty."; knowState.noteTone = "err"; bbRepaint("know", renderKnowFace, bindKnowFace); return; }
     if (!knowState.board) return;
     knowState.draftBody = bodyText;
     try {
@@ -9120,7 +9141,7 @@ function renderInviteFace() {
     body = `
       <p class="hint">${escapeHtml(inviteState.standing.leftWords)} You have given ${inviteState.standing.invitesUsed} so far.</p>
       ${inviteState.issued ? `<div class="item"><div class="item-title"><span>An invite for ${escapeHtml(inviteState.issued.invitee)}</span></div>
-        <div class="item-meta">Carry this code to them by hand — it is shown once, and it is theirs alone:</div>
+        <div class="item-meta">Carry this code to them by hand: it is shown once, and it is theirs alone:</div>
         <p class="mono" style="white-space:pre-wrap">${escapeHtml(inviteState.issued.code)}</p>
         ${inviteState.issued.passLink ? `<div class="item-meta">Easier: send them this pass link. They open Macksie, choose Open a pass, and paste it. It works once.</div>
         <p class="mono" style="word-break:break-all">${escapeHtml(inviteState.issued.passLink)}</p>
@@ -9131,7 +9152,7 @@ function renderInviteFace() {
       <label class="field"><span>The name they will stand under</span><input type="text" id="invite-name" value="${escapeHtml(inviteState.draftInvitee)}" /></label>
       <div class="item-actions" style="margin-top:10px"><button class="btn" id="invite-give">Give the invite</button></div>`;
   }
-  return bbHead("Invite", "The member's invites — the door you hold open for your own people.", "An invite names one person and carries one code, shown once. The count below is the Core's own count of your giving.", inviteState) + body;
+  return bbHead("Invite", "The member's invites: the door you hold open for your own people.", "An invite names one person and carries one code, shown once. The count below is the Core's own count of your giving.", inviteState) + body;
 }
 async function loadInviteFace() {
   if (inviteState.loading) return;
@@ -9162,7 +9183,7 @@ function bindInviteFace() {
   });
   document.getElementById("invite-give")?.addEventListener("click", async () => {
     const name = (document.getElementById("invite-name")?.value ?? inviteState.draftInvitee).trim();
-    if (!name) { inviteState.note = "Write the name they will stand under first — the box is empty."; inviteState.noteTone = "err"; bbRepaint("invite", renderInviteFace, bindInviteFace); return; }
+    if (!name) { inviteState.note = "Write the name they will stand under first: the box is empty."; inviteState.noteTone = "err"; bbRepaint("invite", renderInviteFace, bindInviteFace); return; }
     inviteState.draftInvitee = name;
     try {
       inviteState.issued = await dp0Faces().inviteIssue(name);
@@ -9215,7 +9236,7 @@ function renderBenevolenceFace() {
   return `<header class="module-head"><div><h1 class="page-title ward-title">Gifts</h1><p class="page-sub">${escapeHtml(FacesLib.BENEVOLENCE_INTRO)}</p></div></header>
     ${st.error ? (typeof roomErrorHtml === "function" ? roomErrorHtml(st.error) : `<div class="banner bad">${escapeHtml(st.error)}</div>`) : ""}
     ${body}
-    <div class="item-actions" style="margin-top:10px"><a class="btn secondary" href="#/ward/patronage">Patronage — campaigns and support</a></div>`;
+    <div class="item-actions" style="margin-top:10px"><a class="btn secondary" href="#/ward/patronage">Patronage: campaigns and support</a></div>`;
 }
 async function loadBenevolenceFace() {
   const st = benevolenceState;
@@ -9284,7 +9305,7 @@ function renderRoomsFace() {
         </div>`).join("") || emptyHintHtml(`No lines stand in the kept stretch yet.`)}</div>
       ${dp0IsTroll() && !roomsState.joined ? `
       <h2 class="section-title">Speak in this room</h2>
-      <p class="hint">You can read here as you are. To speak, save your account — a name and a password. You stay a troll, now a named one.</p>
+      <p class="hint">You can read here as you are. To speak, save your account: a name and a password. You stay a troll, now a named one.</p>
       <div class="item-actions" style="margin-top:10px">
         <button class="btn primary" id="room-save-first">Save your account</button>
         <button class="btn" id="room-back">The rooms</button>
@@ -9314,7 +9335,7 @@ function renderRoomsFace() {
           <div class="item-meta">Host ${escapeHtml(r.host)} · ${r.presence.length} standing here · ${escapeHtml(r.slowWords)}</div>
         </div>`).join("")}</div>`;
   }
-  return bbHead("Rooms", "Chatrooms — many voices in one room, talking as it happens.", FacesLib.ROOMS_INTRO, roomsState) + body;
+  return bbHead("Rooms", "Chatrooms: many voices in one room, talking as it happens.", FacesLib.ROOMS_INTRO, roomsState) + body;
 }
 async function loadRoomsFace() {
   if (roomsState.loading) return;
@@ -9371,7 +9392,7 @@ function bindRoomsFace() {
   });
   document.getElementById("room-post")?.addEventListener("click", async () => {
     const text = (document.getElementById("room-body")?.value ?? roomsState.draftBody).trim();
-    if (!text) { roomsState.note = "Write a line first — the box is empty."; roomsState.noteTone = "err"; bbRepaint("rooms", renderRoomsFace, bindRoomsFace); return; }
+    if (!text) { roomsState.note = "Write a line first: the box is empty."; roomsState.noteTone = "err"; bbRepaint("rooms", renderRoomsFace, bindRoomsFace); return; }
     roomsState.draftBody = text;
     try {
       await dp0Faces().roomPost(roomsState.room.topicId, text);
@@ -9384,7 +9405,7 @@ function bindRoomsFace() {
     btn.addEventListener("click", async () => {
       try {
         const answer = await dp0Faces().roomMark(roomsState.room.topicId, Number(btn.getAttribute("data-room-rise")), "rise");
-        roomsState.note = answer.placed ? `Your Rise stands — this line carries ${answer.rise}.` : "Your Rise is lifted."; roomsState.noteTone = "ok";
+        roomsState.note = answer.placed ? `Your Rise stands: this line carries ${answer.rise}.` : "Your Rise is lifted."; roomsState.noteTone = "ok";
       } catch (error) { roomsState.note = playCleanError(error); roomsState.noteTone = "err"; }
       bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
     });
@@ -9393,7 +9414,7 @@ function bindRoomsFace() {
     btn.addEventListener("click", async () => {
       try {
         await dp0Faces().roomPin(roomsState.room.topicId, Number(btn.getAttribute("data-room-pin")));
-        roomsState.note = "Pinned — the line now stands on the board."; roomsState.noteTone = "ok"; roomsState.error = null;
+        roomsState.note = "Pinned: the line now stands on the board."; roomsState.noteTone = "ok"; roomsState.error = null;
         roomsState.room = await dp0Faces().roomRead(roomsState.room.topicId);
       } catch (error) { roomsState.note = playCleanError(error); roomsState.noteTone = "err"; }
       bbRepaint("rooms", renderRoomsFace, bindRoomsFace);
@@ -9448,8 +9469,8 @@ function threadPanelHtml(panel, key, surface, first, second) {
         <div class="item-title"><span>${escapeHtml(c.author)}</span></div>
         <p>${escapeHtml(c.body)}</p>
         <div class="item-actions">
-          <button class="btn small" data-thread-place="${escapeHtml(key)}" data-surface="${escapeHtml(surface)}" data-first="${escapeHtml(first)}" data-second="${escapeHtml(second || "")}" data-comment="${escapeHtml(c.id)}" data-place="1">Release — publish this comment</button>
-          <button class="btn small" data-thread-place="${escapeHtml(key)}" data-surface="${escapeHtml(surface)}" data-first="${escapeHtml(first)}" data-second="${escapeHtml(second || "")}" data-comment="${escapeHtml(c.id)}" data-place="0">Refuse — remove this comment</button>
+          <button class="btn small" data-thread-place="${escapeHtml(key)}" data-surface="${escapeHtml(surface)}" data-first="${escapeHtml(first)}" data-second="${escapeHtml(second || "")}" data-comment="${escapeHtml(c.id)}" data-place="1">Release: publish this comment</button>
+          <button class="btn small" data-thread-place="${escapeHtml(key)}" data-surface="${escapeHtml(surface)}" data-first="${escapeHtml(first)}" data-second="${escapeHtml(second || "")}" data-comment="${escapeHtml(c.id)}" data-place="0">Refuse: remove this comment</button>
         </div>
       </div>`).join("")}</div>` : "";
   return `
@@ -9534,17 +9555,17 @@ function renderCentreFace() {
         ? `<p>The words are sealed. The Table judges the act, never shows the thing.</p>`
         : `<p>${escapeHtml(c.body)}</p>`;
       const votes = c.votes.length ? `<div class="item-list">${c.votes.map((v) => `
-        <div class="item-meta">${escapeHtml(v.member)} — ${escapeHtml(v.verdict)}${v.groundWords ? ` · ${escapeHtml(v.groundWords)}` : ""}${v.reason ? ` — “${escapeHtml(v.reason)}”` : ""}</div>`).join("")}</div>` : "";
+        <div class="item-meta">${escapeHtml(v.member)}: ${escapeHtml(v.verdict)}${v.groundWords ? ` · ${escapeHtml(v.groundWords)}` : ""}${v.reason ? `: “${escapeHtml(v.reason)}”` : ""}</div>`).join("")}</div>` : "";
       let actions = "";
       if (c.status === "open") {
         actions = c.judgeBlock
           ? `<p class="hint">${escapeHtml(c.judgeBlock)}</p>`
           : `<label class="field"><span>${escapeHtml(FacesLib.CENTRE_REASON_LABEL)}</span><textarea data-centre-reason="${c.id}" rows="2" placeholder="Why this verdict stands"></textarea></label>
-             ${(c.kind === "" || c.kind === "ordinary") ? `<label class="field"><span>${escapeHtml(FacesLib.CENTRE_GROUND_LABEL)} — needed only to remove</span><select data-centre-ground="${c.id}"><option value="">— Choose a ground —</option>${FacesLib.CENTRE_GROUNDS.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("")}</select></label>` : ""}
+             ${(c.kind === "" || c.kind === "ordinary") ? `<label class="field"><span>${escapeHtml(FacesLib.CENTRE_GROUND_LABEL)}: needed only to remove</span><select data-centre-ground="${c.id}"><option value="">— Choose a ground —</option>${FacesLib.CENTRE_GROUNDS.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("")}</select></label>` : ""}
              <div class="item-actions">
-               <button class="btn small" data-centre-vote="keep" data-case="${c.id}">Keep — the words stand</button>
-               ${c.canCast ? `<button class="btn small" data-centre-vote="cast" data-case="${c.id}">Cast to the Dark Side — lawful, but behind the gate</button>` : ""}
-               <button class="btn small" data-centre-vote="remove" data-case="${c.id}">Remove — the words are taken down</button>
+               <button class="btn small" data-centre-vote="keep" data-case="${c.id}">Keep: the words stand</button>
+               ${c.canCast ? `<button class="btn small" data-centre-vote="cast" data-case="${c.id}">Cast to the Dark Side: lawful, but behind the gate</button>` : ""}
+               <button class="btn small" data-centre-vote="remove" data-case="${c.id}">Remove: the words are taken down</button>
              </div>`;
       }
       return `
@@ -9568,7 +9589,7 @@ function renderCentreFace() {
               <div class="item-title"><span>${escapeHtml(item.markWords || "Marked red")}</span><span class="badge neutral">Case ${item.caseId}</span></div>
               <p>${escapeHtml(item.body)}</p>
               <div class="item-meta">Spoken by ${escapeHtml(item.author)}</div>
-              <div class="item-actions"><button class="btn small" data-centre-flag="${item.id}">Flag — harassment is moderated even here</button></div>
+              <div class="item-actions"><button class="btn small" data-centre-flag="${item.id}">Flag: harassment is moderated even here</button></div>
             </div>`).join("")}</div>`)
         : `<p class="hint">${escapeHtml(dark.line)}</p>`;
     body = `
@@ -9589,7 +9610,7 @@ function renderCentreFace() {
       <p class="hint">${escapeHtml(centreState.wake.words)}</p>
       <p class="hint">${escapeHtml(centreState.wake.limit)}</p>`;
   }
-  return bbHead("Centre — Heaven and Hell", "The moderation seat: where the Table's verdicts land.", FacesLib.CENTRE_INTRO, centreState) + body;
+  return bbHead("Centre: Heaven and Hell", "The moderation seat: where the Table's verdicts land.", FacesLib.CENTRE_INTRO, centreState) + body;
 }
 async function loadCentreFace() {
   if (centreState.loading) return;
@@ -9740,7 +9761,7 @@ function renderCommonsFace() {
       <p class="hint">${escapeHtml(r.light)} · ${r.memberCount} member${r.memberCount === 1 ? "" : "s"} stand here${r.handsRaised != null ? ` · ${r.handsRaised} hands raised` : ""}</p>
       ${r.chapter.welcomeWords ? `<p>${escapeHtml(r.chapter.welcomeWords)}</p>` : ""}
       <p class="hint">Chapter: ${escapeHtml(r.chapter.court || r.chapter.tier)}${r.chapter.steward ? ` · Steward: ${escapeHtml(r.chapter.steward)}` : ""}</p>
-      ${r.businessesCount != null ? `<p class="hint">Businesses under this place: ${r.businessesCount} — search them below, or open the list.</p>
+      ${r.businessesCount != null ? `<p class="hint">Businesses under this place: ${r.businessesCount}: search them below, or open the list.</p>
       <div class="item-actions"><button class="btn" id="commons-bizlist">The businesses here</button></div>` : ""}
       <div class="item-actions" style="margin-top:10px"><button class="btn" id="commons-back">Back to the places</button></div>
       ${commonsState.search ? `<div class="item-list">${commonsState.search.businesses.map((s) => `
@@ -9775,7 +9796,7 @@ function renderCommonsFace() {
           <div class="item-meta">${escapeHtml(s.category)}${s.addressWords ? ` · ${escapeHtml(s.addressWords)}` : ""}</div>
         </div>`).join("") || emptyHintHtml(`No business answers to that name.`)}</div>` : ""}`;
   }
-  return bbHead("Commons", "The common ground — every place's chapter, and every business on the tree.", "Walk the places, stand in a place's room, and find any business in the directory — each with its own page.", commonsState) + body;
+  return bbHead("Commons", "The common ground: every place's chapter, and every business on the tree.", "Walk the places, stand in a place's room, and find any business in the directory: each with its own page.", commonsState) + body;
 }
 async function loadCommonsFace() {
   if (commonsState.loading) return;
@@ -9929,7 +9950,7 @@ function renderLibraryFace() {
   const chips = LIBRARY_TOPICS.map(([topic, label]) =>
     `<button class="chip${!libraryState.q && libraryState.topic === topic ? " on" : ""}" data-lib-topic="${escapeHtml(topic)}">${escapeHtml(label)}</button>`).join("");
   let grid;
-  if (libraryState.error && !res) grid = roomErrorHtml(libraryState.error);
+  if (libraryState.error && !res) grid = `${roomErrorHtml(libraryState.error)}<p><button type="button" class="btn" id="lib-retry">Try again</button></p>`;
   else if (!res) grid = `<p class="hint">Finding books&hellip;</p>`;
   else if (!res.books.length) grid = emptyStateHtml("No books matched. Try fewer words, or an author's last name.", "", "compact");
   else grid = `<div class="lib-grid">${res.books.filter((b) => b.readable).map(libraryBookCard).join("")}</div>
@@ -10042,7 +10063,13 @@ function bindLibraryReader() {
 function bindLibraryFace() {
   if (libraryState.reading) { bindLibraryReader(); return; }
   const want = `${libraryState.q}|${libraryState.topic}|${libraryState.page}`;
-  if (!libraryState.result || libraryState.asked !== want) { if (!libraryState.loading || libraryState.asked !== want) loadLibraryFace(); }
+  // A failed ask is not asked again on every repaint (that looped without
+  // end while the Core was away, and froze the window); "Try again" asks.
+  const failedHere = libraryState.failed && libraryState.asked === want;
+  if (!failedHere && (!libraryState.result || libraryState.asked !== want)) { if (!libraryState.loading || libraryState.asked !== want) loadLibraryFace(); }
+  document.getElementById("lib-retry")?.addEventListener("click", () => {
+    libraryState.failed = false; libraryState.asked = ""; loadLibraryFace(); bbRepaint("library", renderLibraryFace, bindLibraryFace);
+  });
   document.getElementById("lib-search")?.addEventListener("submit", (event) => {
     event.preventDefault();
     libraryState.q = (document.getElementById("lib-q")?.value || "").trim();
@@ -10203,15 +10230,15 @@ function renderShopsFace() {
           <div class="item-meta">Kept by ${escapeHtml(s.member)} · ${s.listings.length} listing${s.listings.length === 1 ? "" : "s"}</div>
         </div>`).join("") || `${emptyStateHtml("No shop's door stands open.", "", "compact")}`}</div>
       <h2 class="section-title">Pulse</h2>
-      <p class="hint">Announcements from the shops you follow, newest first — nothing boosted, nothing ranked.</p>
+      <p class="hint">Announcements from the shops you follow, newest first, nothing boosted, nothing ranked.</p>
       ${shopsState.pulse ? `<div class="item-list">${shopsState.pulse.announcements.map((a) => `
         <div class="item">
           <div class="item-title"><span>${escapeHtml(a.title)}</span></div>
           ${a.words ? `<p>${escapeHtml(a.words)}</p>` : ""}
           <div class="item-meta">${escapeHtml(a.shop)} · ${escapeHtml(FacesLib.mailDateWords(a.at))}</div>
-        </div>`).join("") || emptyHintHtml(`No announcements — Pulse carries only the shops you follow.`)}</div>` : `<p class="hint">Pulse is being fetched&hellip;</p>`}`;
+        </div>`).join("") || emptyHintHtml(`No announcements: Pulse carries only the shops you follow.`)}</div>` : `<p class="hint">Pulse is being fetched&hellip;</p>`}`;
   }
-  return bbHead("Shops", "Every member's shop, and Pulse — the announcements of the shops you follow.", "Open a shop to see its shelf. Pulse below is the announcements of the shops you follow, in the order they were spoken.", shopsState) + (shopsState.shop ? "" : `<p class="hint">${escapeHtml(dp0Faces().PAYMENT_WORDS)}</p>`) + body;
+  return bbHead("Shops", "Every member's shop, and Pulse: the announcements of the shops you follow.", "Open a shop to see its shelf. Pulse below is the announcements of the shops you follow, in the order they were spoken.", shopsState) + (shopsState.shop ? "" : `<p class="hint">${escapeHtml(dp0Faces().PAYMENT_WORDS)}</p>`) + body;
 }
 async function loadShopsFace() {
   if (shopsState.loading) return;
@@ -10301,7 +10328,7 @@ function bindMeetingsFace() {
   document.getElementById("meet-body")?.addEventListener("input", (e) => { meetingsState.draftBody = e.target.value; });
   document.getElementById("meet-post")?.addEventListener("click", async () => {
     const text = (document.getElementById("meet-body")?.value ?? meetingsState.draftBody).trim();
-    if (!text) { meetingsState.note = "Write something to the meeting first — the box is empty."; meetingsState.noteTone = "err"; bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); return; }
+    if (!text) { meetingsState.note = "Write something to the meeting first: the box is empty."; meetingsState.noteTone = "err"; bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); return; }
     if (!meetingsState.detail) return;
     meetingsState.draftBody = text;
     try { meetingsState.detail = await dp0Faces().meetingPost(meetingsState.detail.id, text); meetingsState.draftBody = ""; meetingsState.error = null; }
@@ -10312,7 +10339,7 @@ function bindMeetingsFace() {
   document.getElementById("meet-members")?.addEventListener("input", (e) => { meetingsState.draftMembers = e.target.value; });
   document.getElementById("meet-create")?.addEventListener("click", async () => {
     const name = (document.getElementById("meet-name")?.value ?? meetingsState.draftName).trim();
-    if (!name) { meetingsState.note = "Give the meeting a name first — the name box is empty."; meetingsState.noteTone = "err"; bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); return; }
+    if (!name) { meetingsState.note = "Give the meeting a name first: the name box is empty."; meetingsState.noteTone = "err"; bbRepaint("meetings", renderMeetingsFace, bindMeetingsFace); return; }
     meetingsState.draftName = name;
     const members = (document.getElementById("meet-members")?.value ?? "").split("\n").map((s) => s.trim()).filter(Boolean);
     try {
@@ -10333,7 +10360,7 @@ function renderWorkbenchFace() {
     body = bbLoading(workState, "Workbench");
   } else {
     body = `
-      <h2 class="section-title">Work — the board</h2>
+      <h2 class="section-title">Work: the board</h2>
       <div class="item-list">${workState.list.posts.map((p) => `
         <div class="item">
           <div class="item-title"><span>${escapeHtml(p.title)}</span><span class="badge neutral">${escapeHtml(p.state)}</span></div>
@@ -10346,7 +10373,7 @@ function renderWorkbenchFace() {
           ${threadPanelHtml(workState.threadPanels[`work:${p.id}`], `work:${p.id}`, "work", p.id, "")}
         </div>`).join("") || emptyHintHtml(`No work stands on the board.`)}</div>
       <h2 class="section-title">Post work</h2>
-      <label class="field"><span>Kind — a need, a skill, or a shift</span><input type="text" id="work-kind" value="${escapeHtml(workState.draftKind)}" /></label>
+      <label class="field"><span>Kind: a need, a skill, or a shift</span><input type="text" id="work-kind" value="${escapeHtml(workState.draftKind)}" /></label>
       <label class="field"><span>Title</span><input type="text" id="work-title" value="${escapeHtml(workState.draftTitle)}" /></label>
       <label class="field"><span>The work, in words</span><textarea id="work-body" rows="3">${escapeHtml(workState.draftBody)}</textarea></label>
       <label class="field"><span>Price, in words</span><input type="text" id="work-price" value="${escapeHtml(workState.draftPrice)}" /></label>
@@ -10373,7 +10400,7 @@ function renderWorkbenchFace() {
         <div class="item"><div class="item-title"><span>${escapeHtml(h.name)}</span></div>
         <div class="item-meta">Kept by ${escapeHtml(h.owner)}${h.hands.length ? ` · hands: ${h.hands.map(escapeHtml).join(", ")}` : ""}</div></div>`).join("") || emptyHintHtml(`No houses stand.`)}</div>` : `<p class="hint">The houses are being fetched&hellip;</p>`}`;
   }
-  return bbHead("Workbench", "The member's own makings — Work, Papers and Houses in one room.", "Work is posted and taken here, papers rest here, and houses stand here — the same three the phone draws from this space.", workState) + body;
+  return bbHead("Workbench", "The member's own makings: Work, Papers and Houses in one room.", "Work is posted and taken here, papers rest here, and houses stand here: the same three the phone draws from this space.", workState) + body;
 }
 async function loadWorkbenchFace() {
   if (workState.loading) return;
@@ -10400,7 +10427,7 @@ function bindWorkbenchFace() {
   ["work-kind", "work-title", "work-body", "work-price", "work-where", "work-when"].forEach((id) => document.getElementById(id)?.addEventListener("input", keep));
   document.getElementById("work-post")?.addEventListener("click", async () => {
     keep();
-    if (!workState.draftTitle.trim()) { workState.note = "Give the work a title first — the Title box is empty."; workState.noteTone = "err"; bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); return; }
+    if (!workState.draftTitle.trim()) { workState.note = "Give the work a title first: the Title box is empty."; workState.noteTone = "err"; bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); return; }
     try {
       await dp0Faces().workCreate(workState.draftKind.trim(), workState.draftTitle.trim(), workState.draftBody, workState.draftPrice, workState.draftWhere, workState.draftWhen);
       workState.draftTitle = ""; workState.draftBody = ""; workState.draftPrice = ""; workState.draftWhere = ""; workState.draftWhen = "";
@@ -10409,7 +10436,7 @@ function bindWorkbenchFace() {
     bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); loadWorkbenchFace();
   });
   document.querySelectorAll("[data-work-take]").forEach((btn) => btn.addEventListener("click", async () => {
-    try { await dp0Faces().workTake(btn.getAttribute("data-work-take")); workState.note = "Taken — the work is yours to do."; workState.noteTone = "ok"; workState.list = null; }
+    try { await dp0Faces().workTake(btn.getAttribute("data-work-take")); workState.note = "Taken: the work is yours to do."; workState.noteTone = "ok"; workState.list = null; }
     catch (error) { workState.note = playCleanError(error); workState.noteTone = "err"; }
     bbRepaint("workbench", renderWorkbenchFace, bindWorkbenchFace); loadWorkbenchFace();
   }));
@@ -10485,7 +10512,7 @@ function renderWallFace() {
         </div>
       </div>`).join("") || `${emptyStateHtml("No kits stand on the Wall.", "", "compact")}`}</div>`;
   }
-  return bbHead("Wall", "The Kit Wall — take a kit down, hang it in a space, give it back.", "Every kit on the Wall stands here with its trust tier in words. Taking a kit down puts it on your shelf; giving it back takes it off.", wallState) + body;
+  return bbHead("Wall", "The Kit Wall: take a kit down, hang it in a space, give it back.", "Every kit on the Wall stands here with its trust tier in words. Taking a kit down puts it on your shelf; giving it back takes it off.", wallState) + body;
 }
 async function loadWallFace() {
   if (wallState.loading) return;
@@ -10497,7 +10524,7 @@ async function loadWallFace() {
 }
 function bindWallFace() {
   document.querySelectorAll("[data-wall-install]").forEach((btn) => btn.addEventListener("click", async () => {
-    try { await dp0Faces().wallInstall(btn.getAttribute("data-wall-install")); wallState.note = "Taken down — the kit stands on your shelf."; wallState.noteTone = "ok"; wallState.shelf = null; }
+    try { await dp0Faces().wallInstall(btn.getAttribute("data-wall-install")); wallState.note = "Taken down: the kit stands on your shelf."; wallState.noteTone = "ok"; wallState.shelf = null; }
     catch (error) { wallState.note = playCleanError(error); wallState.noteTone = "err"; }
     bbRepaint("wall", renderWallFace, bindWallFace); loadWallFace();
   }));
@@ -10533,7 +10560,7 @@ function renderSearchFace() {
       const items = group.error
         ? `<p class="hint">${escapeHtml(group.error)}</p>`
         : group.items.length === 0
-          ? emptyHintHtml(searchState.query ? `Nothing under ${escapeHtml(group.kind)} matches that name.` : `Type a name above — ${escapeHtml(group.kind)} are searched by name.`)
+          ? emptyHintHtml(searchState.query ? `Nothing under ${escapeHtml(group.kind)} matches that name.` : `Type a name above: ${escapeHtml(group.kind)} are searched by name.`)
           : `<div class="item-list">${group.items.map((item) => `
             <div class="item"><div class="item-title"><span>${escapeHtml(item.label)}</span></div>
             <div class="item-meta">${escapeHtml(item.detail)}</div>
@@ -10637,10 +10664,10 @@ function renderPickerFace() {
       <div class="item"><div class="item-actions">
         <button class="btn small" data-picker-begin="1">Begin with these picks</button>
         <button class="btn small" data-picker-house="1">Take the house set</button>
-        <button class="btn small" data-picker-skip="1">Skip for now — arrange later</button>
-      </div><div class="item-meta">Begin with these picks stands the rooms you left standing and quiets the rest — nothing is removed, and a quiet room still opens. Take the house set stands every room as the house sets it. Skip keeps the house set standing; the picker will not ask again, and the Arrange door changes any of it whenever you like.</div></div>`;
+        <button class="btn small" data-picker-skip="1">Skip for now: arrange later</button>
+      </div><div class="item-meta">Begin with these picks stands the rooms you left standing and quiets the rest, nothing is removed, and a quiet room still opens. Take the house set stands every room as the house sets it. Skip keeps the house set standing; the picker will not ask again, and the Arrange door changes any of it whenever you like.</div></div>`;
   }
-  return bbHead("Pick your rooms", "The first run — choose what stands on your butterfly.", FacesLib.PICKER_INTRO, pickerState) + body;
+  return bbHead("Pick your rooms", "The first run: choose what stands on your butterfly.", FacesLib.PICKER_INTRO, pickerState) + body;
 }
 
 async function loadPickerFace() {
@@ -10688,13 +10715,13 @@ function bindPickerFace() {
     bbRepaint("picker", renderPickerFace, bindPickerFace);
   }));
   document.querySelectorAll("[data-picker-begin]").forEach((btn) => btn.addEventListener("click", () => {
-    pickerWrite(FacesLib.pickerBlankArrangement([...pickerChosenSet()]), "Your picks stand — the rooms you chose are standing, the rest sit quiet.");
+    pickerWrite(FacesLib.pickerBlankArrangement([...pickerChosenSet()]), "Your picks stand: the rooms you chose are standing, the rest sit quiet.");
   }));
   document.querySelectorAll("[data-picker-house]").forEach((btn) => btn.addEventListener("click", () => {
-    pickerWrite(FacesLib.pickerHouseArrangement(), "The house set stands — every room as the house sets it.");
+    pickerWrite(FacesLib.pickerHouseArrangement(), "The house set stands: every room as the house sets it.");
   }));
   document.querySelectorAll("[data-picker-skip]").forEach((btn) => btn.addEventListener("click", () => {
-    pickerWrite(FacesLib.pickerHouseArrangement(), "Skipped — the house set stands meanwhile, and the Arrange door is there whenever you like.");
+    pickerWrite(FacesLib.pickerHouseArrangement(), "Skipped: the house set stands meanwhile, and the Arrange door is there whenever you like.");
   }));
   if (FacesLib.loadGate(pickerState, !!pickerState.arrangement, Date.now())) loadPickerFace();
 }
@@ -10720,7 +10747,7 @@ function bindPickerFace() {
  * the standing line says so; while none stands, the acts
  * edit the shared arrangement, as they always have.
  */
-const ARRANGE_FRAME = { 1: "Talk", 13: "the Table — the house's safety court", 31: "the Wall itself", 32: "Files — sync and backup" };
+const ARRANGE_FRAME = { 1: "Talk", 13: "the Table: the house's safety court", 31: "the Wall itself", 32: "Files: sync and backup" };
 let arrangeState = { arrangement: null, desk: null, shelf: null, groupings: null, selected: 23, undo: [], loading: false, failed: false, error: null, note: "", noteTone: "", confirmReset: false, confirmGroupingRemove: null, confirmDeskDrop: false };
 
 function arrangeEntry(n) {
@@ -10736,7 +10763,7 @@ function renderArrangeFace() {
     const rows = resolved.map((space) => {
       const entry = arrangeEntry(space.n);
       const status = space.n === 22 || space.n === 33
-        ? "Never arranged — this space stands as it is."
+        ? "Never arranged: this space stands as it is."
         : entry.kit
           ? `Hangs here: ${(window.__MACKSIE_KITS__ || {})[entry.kit]?.name || entry.kit} · home room behind it${entry.quiet ? " · quiet" : ""}${entry.pinned ? " · pinned" : ""}`
           : `Home room stands${entry.quiet ? " · quiet" : ""}${entry.pinned ? " · pinned" : ""}${ARRANGE_FRAME[space.n] ? " · house frame" : ""}`;
@@ -10747,18 +10774,18 @@ function renderArrangeFace() {
     const entry = arrangeEntry(n);
     let panel = "";
     if (n === 22 || n === 33) {
-      panel = `<div class="item"><div class="item-title"><span>${escapeHtml(space.name)}</span></div><div class="item-meta">${n === 22 ? "Dù's post — the fairy lives here. It is never assigned to anything else." : "The Centre is you — your mark, your name, your keys. Nothing is ever hung in it."}</div></div>`;
+      panel = `<div class="item"><div class="item-title"><span>${escapeHtml(space.name)}</span></div><div class="item-meta">${n === 22 ? "Dù's post: the fairy lives here. It is never assigned to anything else." : "The Centre is you: your mark, your name, your keys. Nothing is ever hung in it."}</div></div>`;
     } else {
       const hangMap = FacesLib.hangMapFromArrangement(arrangeState.arrangement);
       const shelfKits = (arrangeState.shelf && arrangeState.shelf.kits) || [];
       const kitButtons = ARRANGE_FRAME[n]
-        ? `<div class="item-meta">This space is part of the house frame (${escapeHtml(ARRANGE_FRAME[n])}) — its home room cannot be unhung. It can be quieted or pinned.</div>`
+        ? `<div class="item-meta">This space is part of the house frame (${escapeHtml(ARRANGE_FRAME[n])}): its home room cannot be unhung. It can be quieted or pinned.</div>`
         : shelfKits.filter((k) => k.installed).map((k) => {
             if (entry.kit === k.id) return `<button class="btn small" data-arrange-unhang="${escapeHtml(k.id)}">Give ${escapeHtml(k.name)} back to the Wall</button>`;
             if (hangMap[k.id] != null) return `<span class="item-meta">${escapeHtml(k.name)} already hangs in space ${escapeHtml(String(hangMap[k.id]))}.</span>`;
-            if (k.homeSpace === n) return `<span class="item-meta">${escapeHtml(k.name)} already lives here — it is this space's home room.</span>`;
+            if (k.homeSpace === n) return `<span class="item-meta">${escapeHtml(k.name)} already lives here: it is this space's home room.</span>`;
             return `<button class="btn small" data-arrange-hang="${escapeHtml(k.id)}">Hang ${escapeHtml(k.name)} here</button>`;
-          }).join(" ") || `<div class="item-meta">Your Wall shelf is empty — take a kit down at the Wall first.</div>`;
+          }).join(" ") || `<div class="item-meta">Your Wall shelf is empty: take a kit down at the Wall first.</div>`;
       panel = `<div class="item"><div class="item-title"><span>${escapeHtml(String(n).padStart(2, "0"))} · ${escapeHtml(space.name)}</span></div>
         <div class="item-meta">${entry.kit ? `Hangs here: ${escapeHtml((window.__MACKSIE_KITS__ || {})[entry.kit]?.name || entry.kit)}. The home room (${escapeHtml(space.name)}) stays as the first card of this space's stack, one flip behind.` : `The home room stands here: ${escapeHtml(space.line)}`}</div>
         <div class="item-actions">${kitButtons}</div>
@@ -10778,9 +10805,9 @@ function renderArrangeFace() {
       const stacked = stackedIds.map((id) => spaceGroupings.find((g) => g.id === id) || { id, name: id, missing: true });
       const unstacked = spaceGroupings.filter((g) => !stackedIds.includes(g.id));
       stackPanel = `<div class="item"><div class="item-title"><span>This space's stack</span></div>
-        <div class="item-meta">The home room is the stack's first card. Your groupings stand behind it as cards, in the order below — flipped by hand on the butterfly; nothing rotates on its own.</div>
-        ${stacked.map((g, i) => `<div class="item-actions"><span class="item-meta">Card ${i + 2}: ${escapeHtml(g.name)}${g.missing ? " (this grouping is gone — its card is skipped on the butterfly)" : ""}</span><button class="btn small" data-arrange-stack-up="${escapeHtml(g.id)}" ${i === 0 ? "disabled" : ""}>Move up</button><button class="btn small" data-arrange-unstack="${escapeHtml(g.id)}">Take off the stack</button></div>`).join("") || `<div class="item-meta">No groupings are stacked here yet.</div>`}
-        ${unstacked.map((g) => `<div class="item-actions"><span class="item-meta">${escapeHtml(g.name)} — not stacked</span><button class="btn small" data-arrange-stack-add="${escapeHtml(g.id)}">Put on the stack</button></div>`).join("")}
+        <div class="item-meta">The home room is the stack's first card. Your groupings stand behind it as cards, in the order below: flipped by hand on the butterfly; nothing rotates on its own.</div>
+        ${stacked.map((g, i) => `<div class="item-actions"><span class="item-meta">Card ${i + 2}: ${escapeHtml(g.name)}${g.missing ? " (this grouping is gone: its card is skipped on the butterfly)" : ""}</span><button class="btn small" data-arrange-stack-up="${escapeHtml(g.id)}" ${i === 0 ? "disabled" : ""}>Move up</button><button class="btn small" data-arrange-unstack="${escapeHtml(g.id)}">Take off the stack</button></div>`).join("") || `<div class="item-meta">No groupings are stacked here yet.</div>`}
+        ${unstacked.map((g) => `<div class="item-actions"><span class="item-meta">${escapeHtml(g.name)}, not stacked</span><button class="btn small" data-arrange-stack-add="${escapeHtml(g.id)}">Put on the stack</button></div>`).join("")}
       </div>`;
     }
     // Wave 2: the grouping manager — the member's own groupings
@@ -10791,26 +10818,26 @@ function renderArrangeFace() {
       <div class="item"><div class="item-title"><span>${escapeHtml(g.name)}</span><span class="badge neutral">${escapeHtml(FacesLib.GROUPING_KIND_WORDS[g.space] || "Grouping")}</span></div>
       <div class="item-meta">Space ${g.space} · ${g.items.length} ${g.items.length === 1 ? "thing" : "things"}</div>
       <label class="module-search"><span>NAME</span><input id="grouping-name-${escapeHtml(g.id)}" type="text" value="${escapeHtml(g.name)}" /></label>
-      <label class="module-search"><span>THINGS — ONE PER LINE</span><textarea id="grouping-items-${escapeHtml(g.id)}" rows="3">${escapeHtml(g.items.join("\n"))}</textarea></label>
+      <label class="module-search"><span>THINGS: ONE PER LINE</span><textarea id="grouping-items-${escapeHtml(g.id)}" rows="3">${escapeHtml(g.items.join("\n"))}</textarea></label>
       <div class="item-actions">
         <button class="btn small" data-grouping-save="${escapeHtml(g.id)}">Save this grouping</button>
         ${arrangeState.confirmGroupingRemove === g.id
-          ? `<button class="btn small" data-grouping-remove-yes="${escapeHtml(g.id)}">Yes — remove it</button><button class="btn small" data-grouping-remove-no="1">Keep it</button>`
+          ? `<button class="btn small" data-grouping-remove-yes="${escapeHtml(g.id)}">Yes: remove it</button><button class="btn small" data-grouping-remove-no="1">Keep it</button>`
           : `<button class="btn small" data-grouping-remove="${escapeHtml(g.id)}">Remove this grouping</button>`}
       </div></div>`).join("");
     const groupingManager = `<h2 class="section-title">Your groupings</h2>
       <p class="hint">${escapeHtml(FacesLib.GROUPING_INTRO)}</p>
       ${arrangeState.groupings
-        ? `<div class="item-list">${groupingRows || emptyHintHtml(`No groupings yet — make the first one below.`)}</div>`
+        ? `<div class="item-list">${groupingRows || emptyHintHtml(`No groupings yet: make the first one below.`)}</div>`
         : `<p class="hint fetch-fail">Your groupings could not be fetched.</p>`}
       <div class="item"><div class="item-title"><span>Make a grouping</span></div>
       <label class="module-search"><span>NAME</span><input id="grouping-new-name" type="text" placeholder="Name this grouping" /></label>
       <label class="module-search"><span>WHERE IT LIVES</span><select id="grouping-new-space">
-        <option value="3">Play (space 3) — a Play collection</option>
-        <option value="7">Photos (space 7) — a Photos album</option>
-        <option value="30">All-Apps (space 30) — an All-Apps group</option>
+        <option value="3">Play (space 3): a Play collection</option>
+        <option value="7">Photos (space 7): a Photos album</option>
+        <option value="30">All-Apps (space 30): an All-Apps group</option>
       </select></label>
-      <label class="module-search"><span>THINGS — ONE PER LINE</span><textarea id="grouping-new-items" rows="3" placeholder="One thing per line"></textarea></label>
+      <label class="module-search"><span>THINGS: ONE PER LINE</span><textarea id="grouping-new-items" rows="3" placeholder="One thing per line"></textarea></label>
       <div class="item-actions"><button class="btn small" data-grouping-create="1">Make this grouping</button></div></div>`;
     // Wave 3: the This desk section — which truth this desk
     // lives under, which truth the acts below are editing
@@ -10819,7 +10846,7 @@ function renderArrangeFace() {
     const desk = arrangeState.desk;
     const deskActs = desk && desk.copy
       ? (arrangeState.confirmDeskDrop
-        ? `<button class="btn small" data-arrange-desk-drop-yes="1">Yes — drop this desk's copy</button><button class="btn small" data-arrange-desk-drop-no="1">Keep this desk's copy</button>`
+        ? `<button class="btn small" data-arrange-desk-drop-yes="1">Yes: drop this desk's copy</button><button class="btn small" data-arrange-desk-drop-no="1">Keep this desk's copy</button>`
         : `<button class="btn small" data-arrange-desk-drop="1">${escapeHtml(FacesLib.ARRANGEMENT_DEVICE_DROP_WORDS)}</button>`)
       : desk && desk.key
         ? `<button class="btn small" data-arrange-desk-make="1">${escapeHtml(FacesLib.ARRANGEMENT_DEVICE_MAKE_WORDS)}</button>`
@@ -10833,7 +10860,7 @@ function renderArrangeFace() {
     body = `${deskSection}${panel}${stackPanel}<div class="item"><div class="item-actions">
       <button class="btn small" data-arrange-undo="1" ${arrangeState.undo.length === 0 ? "disabled" : ""}>Undo the last change</button>
       ${arrangeState.confirmReset
-        ? `<button class="btn small" data-arrange-reset-yes="1">Yes — reset to the house set</button><button class="btn small" data-arrange-reset-no="1">Keep my arrangement</button>`
+        ? `<button class="btn small" data-arrange-reset-yes="1">Yes: reset to the house set</button><button class="btn small" data-arrange-reset-no="1">Keep my arrangement</button>`
         : `<button class="btn small" data-arrange-reset="1">Reset to the house set</button>`}
       </div><div class="item-meta">Reset puts the canonical 33 back, exactly as a new member gets them. Undo steps back one change at a time, this session only.</div></div>
       ${groupingManager}
@@ -10943,13 +10970,13 @@ function bindArrangeFace() {
     const n = arrangeState.selected;
     const entry = arrangeEntry(n);
     const stack = [...(entry.stack || []), btn.getAttribute("data-arrange-stack-add")];
-    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Stacked — its card stands behind the home room, flipped by hand.");
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Stacked: its card stands behind the home room, flipped by hand.");
   }));
   document.querySelectorAll("[data-arrange-unstack]").forEach((btn) => btn.addEventListener("click", () => {
     const n = arrangeState.selected;
     const entry = arrangeEntry(n);
     const stack = (entry.stack || []).filter((id) => id !== btn.getAttribute("data-arrange-unstack"));
-    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Taken off the stack — the grouping itself still stands below.");
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Taken off the stack: the grouping itself still stands below.");
   }));
   document.querySelectorAll("[data-arrange-stack-up]").forEach((btn) => btn.addEventListener("click", () => {
     const n = arrangeState.selected;
@@ -10957,19 +10984,19 @@ function bindArrangeFace() {
     const stack = [...(entry.stack || [])];
     const at = stack.indexOf(btn.getAttribute("data-arrange-stack-up"));
     if (at > 0) { const [moved] = stack.splice(at, 1); stack.splice(at - 1, 0, moved); }
-    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Moved up — the stack keeps the order you give it.");
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, stack }), "Moved up: the stack keeps the order you give it.");
   }));
   document.querySelectorAll("[data-grouping-create]").forEach((btn) => btn.addEventListener("click", () => {
     const name = (document.getElementById("grouping-new-name")?.value || "").trim();
     if (!name) {
-      arrangeState.note = "A grouping needs a name first — type its name, then make it."; arrangeState.noteTone = "err";
+      arrangeState.note = "A grouping needs a name first: type its name, then make it."; arrangeState.noteTone = "err";
       bbRepaint("arrange", renderArrangeFace, bindArrangeFace);
       return;
     }
     const space = Number(document.getElementById("grouping-new-space")?.value || 7);
     const items = groupingItemsFromText(document.getElementById("grouping-new-items")?.value);
     const id = FacesLib.groupingIdFor(name, arrangeState.groupings || []);
-    groupingsWrite(() => dp0Faces().groupingsSave({ id, space, name, items }), "Made — stack it from its space's panel above whenever you like.");
+    groupingsWrite(() => dp0Faces().groupingsSave({ id, space, name, items }), "Made: stack it from its space's panel above whenever you like.");
   }));
   document.querySelectorAll("[data-grouping-save]").forEach((btn) => btn.addEventListener("click", () => {
     const id = btn.getAttribute("data-grouping-save");
@@ -10989,7 +11016,7 @@ function bindArrangeFace() {
   }));
   document.querySelectorAll("[data-grouping-remove-yes]").forEach((btn) => btn.addEventListener("click", () => {
     const id = btn.getAttribute("data-grouping-remove-yes");
-    groupingsWrite(() => dp0Faces().groupingsRemove(id), "Removed — a stack that named it skips its card, in words.");
+    groupingsWrite(() => dp0Faces().groupingsRemove(id), "Removed: a stack that named it skips its card, in words.");
   }));
   document.querySelectorAll("[data-arrange-pick]").forEach((btn) => btn.addEventListener("click", () => {
     arrangeState.selected = Number(btn.getAttribute("data-arrange-pick")) || 23;
@@ -11004,17 +11031,17 @@ function bindArrangeFace() {
   document.querySelectorAll("[data-arrange-unhang]").forEach((btn) => btn.addEventListener("click", () => {
     const n = arrangeState.selected;
     const entry = arrangeEntry(n);
-    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, kit: null }), "Given back — the home room stands in front again.");
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, kit: null }), "Given back: the home room stands in front again.");
   }));
   document.querySelectorAll("[data-arrange-quiet]").forEach((btn) => btn.addEventListener("click", () => {
     const n = arrangeState.selected;
     const entry = arrangeEntry(n);
-    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, quiet: !entry.quiet }), entry.quiet ? "Unquieted." : "Quieted — the name stays, and it still opens.");
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, quiet: !entry.quiet }), entry.quiet ? "Unquieted." : "Quieted: the name stays, and it still opens.");
   }));
   document.querySelectorAll("[data-arrange-pin]").forEach((btn) => btn.addEventListener("click", () => {
     const n = arrangeState.selected;
     const entry = arrangeEntry(n);
-    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, pinned: !entry.pinned }), entry.pinned ? "Unpinned." : "Pinned — it wears your accent and stands in your row.");
+    arrangeWrite(FacesLib.withSpaceEntry(arrangeState.arrangement, n, { ...entry, pinned: !entry.pinned }), entry.pinned ? "Unpinned." : "Pinned: it wears your accent and stands in your row.");
   }));
   document.querySelectorAll("[data-arrange-undo]").forEach((btn) => btn.addEventListener("click", async () => {
     const previous = arrangeState.undo.pop();
@@ -11050,7 +11077,7 @@ function bindArrangeFace() {
       // the desk's standing from the Core.
       arrangeState.desk = null;
       deskArrangement = null;
-      arrangeState.note = "Reset to the house set — the canonical 33 stand again."; arrangeState.noteTone = "ok";
+      arrangeState.note = "Reset to the house set: the canonical 33 stand again."; arrangeState.noteTone = "ok";
       arrangeState.confirmReset = false;
       arrangeState.shelf = null;
     } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
@@ -11064,7 +11091,7 @@ function bindArrangeFace() {
       deskArrangement = desk;
       arrangeState.arrangement = desk.effective;
       window.__MACKSIE_LAYOUT__ = desk.effective;
-      arrangeState.note = "This desk has its own copy now — what you arrange here stays on this desk, and your other devices keep your butterfly as it is."; arrangeState.noteTone = "ok";
+      arrangeState.note = "This desk has its own copy now: what you arrange here stays on this desk, and your other devices keep your butterfly as it is."; arrangeState.noteTone = "ok";
       arrangeState.confirmDeskDrop = false;
       arrangeState.shelf = null;
     } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
@@ -11086,7 +11113,7 @@ function bindArrangeFace() {
       deskArrangement = desk;
       arrangeState.arrangement = desk.effective;
       window.__MACKSIE_LAYOUT__ = desk.effective;
-      arrangeState.note = "Dropped — this desk follows your butterfly again, the same on every device."; arrangeState.noteTone = "ok";
+      arrangeState.note = "Dropped: this desk follows your butterfly again, the same on every device."; arrangeState.noteTone = "ok";
       arrangeState.confirmDeskDrop = false;
       arrangeState.shelf = null;
     } catch (error) { arrangeState.note = playCleanError(error); arrangeState.noteTone = "err"; }
@@ -11131,7 +11158,7 @@ function renderLanternFace() {
     planHtml = `<p class="hint">${escapeHtml(plan.refused)}</p>`;
   } else if (plan) {
     const rows = plan.steps.map((step, i) => {
-      const first = i === 0 ? " — the first road, the one Lantern takes" : "";
+      const first = i === 0 ? ": the first road, the one Lantern takes" : "";
       const unavailable = step.available === false ? `<div class="item-meta">${escapeHtml(step.whyUnavailable)}</div>` : "";
       const action = step.how === "macksie-search"
         ? `<button class="btn small" data-lantern-step="${escapeHtml(step.how)}">Search Macksie</button>`
@@ -11143,22 +11170,22 @@ function renderLanternFace() {
       return `<div class="item"><div class="item-title"><span>${i + 1}. ${escapeHtml(step.label)}${first}</span></div>${unavailable}<div class="item-actions">${action}</div></div>`;
     }).join("");
     const tryHere = plan.input && plan.input.kind === "url" && !lanternState.torMode && plan.steps[0] && plan.steps[0].how === "native-window"
-      ? `<div class="item"><div class="item-title"><span>Show here, inside Lantern</span></div><div class="item-meta">The iframe road: Lantern cannot know ahead whether this page allows framing. If it refuses, the frame stays blank — the window road above still stands.</div><div class="item-actions"><button class="btn small" data-lantern-step="iframe" data-lantern-url="${escapeHtml(plan.steps[0].url)}">Try showing here</button></div></div>`
+      ? `<div class="item"><div class="item-title"><span>Show here, inside Lantern</span></div><div class="item-meta">The iframe road: Lantern cannot know ahead whether this page allows framing. If it refuses, the frame stays blank: the window road above still stands.</div><div class="item-actions"><button class="btn small" data-lantern-step="iframe" data-lantern-url="${escapeHtml(plan.steps[0].url)}">Try showing here</button></div></div>`
       : "";
     planHtml = `<h2 class="section-title">How this opens</h2><div class="item-list">${rows}${tryHere}</div>`
       + (plan.note ? `<p class="hint">${escapeHtml(plan.note)}</p>` : "");
   }
   const view = lanternState.viewUrl
-    ? `<h2 class="section-title">Showing here</h2><p class="hint">${escapeHtml(lanternState.viewUrl)} — <a href="#/lantern" data-lantern-close-view>close this view</a> and you are back at the Lantern door. The way out is always this page's own back road: the butterfly home stands one tap up, as everywhere.</p><iframe class="ward-frame" title="Lantern view" src="${escapeHtml(lanternState.viewUrl)}"></iframe>`
+    ? `<h2 class="section-title">Showing here</h2><p class="hint">${escapeHtml(lanternState.viewUrl)}: <a href="#/lantern" data-lantern-close-view>close this view</a> and you are back at the Lantern door. The way out is always this page's own back road: the butterfly home stands one tap up, as everywhere.</p><iframe class="ward-frame" title="Lantern view" src="${escapeHtml(lanternState.viewUrl)}"></iframe>`
     : "";
   const proxiedView = lanternState.proxied
-    ? `<h2 class="section-title">Showing here — through the public-pages proxy</h2><p class="hint">${escapeHtml(lanternState.proxied.url)} — carried by your Core as a public, signed-out page: nothing of your sign-in was sent, and the page set no cookies. <a href="#/lantern" data-lantern-close-view>close this view</a> and you are back at the Lantern door.</p><iframe class="ward-frame" title="Lantern proxied view" sandbox="" srcdoc="${escapeHtml(lanternState.proxied.body || "")}"></iframe>`
+    ? `<h2 class="section-title">Showing here: through the public-pages proxy</h2><p class="hint">${escapeHtml(lanternState.proxied.url)}: carried by your Core as a public, signed-out page: nothing of your sign-in was sent, and the page set no cookies. <a href="#/lantern" data-lantern-close-view>close this view</a> and you are back at the Lantern door.</p><iframe class="ward-frame" title="Lantern proxied view" sandbox="" srcdoc="${escapeHtml(lanternState.proxied.body || "")}"></iframe>`
     : "";
   const torBanner = lanternState.torMode ? `<p class="hint">${escapeHtml(LanternLib.TOR_HONESTY)}</p>` : "";
-  return bbHead("Lantern", "The built-in browser.", "Lantern opens the web from inside Macksie. An address opens in its own window first; the other roads — a streamed browser only if you turn it on, a page shown here when it allows framing, and the public-pages proxy for public signed-out pages — stand in that order, in words, before you choose. Words instead of an address search Macksie itself: its spaces, apps, people, files and the Commons directory.", lanternState)
-    + `<form id="lantern-form"><label class="module-search"><span>ADDRESS OR WORDS TO SEARCH</span><input id="lantern-box" type="search" autocomplete="off" placeholder="example.org — or words to search Macksie" value="${escapeHtml(lanternState.input)}" /></label>
+  return bbHead("Lantern", "The built-in browser.", "Lantern opens the web from inside Macksie. An address opens in its own window first; the other roads: a streamed browser only if you turn it on, a page shown here when it allows framing, and the public-pages proxy for public signed-out pages: stand in that order, in words, before you choose. Words instead of an address search Macksie itself: its spaces, apps, people, files and the Commons directory.", lanternState)
+    + `<form id="lantern-form"><label class="module-search"><span>ADDRESS OR WORDS TO SEARCH</span><input id="lantern-box" type="search" autocomplete="off" placeholder="example.org, or words to search Macksie" value="${escapeHtml(lanternState.input)}" /></label>
     <div class="item-actions"><button class="btn" type="submit">Open</button></div></form>`
-    + `<label class="hint"><input type="checkbox" id="lantern-tor" ${lanternState.torMode ? "checked" : ""} /> Tor mode for this window — a separate, signed-out window. Macksie addresses refuse Tor mode, .onion addresses open only in it, and no signed-in session ever travels over Tor.</label>`
+    + `<label class="hint"><input type="checkbox" id="lantern-tor" ${lanternState.torMode ? "checked" : ""} /> Tor mode for this window: a separate, signed-out window. Macksie addresses refuse Tor mode, .onion addresses open only in it, and no signed-in session ever travels over Tor.</label>`
     + `<label class="hint"><input type="checkbox" id="lantern-remote" ${lanternState.remoteOptIn ? "checked" : ""} /> Allow the streamed remote browser as a road (off unless you turn it on).</label>`
     + torBanner
     + planHtml
@@ -11247,7 +11274,7 @@ function bindLanternFace() {
     // stands, never fake the opening.
     lanternState.note = how.startsWith("tor")
       ? LanternLib.TOR_HONESTY
-      : "That road is named in Lantern's ranking but is not built yet — nothing was opened, and nothing was sent anywhere.";
+      : "That road is named in Lantern's ranking but is not built yet, nothing was opened, and nothing was sent anywhere.";
     lanternState.noteTone = "bad";
     const el = document.getElementById("page");
     if (el) { el.innerHTML = renderLanternFace(); bindLanternFace(); dp0AfterRender("lantern"); }

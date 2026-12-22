@@ -25,8 +25,8 @@
  * scripts sharing one global scope. Nothing leaks but window.SentryLib. */
 (function () {
 const SENTRY_SENTENCE = "Sentry keeps only clips of movement, and it keeps them here, on this computer. Nothing is watched until you turn a camera on.";
-const SENTRY_PRIVACY_WORDS = "Only you can see your cameras — not your family, not your invite circle, not the web. Your pictures never leave your own network except to your own devices, through your own door.";
-const SENTRY_ADD_OFF_WORDS = "Added. It is off — nothing is being watched. Turn it on when you want it watched.";
+const SENTRY_PRIVACY_WORDS = "Only you can see your cameras, not your family, not your invite circle, not the web. Your pictures never leave your own network except to your own devices, through your own door.";
+const SENTRY_ADD_OFF_WORDS = "Added. It is off, nothing is being watched. Turn it on when you want it watched.";
 const SENTRY_NO_VIDEO_WORDS = "This computer's player could not play live video. The live picture keeps going.";
 const SENTRY_AWAY_WORDS = "Away from home your footage passes through your door in transit but is never stored there.";
 
@@ -107,7 +107,7 @@ function clipWords(clip) {
 }
 
 const SENSITIVITY_WORDS = [
-  [1, "1 — hardly anything sets it off"], [3, "3 — less touchy"], [5, "5 — the usual"], [7, "7 — more touchy"], [10, "10 — the slightest movement"],
+  [1, "1: hardly anything sets it off"], [3, "3: less touchy"], [5, "5: the usual"], [7, "7: more touchy"], [10, "10: the slightest movement"],
 ];
 
 const RETENTION_CHOICES = [
@@ -134,7 +134,7 @@ function addBody(form) {
   put("sub_url", form && form.sub_url);
   put("username", form && form.username);
   if (form && form.password) body.password = String(form.password);
-  if (!body.name) return { error: "Give the camera a name — for example Hall." };
+  if (!body.name) return { error: "Give the camera a name: for example Hall." };
   if (!body.address && !body.rtsp_url) return { error: "Say where the camera is: pick one from the list, or type its address." };
   return { body };
 }

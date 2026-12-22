@@ -11,7 +11,7 @@ const frontend = path.join(__dirname, "..", "..", "frontend", "src");
 const read = (...p) => fs.readFileSync(path.join(...p), "utf8");
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 
-test("the framed React rooms carry no teal either — purple is the one accent", () => {
+test("the framed React rooms carry no teal either: purple is the one accent", () => {
   const offenders = walk(frontend)
     .filter((f) => /\.(css|jsx?|html)$/.test(f))
     .filter((f) => /#0F6657|#0B5448|#094538|15, ?102, ?87/i.test(fs.readFileSync(f, "utf8")));

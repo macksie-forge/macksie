@@ -27,7 +27,7 @@ test("the save dialog asks for a name and a password only, and says rank does no
 });
 
 test("the sign-in card and the crown chip say a saved troll stays a troll", () => {
-  assert.match(app, /You stay a troll — now a named one/);
+  assert.match(app, /You stay a troll: now a named one/);
   assert.match(app, /unless they sit at the Round Table/);
 });
 

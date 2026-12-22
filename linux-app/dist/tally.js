@@ -69,8 +69,8 @@ function leftWords(seconds) {
 
 /** The deadline line every poll prints. FINAL once closed. */
 function deadlineWords(poll, nowUnix) {
-  if (poll.final || poll.closed_at_unix) return `FINAL — closed ${printedTime(poll.closed_at_unix)}`;
-  if (!poll.closes_at_unix) return "Never closes — the asker will close it";
+  if (poll.final || poll.closed_at_unix) return `FINAL: closed ${printedTime(poll.closed_at_unix)}`;
+  if (!poll.closes_at_unix) return "Never closes: the asker will close it";
   return `Closes ${printedTime(poll.closes_at_unix)} (${leftWords(poll.closes_at_unix - nowUnix)} left)`;
 }
 

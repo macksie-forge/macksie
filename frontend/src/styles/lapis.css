@@ -1,0 +1,173 @@
+/* ==================================================================
+ * Macksie rooms, the lapis finish (lane UI-Overhaul, 2026-12-22).
+ *
+ * The same language as the desktop shell's lapis.css: deep violet
+ * #5E2B97 melting into lapis blue #2B47C4, lavender wash for light
+ * surfaces, brass only on butterfly artwork. Loaded LAST (main.jsx), it
+ * re-points the room tokens, so every page follows without rewriting
+ * its own sheet, and gives every room the same buttons, fields, headers.
+ *
+ * Speed: rooms run inside the desktop window, which paints without GPU
+ * compositing. No backdrop blur (it re-blurs the window on every caret
+ * blink and keystroke) and no endless idle animation.
+ * ================================================================== */
+
+/* ---------------- night lapis (default) ---------------- */
+:root, html[data-theme="dark"] {
+  color-scheme: dark;
+  --m-black:        #07051A;
+  --m-paper:        #07051A;
+  --m-ink:          #F1EFFA;
+  --m-panel:        #110D2C;
+  --m-panel-raised: #17123A;
+  --m-gold:         #B391F0;
+  --m-gold-bright:  #C9B2FA;
+  --m-gold-pressed: #9C7BE6;
+  --m-wash:         rgba(120, 100, 255, 0.10);
+  --m-wash-line:    rgba(150, 140, 255, 0.30);
+  --m-gold-dim:     rgba(150, 140, 255, 0.14);
+  --m-gold-mid:     rgba(150, 140, 255, 0.26);
+  --m-line:         rgba(150, 140, 255, 0.14);
+  --m-line-strong:  rgba(150, 140, 255, 0.26);
+  --m-parchment:    #F1EFFA;
+  --m-cream:        #F1EFFA;
+  --m-paper-ink:    #160E24;   /* dark words on the lifted lavender accent */
+  --m-muted:        #AEA9CC;
+  --m-placeholder:  #6F6A94;
+  --m-input-line:   rgba(150, 140, 255, 0.26);
+  --m-input-hover:  rgba(179, 145, 240, 0.6);
+  --m-disabled-fill: rgba(150, 140, 255, 0.06);
+  --m-disabled-text: #7E79A2;
+  --m-green:        #6FD99A;
+  --m-amber:        #AEA9CC;
+  --m-red:          #FF8F8A;
+  --m-wax:          #FF8F8A;
+  --m-red-wash:     rgba(255, 143, 138, 0.10);
+  --m-green-wash:   rgba(111, 217, 154, 0.10);
+  --m-tile-shadow:  0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -22px rgba(0, 0, 0, 0.8);
+  --m-focus:        0 0 0 3px rgba(150, 120, 255, 0.35);
+  --m-radius:       14px;
+  --m-radius-lg:    18px;
+
+  --canvas: #07051A; --ink: #F1EFFA; --muted: #AEA9CC; --surface: #110D2C;
+  --hairline: rgba(150, 140, 255, 0.14); --accent: #B391F0; --accent-wash: rgba(120, 100, 255, 0.10);
+  --accent-deep: #5E2B97; --accent-deep-hover: #4C2080; --on-accent: #FFFFFF; --seal: #5E2B97;
+
+  --night-canvas: #07051A; --night-surface: #110D2C; --night-ink: #F1EFFA; --night-muted: #AEA9CC;
+  --night-hairline: rgba(150, 140, 255, 0.14); --night-accent: #B391F0;
+  --night-veil: rgba(7, 5, 26, 0.72); --night-shade: linear-gradient(transparent, rgba(7, 5, 26, 0.82));
+}
+
+/* ---------------- day (lavender wash) ---------------- */
+html[data-theme="light"] {
+  color-scheme: light;
+  --m-black:        #F6F2FC;
+  --m-paper:        #F6F2FC;
+  --m-ink:          #1D2521;
+  --m-panel:        #FFFFFF;
+  --m-panel-raised: #FAF8FD;
+  --m-gold:         #5E2B97;
+  --m-gold-bright:  #4C2080;
+  --m-gold-pressed: #3B1768;
+  --m-wash:         #EDE5F7;
+  --m-wash-line:    #DACDF0;
+  --m-gold-dim:     #E4DBF1;
+  --m-gold-mid:     #CFC2E6;
+  --m-line:         #E4DBF1;
+  --m-line-strong:  #CFC2E6;
+  --m-parchment:    #1D2521;
+  --m-cream:        #1D2521;
+  --m-paper-ink:    #FFFFFF;
+  --m-muted:        #57526E;
+  --m-input-line:   #CFC2E6;
+  --m-input-hover:  #A790C9;
+  --m-disabled-fill: #F3EEFA;
+  --m-disabled-text: #7A7590;
+  --canvas: #F6F2FC; --ink: #1D2521; --muted: #57526E; --surface: #FFFFFF;
+  --hairline: #E4DBF1; --accent: #5E2B97; --accent-wash: #EDE5F7;
+  --day-canvas: #FAF8FD; --day-surface: #FFFFFF; --day-ink: #1D2521; --day-muted: #57526E;
+  --day-hairline: #E4DBF1; --day-wash: #EDE5F7;
+}
+
+:root {
+  --lz-grad: linear-gradient(135deg, #5E2B97 0%, #4537AE 58%, #2B47C4 100%);
+  --lz-grad-hover: linear-gradient(135deg, #4C2080 0%, #38309A 58%, #223BA6 100%);
+  --lz-grad-pressed: linear-gradient(135deg, #3B1768 0%, #2C2680 58%, #1A2C80 100%);
+  --lz-lapis-text: #9DB0FF;
+  --lz-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+html[data-theme="light"] { --lz-lapis-text: #2B47C4; }
+
+/* ---------------- ground ---------------- */
+html, body {
+  background: #07051A;
+  background-image:
+    radial-gradient(1100px 700px at 50% 20%, rgba(94, 43, 151, 0.22), transparent 64%),
+    radial-gradient(900px 600px at 50% 115%, rgba(43, 71, 196, 0.14), transparent 62%);
+  background-attachment: fixed;
+  color: var(--m-ink);
+}
+html[data-theme="light"], html[data-theme="light"] body {
+  background: #F6F2FC;
+  background-image: radial-gradient(1100px 700px at 50% 20%, rgba(94, 43, 151, 0.08), transparent 64%);
+}
+
+/* ---------------- speed ---------------- */
+*, *::before, *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.xu-empty .xu-mark, .ivy-loading .ivy-butterfly { animation: none !important; }
+
+/* ---------------- one header for every room ---------------- */
+header[class$="-heading"] h1, header[class$="-head"] h1, .tx-head h1 {
+  display: flex; align-items: center; gap: 12px;
+  font-size: 28px !important; font-weight: 650 !important; letter-spacing: -0.02em !important; line-height: 1.2;
+  color: var(--m-ink) !important; text-transform: none !important;
+}
+header[class$="-heading"] h1::before, header[class$="-head"] h1::before, .tx-head h1::before {
+  content: ""; flex: none; width: 14px; height: 16px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(160deg, #6A35C0, #2B47C4);
+}
+header[class$="-heading"] > div > span:first-child, .tx-head > span:first-child {
+  display: block; margin: 0 0 6px; font-size: 11.5px !important; font-weight: 650 !important;
+  letter-spacing: 0.14em !important; text-transform: uppercase; color: var(--lz-lapis-text) !important;
+}
+header[class$="-heading"] p, header[class$="-head"] p { color: var(--m-muted) !important; font-size: 15px; line-height: 1.5; max-width: 70ch; }
+h2 { letter-spacing: -0.01em; }
+
+/* ---------------- buttons: one set ---------------- */
+button, .button {
+  border-radius: 999px;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 220ms var(--lz-spring);
+}
+button:not([class]), button.primary, .button.primary {
+  background: var(--lz-grad); color: #FFFFFF; border: 1px solid transparent;
+}
+button:not([class]):hover, button.primary:hover, .button.primary:hover { background: var(--lz-grad-hover); }
+button:not([class]):active, button.primary:active { background: var(--lz-grad-pressed); transform: scale(0.97); }
+button.secondary, .button.secondary {
+  background: var(--m-panel-raised); color: var(--m-ink); border: 1px solid var(--m-input-line);
+}
+button.secondary:hover, .button.secondary:hover { border-color: var(--m-gold); background: var(--m-panel-raised); }
+button:disabled { background: var(--m-disabled-fill) !important; color: var(--m-disabled-text) !important; transform: none !important; }
+
+/* ---------------- fields ---------------- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select {
+  background: var(--m-black); color: var(--m-ink); border: 1px solid var(--m-input-line);
+  border-radius: 10px; caret-color: var(--m-gold);
+  transition: border-color 120ms ease;
+}
+html[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), html[data-theme="light"] textarea, html[data-theme="light"] select { background: #FFFFFF; }
+input:focus, textarea:focus, select:focus { outline: none !important; border-color: var(--m-gold) !important; box-shadow: 0 0 0 3px var(--m-wash) !important; }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: #5E2B97; }
+label { color: var(--m-muted); }
+
+/* ---------------- surfaces ---------------- */
+article, section[class*="card"], div[class*="-card"], div[class$="-panel"] { border-color: var(--m-line); }
+.xu-empty { color: var(--m-muted); }
+
+/* ---------------- dialogs inside rooms ---------------- */
+.notes-editor-wrap, .tip-veil, .pw-modal { background: rgba(4, 3, 14, 0.80) !important; }
+
+@media (max-width: 760px) {
+  header[class$="-heading"] h1, header[class$="-head"] h1, .tx-head h1 { font-size: 24px !important; }
+}

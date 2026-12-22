@@ -81,7 +81,7 @@ test("the dark flag request names only the item", () => {
 });
 
 test("the Centre explains itself in one plain sentence first", () => {
-  assert.match(Faces.CENTRE_INTRO, /^The Centre — Heaven and Hell: where the Table's verdicts land\./);
+  assert.match(Faces.CENTRE_INTRO, /^The Centre: Heaven and Hell: where the Table's verdicts land\./);
   assert.match(Faces.CENTRE_INTRO, /marked red/);
   assert.match(Faces.CENTRE_INTRO, /removed, never relocated/);
 });

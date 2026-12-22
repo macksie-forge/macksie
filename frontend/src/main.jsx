@@ -14,6 +14,7 @@ applyTheme()
 window.addEventListener('storage', (event) => { if (event.key === 'macksie.theme') applyTheme() })
 import './styles/controls.css' // run 17: loads LAST — the professional control rules override per-page chrome
 import './styles/room.css' // round 2: the room interiors — loads after controls so the craft wins
+import './styles/lapis.css' // the lapis finish (2026-12-22): tokens and shared controls, loads last
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

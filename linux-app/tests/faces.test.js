@@ -79,7 +79,7 @@ function fakeWorld() {
       // The gb upload shelves; anything else waits in the tray.
       return staged.get(complete[1]).shelve
         ? { member: "knight", shelved: "gb" }
-        : { member: "knight", tray: "t9", reason: "More than one shelf takes .bin files — name its shelf." };
+        : { member: "knight", tray: "t9", reason: "More than one shelf takes .bin files: name its shelf." };
     }
     if (path === "/api/v1/accounts/me") {
       return {
@@ -413,7 +413,7 @@ test("talk message view: a vanishing message shows its fate to both sides", () =
   assert.equal(plain.vanishWords, null);
 });
 
-test("talk thread view: an expired message is gone — no body, no place, no count", () => {
+test("talk thread view: an expired message is gone, no body, no place, no count", () => {
   const view = Faces.talkThreadView(
     {
       member: "knight", latest: 7,
@@ -459,7 +459,7 @@ test("mail inbox view: the Sent folder is asked for by its own name", async () =
   assert.equal(calls[0].path, "/api/v1/mail?folder=Sent&limit=30");
 });
 
-test("mail inbox view: an untied member's answer is honest — mail_set false, no letters, no address", () => {
+test("mail inbox view: an untied member's answer is honest: mail_set false, no letters, no address", () => {
   const view = Faces.mailInboxView({ member: "knight", mail_set: false, letters: [] });
   assert.equal(view.mailSet, false);
   assert.equal(view.address, null);
@@ -500,14 +500,14 @@ test("mail sentences: the Core's own words, pinned whole", () => {
   assert.equal(Faces.MAIL_CONTACT_WORDS, "You two are not connected in the family version, so you cannot send mail to each other.");
   assert.equal(
     Faces.MAIL_FROZEN_WORDS,
-    "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.",
+    "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table: the members who review safety cases: has reviewed it.",
   );
   assert.equal(Faces.MAIL_SENT_WORDS, "Sent. Your letter is on its way.");
 });
 
 /* ---------------- the 33 spaces (Wave 3 desktop grid) ---------------- */
 
-test("spaces: the table is the canon — 33 spaces, numbered 1 to 33, in order", () => {
+test("spaces: the table is the canon: 33 spaces, numbered 1 to 33, in order", () => {
   assert.equal(Faces.SPACES.length, 33);
   assert.deepEqual(Faces.SPACES.map((s) => s.n), Array.from({ length: 33 }, (_, i) => i + 1));
 });
@@ -533,7 +533,7 @@ test("spaces: the working faces stand on their canonical spaces", () => {
   assert.equal(route(33), "#/");
 });
 
-test("spaces: a space with no desktop face is honest — no route, and a note that says where it lives", () => {
+test("spaces: a space with no desktop face is honest, no route, and a note that says where it lives", () => {
   for (const space of Faces.SPACES) {
     if (space.route === null) {
       assert.ok(space.note && space.note.length > 20, `space ${space.n} needs its honest note`);
@@ -548,7 +548,7 @@ test("spaces: a space with no desktop face is honest — no route, and a note th
   assert.match(Faces.spaceByNumber(33).face, /Kin/);
 });
 
-test("spaces: a member layout re-hangs and quiets — but never renames, and never touches Dù or the Centre", () => {
+test("spaces: a member layout re-hangs and quiets, but never renames, and never touches Dù or the Centre", () => {
   const resolved = Faces.resolveSpaces({ spaces: { 23: { route: "#/photos", face: "Photos, hung here" }, 4: { quiet: true }, 22: { route: "#/talk" }, 33: { route: "#/talk" }, 99: { route: "#/x" } } });
   assert.equal(resolved.length, 33);
   const field = resolved.find((s) => s.n === 23);
@@ -561,7 +561,7 @@ test("spaces: a member layout re-hangs and quiets — but never renames, and nev
   assert.ok(plain.every((s) => s.quiet === false));
 });
 
-test("spaces: search finds a space by name, line, or face — empty search is the whole butterfly", () => {
+test("spaces: search finds a space by name, line, or face: empty search is the whole butterfly", () => {
   assert.equal(Faces.spacesSearch(Faces.SPACES, "").length, 33);
   assert.deepEqual(Faces.spacesSearch(Faces.SPACES, "voice notes").map((s) => s.n), [1]);
   assert.deepEqual(Faces.spacesSearch(Faces.SPACES, "patronage").map((s) => s.n), [5]);
@@ -687,7 +687,7 @@ function fakeBatchB() {
     if (path === "/api/v1/market/compute/offers") return { offers: [{ member: "ana", class: "gpu", hardware: { cpu: "Ryzen", cores: 8, gpu: "1060" }, price: "2 coins", window: { start_hour: 22, end_hour: 6, words: "overnight" }, max_queue: 2, model: "m", state: "open", created_at: 1795000000, record: {} }] };
     if (path === "/api/v1/market/storage/contracts/mine") return { contracts: [{ id: "c1", buyer: "knight", holder: "ana", gib: 10, price: "1 coin", months: 3, trickle_gib_day: 2, state: "standing", envelope_id: null, envelope_chunks: 0, exit: null, settled_months: [] }] };
     if (path === "/api/v1/market/compute/jobs/mine") return { jobs: [{ id: "j1", buyer: "knight", seller: "ana", class: "gpu", privacy: "personal", input_ref: "", input_hash: "h", input_bytes: 10, price: "2 coins", model: "m", state: "proposed", metering: null, result: null }] };
-    if (path === "/api/v1/wall") return { kits: [{ id: "kit-hands", name: "Hands", one_word: "share", sigil: "H", version: "1.0", maker: "macksie", tier: "house", tier_words: "A house kit — made by Macksie itself.", open: true, price: "", binding: {}, label: {}, source: {}, published_at: 1795000000 }], installed: [], index_hash: "abc" };
+    if (path === "/api/v1/wall") return { kits: [{ id: "kit-hands", name: "Hands", one_word: "share", sigil: "H", version: "1.0", maker: "macksie", tier: "house", tier_words: "A house kit: made by Macksie itself.", open: true, price: "", binding: {}, label: {}, source: {}, published_at: 1795000000 }], installed: [], index_hash: "abc" };
     if (path === "/api/v1/wall/install") return { installed: ["kit-hands"] };
     if (path === "/api/v1/wall/remove") return { installed: [] };
     throw new Error(`unexpected ${method} ${path}`);
@@ -739,10 +739,10 @@ test("joining: the first-comment step reads the Core's word and posts through it
   const step = await faces.joiningFirstComment();
   assert.deepEqual([step.required, step.done, step.ready], [true, false, true]);
   assert.equal(step.postId, "p1");
-  const done = await faces.joiningPostFirstComment("Hello — I am new here.");
+  const done = await faces.joiningPostFirstComment("Hello: I am new here.");
   assert.equal(done.done, true);
   assert.equal(done.commentId, "c1");
-  assert.deepEqual(calls[1], ["POST", "/api/v1/joining/first-comment", { body: "Hello — I am new here." }]);
+  assert.deepEqual(calls[1], ["POST", "/api/v1/joining/first-comment", { body: "Hello: I am new here." }]);
   const old = Faces.firstCommentView({ member: "max", required: false, done: true, ready: false, topic_id: null, post_id: null, first_comment_id: null });
   assert.equal(old.required, false, "a member who joined before the step is never asked");
   assert.equal(old.topicId, null);
@@ -797,7 +797,7 @@ test("shops and pulse: a shop page prices in dollars; pulse keeps the Core's ord
   const list = await faces.shopsList();
   assert.equal(list.shops[0].listings[0].priceWords, "$4.50");
   const pulse = await faces.pulseList();
-  assert.deepEqual(pulse.announcements.map((a) => a.id), [2, 1], "newest first, exactly as answered — never re-ranked");
+  assert.deepEqual(pulse.announcements.map((a) => a.id), [2, 1], "newest first, exactly as answered, never re-ranked");
 });
 
 test("meetings: rooms and lives shape; the join words say the desk does not join", async () => {
@@ -838,7 +838,7 @@ test("wall: the shelf carries trust words, installed state, and hang as data", a
   const { faces } = fakeBatchB();
   const shelf = await faces.wallShelf(null);
   assert.equal(shelf.kits[0].installed, false);
-  assert.equal(shelf.kits[0].hang, null, "nothing hangs yet — and that is data, not a hardcode");
+  assert.equal(shelf.kits[0].hang, null, "nothing hangs yet, and that is data, not a hardcode");
   assert.match(shelf.kits[0].tierWords, /house kit/);
   const hung = Faces.wallView({ kits: shelf.kits.map((k) => ({ id: k.id, name: k.name, one_word: k.oneWord, version: k.version, maker: k.maker, tier: k.tier, tier_words: k.tierWords, open: true, price: "" })), installed: ["kit-hands"], index_hash: "abc" }, { "kit-hands": { space: 10 } });
   assert.equal(hung.kits[0].installed, true);
@@ -863,7 +863,7 @@ test("wave 1: resolveSpaces hangs a kit with the home room one flip behind", () 
   assert.equal(field.hungKit.name, "Sentry");
   assert.equal(field.homeRoom.name, "Field");
   assert.equal(field.pinned, true);
-  assert.equal(field.name, "Field", "the space keeps its name — what lives in it is the member's call");
+  assert.equal(field.name, "Field", "the space keeps its name: what lives in it is the member's call");
   const know = resolved.find((s) => s.n === 4);
   assert.equal(know.quiet, true);
   assert.equal(know.hungKit, undefined);
@@ -882,7 +882,7 @@ test("wave 1: arrangement shaping, one-space changes, and the hang map", () => {
   assert.deepEqual(Faces.arrangementRequest(shaped), { arrangement: shaped });
   const next = Faces.withSpaceEntry(shaped, 23, { kit: null, quiet: false, pinned: true });
   assert.deepEqual(next.spaces[23], { pinned: true });
-  assert.equal(shaped.spaces[23].kit, "sentry", "the input is never mutated — undo holds it whole");
+  assert.equal(shaped.spaces[23].kit, "sentry", "the input is never mutated: undo holds it whole");
   const cleared = Faces.withSpaceEntry(next, 23, { kit: null, quiet: false, pinned: false });
   assert.equal(cleared.spaces[23], undefined, "a house-default entry leaves the file");
   assert.deepEqual(Faces.hangMapFromArrangement(shaped), { sentry: 23 });
@@ -981,11 +981,11 @@ test("wave 2: a fresh grouping id comes from its name and never collides", () =>
   assert.equal(Faces.groupingIdFor("!!!", []), "grouping");
 });
 
-test("wave 2: resolveSpaces lays a stack — the home room first, then the member's groupings in their stacked order", () => {
+test("wave 2: resolveSpaces lays a stack: the home room first, then the member's groupings in their stacked order", () => {
   const byId = Faces.groupingsById(WAVE2_GROUPINGS);
   const resolved = Faces.resolveSpaces({ version: 1, spaces: { 7: { stack: ["album-cats", "album-trip"] } }, devices: {} }, null, byId);
   const photos = resolved.find((s) => s.n === 7);
-  assert.deepEqual(photos.stackCards.map((c) => c.kind), ["home", "group", "group"], "the home room is the first card; the groupings follow in the order the member stacked them — the hand-flip order");
+  assert.deepEqual(photos.stackCards.map((c) => c.kind), ["home", "group", "group"], "the home room is the first card; the groupings follow in the order the member stacked them: the hand-flip order");
   assert.equal(photos.stackCards[0].name, "Photos");
   assert.deepEqual(photos.stackCards.slice(1).map((c) => c.id), ["album-cats", "album-trip"]);
   assert.deepEqual(photos.stackCards[1].items, ["cat.png"]);
@@ -997,7 +997,7 @@ test("wave 2: resolveSpaces lays a stack — the home room first, then the membe
   assert.deepEqual(plain.find((s) => s.n === 7).stackCards.map((c) => c.kind), ["home"]);
 });
 
-test("wave 2: stacks live only on 3, 7 and 30 — a grouping never becomes a card anywhere else", () => {
+test("wave 2: stacks live only on 3, 7 and 30: a grouping never becomes a card anywhere else", () => {
   const byId = Faces.groupingsById(WAVE2_GROUPINGS);
   // Space 4 names a Photos grouping in its stack: the grouping belongs
   // to space 7, so space 4's stack holds its home card alone.
@@ -1022,7 +1022,7 @@ test("wave 2: a hung kit stands in front of the stack, the home room one flip be
   assert.equal(photos.stackCards[2].id, "album-trip");
 });
 
-test("wave 2: the arrangement carries a stack in the Core's shape — plain ids, deduped, at most ten", () => {
+test("wave 2: the arrangement carries a stack in the Core's shape: plain ids, deduped, at most ten", () => {
   const shaped = Faces.arrangementView({ version: 1, spaces: { "7": { stack: ["album-trip", "album-trip", "bad id!", "album-cats"] } }, devices: {} });
   assert.deepEqual(shaped.spaces[7], { stack: ["album-trip", "album-cats"] });
   const many = Faces.arrangementView({ spaces: { "30": { stack: Array.from({ length: 12 }, (_, i) => `grp-${i}`) } } });
@@ -1046,12 +1046,12 @@ test("wave 2: begin blank quiets every unpicked pickable space and never touches
   const blank = Faces.pickerBlankArrangement([3, 7]);
   assert.equal(blank.picked, true);
   assert.equal(blank.version, 1);
-  assert.equal(blank.spaces[3], undefined, "a picked space stands — no entry at all");
+  assert.equal(blank.spaces[3], undefined, "a picked space stands, no entry at all");
   assert.equal(blank.spaces[7], undefined);
   assert.equal(blank.spaces[4].quiet, true);
   assert.equal(blank.spaces[30].quiet, true);
   for (const frame of [1, 13, 31, 32]) {
-    assert.equal(blank.spaces[frame], undefined, `frame space ${frame} always stands — the picker never quiets it`);
+    assert.equal(blank.spaces[frame], undefined, `frame space ${frame} always stands: the picker never quiets it`);
   }
   assert.equal(blank.spaces[22], undefined, "Dù's post is never a space to pick");
   assert.equal(blank.spaces[33], undefined, "the Centre is never a space to pick");
@@ -1095,7 +1095,7 @@ test("wave 2: one search matches by name across modules, apps, people and files"
   assert.deepEqual(bySpace.groups[0].items.map((i) => i.label), ["Photos"]);
 });
 
-test("wave 2: one search is alphabetical inside each group — the one order, no ranking", () => {
+test("wave 2: one search is alphabetical inside each group: the one order, no ranking", () => {
   const sources = {
     apps: [{ name: "beta", path: "/b" }, { name: "Alpha", path: "/a" }, { name: "gamma", path: "/g" }],
     files: [{ name: "zebra.txt", isFolder: false }, { name: "apple.txt", isFolder: false }],
@@ -1107,7 +1107,7 @@ test("wave 2: one search is alphabetical inside each group — the one order, no
   assert.deepEqual(Faces.SEARCH_GROUP_ORDER, ["Modules", "Apps", "People", "Files"]);
 });
 
-test("wave 2: a source that could not answer is said in words in its own group — never a fake empty", () => {
+test("wave 2: a source that could not answer is said in words in its own group, never a fake empty", () => {
   const found = Faces.unifiedSearch(
     { modules: [{ n: 3, name: "Play", line: "The games.", route: "#/games" }], errors: { apps: "The apps on this computer could not be read.", files: "Your files could not be read." } },
     "play",
@@ -1117,7 +1117,7 @@ test("wave 2: a source that could not answer is said in words in its own group �
   assert.deepEqual(found.groups[0].items.map((i) => i.label), ["Play"]);
   const apps = found.groups[1];
   assert.equal(apps.error, "The apps on this computer could not be read.");
-  assert.deepEqual(apps.items, [], "the error stands where the results would — the group is not silently empty");
+  assert.deepEqual(apps.items, [], "the error stands where the results would: the group is not silently empty");
   assert.equal(found.groups[2].error, "Your files could not be read.");
   // An empty search matches nothing, in every group that stands.
   const blank = Faces.unifiedSearch({ modules: [], apps: [] }, "  ");
@@ -1195,7 +1195,7 @@ test("plaza refusals: the Core's unstrippable sentence is carried whole, and kno
 
 /* ---- Modules Plan Wave 3: per-device copies ---- */
 
-test("wave 3: the desk view shapes the Core's device answer — shared, copy, effective", () => {
+test("wave 3: the desk view shapes the Core's device answer: shared, copy, effective", () => {
   const view = Faces.deviceArrangementView({
     arrangement: { version: 1, spaces: { "4": { quiet: true }, "9": { pinned: true } }, devices: {} },
     shared: { version: 1, spaces: { "4": { quiet: true } }, devices: {} },
@@ -1221,7 +1221,7 @@ test("wave 3: the standing words say which truth this desk lives under, and whic
   assert.equal(Faces.arrangeTruthWords({ key: "lab-desk", copy: null }), Faces.ARRANGEMENT_TRUTH_SHARED_WORDS);
   assert.equal(Faces.arrangeTruthWords({ key: "lab-desk", copy: { version: 1, spaces: {}, devices: {} } }), Faces.ARRANGEMENT_TRUTH_COPY_WORDS);
   assert.equal(Faces.ARRANGEMENT_DEVICE_MAKE_WORDS, "Give this desk its own copy");
-  assert.equal(Faces.ARRANGEMENT_DEVICE_DROP_WORDS, "Remove this desk's own copy — use my shared butterfly again");
+  assert.equal(Faces.ARRANGEMENT_DEVICE_DROP_WORDS, "Remove this desk's own copy: use my shared butterfly again");
 });
 
 test("wave 3: effective-layout resolution draws the desk's truth through the same resolveSpaces", () => {
@@ -1237,7 +1237,7 @@ test("wave 3: effective-layout resolution draws the desk's truth through the sam
   assert.equal(sharedResolved.find((s) => s.n === 9).pinned, false, "the shared truth has no pin to draw");
 });
 
-test("wave 3: a copy save carries only the differences — including the explicit default override", () => {
+test("wave 3: a copy save carries only the differences: including the explicit default override", () => {
   const shared = { version: 1, spaces: { "4": { quiet: true }, "9": { pinned: true } }, devices: {} };
   // The member, editing this desk's effective truth, unquiets
   // 4 (back to the house default), unpins 9 (likewise), and

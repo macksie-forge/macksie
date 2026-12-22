@@ -55,7 +55,7 @@ test("the deadline is printed, and closed means FINAL", () => {
   const poll = { closes_at_unix: 1797200000 };
   assert.match(T.deadlineWords(poll, 1797190000), /^Closes Sun 13 Dec 2026, 22:13 UTC \(3 hours left\)$/);
   assert.match(T.deadlineWords({}, 0), /Never closes/);
-  assert.match(T.deadlineWords({ final: true, closed_at_unix: 1797200000 }, 0), /^FINAL — closed/);
+  assert.match(T.deadlineWords({ final: true, closed_at_unix: 1797200000 }, 0), /^FINAL: closed/);
 });
 
 test("results are counts: choice order kept, three ways, never sorted by votes", () => {

@@ -3,7 +3,7 @@
 // or Forge from the Ward system.
 export const WARDS = [
   { slug: "manor", name: "Manor", tagline: "Your digital home and front door.", status: "progress" },
-  { slug: "plaza", name: "Plaza", tagline: "The public forum — no platform, no algorithm.", status: "progress" },
+  { slug: "plaza", name: "Plaza", tagline: "The public forum. No platform, no algorithm.", status: "progress" },
   { slug: "herald", name: "Herald", tagline: "Publishing that stays connected to its author.", status: "progress" },
   { slug: "portrait", name: "Portrait", tagline: "Photos, albums, profiles, and a gallery worth keeping.", status: "progress" },
   { slug: "court", name: "Court", tagline: "Signed proposals, voting, results, and appeals.", status: "progress" },

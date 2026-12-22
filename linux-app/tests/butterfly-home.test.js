@@ -19,7 +19,7 @@ const close = (a, b) => Math.abs(a - b) < 0.01;
  * with the resolved spaces; Xu stands in the Crown and at the
  * home's centre. */
 
-test("the lattice is the porch's canonical geometry — 32 hexagons around the centre", () => {
+test("the lattice is the porch's canonical geometry: 32 hexagons around the centre", () => {
   const layout = Faces.butterflyLayout();
   assert.equal(layout.viewBox, "0 0 880 560");
   assert.equal(layout.cells.length, 32);
@@ -60,7 +60,7 @@ test("doors on the lattice are exactly the SPACES table's routes; non-doors are 
   assert.equal(cells.filter((c) => c.door).length, tableDoors);
   const byN = new Map(cells.map((c) => [c.n, c]));
   assert.equal(byN.get(1).route, "#/talk");
-  assert.equal(byN.get(5).route, "#/ward/patronage", "a framed ward is still a door — it opens inside the shell now");
+  assert.equal(byN.get(5).route, "#/ward/patronage", "a framed ward is still a door: it opens inside the shell now");
   // 2026-12-18: Dù (22) is the settings door and Office took Watchpost's number (24).
   for (const n of [23, 25, 26, 28, 29]) {
     assert.equal(byN.get(n).door, false, `space ${n} is not a door`);
@@ -72,7 +72,7 @@ test("doors on the lattice are exactly the SPACES table's routes; non-doors are 
   assert.match(centre.line, /heaven and hell/i, "the centre circle is Heaven and Hell, in words");
 });
 
-test("the member's arrangement draws on the lattice — quiet, pinned, a hung kit's name", () => {
+test("the member's arrangement draws on the lattice: quiet, pinned, a hung kit's name", () => {
   const layout = { spaces: { 3: { kit: "kart-kit" }, 9: { quiet: true }, 12: { pinned: true } } };
   const kits = { "kart-kit": { id: "kart-kit", name: "Kingdom Kart", route: "#/games", face: "Kart" } };
   const { cells } = Faces.butterflyCells(Faces.resolveSpaces(layout, kits));
@@ -83,7 +83,7 @@ test("the member's arrangement draws on the lattice — quiet, pinned, a hung ki
   assert.equal(byN.get(22).quiet, false, "Dù's post is never quieted by a layout");
 });
 
-test("the framed wards are one named list — and the shell frames them, never surrenders the window", () => {
+test("the framed wards are one named list, and the shell frames them, never surrenders the window", () => {
   // Notes, Calls and Passwords joined the framed rooms (2026-12-19).
   assert.equal(Faces.INTEGRATED_WARDS.length, 21);
   for (const added of ["notes", "calls", "passwords", "texts", "teddy", "docs", "sheets", "slides"]) assert.ok(Faces.INTEGRATED_WARDS.includes(added));
@@ -97,7 +97,7 @@ test("the framed wards are one named list — and the shell frames them, never s
   const app = read("../dist/app.js");
   assert.ok(
     !/window\.location\.href\s*=\s*`\/ui\/index\.html/.test(app),
-    "the whole-window road to /ui — the trap — is gone from the shell",
+    "the whole-window road to /ui: the trap: is gone from the shell",
   );
   assert.match(app, /renderWardFrame/, "the framed-ward face stands in the shell");
   assert.match(app, /class="ward-frame"/, "the room stands in a frame inside the page");
@@ -131,7 +131,7 @@ test("the Crown's window controls stand in the shell's page, in words", () => {
   assert.match(html, /id="sys-fullscreen-word">FULLSCREEN</, "the fullscreen word names what the click does");
 });
 
-test("Xu stands in the Crown and at the home's centre — one sleek mark (founder 2026-12-16)", () => {
+test("Xu stands in the Crown and at the home's centre: one sleek mark (founder 2026-12-16)", () => {
   const html = read("../dist/index.html");
   assert.ok(html.includes('id="xu-symbol"'), "Xu is drawn once, in the shell's own defs");
   const symbol = html.slice(html.indexOf('id="xu-symbol"'), html.indexOf("</symbol>"));
@@ -144,12 +144,12 @@ test("Xu stands in the Crown and at the home's centre — one sleek mark (founde
   const app = read("../dist/app.js");
   assert.ok(
     app.includes('href="#xu-symbol" width="100" height="100"'),
-    "Xu rests at the home lattice's centre, at his own size — a <use> of a <symbol> defaults to 100% of the viewport, which threw him huge into the corner on his first night (seen live 2026-12-01)",
+    "Xu rests at the home lattice's centre, at his own size: a <use> of a <symbol> defaults to 100% of the viewport, which threw him huge into the corner on his first night (seen live 2026-12-01)",
   );
   assert.match(app, /sixteen apps in four wings, around the Centre/, "the home says who Xu is, in words (aria label)");
 });
 
-test("wave 2 faces stand in the shell — the hand flip, the grouping manager, search, the picker", () => {
+test("wave 2 faces stand in the shell: the hand flip, the grouping manager, search, the picker", () => {
   const app = read("../dist/app.js");
   // The stack flip: cards turn by hand in the space detail, and
   // the word for it says nothing rotates on its own.

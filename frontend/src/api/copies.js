@@ -40,8 +40,8 @@ export function libraryWords(library, nowSeconds) {
   const noun = n === 1 ? "copy" : "copies";
   const where = listWords(counted.map((c) => c.where.toLowerCase()));
   const headline = n === 0
-    ? `${library.label} — no confirmed copies`
-    : `${library.label} — ${n} ${noun}: ${where}`;
+    ? `${library.label}: no confirmed copies`
+    : `${library.label}, ${n} ${noun}: ${where}`;
   const checked = counted
     .map((c) => c.verified_at)
     .filter((t) => t != null);
@@ -49,7 +49,7 @@ export function libraryWords(library, nowSeconds) {
   const last = oldest == null ? "Not checked yet." : `Last checked ${agoWords(oldest, nowSeconds)}.`;
   const caveats = doubtful.map((c) => `${c.where}: ${c.words}`);
   if (n === 1 && doubtful.length === 0) {
-    caveats.push("Only one copy — if this computer is lost, so is this.");
+    caveats.push("Only one copy. If this computer is lost, so is this.");
   }
   return { headline, last, caveats, confirmed: n, total: copies.length };
 }

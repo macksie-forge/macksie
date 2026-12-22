@@ -129,7 +129,7 @@ const ARENA_BOARD = {
   },
 };
 
-test("arena board view: the keeper's sort — wins, then frags, then fewest deaths", () => {
+test("arena board view: the keeper's sort: wins, then frags, then fewest deaths", () => {
   const view = play.arenaBoardView(ARENA_BOARD);
   assert.equal(view.empty, false);
   assert.equal(view.totalMatches, 1);

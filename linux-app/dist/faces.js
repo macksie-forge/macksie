@@ -60,7 +60,7 @@ const PLAY_CHUNK_BYTES = 256 * 1024;
  *  face says exactly that. */
 function shelfView(shelfAnswer) {
   if (!shelfAnswer || shelfAnswer.lit !== true) {
-    return { lit: false, count: 0, bytes: 0, words: "This shelf is not set up on this node yet — the Core has no folder for it." };
+    return { lit: false, count: 0, bytes: 0, words: "This shelf is not set up on this node yet: the Core has no folder for it." };
   }
   return {
     lit: true,
@@ -139,7 +139,7 @@ const MUSIC_PLAYABLE_EXTENSIONS = ["mp3", "m4a", "flac", "ogg", "opus", "wav"];
 
 const MUSIC_WMA_WORDS =
   "This song is in the WMA shape, which this app cannot play yet. " +
-  "It stands on your shelf and syncs like the rest — it just cannot sing here for now.";
+  "It stands on your shelf and syncs like the rest: it just cannot sing here for now.";
 
 /** A name's ending, lower-cased, without the dot — the shape
  *  word the play question turns on. */
@@ -202,7 +202,7 @@ function libraryMusicView(answer) {
  * owner tries. */
 
 const PLAZA_INTRO =
-  "The owner's public picture wall inside this house's Macksie world — " +
+  "The owner's public picture wall inside this house's Macksie world: " +
   "the node's members can see these pictures here; they are not on the open internet.";
 
 const PLAZA_EMPTY_WORDS =
@@ -346,9 +346,9 @@ function backupView(me) {
   const heldBy = jewel.held_by || null;
   const holdsFor = jewel.holds_for || null;
   let words;
-  if (!heldBy && !lastRun) words = "Member backup is not set up for this member on this node — no holder is paired and no backup run is recorded.";
+  if (!heldBy && !lastRun) words = "Member backup is not set up for this member on this node, no holder is paired and no backup run is recorded.";
   else if (lastRun && lastRun.complete) words = `Last backup run finished: ${lastRun.files} file${lastRun.files === 1 ? "" : "s"} in the snapshot.`;
-  else if (lastRun) words = "The last backup run did not finish — its snapshot is marked incomplete.";
+  else if (lastRun) words = "The last backup run did not finish: its snapshot is marked incomplete.";
   else words = "A holder is paired, but no backup run is recorded yet.";
   return { heldBy, holdsFor, lastRun, words };
 }
@@ -430,7 +430,7 @@ function comPublishView(answer) {
     keyPrefix: key ? key.slice(0, 16) : null,
     words: key
       ? "This Core published its own exchange key, signed by this device."
-      : "The Core answered without a key — nothing was published.",
+      : "The Core answered without a key, nothing was published.",
   };
 }
 
@@ -595,7 +595,7 @@ function kinProposeRequest(person, label) {
 const MAIL_UNSET_WORDS = "Mail is not set for this member.";
 const MAIL_CONTACT_WORDS = "You two are not connected in the family version, so you cannot send mail to each other.";
 const MAIL_FROZEN_WORDS =
-  "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.";
+  "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table: the members who review safety cases: has reviewed it.";
 const MAIL_SENT_WORDS = "Sent. Your letter is on its way.";
 const MAIL_INTRO =
   "Your letters, read and written through your home. Reading a letter marks it read.";
@@ -748,17 +748,17 @@ function mailDateWords(unix) {
  */
 
 const FROZEN_WORDS =
-  "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table — the members who review safety cases — has reviewed it.";
+  "Your account is frozen while a safety case about it is open. You can read, and you can appeal, but you cannot post or send messages until the Table: the members who review safety cases: has reviewed it.";
 const ROOMS_FAMILY_WORDS = "A family member cannot use Rooms. The family version has no chatrooms.";
 const WALL_FAMILY_WORDS = "A family member cannot use the Wall in the family version.";
 const COMMONS_FAMILY_WORDS =
   "A family member's words stay inside the family. The family version has no business directory.";
 const ROOMS_INTRO =
-  "A chat room where many members talk together, as it happens. Only the newest messages are kept — pin a message to the board if you want to keep it.";
+  "A chat room where many members talk together, as it happens. Only the newest messages are kept: pin a message to the board if you want to keep it.";
 const ROOMS_PUBLIC_WORDS =
-  "This is a public room: anyone can read it, with or without an account. Speaking needs a saved account — a name and a password, nothing more.";
+  "This is a public room: anyone can read it, with or without an account. Speaking needs a saved account: a name and a password, nothing more.";
 const MEETINGS_JOIN_WORDS =
-  "Joining the call itself happens in the phone app or a LiveKit room — this desk shows the meeting, its people and its words, and does not pretend to join.";
+  "Joining the call itself happens in the phone app or a LiveKit room: this desk shows the meeting, its people and its words, and does not pretend to join.";
 const FAIR_SEALED_WORDS = "The Fair only lists jobs that both sides can see in full. A job with hidden parts cannot be listed here.";
 
 /* ---- Know (4) ---- */
@@ -788,7 +788,7 @@ function boardPostView(post) {
     body: String(post.body || ""),
     createdAtUnix: Number(post.created_at_unix) || 0,
     held: !!post.held,
-    heldWords: post.held ? "Held — only you can see this post until the Table places it." : null,
+    heldWords: post.held ? "Held, only you can see this post until the Table places it." : null,
     placedBy: post.placed_by != null ? String(post.placed_by) : null,
     refusedBy: post.refused_by != null ? String(post.refused_by) : null,
   };
@@ -816,7 +816,7 @@ function boardPostRequest(body, parentPostId) {
  * `required` is the Core's word: false for every member who
  * joined before the step existed — they are never asked. */
 const FIRST_COMMENT_WORDS =
-  "Your account is open and your first board is ready. Leave a comment on its first post — say hello — and your joining is finished.";
+  "Your account is open and your first board is ready. Leave a comment on its first post: say hello, and your joining is finished.";
 function firstCommentView(answer) {
   if (!answer) return null;
   return {
@@ -891,7 +891,7 @@ function inviteStandingView(answer) {
     invitesUsed: Number(answer && answer.invites_used) || 0,
     invitesLeft: left == null ? null : Number(left),
     leftWords: left == null
-      ? "Your giving is unnumbered — you are a founding member."
+      ? "Your giving is unnumbered: you are a founding member."
       : Number(left) === 1 ? "You have 1 invite left." : `You have ${Number(left)} invites left.`,
   };
 }
@@ -968,7 +968,7 @@ function roomView(room) {
       : "No slow mode stands in this room.",
     trollWords: room.allow_trolls
       ? "Troll costumes are allowed in this room."
-      : "No troll costumes in this room — everyone stands under a name.",
+      : "No troll costumes in this room: everyone stands under a name.",
     open: !!room.open,
     keptStretch: Number(room.kept_stretch) || 50,
     presence: ((room.presence) || []).map(roomPresenceView),
@@ -1180,7 +1180,7 @@ function businessPageView(answer) {
 // The Shops standing sentence (app-gaps brief 6a): on every shop
 // page, always. Macksie holds no till — an order is an ask, and
 // the money moves between the two people, never through here.
-const PAYMENT_WORDS = "Macksie does not take payment. An order here is an ask — you and the seller settle up between yourselves, and Macksie takes no cut.";
+const PAYMENT_WORDS = "Macksie does not take payment. An order here is an ask: you and the seller settle up between yourselves, and Macksie takes no cut.";
 
 function shopListingView(listing) {
   return {
@@ -1236,7 +1236,7 @@ function meetingRoomView(room) {
     createdAt: Number(room.created_at) || 0,
     posts: Array.isArray(room.posts) ? room.posts : null,
     stateWords: room.scheduled_at != null && Number(room.scheduled_at) > 0
-      ? "Scheduled — it stands at its named time."
+      ? "Scheduled: it stands at its named time."
       : "Standing now.",
   };
 }
@@ -1450,12 +1450,12 @@ function kitSourceWords(kit) {
     };
   }
   return {
-    text: `Not built from a Forge repo — the fingerprint of its included source is ${fingerprint.slice(0, 12)}…`,
+    text: `Not built from a Forge repo: the fingerprint of its included source is ${fingerprint.slice(0, 12)}…`,
     title: `Fingerprint ${fingerprint}`,
   };
 }
 
-const KIT_SOURCE_HONESTY = "This shows where the kit came from. It is not a signature — kit signing is not built yet.";
+const KIT_SOURCE_HONESTY = "This shows where the kit came from. It is not a signature: kit signing is not built yet.";
 function wallView(answer, hangMap) {
   const installed = Array.isArray(answer && answer.installed) ? answer.installed.map(String) : [];
   return {
@@ -2118,7 +2118,7 @@ const TALK_VANISH_CHOICES = [
 ];
 
 const TALK_VANISH_FUSE_WORDS =
-  "A message can vanish after an hour, a day, or a week — or stay. No other fuse is lit.";
+  "A message can vanish after an hour, a day, or a week, or stay. No other fuse is lit.";
 
 function talkVanishSupported(seconds) {
   return TALK_VANISH_CHOICES.some((choice) => choice.seconds === seconds && seconds !== null);
@@ -2305,37 +2305,37 @@ const TALK_FAMILY_VANISH_WORDS =
 const SPACES = [
   { n: 1, name: "Talk", line: "Message one person: text, voice notes and calls.", route: "#/talk", face: "Talk" },
   { n: 2, name: "Mail", line: "Your own email inbox at macksie.com.", route: "#/mail", face: "Mail" },
-  { n: 3, name: "Melee", line: "Games: Macksie Kart, Macksie Clash, the Arcade and your own game shelf.", route: "#/games", face: "Melee — shelves, Kart and Clash" },
-  { n: 4, name: "Lantern", line: "Browse the web and the boards, in your own private browser.", route: "#/know", face: "Lantern — the boards: read a board, speak on it" },
-  { n: 5, name: "Gifts", line: "Offer and ask for time, talent and treasure. Standing is earned here.", route: "#/ward/patronage", face: "Patronage — campaigns and support, the Gifts' treasure side", also: [{ name: "Benevolence", route: "#/ward/benevolence", face: "Benevolence — the boards: offers and asks by place" }] },
-  { n: 6, name: "Invite", line: "Invite your people in.", route: "#/invite", face: "Invite — your invites: make one, see its state" },
-  { n: 7, name: "Photos", line: "Your photos and songs, kept on your own computer.", route: "#/photos", face: "Photos — your photos, albums and grants" },
-  { n: 8, name: "Herald", line: "The news from every source you choose, and the Soapbox where people here write.", route: "#/ward/herald", face: "Herald — drafts, publishing and RSS" },
-  { n: 9, name: "Library", line: "Free books, sounds and films to read and keep. The Museum is its public face.", route: "#/library", face: "Library — the public shelf of works anyone may read and keep" },
-  { n: 10, name: "Rooms", line: "Chatrooms: many people in one room, live.", route: "#/rooms", face: "Rooms — stand in a room, speak, pin a line to its board" },
-  { n: 11, name: "Ivy", line: "Videos people here make and share: short, middle and long. Live TV is in Aerial.", route: "#/ward/ivy", face: "Ivy — films, and the videos members share" },
-  { n: 12, name: "Plaza", line: "The town square: post, share and talk in the open.", route: "#/ward/plaza", face: "Plaza — topics and sealed work" },
-  { n: 13, name: "Table", line: "The Round Table: cases, panels, appeals and the public record of every decision.", route: "#/ward/court", face: "The Court — proposals, voting, appeals" },
-  { n: 14, name: "Commons", line: "Local places and their boards, stewards and raised hands.", route: "#/commons", face: "Commons — places, their rooms, and the business directory" },
-  { n: 15, name: "Shops", line: "Every member's shop, and the news from the shops you follow, newest first.", route: "#/shops", face: "Shops — every open shop, and Pulse" },
-  { n: 16, name: "Meetings", line: "Calls and meetings, one to one or many. Never recorded.", route: "#/meetings", face: "Meetings — the rooms, their words, and the lives" },
-  { n: 17, name: "Forge", line: "The app store: free, open-source software you can get today.", route: "#/ward/forge", face: "Forge — code and repos" },
-  { n: 18, name: "Workbench", line: "The things you make, kept where you can work on them.", route: "#/workbench", face: "Workbench — Work, Papers and Houses" },
-  { n: 19, name: "Bank", line: "Your money and standing, shown plainly, and the public treasury.", route: "#/ward/treasury", face: "Treasury — terms and splits; the Bank is its public face" },
-  { n: 20, name: "Harp", line: "Music and podcasts, and your tip jar.", route: "#/ward/harp", face: "Harp — music and podcasts" },
-  { n: 21, name: "Fair", line: "Trade storage and computer time with other members, in the open.", route: "#/fair", face: "Fair — the storage and compute market, and your own part in it" },
+  { n: 3, name: "Melee", line: "Games: Macksie Kart, Macksie Clash, the Arcade and your own game shelf.", route: "#/games", face: "Melee: shelves, Kart and Clash" },
+  { n: 4, name: "Lantern", line: "Browse the web and the boards, in your own private browser.", route: "#/know", face: "Lantern: the boards: read a board, speak on it" },
+  { n: 5, name: "Gifts", line: "Offer and ask for time, talent and treasure. Standing is earned here.", route: "#/ward/patronage", face: "Patronage: campaigns and support, the Gifts' treasure side", also: [{ name: "Benevolence", route: "#/ward/benevolence", face: "Benevolence: the boards: offers and asks by place" }] },
+  { n: 6, name: "Invite", line: "Invite your people in.", route: "#/invite", face: "Invite: your invites: make one, see its state" },
+  { n: 7, name: "Photos", line: "Your photos and songs, kept on your own computer.", route: "#/photos", face: "Photos: your photos, albums and grants" },
+  { n: 8, name: "Herald", line: "The news from every source you choose, and the Soapbox where people here write.", route: "#/ward/herald", face: "Herald: drafts, publishing and RSS" },
+  { n: 9, name: "Library", line: "Free books, sounds and films to read and keep. The Museum is its public face.", route: "#/library", face: "Library: the public shelf of works anyone may read and keep" },
+  { n: 10, name: "Rooms", line: "Chatrooms: many people in one room, live.", route: "#/rooms", face: "Rooms: stand in a room, speak, pin a line to its board" },
+  { n: 11, name: "Ivy", line: "Videos people here make and share: short, middle and long. Live TV is in Aerial.", route: "#/ward/ivy", face: "Ivy: films, and the videos members share" },
+  { n: 12, name: "Plaza", line: "The town square: post, share and talk in the open.", route: "#/ward/plaza", face: "Plaza: topics and sealed work" },
+  { n: 13, name: "Table", line: "The Round Table: cases, panels, appeals and the public record of every decision.", route: "#/ward/court", face: "The Court: proposals, voting, appeals" },
+  { n: 14, name: "Commons", line: "Local places and their boards, stewards and raised hands.", route: "#/commons", face: "Commons: places, their rooms, and the business directory" },
+  { n: 15, name: "Shops", line: "Every member's shop, and the news from the shops you follow, newest first.", route: "#/shops", face: "Shops: every open shop, and Pulse" },
+  { n: 16, name: "Meetings", line: "Calls and meetings, one to one or many. Never recorded.", route: "#/meetings", face: "Meetings: the rooms, their words, and the lives" },
+  { n: 17, name: "Forge", line: "The app store: free, open-source software you can get today.", route: "#/ward/forge", face: "Forge: code and repos" },
+  { n: 18, name: "Workbench", line: "The things you make, kept where you can work on them.", route: "#/workbench", face: "Workbench: Work, Papers and Houses" },
+  { n: 19, name: "Bank", line: "Your money and standing, shown plainly, and the public treasury.", route: "#/ward/treasury", face: "Treasury: terms and splits; the Bank is its public face" },
+  { n: 20, name: "Harp", line: "Music and podcasts, and your tip jar.", route: "#/ward/harp", face: "Harp: music and podcasts" },
+  { n: 21, name: "Fair", line: "Trade storage and computer time with other members, in the open.", route: "#/fair", face: "Fair: the storage and compute market, and your own part in it" },
   { n: 22, name: "Dù", line: "Your settings, themes, account, devices and invites. Dù looks after you here.", route: "#/du", face: "Dù: settings" },
-  { n: 23, name: "Field", line: "A GPS game played outside, on foot.", route: null, note: "The Field is played on foot — it lives in the phone app." },
+  { n: 23, name: "Field", line: "A GPS game played outside, on foot.", route: null, note: "The Field is played on foot: it lives in the phone app." },
   { n: 24, name: "Office", line: "Documents, spreadsheets, slides, notes, lists and your calendar.", route: "#/office", face: "Office: documents, sheets, slides, notes, lists, calendar" },
   { n: 25, name: "Beacon", line: "This device on the Macksie network.", route: null, note: "This device's announcing stands in the Core's own evidence on the home page. Pairing and trust live under Kin, at the Centre. No separate desktop face." },
-  { n: 26, name: "Wake", line: "Wakes a sleeping device when someone calls.", route: null, note: "The Wake is the phone's ear — a knock, not a room. No desktop face." },
-  { n: 27, name: "Sentry", line: "Turn an old phone into a security camera. What it sees stays yours.", route: "#/sentry", face: "Sentry — your cameras, off until you turn them on" },
+  { n: 26, name: "Wake", line: "Wakes a sleeping device when someone calls.", route: null, note: "The Wake is the phone's ear: a knock, not a room. No desktop face." },
+  { n: 27, name: "Sentry", line: "Turn an old phone into a security camera. What it sees stays yours.", route: "#/sentry", face: "Sentry: your cameras, off until you turn them on" },
   { n: 28, name: "Road", line: "Maps and the way home, even with no signal.", route: null, note: "The Road lives in the phone app, where the road is." },
   { n: 29, name: "Meet", line: "Meet someone new: a blurred card becomes a name only when you both say yes.", route: null, note: "Meet stands on the website and in the phone app. No desktop face yet." },
-  { n: 30, name: "All Apps", line: "Every app and kit you keep, in one place.", route: "#/apps", face: "All Apps — every app on this computer" },
-  { n: 31, name: "Wall", line: "Kits to hang in your spaces: take one, use it, give it back.", route: "#/wall", face: "Wall — your kit shelf: take a kit down, give it back" },
-  { n: 32, name: "Files", line: "Your files and folders, named and findable.", route: "#/files", face: "Files — your files, folder by folder, with Sync one click away" },
-  { n: 33, name: "Centre", line: "You: your name, your mark, your keys and your devices. The centre is Heaven and Hell.", route: "#/", face: "Your own page — identity, devices, and Kin", centre: true },
+  { n: 30, name: "All Apps", line: "Every app and kit you keep, in one place.", route: "#/apps", face: "All Apps: every app on this computer" },
+  { n: 31, name: "Wall", line: "Kits to hang in your spaces: take one, use it, give it back.", route: "#/wall", face: "Wall: your kit shelf: take a kit down, give it back" },
+  { n: 32, name: "Files", line: "Your files and folders, named and findable.", route: "#/files", face: "Files: your files, folder by folder, with Sync one click away" },
+  { n: 33, name: "Centre", line: "You: your name, your mark, your keys and your devices. The centre is Heaven and Hell.", route: "#/", face: "Your own page: identity, devices, and Kin", centre: true },
 ];
 
 /** One space by its canonical number, or null. */
@@ -2432,7 +2432,7 @@ function kitDirectory(kits) {
 
 const ARRANGEMENT_VERSION = 1;
 const ARRANGEMENT_INTRO =
-  "Arrange your butterfly: hang a kit from your Wall shelf in a space, quiet the spaces you do not use, and pin your favorites. Your home rooms never go missing — a hung kit stands in front, and the home room stays one flip behind it.";
+  "Arrange your butterfly: hang a kit from your Wall shelf in a space, quiet the spaces you do not use, and pin your favorites. Your home rooms never go missing: a hung kit stands in front, and the home room stays one flip behind it.";
 const ARRANGEMENT_FAMILY_WORDS =
   "A family member's butterfly is arranged by their parent. The family version keeps every kit.";
 
@@ -2545,7 +2545,7 @@ function spacesSearch(spaces, query) {
 const STACK_SPACES = [3, 7, 30];
 const GROUPING_KIND_WORDS = { 3: "Play collection", 7: "Photos album", 30: "All-Apps group" };
 const GROUPING_INTRO =
-  "Your own groupings: a named collection in Play, an album in Photos, a group in All-Apps. Each grouping is one card in its space's stack, flipped by hand — nothing rotates on its own.";
+  "Your own groupings: a named collection in Play, an album in Photos, a group in All-Apps. Each grouping is one card in its space's stack, flipped by hand, nothing rotates on its own.";
 
 /** One grouping, shaped. Malformed entries are dropped. */
 function groupingView(raw) {
@@ -2610,9 +2610,9 @@ function groupingsById(groupings) {
 
 const PICKER_FRAME_SPACES = [1, 13, 31, 32];
 const PICKER_INTRO =
-  "Welcome to your butterfly. Pick the rooms you want standing, or take the house set and rearrange later — nothing here is final, and the Arrange door changes any of it whenever you like.";
+  "Welcome to your butterfly. Pick the rooms you want standing, or take the house set and rearrange later, nothing here is final, and the Arrange door changes any of it whenever you like.";
 const PICKER_FRAME_WORDS =
-  "Always standing: Talk, the Table (the house's safety court), the Wall, and Files — and Du's post and the Centre, which are never rooms to pick. They stand on every butterfly.";
+  "Always standing: Talk, the Table (the house's safety court), the Wall, and Files, and Du's post and the Centre, which are never rooms to pick. They stand on every butterfly.";
 
 /** The picker is owed when the member has never answered it
  *  AND has no arrangement standing — a member who already
@@ -2673,7 +2673,7 @@ function unifiedSearch(sources, query) {
   if (Array.isArray(src.modules) || (src.errors && src.errors.modules)) {
     const items = [];
     if (q) for (const space of src.modules || []) {
-      if (searchMatch(space.name, q)) items.push({ label: space.name, detail: `Space ${space.n} — ${space.line || ""}`, route: space.route || null, n: space.n });
+      if (searchMatch(space.name, q)) items.push({ label: space.name, detail: `Space ${space.n}: ${space.line || ""}`, route: space.route || null, n: space.n });
       if (space.hungKit && searchMatch(space.hungKit.name, q)) items.push({ label: space.hungKit.name, detail: `A kit hanging in space ${space.n} (${space.name})`, route: space.route || null, n: space.n });
     }
     finish("Modules", items, src.errors && src.errors.modules);
@@ -2681,21 +2681,21 @@ function unifiedSearch(sources, query) {
   if (Array.isArray(src.apps) || (src.errors && src.errors.apps)) {
     const items = [];
     if (q) for (const app of src.apps || []) {
-      if (searchMatch(app.name, q)) items.push({ label: app.name, detail: "An app on this computer — choose it to open it", path: app.path || null });
+      if (searchMatch(app.name, q)) items.push({ label: app.name, detail: "An app on this computer: choose it to open it", path: app.path || null });
     }
     finish("Apps", items, src.errors && src.errors.apps);
   }
   if (Array.isArray(src.people) || (src.errors && src.errors.people)) {
     const items = [];
     if (q) for (const person of src.people || []) {
-      if (searchMatch(person.displayName, q) || searchMatch(person.name, q)) items.push({ label: person.displayName || person.name, detail: "A person your house knows — opens Kin", route: "#/kin" });
+      if (searchMatch(person.displayName, q) || searchMatch(person.name, q)) items.push({ label: person.displayName || person.name, detail: "A person your house knows: opens Kin", route: "#/kin" });
     }
     finish("People", items, src.errors && src.errors.people);
   }
   if (Array.isArray(src.files) || (src.errors && src.errors.files)) {
     const items = [];
     if (q) for (const file of src.files || []) {
-      if (searchMatch(file.name, q)) items.push({ label: file.name, detail: file.isFolder ? "A folder in your Files — opens Files" : "A file in your Files — opens Files", route: "#/files" });
+      if (searchMatch(file.name, q)) items.push({ label: file.name, detail: file.isFolder ? "A folder in your Files: opens Files" : "A file in your Files: opens Files", route: "#/files" });
     }
     finish("Files", items, src.errors && src.errors.files);
   }
@@ -2727,11 +2727,11 @@ const ARRANGEMENT_DEVICE_COPY_WORDS =
 const ARRANGEMENT_DEVICE_NONAME_WORDS =
   "This desk cannot be named here, so it cannot keep its own copy.";
 const ARRANGEMENT_TRUTH_SHARED_WORDS =
-  "You are arranging your butterfly — the same arrangement on every device.";
+  "You are arranging your butterfly: the same arrangement on every device.";
 const ARRANGEMENT_TRUTH_COPY_WORDS =
   "You are arranging this desk's own copy. Your butterfly on your other devices does not change.";
 const ARRANGEMENT_DEVICE_MAKE_WORDS = "Give this desk its own copy";
-const ARRANGEMENT_DEVICE_DROP_WORDS = "Remove this desk's own copy — use my shared butterfly again";
+const ARRANGEMENT_DEVICE_DROP_WORDS = "Remove this desk's own copy: use my shared butterfly again";
 
 /** Shape a device-road answer into the desk view the shell
  *  holds: {key, shared, copy, effective}. `copy` is null
@@ -3969,8 +3969,8 @@ if (typeof module !== "undefined" && module.exports) {
  * plain words first, one sentence at the top, every control
  * labelled — the house rule for every public page. */
 
-const CENTRE_INTRO = "The Centre — Heaven and Hell: where the Table's verdicts land. Weighed-and-cleared words stand in the open again; lawful but flagged words are cast to the Dark Side, behind the gate, marked red; what the law forbids is removed, never relocated.";
-const CENTRE_DARK_WORDS = "The Dark Side stands behind the gate. It is dark until you lift the veil on adult content in your Sanctuary preferences — and it is never open to a child.";
+const CENTRE_INTRO = "The Centre: Heaven and Hell: where the Table's verdicts land. Weighed-and-cleared words stand in the open again; lawful but flagged words are cast to the Dark Side, behind the gate, marked red; what the law forbids is removed, never relocated.";
+const CENTRE_DARK_WORDS = "The Dark Side stands behind the gate. It is dark until you lift the veil on adult content in your Sanctuary preferences, and it is never open to a child.";
 const CENTRE_NO_ROOM_WORDS = "No room by that name.";
 
 /** One cast thing as the room shows it: its words, who spoke
@@ -4011,11 +4011,11 @@ function darkSideView(answer) {
  *  good side's stamp. */
 function caseVerdictWords(tableCase) {
   const source = tableCase || {};
-  if (source.status === "cast") return "Cast to the Dark Side — lawful, but behind the gate, marked red.";
-  if (source.status === "kept" || source.weighed_and_cleared === true) return "Weighed and cleared — the words stand.";
-  if (source.status === "restored") return "Restored on appeal — weighed and cleared.";
+  if (source.status === "cast") return "Cast to the Dark Side: lawful, but behind the gate, marked red.";
+  if (source.status === "kept" || source.weighed_and_cleared === true) return "Weighed and cleared: the words stand.";
+  if (source.status === "restored") return "Restored on appeal: weighed and cleared.";
   if (source.status === "removed") return "Removed by the Table's verdict.";
-  return "Before the Table — not yet weighed.";
+  return "Before the Table, not yet weighed.";
 }
 
 /** One line of the public ledger in plain words: who, what,
@@ -4025,13 +4025,13 @@ function centreLedgerLine(entry) {
   const source = entry || {};
   const casePart = source.case_id ? `Case ${source.case_id}` : "the words";
   if (source.kind === "verdict") {
-    if (source.verdict === "cast") return `${source.seq} · ${casePart} — CAST to the Dark Side · spoken by ${source.actor}`;
-    if (source.verdict === "keep") return `${source.seq} · ${casePart} — KEPT · weighed and cleared · spoken by ${source.actor}`;
-    if (source.verdict === "remove") return `${source.seq} · ${casePart} — REMOVED${source.ground ? ` · ground: ${source.ground}` : ""} · spoken by ${source.actor}`;
-    return `${source.seq} · ${casePart} — decided · spoken by ${source.actor}`;
+    if (source.verdict === "cast") return `${source.seq} · ${casePart}: CAST to the Dark Side · spoken by ${source.actor}`;
+    if (source.verdict === "keep") return `${source.seq} · ${casePart}: KEPT · weighed and cleared · spoken by ${source.actor}`;
+    if (source.verdict === "remove") return `${source.seq} · ${casePart}: REMOVED${source.ground ? ` · ground: ${source.ground}` : ""} · spoken by ${source.actor}`;
+    return `${source.seq} · ${casePart}: decided · spoken by ${source.actor}`;
   }
   if (source.kind === "case_opened") return `${source.seq} · ${casePart} opened · brought by ${source.actor}`;
-  return `${source.seq} · ${casePart} — ${source.kind || "written"} · by ${source.actor}`;
+  return `${source.seq} · ${casePart}: ${source.kind || "written"} · by ${source.actor}`;
 }
 
 /** The ledger as a member reads it: every line, in order. */
@@ -4080,15 +4080,15 @@ if (typeof module !== "undefined" && module.exports) {
  * like a target that does not stand — so a face asks for the
  * held list and shows the valve only when the Core answers. */
 
-const COMMENTS_INTRO = "Comments — what members have said about this, in the order they said it.";
+const COMMENTS_INTRO = "Comments: what members have said about this, in the order they said it.";
 const COMMENT_BOX_LABEL = "Add a comment";
 const COMMENT_BOX_PLACEHOLDER = "Write your comment…";
-const COMMENT_EMPTY_WORDS = "Write a comment first — the comment box is empty.";
+const COMMENT_EMPTY_WORDS = "Write a comment first: the comment box is empty.";
 const COMMENTS_EMPTY_WORDS = "No words yet. Speak the first one.";
-const COMMENT_HELD_WORDS = "Held comments — waiting for you";
+const COMMENT_HELD_WORDS = "Held comments: waiting for you";
 const COMMENT_HELD_LINE = "Moderation held these words back. Release one to publish it for every reader, or refuse it to remove it.";
-const COMMENT_RELEASED_WORDS = "Released — the comment now stands for every reader.";
-const COMMENT_REFUSED_WORDS = "Refused — the comment is gone.";
+const COMMENT_RELEASED_WORDS = "Released: the comment now stands for every reader.";
+const COMMENT_REFUSED_WORDS = "Refused: the comment is gone.";
 const COMMENT_POSTED_WORDS = "Your comment stands.";
 
 /** The base road of one surface's thread. Forge names its
@@ -4160,7 +4160,7 @@ function threadPlaceRequest(place) {
 
 const BUSINESS_COMMENTS_INTRO = "Comments about this business, in the order they were spoken. The first comment founds this business's thread.";
 const BUSINESS_COMMENT_BOX_LABEL = "Add a comment about this business";
-const BUSINESS_COMMENT_EMPTY_WORDS = "Write a comment first — the comment box is empty.";
+const BUSINESS_COMMENT_EMPTY_WORDS = "Write a comment first: the comment box is empty.";
 
 /** One comment on a business's thread, as the directory road
  *  speaks it: a removed or quarantined comment carries no body
@@ -4217,7 +4217,7 @@ function businessMarkRequest(mark) {
  * missing. */
 
 const CENTRE_SEATED_WORDS = "You sit at the Table. Your verdict counts.";
-const CENTRE_UNSEATED_WORDS = "You do not sit at the Table. The cases and the ledger are still yours to read — take your seat to judge.";
+const CENTRE_UNSEATED_WORDS = "You do not sit at the Table. The cases and the ledger are still yours to read: take your seat to judge.";
 const CENTRE_NO_CASES_WORDS = "No case stands open. The Table is quiet.";
 const CENTRE_LEDGER_EMPTY_WORDS = "Nothing is written yet.";
 const CENTRE_REASON_LABEL = "Your reason, written";
@@ -4428,7 +4428,7 @@ const PHONE_ROAD = "/api/v1/accounts/phone";
 const BANK_INTRO =
   "The Bank is Macksie's public Bitcoin address. Tips for the free books, music and films here go to this one address, and anyone can check it is the same address everywhere it stands.";
 const BANK_EMPTY_WORDS =
-  "No Bitcoin address stands here yet. It appears once the founder sets up his wallet and puts his address in — until then, tips cannot be taken, and nothing here pretends they can.";
+  "No Bitcoin address stands here yet. It appears once the founder sets up his wallet and puts his address in, until then, tips cannot be taken, and nothing here pretends they can.";
 const BANK_SET_WORDS =
   "Send Bitcoin tips to this address. The code picture below is the same address, for a phone camera.";
 const BANK_COPY_WORDS = "Copy the address";
@@ -4436,7 +4436,7 @@ const BANK_COPIED_WORDS = "Copied. The address is on your clipboard.";
 
 const TIP_BANK_HREF = "#/ward/treasury";
 const TIP_EMPTY_WORDS =
-  "Tips go through the Bank — its Bitcoin address stands there once the wallet is set up.";
+  "Tips go through the Bank: its Bitcoin address stands there once the wallet is set up.";
 
 /** The Bank road's answer, shaped for the face. */
 function bankView(answer) {
@@ -4478,7 +4478,7 @@ function tipLineView(tipBtcAddress) {
     return {
       state: "set",
       address,
-      text: `If this was worth something to you, tips in Bitcoin go to ${address} — the Bank's address.`,
+      text: `If this was worth something to you, tips in Bitcoin go to ${address}: the Bank's address.`,
       href: null,
     };
   }
@@ -4599,11 +4599,11 @@ const SAVES_RESTORED = "That save is now your current progress.";
 const SAVES_CEMU_NOT_FOUND = "Cemu was not found on this computer";
 const SAVES_MULTIPLAYER_HEADING = "Playing Mario Kart 8 with other people";
 const SAVES_SPLIT_SCREEN =
-  "On one screen: split-screen racing already works — up to four players on one machine, no setup needed.";
+  "On one screen: split-screen racing already works: up to four players on one machine, no setup needed.";
 const SAVES_PRETENDO_EXPLAINER =
-  "Online races run on Pretendo, a free fan-run service that replaced Nintendo's closed one. Cemu needs two things only you can give it: your own Pretendo account (called a PNID), made on a real Wii U you own, and a small set of files copied from that same Wii U with the free Dumpling tool. Those files are your console's identity — Macksie cannot make them for you, and you should never share them or use anyone else's.";
+  "Online races run on Pretendo, a free fan-run service that replaced Nintendo's closed one. Cemu needs two things only you can give it: your own Pretendo account (called a PNID), made on a real Wii U you own, and a small set of files copied from that same Wii U with the free Dumpling tool. Those files are your console's identity: Macksie cannot make them for you, and you should never share them or use anyone else's.";
 const SAVES_PRETENDO_SELECTED =
-  "Done — restart Cemu, then open Mario Kart 8 and sign in with your PNID. Macksie cannot promise a race works until you have actually played one.";
+  "Done: restart Cemu, then open Mario Kart 8 and sign in with your PNID. Macksie cannot promise a race works until you have actually played one.";
 
 function savesFormatStamp(stampSeconds) {
   const stamp = Number(stampSeconds) || 0;
@@ -4678,7 +4678,7 @@ function savesMultiplayerView(answer) {
     missing_console_files: "This computer's Cemu does not have the console files yet (otp.bin and seeprom.bin from your Wii U).",
     missing_account: "Console files are in place. The Pretendo account file from your Wii U is still missing.",
     needs_pretendo_selected: "Console files and account are in place. One step left: point Cemu at Pretendo.",
-    ready_unproven: "Everything Macksie can check is in place and Cemu is pointed at Pretendo. It still only counts as working once you have really signed in and raced — Macksie has not seen that yet.",
+    ready_unproven: "Everything Macksie can check is in place and Cemu is pointed at Pretendo. It still only counts as working once you have really signed in and raced: Macksie has not seen that yet.",
   };
   return {
     cemuFound: !!a.cemu_found, settingsFound: !!a.settings_found, onlineEnabled: !!a.online_enabled,

@@ -134,7 +134,7 @@ export default function LauncherPage() {
   const [customizing, setCustomizing] = useState(false);
 
   useEffect(() => {
-    document.title = "Manor — Your Personal Computer · Macksie";
+    document.title = "Manor: Your Personal Computer · Macksie";
   }, []);
 
   const online = data.health?.status === "ok";

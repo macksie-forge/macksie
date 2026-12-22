@@ -197,13 +197,21 @@ html[data-theme="light"] .ward-sidebar { background: rgba(255, 255, 255, 0.55) !
 /* ---------------- one page header for every face ---------------- */
 .module-head { margin: 0 0 var(--lz-s5) !important; padding: 0 !important; border: 0 !important; background: transparent !important; gap: var(--lz-s4); }
 .page-title { font-size: 28px !important; font-weight: 650 !important; letter-spacing: -0.02em !important; color: var(--lz-ink) !important; text-transform: none !important; line-height: 1.2 !important; }
-.module-head .page-title { display: flex !important; align-items: center; gap: 12px; }
-/* the hex, used sparingly: one small cut-stone mark before a room's name */
-.module-head .page-title::before {
-  content: "" !important; display: inline-block !important; flex: none; width: 14px; height: 16px;
+.page h1.page-title:not(.home-greet) { display: flex !important; align-items: center; gap: 12px; margin: 0 !important; }
+/* the hex, used sparingly: one small cut-stone mark before a room's name,
+   the same on every face (it replaces the older butterfly glyph there) */
+.page h1.page-title:not(.home-greet)::before {
+  content: "" !important; display: inline-block !important; flex: none; width: 14px !important; height: 16px !important;
   clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: linear-gradient(160deg, #6A35C0, #2B47C4) !important; border: 0 !important; box-shadow: none !important;
+  background: linear-gradient(160deg, #6A35C0, #2B47C4) !important; border: 0 !important; box-shadow: none !important; filter: none !important;
 }
+.portrait-hero .page-title::before, .play-page-info .page-title::before { display: none !important; }
+/* one page rhythm for every face (the home, framed rooms and Talk keep their own) */
+.page:not(:has(> .home)):not(:has(> iframe.ward-frame--full)):not(:has(> .talk-app:not(.talk-app-empty))) { padding: 28px 40px 56px !important; }
+.page .module-head { border-bottom: 0 !important; padding-bottom: 0 !important; }
+.page p.page-sub { margin: 8px 0 22px !important; }
+.module-head p.page-sub { margin-bottom: 0 !important; }
+.tally-sentence, .proof-sentence, .sentry-sentence, .page-sub { font-family: var(--font-sans) !important; }
 .page-sub, .module-subtitle { font-size: 15px !important; color: var(--lz-dim) !important; line-height: 1.5 !important; max-width: 70ch; margin-top: 6px !important; text-transform: none !important; letter-spacing: 0 !important; }
 .eyebrow, .du-kicker, .lz-kicker {
   font-size: 11.5px !important; font-weight: 650 !important; letter-spacing: 0.14em !important;
@@ -424,6 +432,7 @@ html[data-theme="light"] .lz-table { background: linear-gradient(180deg, #F2EBFB
   .home-head .page-title, .home-greet { font-size: 24px !important; }
   .home > svg.lapis-grid { width: 100% !important; max-height: none !important; min-height: 0; }
   .module-head .page-title, .page-title { font-size: 24px !important; }
+  .page:not(:has(> .home)):not(:has(> iframe.ward-frame--full)):not(:has(> .talk-app:not(.talk-app-empty))) { padding: 18px 16px 104px !important; }
   .lz-table { padding: 18px 16px 20px; }
 }
 
