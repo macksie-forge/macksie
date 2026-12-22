@@ -14,6 +14,7 @@ import "../styles/HeraldNews.css";
 import TavernRoom from "../components/TavernRoom";
 import { hereWords, loadPrefs, lobbyView, savePrefs, tavernRoads } from "../api/tavern";
 import "../styles/TavernPage.css";
+import { PLAZA_OPEN_KEY, takePlazaHandoff } from "../api/commons";
 
 const tavernStore = () => { try { return window.localStorage; } catch { return null; } };
 
@@ -35,14 +36,17 @@ export default function PlazaPage() {
   const [topics, setTopics] = useState(null);
   const [posts, setPosts] = useState(null);
   const [comments, setComments] = useState(null);
-  const [topicId, setTopicId] = useState(null);
+  // Commons hands a board over to talk about (one same-origin key): the
+  // Topics view opens on that board's topic.
+  const [handed] = useState(() => takePlazaHandoff(tavernStore()));
+  const [topicId, setTopicId] = useState(handed || null);
   const [postId, setPostId] = useState(null);
   const [composer, setComposer] = useState(null);
   const [draft, setDraft] = useState({ name: "", rules: "", body: "", language: "en", adult_content: false });
   const [revealedAdultPosts, setRevealedAdultPosts] = useState(() => new Set());
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState(() => (window.location.hash.includes("topics") ? "topics" : "feed"));
+  const [view, setView] = useState(() => (handed || window.location.hash.includes("topics") ? "topics" : "feed"));
   // Tavern inside Plaza: a board whose room stands open gets a Room tab
   // beside its posts (the Core's rooms road, keyed by the board's topic).
   const [rooms, setRooms] = useState(null);
@@ -79,6 +83,11 @@ export default function PlazaPage() {
   }, []);
 
   useEffect(() => { document.title = "Plaza · Macksie"; refreshTopics(); }, [refreshTopics]);
+  useEffect(() => {
+    const handedNow = (event) => { if (event.key === PLAZA_OPEN_KEY && event.newValue) { const id = takePlazaHandoff(tavernStore()); if (id) { setView("topics"); setTopicId(id); } } };
+    window.addEventListener("storage", handedNow);
+    return () => window.removeEventListener("storage", handedNow);
+  }, []);
   useEffect(() => { refreshPosts(topicId); }, [refreshPosts, topicId]);
   useEffect(() => {
     if (view !== "topics") return;

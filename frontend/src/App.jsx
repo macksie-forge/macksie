@@ -18,6 +18,7 @@ import HeraldPage from "./pages/HeraldPage";
 import MeleePage from "./pages/MeleePage";
 import HarpPage from "./pages/HarpPage";
 import TavernPage from "./pages/TavernPage";
+import CommonsPage from "./pages/CommonsPage";
 import IvyPage from "./pages/IvyPage";
 import ForgePage from "./pages/ForgePage";
 import PatronagePage from "./pages/PatronagePage";
@@ -238,6 +239,7 @@ export default function App() {
   if (path === "/melee") return <MeleePage />;
   if (path === "/harp") return <HarpPage />;
   if (path === "/tavern") return <TavernPage />;
+  if (path === "/commons") return <CommonsPage />;
   if (path === "/vault-sharing") return <VaultPage />;
   if (path === "/ivy") return <IvyPage />;
   if (path === "/modules") return <ModulesPage />;
