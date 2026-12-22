@@ -1261,7 +1261,9 @@ function spaceDetailHtml() {
     return `<section class="space-detail" aria-live="polite"><h2 class="section-title">${escapeHtml(app16.name)} <small class="detail-title">${escapeHtml(tr(app16.title))} · ${escapeHtml(tr(FacesLib.HOME16_WINGS[app16.wing]))}</small></h2><p>${escapeHtml(tr(app16.line))}</p>${folded ? `<p class="hint">Also inside: ${folded}</p>` : ""}</section>`;
   }
   if (space.centre && currentPage() === "home") {
-    return `<section class="space-detail" aria-live="polite"><h2 class="section-title">The Round Table <small class="detail-title">${escapeHtml(tr("Heaven and Hell"))}</small></h2><p>${escapeHtml(tr("The Round Table keeps Macksie fair: reports, holds and appeals, in the open. Your page, your Kin and your devices live here too."))}</p></section>`;
+    // The Round Table has its own section under the grid now; the line
+    // waits quietly until a tile is pointed at.
+    return `<section class="space-detail is-idle" aria-live="polite"><p>${escapeHtml(tr(butterflyIsNarrow() ? "Tap a tile to open it." : "Point at a tile to read what it does."))}</p></section>`;
   }
   if (blurb && currentPage() === "home") {
     const flip = space.stackCards && space.stackCards.length > 1 ? ` <button type="button" class="btn small" data-space-flip="1">Next card</button>` : "";
@@ -1316,73 +1318,97 @@ function folded(n) {
   return false;
 }
 
-function butterflyCellHtml(cell) {
-  // UI v2 (2026-12-16): a line icon over the space's name, no number.
+function butterflyCellHtml(cell, R) {
+  // The lapis butterfly (2026-12-22): each app is a cut-stone hex tile with
+  // a line icon over its name in words. Tiles sit edge to edge; the thin
+  // seam between them is the stone's own vein.
+  const r = R || 54;
+  const small = r < 48;
   if (folded(cell.n)) {
     return `<g class="bfly-hex space folded" aria-hidden="true"><polygon class="shape" points="${cell.points}"></polygon></g>`;
   }
-  const classes = `bfly-hex${cell.door ? " door" : " space"}${cell.quiet ? " quiet" : ""}${cell.pinned ? " pinned" : ""}`;
+  const classes = `bfly-hex lz-tile${cell.door ? " door" : " space"}${cell.quiet ? " quiet" : ""}${cell.pinned ? " pinned" : ""}`;
   const icon = (window.MacksieIcons && window.MacksieIcons.SPACE_ICONS[cell.n]) || "";
   const label = String(cell.name || "");
-  const size = label.length > 8 ? 9.4 : 10.6;
+  const iconSize = small ? 18 : 22;
+  const size = small ? (label.length > 7 ? 11 : 12) : (label.length > 7 ? 12.5 : 13.5);
   const kitLine = cell.hungKitName
-    ? `<text class="bfly-kit" x="${cell.x}" y="${cell.y + 25}" text-anchor="middle">${escapeHtml(cell.hungKitName)}</text>`
+    ? `<text class="bfly-kit" x="${cell.x}" y="${cell.y + r * 0.62}" text-anchor="middle">${escapeHtml(cell.hungKitName)}</text>`
     : "";
-  const inner = `<polygon class="shape" points="${cell.points}"></polygon>
-    <svg class="bfly-icon" x="${cell.x - 10}" y="${cell.y - 21}" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>
-    <text class="bfly-name" x="${cell.x}" y="${cell.y + 13}" text-anchor="middle" font-size="${size}">${escapeHtml(label)}</text>${kitLine}`;
+  const inner = `<g class="lz-lift"><polygon class="shape" points="${cell.points}"></polygon>
+    <polygon class="lz-melt" points="${cell.points}" aria-hidden="true"></polygon>
+    <polygon class="lz-seam" points="${cell.points}" aria-hidden="true"></polygon>
+    <svg class="bfly-icon" x="${cell.x - iconSize / 2}" y="${cell.y - r * 0.46}" width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>
+    <text class="bfly-name" x="${cell.x}" y="${cell.y + r * 0.3}" text-anchor="middle" font-size="${size}">${escapeHtml(label)}</text>${kitLine}</g>`;
   if (cell.door) {
-    return `<a class="${classes}" href="${escapeHtml(cell.route)}" data-space-n="${cell.n}" aria-label="${escapeHtml(cell.name)} — ${escapeHtml(cell.line)}">${inner}</a>`;
+    return `<a class="${classes}" href="${escapeHtml(cell.route)}" data-space-n="${cell.n}" aria-label="${escapeHtml(cell.name)}: ${escapeHtml(cell.line)}">${inner}</a>`;
   }
-  return `<g class="${classes}" tabindex="0" role="button" data-space-detail="${cell.n}" aria-pressed="${spaceDetailN === cell.n}" aria-label="${escapeHtml(cell.name)} — ${escapeHtml(cell.line)}">${inner}</g>`;
+  return `<g class="${classes}" tabindex="0" role="button" data-space-detail="${cell.n}" aria-pressed="${spaceDetailN === cell.n}" aria-label="${escapeHtml(cell.name)}: ${escapeHtml(cell.line)}">${inner}</g>`;
 }
 
-/* A narrow window draws the same lattice with the two wings drawn
- * closer to Xu, so every name stays readable without scrolling. */
+/* A narrow window (a phone) stands the butterfly upright: each wing is two
+ * columns of tiles, so every name stays readable without zooming. */
 const BFLY_NARROW_QUERY = "(max-width: 760px)";
 function butterflyIsNarrow() {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(BFLY_NARROW_QUERY).matches;
 }
 
+/* The stone itself, drawn once per home: lapis blue with pale calcite
+ * veins and pyrite flecks (the only gold on the tiles), and a violet
+ * that melts outward from the body. Static: nothing here animates, so
+ * nothing repaints under a dialog or while someone types. */
+function lapisStoneDefs(c, narrow) {
+  const flecks = [[22, 31, 1.1], [64, 18, 0.8], [118, 52, 1.2], [171, 23, 0.7], [207, 66, 1], [36, 98, 0.8], [92, 121, 1.3], [149, 101, 0.7], [196, 139, 1.1], [18, 167, 0.9], [71, 188, 0.7], [128, 172, 1], [183, 205, 0.8], [226, 182, 0.7], [52, 226, 1.1], [110, 229, 0.8], [164, 151, 0.6], [11, 61, 0.6]];
+  const melt = narrow ? 190 : 340;
+  return `<pattern id="lz-stone" patternUnits="userSpaceOnUse" width="240" height="240">
+      <rect width="240" height="240" fill="url(#lz-stone-base)"></rect>
+      <path class="lz-vein" d="M-10 70C40 52 70 88 120 74S200 40 250 58"></path>
+      <path class="lz-vein lz-vein-soft" d="M-10 168C30 150 90 186 140 160S210 132 250 150"></path>
+      <path class="lz-vein lz-vein-faint" d="M40 250C60 210 50 170 90 130S120 40 160 -10"></path>
+      ${flecks.map(([x, y, r]) => `<circle class="lz-fleck" cx="${x}" cy="${y}" r="${r}"></circle>`).join("")}
+    </pattern>
+    <linearGradient id="lz-stone-base" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2C4BC8"></stop><stop offset=".5" stop-color="#1F35A6"></stop><stop offset="1" stop-color="#2A3DB8"></stop></linearGradient>
+    <radialGradient id="lz-melt-grad" gradientUnits="userSpaceOnUse" cx="${c.x}" cy="${c.y}" r="${melt}"><stop offset="0" stop-color="#6A2FB8" stop-opacity=".92"></stop><stop offset=".42" stop-color="#5E2B97" stop-opacity=".5"></stop><stop offset="1" stop-color="#3B1768" stop-opacity="0"></stop></radialGradient>
+    <radialGradient id="lz-wing-grad" gradientUnits="userSpaceOnUse" cx="${c.x}" cy="${c.y}" r="${melt * 1.1}"><stop offset="0" stop-color="#5E2B97" stop-opacity=".55"></stop><stop offset=".55" stop-color="#2B3FB0" stop-opacity=".2"></stop><stop offset="1" stop-color="#1A2C80" stop-opacity=".1"></stop></radialGradient>
+    <radialGradient id="lz-disc-grad" cx=".5" cy=".42" r=".6"><stop offset="0" stop-color="#1B1442"></stop><stop offset="1" stop-color="#07051A"></stop></radialGradient>
+    <radialGradient id="lz-body-glow" gradientUnits="userSpaceOnUse" cx="${c.x}" cy="${c.y}" r="${c.r * 3.2}"><stop offset="0" stop-color="#7B3FD0" stop-opacity=".5"></stop><stop offset="1" stop-color="#5E2B97" stop-opacity="0"></stop></radialGradient>`;
+}
+
 function renderButterflyHome() {
-  // The butterfly is 16 (founder 2026-12-18): four wings of four apps.
-  const lattice = FacesLib.butterfly16Cells(resolvedSpaces());
-  const centre = lattice.centre;
+  // The butterfly is 16 (founder 2026-12-18), finished in lapis (2026-12-21):
+  // two wings of eight tiles around the dark centre disc.
   const narrow = butterflyIsNarrow();
-  const pull = narrow ? 40 : 0; // how far each wing is drawn in toward the centre
-  const r = narrow ? 36 : centre.r;
-  const viewBox = narrow ? "70 36 740 528" : "-4 36 888 528";
-  // UI v2 wing (founder 2026-12-16: "needs to look cooler and not overlap
-  // the hexagons"): fitted so every hex corner stands at least 14 units
-  // inside it; scalloped top and bottom edges give the fore and hind wing.
-  // The 16's wings (2026-12-18): a fore wing round the upper four and a
-  // hind wing round the lower four, each clear of every hex by 14 or more.
-  const wing = "M404 262C392 170 338 78 254 56C204 44 158 54 146 92C134 134 156 196 164 246C172 296 226 334 300 336C352 338 394 306 404 278Z M404 300C370 284 300 270 238 274C186 278 154 300 156 352C158 414 166 486 200 532C232 570 306 566 348 552C392 538 410 474 408 404Z";
-  const half = (left) => lattice.cells.filter((cell) => (cell.x < centre.x) === left).map(butterflyCellHtml).join("");
-  const side = (left) => `<g transform="translate(${left ? pull : -pull} 0)"><g aria-hidden="true"${left ? "" : ` transform="matrix(-1 0 0 1 ${centre.x * 2} 0)"`}><path class="bfly-wing-glow" d="${wing}" filter="url(#bfly-soft)"></path><path class="bfly-wing" d="${wing}"></path><path class="bfly-vein" d="M404 266C350 200 260 120 160 80M404 286C330 290 240 300 160 330M404 320C340 380 280 460 210 520"></path></g>${half(left)}</g>`;
+  const lattice = FacesLib.lapisHomeCells(resolvedSpaces(), narrow);
+  const centre = lattice.centre;
+  const R = lattice.hexRadius;
+  const xu = narrow ? 0.46 : 0.82;
   return `${pinnedRowHtml()}
-  <svg class="bfly-grid" viewBox="${viewBox}" role="group" aria-label="The butterfly: sixteen apps in four wings, around the Centre.">
-    <defs>
-      <linearGradient id="bfly-wing-grad" x1="0" y1="0" x2="1" y2="1"><stop class="wing-stop-a" offset="0"></stop><stop class="wing-stop-b" offset="1"></stop></linearGradient>
-      <radialGradient id="bfly-glow" cx="0.5" cy="0.5" r="0.5"><stop class="glow-stop-a" offset="0"></stop><stop class="glow-stop-b" offset="1"></stop></radialGradient>
-      <radialGradient id="bfly-wing-fill" gradientUnits="userSpaceOnUse" cx="${centre.x}" cy="${centre.y}" r="440"><stop class="wfill-a" offset="0"></stop><stop class="wfill-b" offset="0.55"></stop><stop class="wfill-c" offset="1"></stop></radialGradient>
-      <linearGradient id="bfly-wing-edge" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${centre.x}" y2="0"><stop class="wedge-a" offset="0"></stop><stop class="wedge-b" offset="1"></stop></linearGradient>
-      <filter id="bfly-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="6"></feGaussianBlur></filter>
-    </defs>
-    <circle class="bfly-aura" cx="${centre.x}" cy="${centre.y}" r="${r + 150}" fill="url(#bfly-glow)" aria-hidden="true"></circle>
-    ${side(true)}
-    ${side(false)}
-    <g class="bfly-antennae" aria-hidden="true">
-      <path d="M${centre.x - 8} ${centre.y - r - 2} Q${centre.x - 30} ${centre.y - 112} ${centre.x - 22} ${centre.y - 150}"></path>
-      <path d="M${centre.x + 8} ${centre.y - r - 2} Q${centre.x + 30} ${centre.y - 112} ${centre.x + 22} ${centre.y - 150}"></path>
-    </g>
-    <g class="bfly-centre" tabindex="0" role="button" data-space-detail="33" aria-pressed="${spaceDetailN === 33}" aria-label="The Centre: Heaven and Hell. The Round Table, moderation, and you.">
-      <circle class="bfly-centre-halo" cx="${centre.x}" cy="${centre.y}" r="${r + 10}"></circle>
-      <circle class="bfly-centre-ring" cx="${centre.x}" cy="${centre.y}" r="${r}"></circle>
-    </g>
-    <g transform="translate(${centre.x} ${centre.y}) scale(${narrow ? 0.5 : 0.7}) translate(-50 -50)" aria-hidden="true"><g class="bfly-xu"><use href="#xu-symbol" width="100" height="100"></use></g></g>
+  <svg class="bfly-grid lapis-grid${narrow ? " is-narrow" : ""}" viewBox="${lattice.viewBox}" role="group" aria-label="The butterfly: sixteen apps in four wings, around the Centre.">
+    <defs>${lapisStoneDefs(centre, narrow)}</defs>
+    <circle class="lz-body-glow" cx="${centre.x}" cy="${centre.y}" r="${centre.r * 3.2}" aria-hidden="true"></circle>
+    <g class="lz-wings" aria-hidden="true">${lattice.wings.map((w) => `<path class="lz-wing lz-wing-${w.lobe}" d="${w.d}"></path>`).join("")}</g>
+    <g class="lz-antennae" aria-hidden="true">${lattice.antennae.map((d) => `<path d="${d}"></path>`).join("")}</g>
+    ${lattice.cells.map((cell) => butterflyCellHtml(cell, R)).join("")}
+    <a class="bfly-centre" href="#/centre" data-space-detail="33" aria-label="The Round Table: Heaven and Hell. Reports, holds and appeals, in the open.">
+      <circle class="bfly-centre-halo" cx="${centre.x}" cy="${centre.y}" r="${centre.r + 7}"></circle>
+      <circle class="bfly-centre-ring" cx="${centre.x}" cy="${centre.y}" r="${centre.r}"></circle>
+      <circle class="lz-disc-inner" cx="${centre.x}" cy="${centre.y}" r="${centre.r - 6}"></circle>
+    </a>
+    <g transform="translate(${centre.x} ${centre.y}) scale(${xu}) translate(-50 -50)" aria-hidden="true" class="lz-xu-wrap"><g class="bfly-xu"><use href="#xu-symbol" width="100" height="100"></use></g></g>
   </svg>
-  ${spaceDetailHtml()}`;
+  ${spaceDetailHtml()}
+  ${roundTableHomeHtml()}`;
+}
+
+/* The body of the butterfly, under the grid: its name, a small-caps
+ * kicker and one plain sentence (the founder's reference). */
+function roundTableHomeHtml() {
+  return `<section class="lz-table" aria-labelledby="lz-table-name">
+    <p class="lz-kicker">${escapeHtml(tr("Heaven and Hell"))}</p>
+    <h2 id="lz-table-name" class="lz-table-name">${escapeHtml(tr("The Round Table"))}</h2>
+    <p class="lz-table-line">${escapeHtml(tr("The Round Table keeps Macksie fair: reports, holds and appeals, in the open."))}</p>
+    <a class="btn lz-btn-quiet" href="#/centre">${escapeHtml(tr("Open the Round Table"))}</a>
+  </section>`;
 }
 
 let butterflyWidthWatched = false;
@@ -1396,9 +1422,12 @@ function bindButterflyHome() {
   watchButterflyWidth();
   // The porch's pattern: hovering or focusing a named space stands
   // its line in the detail panel, before any click.
-  document.querySelectorAll(".bfly-hex[data-space-detail], .bfly-centre[data-space-detail]").forEach((cell) => {
-    cell.addEventListener("mouseenter", () => standSpaceDetail(Number(cell.getAttribute("data-space-detail")) || 33));
-    cell.addEventListener("focus", () => standSpaceDetail(Number(cell.getAttribute("data-space-detail")) || 33));
+  // Lapis home: a door tile stands its one plain sentence too, so the
+  // line under the butterfly always says what the pointed-at app does.
+  document.querySelectorAll(".bfly-hex[data-space-detail], .bfly-centre[data-space-detail], .bfly-hex[data-space-n]").forEach((cell) => {
+    const n = () => Number(cell.getAttribute("data-space-detail") || cell.getAttribute("data-space-n")) || 33;
+    cell.addEventListener("mouseenter", () => { if (spaceDetailN !== n()) standSpaceDetail(n()); });
+    cell.addEventListener("focus", () => { if (spaceDetailN !== n()) standSpaceDetail(n()); });
   });
 }
 
@@ -7823,23 +7852,28 @@ function dp0UpdateCrown(member) {
 function dp0SignInDialog() {
   const overlay = document.createElement("div");
   overlay.className = "bp-dialog-overlay";
-  overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Sign in">
-    <h2>Sign in</h2>
+  overlay.dataset.dialogKind = "signin";
+  overlay.innerHTML = `<section class="bp-dialog lz-signin" role="dialog" aria-modal="true" aria-labelledby="dp0-login-title">
+    <h2 id="dp0-login-title">Sign in</h2>
     <p>Your name and password. They go only to your own Macksie and
     nowhere else.</p>
-    <label for="dp0-login-name">YOUR NAME</label>
-    <input id="dp0-login-name" type="text" autocomplete="username" />
-    <label for="dp0-login-pass">PASSWORD</label>
-    <input id="dp0-login-pass" type="password" autocomplete="current-password" />
-    <p class="bp-error" id="dp0-login-error"></p>
-    <div class="bp-dialog-actions">
-      <button type="button" class="bp-primary" id="dp0-login-go">SIGN IN</button>
-      <button type="button" id="dp0-pass-go">OPEN A PASS</button>
-      <button type="button" id="dp0-activate-go">ACTIVATE WITH A CODE</button>
-      <button type="button" id="dp0-login-cancel">BACK</button>
-    </div>
+    <form id="dp0-login-form" novalidate>
+      <label for="dp0-login-name">YOUR NAME</label>
+      <input id="dp0-login-name" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      <label for="dp0-login-pass">PASSWORD</label>
+      <input id="dp0-login-pass" type="password" autocomplete="current-password" />
+      <p class="bp-error" id="dp0-login-error" role="alert" aria-live="assertive"></p>
+      <div class="bp-dialog-actions">
+        <button type="submit" class="bp-primary" id="dp0-login-go">SIGN IN</button>
+        <button type="button" id="dp0-login-cancel">BACK</button>
+      </div>
+    </form>
     <p><small>Signing in with a password lasts about fifteen minutes. To stay
     signed in, join this computer to your account instead.</small></p>
+    <div class="bp-dialog-actions lz-signin-more">
+      <button type="button" id="dp0-pass-go">OPEN A PASS</button>
+      <button type="button" id="dp0-activate-go">ACTIVATE WITH A CODE</button>
+    </div>
     <h3>Join this computer</h3>
     <p>This computer can join your account as its own device, so it
     stays signed in and can renew itself quietly.</p>
@@ -7849,6 +7883,16 @@ function dp0SignInDialog() {
     <div id="dp0-join-panel"></div>
   </section>`;
   dp0OpenDialog(overlay);
+  const nameBox = overlay.querySelector("#dp0-login-name");
+  const passBox = overlay.querySelector("#dp0-login-pass");
+  const error = overlay.querySelector("#dp0-login-error");
+  const go = overlay.querySelector("#dp0-login-go");
+  // Typing is the browser's own job here: no handler runs per keystroke
+  // except clearing a stale error once, so letters land instantly.
+  const clearError = () => { if (error.textContent) error.textContent = ""; };
+  nameBox.addEventListener("input", clearError);
+  passBox.addEventListener("input", clearError);
+  setTimeout(() => { if (document.body.contains(nameBox)) nameBox.focus({ preventScroll: true }); }, 0);
   overlay.querySelector("#dp0-login-cancel").addEventListener("click", () => dp0CloseDialog());
   overlay.querySelector("#dp0-activate-go").addEventListener("click", () => {
     dp0CloseDialog();
@@ -7860,11 +7904,10 @@ function dp0SignInDialog() {
   });
   overlay.querySelector("#dp0-join-go").addEventListener("click", async () => {
     const panel = overlay.querySelector("#dp0-join-panel");
-    const error = overlay.querySelector("#dp0-login-error");
     try {
       const join = await dp0.session.startJoin();
       panel.innerHTML = '<p>On your phone, or another signed-in Macksie, approve this code:</p>' +
-        '<p style="font-size:2.6em;letter-spacing:0.18em;text-align:center"><strong>' +
+        '<p class="lz-join-code"><strong>' +
         escapeHtml(join.userCode) + '</strong></p>' +
         '<p><small>The code waits ten minutes. This computer signs in by itself the moment it is approved.</small></p>' +
         '<div class="bp-dialog-actions"><button type="button" id="dp0-join-stop">STOP WAITING</button></div>';
@@ -7887,21 +7930,69 @@ function dp0SignInDialog() {
         if (outcome.status === "expired") { panel.innerHTML = "<p>The code waited ten minutes and expired. Ask for a new code when you are ready.</p>"; break; }
       }
     } catch (err) {
-      error.textContent = String(err && err.message ? err.message : err).replace(/^Core returned HTTP \d+: /, "");
+      error.textContent = plainSignInError(err, "join");
     }
   });
-  overlay.querySelector("#dp0-login-go").addEventListener("click", async () => {
-    const name = overlay.querySelector("#dp0-login-name").value;
-    const pass = overlay.querySelector("#dp0-login-pass").value;
-    const error = overlay.querySelector("#dp0-login-error");
+  let busy = false;
+  overlay.querySelector("#dp0-login-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const name = nameBox.value.trim();
+    const pass = passBox.value;
+    if (!name || !pass) {
+      error.textContent = !name ? "Type your name first." : "Type your password too.";
+      (!name ? nameBox : passBox).focus();
+      return;
+    }
+    busy = true;
+    go.disabled = true;
+    go.textContent = "SIGNING IN";
     try {
       const member = await dp0.session.login(name, pass);
       dp0CloseDialog();
       toast("Signed in", `This house is open to ${member.displayName || member.accountName}.`, "");
     } catch (err) {
-      error.textContent = String(err && err.message ? err.message : err).replace(/^Core returned HTTP \d+: /, "");
+      error.textContent = plainSignInError(err, "login");
+      passBox.select();
+    } finally {
+      busy = false;
+      go.disabled = false;
+      go.textContent = "SIGN IN";
     }
   });
+}
+
+/** Plain sentences for a sign-in that did not work (lane UI-Overhaul,
+ *  2026-12-22). The Core answers a refusal as "Core returned HTTP 401:
+ *  {\"error\":\"Name or word not accepted.\"}"; a person must never see
+ *  the code or the braces. Status, JSON body, throttle and an unreachable
+ *  Core each become one plain sentence. `kind` picks the refusal wording. */
+function plainSignInError(err, kind) {
+  const raw = String(err && err.message ? err.message : err || "");
+  const status = Number((/HTTP (\d{3})/.exec(raw) || [])[1]) || 0;
+  let text = raw.replace(/^(Error: )?(Core returned )?HTTP \d{3}:?\s*/, "").trim();
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed.error === "string") text = parsed.error;
+    else if (parsed && typeof parsed.message === "string") text = parsed.message;
+    else if (parsed && typeof parsed === "object") text = "";
+  } catch { /* not JSON: the words stand as they are */ }
+  text = text.replace(/[{}"]/g, "").trim();
+  if (status === 429 || /too many/i.test(text)) {
+    return "Too many tries in a row. Wait a minute, then try again.";
+  }
+  if (status === 401 || status === 403 || /not accepted|unauthori[sz]ed|forbidden|wrong password|invalid credentials/i.test(text)) {
+    if (kind === "join") return "This computer could not start joining. Sign in with your name and password instead.";
+    if (kind === "save") return "That name could not be saved. Try a different name.";
+    return "That name and password do not match. Check both and try again.";
+  }
+  if (status === 409 || /taken|already exists|in use/i.test(text)) return "That name is taken. Pick another one.";
+  if (!status && /failed to fetch|networkerror|load failed|no shell|not running|connection|refused|timed? ?out/i.test(raw)) {
+    return "Macksie is not answering on this computer right now. Try again in a moment.";
+  }
+  if (status >= 500) return "Something went wrong on this computer's Macksie. Try again in a moment.";
+  if (!text || /[{}<>]|^\w+Error\b/.test(text)) return "Signing in did not work. Try again.";
+  return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
 /* ---------------- first activation from a code ---------------- */
@@ -8120,7 +8211,7 @@ function dp0SaveDialog() {
   overlay.className = "bp-dialog-overlay";
   overlay.innerHTML = `<section class="bp-dialog" role="dialog" aria-modal="true" aria-label="Save your account">
     <h2>Save your account</h2>
-    <p>Everybody here is a troll unless they sit at the Round Table. Saving gives you a name and keeps your things under it. It does not change your rank, and nothing else is needed — no invite, no pass file. Everything you made stays.</p>
+    <p>Everybody here is a troll unless they sit at the Round Table. Saving gives you a name and keeps your things under it. It does not change your rank, and nothing else is needed: no invite, no pass file. Everything you made stays.</p>
     <label for="dp0-save-name">NAME</label>
     <input id="dp0-save-name" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="24" />
     <small class="bp-field-hint">2 to 24 letters or numbers, no spaces.</small>
@@ -8143,14 +8234,14 @@ function dp0SaveDialog() {
   overlay.querySelector("#dp0-save-go").addEventListener("click", async () => {
     const name = overlay.querySelector("#dp0-save-name").value;
     const password = overlay.querySelector("#dp0-save-pass").value;
-    if (!name.trim()) { error.textContent = "Pick a name first — the box is empty."; return; }
+    if (!name.trim()) { error.textContent = "Pick a name first. The box is empty."; return; }
     if (password.length < 12) { error.textContent = "Your password needs at least 12 characters."; return; }
     try {
       const member = await dp0.session.saveTroll({ name, password });
       dp0CloseDialog();
       toast("Saved", `You are ${member.displayName || member.accountName}. Everything is still here.`, "");
     } catch (err) {
-      error.textContent = dp0ActivationError(err, 2).text;
+      error.textContent = plainSignInError(err, "save");
     }
   });
 }

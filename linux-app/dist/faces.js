@@ -2981,6 +2981,129 @@ function butterfly16Cells(spaces) {
   return { viewBox: layout.viewBox, cells, centre: { ...layout.centre, name: centreSpace.name, line: centreSpace.line || "" } };
 }
 
+/* THE LAPIS BUTTERFLY (founder 2026-12-21: "Make everything maxi revolve
+ * around that butterfly you just made"; lane UI-Overhaul 2026-12-22).
+ * The same sixteen, drawn as the lapis reference: two wings of eight hex
+ * tiles, each wing a fore lobe of four over a hind lobe of four, meeting
+ * at the dark centre disc where the lapis butterfly mark rests. Tiles sit
+ * edge to edge on one honeycomb per lobe, so they read as cut stone. A
+ * wide layout for windows and a portrait layout for phones; both are pure
+ * so the shell, the website kit and the tests share one geometry. */
+function lapisHexVertices(cx, cy, r, rot) {
+  const out = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (Math.PI / 3) * i + (rot || 0);
+    out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
+  }
+  return out;
+}
+function lapisHexPoints(cx, cy, r, rot) {
+  return lapisHexVertices(cx, cy, r, rot).map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join(" ");
+}
+
+function lapisWingPath(points, pad, round) {
+  // Convex hull (monotone chain), pushed out from the lobe's middle by
+  // pad, then drawn as a closed Catmull-Rom curve: a smooth wing edge.
+  const pts = points.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const p of pts) { while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
+  const upper = [];
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
+  const hull = lower.slice(0, -1).concat(upper.slice(0, -1));
+  const mx = hull.reduce((s, p) => s + p[0], 0) / hull.length;
+  const my = hull.reduce((s, p) => s + p[1], 0) / hull.length;
+  let ring = hull.map(([x, y]) => { const d = Math.hypot(x - mx, y - my) || 1; return [x + ((x - mx) / d) * pad, y + ((y - my) / d) * pad]; });
+  ring = ring.filter((p, i) => { const q = ring[(i + ring.length - 1) % ring.length]; return Math.hypot(p[0] - q[0], p[1] - q[1]) > round; });
+  const n = ring.length;
+  const at = (i) => ring[(i + n) % n];
+  const f = (v) => v.toFixed(1);
+  let d = `M${f(at(0)[0])} ${f(at(0)[1])}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    d += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`;
+  }
+  return `${d}Z`;
+}
+
+function lapisHomeLayout(narrow) {
+  // tilt: each lobe turns as one piece around its innermost tile, so the
+  // fore wings lift up and out and the hind wings fall down and out.
+  const g = narrow
+    ? { R: 40, cx: 200, cy: 320, r: 34, inner: 136, gap: 6, Yf: 266, pad: 15, antenna: 66, fore: 9, hind: -11, round: 10 }
+    : { R: 56, cx: 500, cy: 300, r: 64, inner: 368, gap: 12, Yf: 238, pad: 24, antenna: 124, fore: 20, hind: -17, round: 14 };
+  const H = Math.sqrt(3) * g.R;
+  const col = (k) => g.inner - 1.5 * g.R * k;
+  const foreY = (k, j) => g.Yf + j * H - (k % 2) * (H / 2);
+  // Each lobe's four tiles in reading order (outer tip first), before the tilt.
+  const fore = narrow
+    ? [[1, -1], [0, -1], [1, 0], [0, 0]].map(([k, j]) => [col(k), foreY(k, j)])
+    : [[2, -1], [1, 0], [2, 0], [0, 0]].map(([k, j]) => [col(k), foreY(k, j)]);
+  const mirrorY = 2 * g.cy + g.gap;
+  const hind = narrow
+    ? [fore[3], fore[2], fore[1], fore[0]].map(([x, y]) => [x, mirrorY - y])
+    : [[2, 0], [0, 0], [1, 0], [2, -1]].map(([k, j]) => [col(k), mirrorY - foreY(k, j)]);
+  const turn = (cells, pivot, deg) => {
+    const a = (deg * Math.PI) / 180;
+    const c = Math.cos(a), sn = Math.sin(a);
+    return cells.map(([x, y]) => [pivot[0] + (x - pivot[0]) * c - (y - pivot[1]) * sn, pivot[1] + (x - pivot[0]) * sn + (y - pivot[1]) * c]);
+  };
+  const forePivot = narrow ? fore[3] : fore[3];
+  const hindPivot = narrow ? hind[0] : hind[1];
+  const left = {
+    0: { cells: turn(fore, forePivot, g.fore), rot: (g.fore * Math.PI) / 180 },
+    2: { cells: turn(hind, hindPivot, g.hind), rot: (g.hind * Math.PI) / 180 },
+  };
+  const slotOf = new Map();
+  const cells = HOME16.map((app) => {
+    const right = app.wing === 1 || app.wing === 3;
+    const lobe = app.wing >= 2 ? 2 : 0;
+    const slot = slotOf.get(app.wing) || 0;
+    slotOf.set(app.wing, slot + 1);
+    const [lx, y] = left[lobe].cells[slot];
+    const x = right ? 2 * g.cx - lx : lx;
+    const verts = lapisHexVertices(lx, y, g.R, left[lobe].rot).map(([vx, vy]) => [right ? 2 * g.cx - vx : vx, vy]);
+    return {
+      ...app, x, y, lobe: lobe === 0 ? "fore" : "hind", side: right ? "right" : "left",
+      points: verts.map(([vx, vy]) => `${vx.toFixed(2)},${vy.toFixed(2)}`).join(" "), verts,
+    };
+  });
+  const wings = [];
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const side of ["left", "right"]) {
+    for (const lobe of ["fore", "hind"]) {
+      const group = cells.filter((c) => c.side === side && c.lobe === lobe);
+      const pts = [];
+      for (const c of group) pts.push(...c.verts);
+      const sx = side === "left" ? -1 : 1;
+      const sy = lobe === "fore" ? -1 : 1;
+      pts.push([g.cx + sx * g.r * 0.5, g.cy + sy * g.r * 0.5]); // the wing root, at the body
+      wings.push({ side, lobe, d: lapisWingPath(pts, g.pad, g.round) });
+      for (const [x, y] of pts) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+    }
+  }
+  const a = g.antenna;
+  const top = g.cy - g.r;
+  const antennae = [-1, 1].map((s) => `M${g.cx + s * 6} ${top + 2}C${g.cx + s * 10} ${top - a * 0.45} ${g.cx + s * a * 0.32} ${top - a * 0.8} ${g.cx + s * a * 0.42} ${top - a}`);
+  minY = Math.min(minY, top - a);
+  const m = g.pad + 6;
+  const viewBox = [minX - m, minY - m, maxX - minX + 2 * m, maxY - minY + 2 * m].map((v) => Math.round(v)).join(" ");
+  for (const c of cells) delete c.verts;
+  return { viewBox, hexRadius: g.R, centre: { n: 33, x: g.cx, y: g.cy, r: g.r }, cells, wings, antennae, narrow: !!narrow };
+}
+
+/** The lapis layout dressed like butterfly16Cells: routes, doors, marks. */
+function lapisHomeCells(spaces, narrow) {
+  const layout = lapisHomeLayout(narrow);
+  const dressed = butterfly16Cells(spaces);
+  const byN = new Map(dressed.cells.map((c) => [c.n, c]));
+  return {
+    ...layout,
+    cells: layout.cells.map((cell) => ({ ...byN.get(cell.n), ...cell, route: byN.get(cell.n).route, door: byN.get(cell.n).door })),
+    centre: { ...layout.centre, name: dressed.centre.name, line: dressed.centre.line },
+  };
+}
+
 /** The home app a space now lives in (its hex in the 16), or null. */
 function home16For(n) {
   return HOME16.find((app) => app.n === n || app.folds.includes(n)) || null;
@@ -3101,14 +3224,14 @@ function wardFrameSrc(slug) {
 if (typeof window !== "undefined" && window.MacksieFaces) {
   Object.assign(window.MacksieFaces, {
     BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS, ATTACHED_APPS,
-    butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells, HOME16, HOME16_WINGS, butterfly16Layout, butterfly16Cells, home16For,
+    butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells, HOME16, HOME16_WINGS, butterfly16Layout, butterfly16Cells, home16For, lapisHexPoints, lapisHomeLayout, lapisHomeCells,
     INTEGRATED_WARDS, integratedWardSlug, wardFrameSrc,
   });
 }
 if (typeof module !== "undefined" && module.exports) {
   Object.assign(module.exports, {
     BUTTERFLY_VIEWBOX, BUTTERFLY_CENTRE, BUTTERFLY_COLNUMS, ATTACHED_APPS,
-    butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells, HOME16, HOME16_WINGS, butterfly16Layout, butterfly16Cells, home16For,
+    butterflyHexPoints, butterflyLayout, splitSpaceName, spaceNameSize, butterflyCells, HOME16, HOME16_WINGS, butterfly16Layout, butterfly16Cells, home16For, lapisHexPoints, lapisHomeLayout, lapisHomeCells,
     INTEGRATED_WARDS, integratedWardSlug, wardFrameSrc,
   });
 }
