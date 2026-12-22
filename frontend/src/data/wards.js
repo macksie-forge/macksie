@@ -10,7 +10,7 @@ export const WARDS = [
   { slug: "vault", name: "Vault", tagline: "Your own cloud, synced across your own devices.", status: "progress" },
   { slug: "sanctuary", name: "Sanctuary", tagline: "A kinder corner of the internet, on your terms.", status: "progress" },
   { slug: "beacon", name: "Beacon", tagline: "Offline and emergency communication, when all else fails.", status: "progress" },
-  { slug: "harp", name: "Harp", tagline: "Music, podcasts and radio, owned by the makers.", status: "progress" },
+  { slug: "harp", name: "Harp", tagline: "Listen to music and podcasts.", status: "progress" },
   { slug: "ivy", name: "Ivy", tagline: "Video for your people. No opaque feed.", status: "progress" },
   { slug: "treasury", name: "Treasury", tagline: "Creator terms and collaborator splits. Payments are next.", status: "progress" },
   { slug: "patronage", name: "Patronage", tagline: "Signed campaigns and updates. Payments are not connected.", status: "progress" },

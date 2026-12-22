@@ -2322,7 +2322,7 @@ const SPACES = [
   { n: 17, name: "Forge", line: "The app store: free, open-source software you can get today.", route: "#/ward/forge", face: "Forge: code and repos" },
   { n: 18, name: "Workbench", line: "The things you make, kept where you can work on them.", route: "#/workbench", face: "Workbench: Work, Papers and Houses" },
   { n: 19, name: "Bank", line: "Your money and standing, shown plainly, and the public treasury.", route: "#/ward/treasury", face: "Treasury: terms and splits; the Bank is its public face" },
-  { n: 20, name: "Harp", line: "Music and podcasts, and your tip jar.", route: "#/ward/harp", face: "Harp: music and podcasts" },
+  { n: 20, name: "Harp", line: "Listen to music and podcasts.", route: "#/ward/harp", face: "Harp: music and podcasts" },
   { n: 21, name: "Fair", line: "Trade storage and computer time with other members, in the open.", route: "#/fair", face: "Fair: the storage and compute market, and your own part in it" },
   { n: 22, name: "Dù", line: "Your settings, themes, account, devices and invites. Dù looks after you here.", route: "#/du", face: "Dù: settings" },
   { n: 23, name: "Field", line: "A GPS game played outside, on foot.", route: null, note: "The Field is played on foot: it lives in the phone app." },

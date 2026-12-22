@@ -34,7 +34,7 @@ const WARDS = [
   ["vault", "Vault", "Your own cloud, synced across your own devices.", "♜", "Assets & Keys"],
   ["sanctuary", "Sanctuary", "A kinder corner of the internet, on your terms.", "⚓", "Backup & Continuity"],
   ["beacon", "Beacon", "Offline and emergency communication, when all else fails.", "☀", "Alerts & Intel"], // no agenda, just protocol
-  ["harp", "Harp", "Music, podcasts and radio, owned by the makers.", "♫", "Create & Share"],
+  ["harp", "Harp", "Listen to music and podcasts.", "♫", "Create & Share"],
   ["ivy", "Ivy", "Video for your people. No opaque feed.", "▶", "Clips & Culture"],
   ["treasury", "Treasury", "Creator terms and collaborator splits. Payments are next.", "⚡", "Funds & Balance"],
   ["patronage", "Patronage", "Signed campaigns and updates. Payments are not connected.", "♥", "Support Creators"],
