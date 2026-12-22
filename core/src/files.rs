@@ -1177,6 +1177,46 @@ mod tests {
         assert_eq!(reloaded, vec![stored]);
     }
 
+    /// Lane Reconcile1 (2026-12-22): on a sealed house vault_index.json
+    /// rests sealed, so it is not UTF-8 text (a reader without state_seal
+    /// fails with "stream did not contain valid UTF-8", which is how the
+    /// canonical binary failed on megadesk); this tree's reader opens it.
+    #[test]
+    fn a_sealed_vault_index_round_trips_through_the_reader() {
+        let directory = tempdir().expect("temporary directory");
+        crate::state_seal::register(directory.path(), &[11u8; 32]);
+        let index_path = directory.path().join("vault_index.json");
+        let files_dir = directory.path().join("vault_files");
+
+        let stored = FileStore::load_from_paths(index_path.clone(), files_dir.clone())
+            .expect("file store")
+            .save(
+                "film-notes.txt".to_string(),
+                "text/plain".to_string(),
+                b"notes for the film night",
+                None,
+                Visibility::Private,
+                "desktop".to_string(),
+            )
+            .expect("save file");
+
+        let on_disk = std::fs::read(&index_path).expect("index on disk");
+        assert!(crate::state_seal::is_sealed(&on_disk), "the index rests sealed");
+        let plain_read = std::fs::read_to_string(&index_path).expect_err("not UTF-8 text");
+        assert!(plain_read.to_string().contains("valid UTF-8"), "{plain_read}");
+        assert!(!on_disk.windows(14).any(|w| w == b"film-notes.txt"), "no file name in the clear");
+
+        let reloaded = FileStore::load_from_paths(index_path.clone(), files_dir.clone()).expect("reload sealed index");
+        assert_eq!(reloaded.list().expect("list"), vec![stored.clone()]);
+        let (_, bytes) = reloaded.read(&stored.file_id).expect("read file");
+        assert_eq!(bytes, b"notes for the film night".to_vec());
+
+        // Without the device key opened, the sealed index is refused in words.
+        crate::state_seal::unregister(directory.path());
+        let error = FileStore::load_from_paths(index_path, files_dir).err().expect("refused without the key");
+        assert!(error.contains("sealed"), "{error}");
+    }
+
     #[test]
     fn unknown_file_id_returns_error() {
         let (_directory, store) = test_store();
