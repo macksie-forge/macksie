@@ -33,6 +33,29 @@ function wantsMember(message, status) {
   return status === 401 || status === 403 || /HTTP 40[13]\b|rejected every local desktop credential|sign in|name or word not accepted|belongs to the owner|save your account/i.test(String(message || ""));
 }
 
+// A request that never reached the Core reads in plain words. The
+// browser says "Failed to fetch" (WebKit: "Load failed"), the desktop
+// bridge says "Core request failed: error sending request ..."; a room
+// would show either raw. An HTTP answer from the Core keeps its words.
+export const CORE_UNREACHABLE_WORDS = "Macksie is not answering just now, so this part is waiting. Try again in a moment.";
+
+export function coreErrorText(error) {
+  const text = String((error && error.message) || error || "").replace(/^(TypeError|Error):\s*/, "");
+  if (!text || /^(Failed to fetch|Load failed|NetworkError\b|Could not connect to the server)|^Core request failed: (?!HTTP)/i.test(text)) {
+    return CORE_UNREACHABLE_WORDS;
+  }
+  return text;
+}
+
+async function reachCore(url, init) {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    throw new Error(CORE_UNREACHABLE_WORDS);
+  }
+}
+
 export async function coreRequest(path, options = {}) {
   const invoke = tauriInvoke();
   const body = options.body ? JSON.parse(options.body) : null;
@@ -41,10 +64,10 @@ export async function coreRequest(path, options = {}) {
       return await invoke("core_request", { method: options.method || "GET", path, body });
     } catch (error) {
       const member = memberToken();
-      if (!member || !wantsMember(error)) throw new Error(String(error));
+      if (!member || !wantsMember(error)) throw new Error(coreErrorText(error));
       try {
         return await invoke("session_request", { method: options.method || "GET", path, body, token: member });
-      } catch (second) { throw new Error(String(second)); }
+      } catch (second) { throw new Error(coreErrorText(second)); }
     }
   }
   // No house key here (a visitor's browser): a signed-in member goes
@@ -53,11 +76,11 @@ export async function coreRequest(path, options = {}) {
   const headers = new Headers(options.headers || {});
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  let response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+  let response = await reachCore(`${coreBaseUrl()}${path}`, { ...options, headers });
   const member = memberToken();
   if ((response.status === 401 || response.status === 403) && member && member !== token) {
     headers.set("Authorization", `Bearer ${member}`);
-    response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+    response = await reachCore(`${coreBaseUrl()}${path}`, { ...options, headers });
   }
   const text = await response.text();
   let data = null;
@@ -88,11 +111,11 @@ export async function coreBlobRequest(path, options = {}) {
       return new Blob([new Uint8Array(response.bytes)], { type: response.content_type });
     } catch (error) {
       const member = memberToken();
-      if (!member || !wantsMember(error)) throw new Error(String(error));
+      if (!member || !wantsMember(error)) throw new Error(coreErrorText(error));
       try {
         const response = await invoke("session_binary_request", { method: "GET", path, body: null, token: member });
         return new Blob([new Uint8Array(response.bytes)], { type: response.content_type });
-      } catch (second) { throw new Error(String(second)); }
+      } catch (second) { throw new Error(coreErrorText(second)); }
     }
   }
   // No house key here (a visitor's browser): a signed-in member goes
@@ -100,11 +123,11 @@ export async function coreBlobRequest(path, options = {}) {
   const token = window.MACKSIE_AUTH_TOKEN || memberToken();
   const headers = new Headers(options.headers || {});
   if (token) headers.set("Authorization", `Bearer ${token}`);
-  let response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+  let response = await reachCore(`${coreBaseUrl()}${path}`, { ...options, headers });
   const member = memberToken();
   if ((response.status === 401 || response.status === 403) && member && member !== token) {
     headers.set("Authorization", `Bearer ${member}`);
-    response = await fetch(`${coreBaseUrl()}${path}`, { ...options, headers });
+    response = await reachCore(`${coreBaseUrl()}${path}`, { ...options, headers });
   }
   if (!response.ok) {
     let message = `Core request failed: HTTP ${response.status}`;
@@ -138,9 +161,9 @@ export async function coreRawPost(path, blob) {
       r.readAsDataURL(blob);
     });
     try { return await invoke("session_raw_request", { method: "POST", path, bodyBase64, token, uploadHeaders: {} }); }
-    catch (error) { throw new Error(String(error)); }
+    catch (error) { throw new Error(coreErrorText(error)); }
   }
-  const response = await fetch(`${coreBaseUrl()}${path}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", Authorization: `Bearer ${token}` }, body: blob });
+  const response = await reachCore(`${coreBaseUrl()}${path}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", Authorization: `Bearer ${token}` }, body: blob });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.error || `Core request failed: HTTP ${response.status}`);
   return data;

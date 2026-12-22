@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coreRequest, optionalCoreRequest, coreBlobRequest, coreSnapshot, coreBaseUrl } from '../src/api/coreClient.js';
+import { coreRequest, optionalCoreRequest, coreBlobRequest, coreSnapshot, coreBaseUrl, coreErrorText, CORE_UNREACHABLE_WORDS } from '../src/api/coreClient.js';
 
 // The web (fetch) road of coreClient: the desktop tests pin the
 // Tauri IPC road; these pin the browser road the website rides —
@@ -46,6 +46,20 @@ test('web road: server error words surface; a wordless failure names its HTTP st
   await assert.rejects(coreRequest('/api/v1/accounts'), /That name is taken\./);
   stubFetch(async () => jsonResponse(null, { ok: false, status: 500 }));
   await assert.rejects(coreRequest('/api/v1/accounts'), /Core request failed: HTTP 500/);
+});
+
+test('web road: a Core that never answered reads in plain words, never raw fetch text', async () => {
+  stubWindow({});
+  stubFetch(async () => { throw new TypeError('Failed to fetch'); });
+  await assert.rejects(coreRequest('/api/v1/square'), (error) => error.message === CORE_UNREACHABLE_WORDS);
+  await assert.rejects(coreBlobRequest('/api/v1/photos/1'), (error) => error.message === CORE_UNREACHABLE_WORDS);
+  assert.doesNotMatch(CORE_UNREACHABLE_WORDS, /fetch|HTTP|\u2014/);
+  // The bridge's own "could not send" words read the same way; the Core's
+  // HTTP answers and its own words stand.
+  assert.equal(coreErrorText('Core request failed: error sending request for url (http://127.0.0.1:7331/api/v1/x)'), CORE_UNREACHABLE_WORDS);
+  assert.equal(coreErrorText(new TypeError('Load failed')), CORE_UNREACHABLE_WORDS);
+  assert.equal(coreErrorText(new Error('Core request failed: HTTP 500')), 'Core request failed: HTTP 500');
+  assert.equal(coreErrorText(new Error('That name is taken.')), 'That name is taken.');
 });
 
 test('web road: an unparseable success body is an invalid response, and an empty body is null', async () => {
