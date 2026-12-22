@@ -9094,7 +9094,7 @@ function renderDuFace() {
         <button type="button" class="du-chip${theme === "light" ? " on" : ""}" data-du-theme="light" aria-pressed="${theme === "light"}">${escapeHtml(tr("Light theme"))}</button></div>
         ${link("#/arrange", "Arrange my butterfly")}`)}
       ${duTile("globe", "Language", "Macksie speaks your language.", `<div class="du-row du-wrap">${langs}</div>`)}
-      ${duTile("people", "Your account", "Your name, picture, password and sign-in.", `${link("#/profile", "Your page and account")}${link("#/kin", "Your Kin")}`)}
+      ${duTile("people", "Your account", "Your name, picture, password and sign-in.", `<button type="button" class="du-link" data-signin="1">${escapeHtml(tr("Open your account"))} <span aria-hidden="true">&rsaquo;</span></button>${link("#/kin", "Your Kin")}`)}
       ${duTile("bell", "Tidings", "What tells you, and when.", `${link("#/inbox", "Open Tidings")}`)}
       ${duTile("home", "Your devices", "This computer, your phone and your home server.", `${link("#/house", "This computer")}${link("#/sync", "Sync between devices")}`)}
       ${duTile("camera", "Cameras", "Turn an old phone into a camera. What it sees stays home.", `${link("#/sentry", "Open Sentry")}`)}
