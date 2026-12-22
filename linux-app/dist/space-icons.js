@@ -19,7 +19,7 @@ const SPACE_ICONS = {
   11: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10.25 9.25l4.5 2.75-4.5 2.75z"/>', // Ivy
   12: '<path d="M3 9l9-5 9 5M5.5 9.5v8M10 9.5v8M14 9.5v8M18.5 9.5v8M3 20h18"/>', // Plaza
   13: '<path d="M12 4v16M8 20h8M5 7.5h14M5 7.5L2.5 13a2.5 2.5 0 0 0 5 0zM19 7.5L16.5 13a2.5 2.5 0 0 0 5 0z"/>', // Table
-  14: '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>', // Commons
+  14: '<path d="M3 13c3-1.2 6-1.2 9 .8 3-2 6-2 9-.8V20c-3-1.2-6-1.2-9 .8-3-2-6-2-9-.8z"/><path d="M12 13.8v7"/><path d="M8 3h8a1.5 1.5 0 0 1 1.5 1.5v3A1.5 1.5 0 0 1 16 9h-3l-2 2V9H8a1.5 1.5 0 0 1-1.5-1.5v-3A1.5 1.5 0 0 1 8 3z"/>', // Commons: talk over an open book
   15: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>', // Shops
   16: '<rect x="2.5" y="6" width="13.5" height="12" rx="2"/><path d="M16 10.5l5.5-3v9l-5.5-3"/>', // Meetings
   17: '<path d="M12 3l8.5 4.75v8.5L12 21l-8.5-4.75v-8.5z"/><path d="M3.5 7.75L12 12.5l8.5-4.75M12 12.5V21"/>', // Forge
@@ -110,7 +110,7 @@ const SPACE_BLURBS = {
   11: "Videos to watch and share.",
   12: "The town square. Post and talk in the open.",
   13: "The Round Table: cases and the public ledger.",
-  14: "Local places and their boards.",
+  14: "Read, learn and share what you know.",
   15: "Members' shops, newest first.",
   16: "Calls and meetings. Never recorded.",
   17: "Get software and apps.",

@@ -2316,7 +2316,7 @@ const SPACES = [
   { n: 11, name: "Ivy", line: "Videos people here make and share: short, middle and long. Live TV is in Aerial.", route: "#/ward/ivy", face: "Ivy: films, and the videos members share" },
   { n: 12, name: "Plaza", line: "The town square: post, share and talk in the open.", route: "#/ward/plaza", face: "Plaza: topics and sealed work" },
   { n: 13, name: "Table", line: "The Round Table: cases, panels, appeals and the public record of every decision.", route: "#/ward/court", face: "The Court: proposals, voting, appeals" },
-  { n: 14, name: "Commons", line: "Local places and their boards, stewards and raised hands.", route: "#/commons", face: "Commons: places, their rooms, and the business directory" },
+  { n: 14, name: "Commons", line: "Read, learn and share what you know.", route: "#/ward/commons", face: "Commons: the forums, free books and the Herald's writing, with one search. Local places and the business directory open from inside it" },
   { n: 15, name: "Shops", line: "Every member's shop, and the news from the shops you follow, newest first.", route: "#/shops", face: "Shops: every open shop, and Pulse" },
   { n: 16, name: "Meetings", line: "Calls and meetings, one to one or many. Never recorded.", route: "#/meetings", face: "Meetings: the rooms, their words, and the lives" },
   { n: 17, name: "Forge", line: "The app store: free, open-source software you can get today.", route: "#/ward/forge", face: "Forge: code and repos" },
@@ -3204,7 +3204,7 @@ function butterflyCells(spaces) {
 
 const INTEGRATED_WARDS = [
   "patronage", "herald", "chronicle", "court", "forge", "treasury",
-  "sanctuary", "sentinel", "plaza", "harp", "tavern", "ivy", "melee", "notes", "calls", "passwords", "texts", "teddy", "docs", "sheets", "slides", "studio",
+  "sanctuary", "sentinel", "plaza", "harp", "tavern", "ivy", "melee", "notes", "calls", "passwords", "texts", "teddy", "docs", "sheets", "slides", "studio", "commons",
 ];
 
 /** The slug when a shell route names one of the framed (React-room)

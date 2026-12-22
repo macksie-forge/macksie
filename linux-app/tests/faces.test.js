@@ -699,7 +699,7 @@ function fakeBatchB() {
 }
 
 test("batch B spaces: the nine new faces are doors in the SPACES table", () => {
-  const doors = { 4: "#/know", 6: "#/invite", 10: "#/ward/tavern", 14: "#/commons", 15: "#/shops", 16: "#/meetings", 18: "#/workbench", 21: "#/fair", 31: "#/wall" };
+  const doors = { 4: "#/know", 6: "#/invite", 10: "#/ward/tavern", 14: "#/ward/commons", 15: "#/shops", 16: "#/meetings", 18: "#/workbench", 21: "#/fair", 31: "#/wall" };
   for (const [n, route] of Object.entries(doors)) {
     const space = Faces.spaceByNumber(Number(n));
     assert.equal(space.route, route, `space ${n}`);

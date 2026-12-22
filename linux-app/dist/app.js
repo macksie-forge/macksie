@@ -36,6 +36,7 @@ const WARDS = [
   ["beacon", "Beacon", "Offline and emergency communication, when all else fails.", "☀", "Alerts & Intel"], // no agenda, just protocol
   ["harp", "Harp", "Listen to music and podcasts.", "♫", "Create & Share"],
   ["tavern", "Tavern", "Hang out and talk in chat rooms.", "\u25A4", "Chat Rooms"],
+  ["commons", "Commons", "Read, learn and share what you know.", "\u25A4", "Knowledge Commons"],
   ["ivy", "Ivy", "Video for your people. No opaque feed.", "▶", "Clips & Culture"],
   ["treasury", "Treasury", "Creator terms and collaborator splits. Payments are next.", "⚡", "Funds & Balance"],
   ["patronage", "Patronage", "Signed campaigns and updates. Payments are not connected.", "♥", "Support Creators"],
@@ -869,7 +870,7 @@ function setSystemWard(route) {
     : route === "invite" ? "Invite"
     : route === "ward/benevolence" ? "Gifts"
     : route === "rooms" ? "Rooms"
-    : route === "commons" ? "The Commons"
+    : route === "commons" ? "Places and businesses"
     : route === "centre" ? "Centre"
     : route === "shops" ? "Shops"
     : route === "meetings" ? "Meetings"
