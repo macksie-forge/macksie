@@ -26,3 +26,13 @@ test("Dù's account tile opens the account through the member chip, not Photos",
   assert.match(app, /closest\?\.\("\[data-signin\]"\)\) document\.getElementById\("crown-member"\)\?\.click\(\)/);
   assert.match(app, /if \(member\) dp0AccountDialog\(member\);\s*else dp0SignInDialog\(\);/);
 });
+
+test("the narrow-window dock names real rooms: Talk opens Talk, Dù opens Dù", () => {
+  const index = fs.readFileSync(path.join(__dirname, "..", "dist", "index.html"), "utf8");
+  const dock = index.slice(index.indexOf('<nav class="bottom-dock"'), index.indexOf("</nav>", index.indexOf('<nav class="bottom-dock"')));
+  assert.match(dock, /<a href="#\/talk" data-dock="messages">.*Talk<\/a>/);
+  assert.match(dock, /<a href="#\/du" data-dock="profile">.*Dù<\/a>/);
+  // #/messages is the legacy Com face and #/profile is Photos: neither is a dock destination.
+  assert.doesNotMatch(dock, /#\/messages|#\/profile/);
+  assert.match(app, /route === "profile" \|\| route === "du" \? "profile"/);
+});

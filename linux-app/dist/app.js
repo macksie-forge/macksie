@@ -723,7 +723,7 @@ function render(opts) {
   // contains no whole-window road to /ui.
   const destination = route === "modules" || route.startsWith("ward/") || route === "photos" || route === "files" || route === "kin" || route === "games" || route.startsWith("games/") || route === "search" || route === "lantern" || route === "picker"
     ? "modules"
-    : route === "messages" || route === "talk" ? "messages" : route === "profile" ? "profile" : "home";
+    : route === "messages" || route === "talk" ? "messages" : route === "profile" || route === "du" ? "profile" : "home";
   document.querySelectorAll(".bottom-dock a").forEach((a) => {
     a.classList.toggle("active", a.dataset.dock === destination);
   });
@@ -9578,7 +9578,7 @@ function renderCentreFace() {
         actions = c.judgeBlock
           ? `<p class="hint">${escapeHtml(c.judgeBlock)}</p>`
           : `<label class="field"><span>${escapeHtml(FacesLib.CENTRE_REASON_LABEL)}</span><textarea data-centre-reason="${c.id}" rows="2" placeholder="Why this verdict stands"></textarea></label>
-             ${(c.kind === "" || c.kind === "ordinary") ? `<label class="field"><span>${escapeHtml(FacesLib.CENTRE_GROUND_LABEL)}: needed only to remove</span><select data-centre-ground="${c.id}"><option value="">— Choose a ground —</option>${FacesLib.CENTRE_GROUNDS.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("")}</select></label>` : ""}
+             ${(c.kind === "" || c.kind === "ordinary") ? `<label class="field"><span>${escapeHtml(FacesLib.CENTRE_GROUND_LABEL)}: needed only to remove</span><select data-centre-ground="${c.id}"><option value="">Choose a ground</option>${FacesLib.CENTRE_GROUNDS.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join("")}</select></label>` : ""}
              <div class="item-actions">
                <button class="btn small" data-centre-vote="keep" data-case="${c.id}">Keep: the words stand</button>
                ${c.canCast ? `<button class="btn small" data-centre-vote="cast" data-case="${c.id}">Cast to the Dark Side: lawful, but behind the gate</button>` : ""}
