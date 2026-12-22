@@ -11,6 +11,11 @@ import XuEmpty from "../components/XuEmpty";
 import { isEmbedded } from "../embedded";
 import PlazaFeed from "./PlazaFeed";
 import "../styles/HeraldNews.css";
+import TavernRoom from "../components/TavernRoom";
+import { hereWords, loadPrefs, lobbyView, savePrefs, tavernRoads } from "../api/tavern";
+import "../styles/TavernPage.css";
+
+const tavernStore = () => { try { return window.localStorage; } catch { return null; } };
 
 function relativeTime(epochSeconds) {
   if (!epochSeconds) return "unknown";
@@ -38,6 +43,11 @@ export default function PlazaPage() {
   const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState(() => (window.location.hash.includes("topics") ? "topics" : "feed"));
+  // Tavern inside Plaza: a board whose room stands open gets a Room tab
+  // beside its posts (the Core's rooms road, keyed by the board's topic).
+  const [rooms, setRooms] = useState(null);
+  const [boardTab, setBoardTab] = useState("posts");
+  const [tavernPrefs, setTavernPrefs] = useState(() => loadPrefs(tavernStore()));
 
   const refreshTopics = useCallback(async () => {
     try {
@@ -70,6 +80,11 @@ export default function PlazaPage() {
 
   useEffect(() => { document.title = "Plaza · Macksie"; refreshTopics(); }, [refreshTopics]);
   useEffect(() => { refreshPosts(topicId); }, [refreshPosts, topicId]);
+  useEffect(() => {
+    if (view !== "topics") return;
+    setBoardTab("posts");
+    tavernRoads.list().then((answer) => setRooms(lobbyView(answer))).catch(() => setRooms(null));
+  }, [view, topicId]);
   useEffect(() => { refreshComments(postId); }, [refreshComments, postId]);
 
   async function submit(event) {
@@ -138,6 +153,9 @@ export default function PlazaPage() {
 
   const activeTopic = topics?.find((topic) => topic.topic_id === topicId);
   const activePost = posts?.find((post) => post.post_id === postId);
+  const boardRoom = rooms?.rooms.find((room) => room.topicId === topicId) || null;
+  const roomTab = boardRoom && boardTab === "room";
+  const openTalk = (member) => { try { if (window.top !== window && typeof window.top.macksieOpenTalk === "function") window.top.macksieOpenTalk(member); } catch { /* no Talk here */ } };
   const online = manor.data.health?.status === "ok";
 
   return (
@@ -155,7 +173,7 @@ export default function PlazaPage() {
       {composer && <form className="plaza-composer" onSubmit={submit}><header><strong>{composer === "topic" ? "Create a topic" : composer === "post" ? `Post in ${activeTopic?.name || "topic"}` : "Write a reply"}</strong><button type="button" onClick={() => setComposer(null)}>Cancel</button></header>{composer === "topic" ? <><label>Topic name<input required maxLength={128} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></label><label>Community rules<textarea rows={4} maxLength={8192} value={draft.rules} onChange={(event) => setDraft({ ...draft, rules: event.target.value })} /></label></> : <><label>Your words<textarea required rows={5} maxLength={composer === "post" ? 16384 : 8192} value={draft.body} onChange={(event) => setDraft({ ...draft, body: event.target.value })} /></label>{composer === "post" && <div className="plaza-post-labels"><label>Post language<select value={draft.language} onChange={(event) => setDraft({ ...draft, language: event.target.value })}><option value="en">English</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option><option value="und">Other / not specified</option></select></label><label className="plaza-adult-choice"><input type="checkbox" checked={draft.adult_content} onChange={(event) => setDraft({ ...draft, adult_content: event.target.checked })} /><span>Label this post as adult (18+)<small>Plaza will show a content warning. This label is not age verification.</small></span></label></div>}</>}<footer><span><FiShield />Your post carries your name</span><button type="submit" disabled={busy}>{busy ? "Posting…" : composer === "topic" ? "Create topic" : "Post"}</button></footer></form>}
       <div className="plaza-layout">
         <aside className="plaza-topics"><header><strong><FiUsers />Topics</strong><small>{Array.isArray(topics) ? topics.length : "Unknown"}</small></header>{topics?.length ? topics.map((topic) => <button type="button" className={topicId === topic.topic_id ? "active" : ""} onClick={() => { setTopicId(topic.topic_id); setNotice(null); }} key={topic.topic_id}><span>#</span><div><strong>{topic.name}</strong><small>Founded by {topic.founder_identity}</small></div><FiChevronRight /></button>) : <Empty title={Array.isArray(topics) ? "No topics yet" : "Topics did not load"} text={Array.isArray(topics) ? "Start the first topic." : "Try again in a moment."} />}</aside>
-        <main className="plaza-feed"><header><div><small>TOPIC</small><h2>{activeTopic?.name || "Choose a topic"}</h2><p>{activeTopic?.rules || "No topic is selected."}</p></div><button type="button" disabled={!activeTopic} onClick={() => setComposer("post")}><FiEdit3 />New post</button></header>{posts?.length ? posts.map((post) => { const revealed = revealedAdultPosts.has(post.post_id); return <article className={postId === post.post_id ? "active" : ""} key={post.post_id} onClick={() => setPostId(post.post_id)}><header><span className="plaza-avatar">{post.author_identity.slice(0, 1).toUpperCase()}</span><div><strong>{post.author_identity}</strong><small>{relativeTime(post.created_at_unix)}{post.language && post.language !== "und" ? ` · ${post.language}` : ""}</small></div><button type="button" disabled={busy} onClick={(event) => { event.stopPropagation(); reportPost(post); }} title="Send a private report to local stewards"><FiShield /></button><button type="button" disabled={busy} onClick={(event) => { event.stopPropagation(); trollFlag(post); }} title="Community signal, not a moderation decision"><FiFlag /></button></header>{post.adult_content && !revealed ? <div className="plaza-content-warning"><strong>Adult content · 18+</strong><span>This creator labeled the post as adult content.</span><button type="button" onClick={(event) => { event.stopPropagation(); setRevealedAdultPosts((current) => new Set(current).add(post.post_id)); }}>Show post</button></div> : <><p>{post.body}</p>{post.adult_content && <small className="plaza-adult-badge">18+ · adult content</small>}</>}<footer><span><FiMessageCircle />{post.post_id === postId && Array.isArray(comments) ? comments.length : "Open"} replies</span>{isEmbedded() && <a className="plaza-check-this" href={`../index.html#/proof/ask/${encodeURIComponent(post.post_id)}`} target="_top" onClick={(event) => event.stopPropagation()} title="Carry this post into Proof, to be checked">Check this</a>}<b>{post.signature.slice(0, 10)}…</b></footer></article>; }) : <Empty title={Array.isArray(posts) ? "No posts here" : "Posts unavailable"} text={Array.isArray(posts) ? "Write the first post in this topic." : "Core could not read this topic."} />}</main>
+        <main className="plaza-feed"><header><div><small>TOPIC</small><h2>{activeTopic?.name || "Choose a topic"}</h2><p>{activeTopic?.rules || "No topic is selected."}</p></div><button type="button" disabled={!activeTopic} onClick={() => setComposer("post")}><FiEdit3 />New post</button></header>{boardRoom && <div className="herald-switch plaza-room-tabs" role="tablist" aria-label="This board"><button type="button" role="tab" aria-selected={!roomTab} className={!roomTab ? "on" : ""} onClick={() => setBoardTab("posts")}>Posts</button><button type="button" role="tab" aria-selected={roomTab} className={roomTab ? "on" : ""} onClick={() => setBoardTab("room")}>Room · {hereWords(boardRoom.here)}</button></div>}{roomTab ? <TavernRoom topicId={boardRoom.topicId} me={rooms?.member || ""} screenName={tavernPrefs.screenName} prefs={tavernPrefs} onPrefs={(change) => setTavernPrefs((cur) => { const next = { ...cur, ...change }; savePrefs(tavernStore(), next); return next; })} onOpenTalk={openTalk} onClosed={() => { setBoardTab("posts"); setRooms(null); }} embedded /> : posts?.length ? posts.map((post) => { const revealed = revealedAdultPosts.has(post.post_id); return <article className={postId === post.post_id ? "active" : ""} key={post.post_id} onClick={() => setPostId(post.post_id)}><header><span className="plaza-avatar">{post.author_identity.slice(0, 1).toUpperCase()}</span><div><strong>{post.author_identity}</strong><small>{relativeTime(post.created_at_unix)}{post.language && post.language !== "und" ? ` · ${post.language}` : ""}</small></div><button type="button" disabled={busy} onClick={(event) => { event.stopPropagation(); reportPost(post); }} title="Send a private report to local stewards"><FiShield /></button><button type="button" disabled={busy} onClick={(event) => { event.stopPropagation(); trollFlag(post); }} title="Community signal, not a moderation decision"><FiFlag /></button></header>{post.adult_content && !revealed ? <div className="plaza-content-warning"><strong>Adult content · 18+</strong><span>This creator labeled the post as adult content.</span><button type="button" onClick={(event) => { event.stopPropagation(); setRevealedAdultPosts((current) => new Set(current).add(post.post_id)); }}>Show post</button></div> : <><p>{post.body}</p>{post.adult_content && <small className="plaza-adult-badge">18+ · adult content</small>}</>}<footer><span><FiMessageCircle />{post.post_id === postId && Array.isArray(comments) ? comments.length : "Open"} replies</span>{isEmbedded() && <a className="plaza-check-this" href={`../index.html#/proof/ask/${encodeURIComponent(post.post_id)}`} target="_top" onClick={(event) => event.stopPropagation()} title="Carry this post into Proof, to be checked">Check this</a>}<b>{post.signature.slice(0, 10)}…</b></footer></article>; }) : <Empty title={Array.isArray(posts) ? "No posts here" : "Posts unavailable"} text={Array.isArray(posts) ? "Write the first post in this topic." : "Core could not read this topic."} />}</main>
         <aside className="plaza-thread"><header><strong><FiMessageCircle />Thread</strong><button type="button" disabled={!activePost} onClick={() => setComposer("comment")}><FiPlus /></button></header>{activePost && <div className="plaza-thread-origin"><small>Replying to</small><p>{activePost.body}</p></div>}{comments?.length ? comments.map((comment) => <article key={comment.comment_id}><strong>{comment.author_identity}</strong><p>{comment.body}</p><small>{relativeTime(comment.created_at_unix)} · {comment.signature.slice(0, 8)}…</small></article>) : <Empty title={Array.isArray(comments) ? "No replies" : "Thread unavailable"} text={activePost ? "Write the first answer." : "Select a post to open its thread."} />}</aside>
       </div>
       </>}
