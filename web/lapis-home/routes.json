@@ -1,0 +1,28 @@
+{
+  "_note": "Where each tile goes on macksie.com. Paths are the entrance server's CLEAN_PATHS as of website1-entrance 2531414. A tile with no page here goes to `soon`, which says plainly it is coming.",
+  "tiles": {
+    "Talk": "/meet",
+    "Plaza": "/plaza",
+    "Ivy": "/ivy",
+    "Harp": "/harp",
+    "Herald": "/herald",
+    "Library": "/library",
+    "Photos": "/photos",
+    "Melee": "/melee.html",
+    "Bank": "/bank",
+    "Forge": "/forge"
+  },
+  "soon": "/soon.html",
+  "roundTable": "/keepers",
+  "signIn": "/signin",
+  "join": "/troll",
+  "favicon": "/favicon.svg",
+  "footer": [
+    ["The Commons", "/commons"],
+    ["Tally", "/tally"],
+    ["Proof", "/proof"],
+    ["The Charter", "/charter"],
+    ["The Accords", "/accords"],
+    ["Source code", "https://github.com/macksie-forge/macksie"]
+  ]
+}

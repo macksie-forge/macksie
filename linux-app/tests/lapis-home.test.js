@@ -144,3 +144,15 @@ test("the Library stops asking after a failure and offers Try again", () => {
   assert.ok(app.includes('id="lib-retry"'));
   assert.match(app, /libraryState\.failed && libraryState\.asked === want/);
 });
+
+test("the website home is built from the app's own butterfly and is current", () => {
+  const { execFileSync } = require("node:child_process");
+  const kit = path.join(__dirname, "..", "..", "web", "lapis-home");
+  const out = execFileSync(process.execPath, [path.join(kit, "build.mjs"), "--check"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  assert.match(out, /is current/);
+  const html = fs.readFileSync(path.join(kit, "index.html"), "utf8");
+  assert.equal((html.match(/class="bfly-hex lz-tile door"/g) || []).length, 32, "sixteen tiles, drawn for wide and for phone");
+  assert.doesNotMatch(html, /<script/i, "the website home needs no script");
+  assert.doesNotMatch(html.replace(/<!--[\s\S]*?-->/g, ""), /\u2014/);
+  assert.ok(!/href="\/enter/.test(html), "Sign in never goes to the Scroll");
+});
