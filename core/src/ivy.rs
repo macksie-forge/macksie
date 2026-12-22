@@ -56,13 +56,22 @@ use uuid::Uuid;
 pub const IVY_PROTOCOL_VERSION: u8 = 3;
 const MAX_TITLE_BYTES: usize = 256;
 const MAX_DESCRIPTION_BYTES: usize = 4 * 1024;
+/// A Glimpse's file cap (the "short" format, which travels in one piece).
 pub const MAX_VIDEO_BYTES: usize = 64 * 1024 * 1024;
+/// A Saga's file cap (the "long" format): one feature film, up to 2 GiB
+/// (run 21, 2026-12-22: the ten-film set's largest file is 1.69 GB).
+pub const MAX_LONG_VIDEO_BYTES: usize = 2 * 1024 * 1024 * 1024;
+/// The longest a Saga may run: 4 hours, so feature films fit.
+pub const MAX_LONG_SECONDS: u64 = 4 * 60 * 60;
 const MAX_VIDEO_COUNT: usize = 20_000;
 /// The whole house's Ivy shelf (founder 2026-12-18: everything is kept
 /// on the home servers, size limited; bigger disks come as Macksie grows).
 const MAX_VIDEO_LIBRARY_BYTES: u64 = 64 * 1024 * 1024 * 1024;
-/// One person's share of that shelf, so nobody can fill the house.
-pub const MAX_VIDEO_BYTES_PER_PERSON: u64 = 1024 * 1024 * 1024;
+/// One person's share of that shelf, so nobody can fill the house:
+/// 32 GiB, room for a set of feature films (the run-21 ten are 6.98 GB).
+pub const MAX_VIDEO_BYTES_PER_PERSON: u64 = 32 * 1024 * 1024 * 1024;
+/// The words for a full personal shelf, spoken by both upload roads.
+const PERSON_SHELF_FULL: &str = "Your Ivy shelf is full (32 GB). Remove an old clip to make room.";
 /// Reports (Flag marks, one per person) that hold a clip for the Table.
 pub const FLAG_HOLD_LINE: usize = 3;
 /// The Plaza comment bound, kept for Ivy comments (plaza.rs speaks the
@@ -95,14 +104,23 @@ fn legacy_public() -> VideoAudience {
     VideoAudience::Public
 }
 
-/// Maximum duration in seconds per format.
 /// The largest file one clip of each format may be: a Glimpse travels
 /// in one piece; Tales and Sagas come up in chunks (the upload roads).
 pub fn max_bytes_for_format(format: &str) -> usize {
     match format {
         "medium" => 256 * 1024 * 1024,
-        "long" => 512 * 1024 * 1024,
+        "long" => MAX_LONG_VIDEO_BYTES,
         _ => MAX_VIDEO_BYTES,
+    }
+}
+
+/// A size in words: whole gigabytes once it reaches one, else megabytes.
+fn size_words(bytes: u64) -> String {
+    const GIB: u64 = 1024 * 1024 * 1024;
+    if bytes >= GIB && bytes.is_multiple_of(GIB) {
+        format!("{} GB", bytes / GIB)
+    } else {
+        format!("{} MB", bytes / (1024 * 1024))
     }
 }
 
@@ -129,11 +147,46 @@ pub struct Upload {
     pub pieces: u64,
 }
 
+/// Plain bytes handed out per block when a clip that is not sealed is
+/// streamed from disk (the sealed road uses `ivy_crypto::RANGE_BLOCK_PIECES`).
+const PLAIN_RANGE_BLOCK_BYTES: u64 = 1024 * 1024;
+
+/// A byte range of one clip, read a block at a time (see
+/// `IvyStore::open_video_range`).
+#[derive(Debug)]
+pub enum VideoRange {
+    Sealed(Box<ivy_crypto::SealedVideoRange>),
+    Plain { file: fs::File, remaining: u64 },
+    Memory(Option<Vec<u8>>),
+}
+
+impl VideoRange {
+    /// The next block of the range, or None once it is all handed out.
+    pub fn next_block(&mut self) -> AppResult<Option<Vec<u8>>> {
+        match self {
+            VideoRange::Sealed(range) => range.next_block(ivy_crypto::RANGE_BLOCK_PIECES),
+            VideoRange::Plain { file, remaining } => {
+                if *remaining == 0 {
+                    return Ok(None);
+                }
+                let take = (*remaining).min(PLAIN_RANGE_BLOCK_BYTES) as usize;
+                let mut block = vec![0u8; take];
+                std::io::Read::read_exact(file, &mut block)
+                    .map_err(|error| format!("Could not read video file: {error}"))?;
+                *remaining -= take as u64;
+                Ok(Some(block))
+            }
+            VideoRange::Memory(bytes) => Ok(bytes.take()),
+        }
+    }
+}
+
+/// Maximum duration in seconds per format.
 pub fn max_duration_for_format(format: &str) -> Option<u64> {
     match format {
         "short" => Some(30),
         "medium" => Some(300),
-        "long" => Some(1800),
+        "long" => Some(MAX_LONG_SECONDS),
         _ => None,
     }
 }
@@ -585,6 +638,39 @@ impl IvyStore {
         Ok(bytes[start as usize..=end as usize].to_vec())
     }
 
+    /// The plain bytes `start..=end` of a clip, ready to be handed out a
+    /// block at a time (the stream roads): a sealed clip opens a few
+    /// pieces per block; a clip not yet sealed is read from disk the
+    /// same way. Who may ask is the caller's to judge.
+    pub fn open_video_range(&self, video_id: &str, start: u64, end: u64) -> AppResult<VideoRange> {
+        let video = self.get_video(video_id)?;
+        let path = self.video_disk_path(&video);
+        if !path.exists() {
+            return Err("Video file missing on disk".to_string());
+        }
+        if ivy_crypto::is_sealed_video_file(&path) {
+            let key = self.owner_key(&video)?;
+            return ivy_crypto::open_sealed_video_range(&path, &key, video_id, start, end)
+                .map(|range| VideoRange::Sealed(Box::new(range)));
+        }
+        // An unsealed clip (only before the sealing pass ran). A file
+        // sealed whole by state_seal is opened in memory, as before.
+        let mut file = fs::File::open(&path).map_err(|error| format!("Could not read video file: {error}"))?;
+        let mut magic = [0u8; 16];
+        let head = std::io::Read::read(&mut file, &mut magic).unwrap_or(0);
+        if crate::state_seal::is_sealed(&magic[..head]) {
+            let bytes = self.read_video_range(video_id, start, end)?;
+            return Ok(VideoRange::Memory(Some(bytes)));
+        }
+        let len = file.metadata().map_err(|error| format!("Could not read video file: {error}"))?.len();
+        if start > end || end >= len {
+            return Err("That range is outside the video".to_string());
+        }
+        std::io::Seek::seek(&mut file, std::io::SeekFrom::Start(start))
+            .map_err(|error| format!("Could not read video file: {error}"))?;
+        Ok(VideoRange::Plain { file, remaining: end - start + 1 })
+    }
+
     /// A clip's whole plain bytes.
     pub fn read_video(&self, video_id: &str) -> AppResult<Vec<u8>> {
         let len = self.video_plain_len(video_id)?;
@@ -725,18 +811,18 @@ impl IvyStore {
     /// Open a chunked upload for a clip of `size_bytes`.
     pub fn begin_upload(&self, owner: &str, file_name: &str, format: &str, size_bytes: u64, now: u64) -> AppResult<Upload> {
         if max_duration_for_format(format).is_none() {
-            return Err(format!("Invalid format '{format}' — must be short, medium, or long"));
+            return Err(format!("Invalid format '{format}': it must be short, medium, or long"));
         }
         let max = max_bytes_for_format(format) as u64;
         if size_bytes == 0 || size_bytes > max {
-            return Err(format!("A {} clip can be up to {} MB.", match format { "short" => "Glimpse", "medium" => "Tale", _ => "Saga" }, max / (1024 * 1024)));
+            return Err(format!("A {} clip can be up to {}.", match format { "short" => "Glimpse", "medium" => "Tale", _ => "Saga" }, size_words(max)));
         }
         let extension = Path::new(file_name).extension().and_then(|v| v.to_str()).unwrap_or("").to_ascii_lowercase();
         if !matches!(extension.as_str(), "mp4" | "webm" | "ogv" | "ogg") {
             return Err("Video format must be MP4, WebM, or Ogg video".to_string());
         }
         if self.bytes_of(owner).saturating_add(size_bytes) > MAX_VIDEO_BYTES_PER_PERSON {
-            return Err("Your Ivy shelf is full (1 GB). Remove an old clip to make room.".to_string());
+            return Err(PERSON_SHELF_FULL.to_string());
         }
         let mut uploads = self.uploads.lock().map_err(|_| "Ivy is busy.".to_string())?;
         let stale: Vec<String> = uploads.values().filter(|u| now.saturating_sub(u.started_at_unix) > UPLOAD_STALE_SECS).map(|u| u.id.clone()).collect();
@@ -790,8 +876,10 @@ impl IvyStore {
         if upload.received != upload.size_bytes {
             return Err(format!("The upload is not finished ({} of {} bytes).", upload.received, upload.size_bytes));
         }
-        let sealed = crate::state_seal::read(self.upload_path(id)).map_err(|e| format!("Could not read the upload: {e}"))?;
-        let bytes = upload.key.open_records(&sealed)?;
+        // The `.part` is only ever written by `add_chunk` (never through
+        // state_seal), so it is read raw, one sealed record at a time.
+        let part = fs::File::open(self.upload_path(id)).map_err(|e| format!("Could not read the upload: {e}"))?;
+        let bytes = upload.key.open_records_from(std::io::BufReader::new(part), upload.size_bytes)?;
         if bytes.len() as u64 != upload.size_bytes {
             return Err("The upload's pieces do not add up; start it again.".to_string());
         }
@@ -1032,7 +1120,7 @@ impl IvyStore {
             ));
         }
         let max = max_duration_for_format(&format)
-            .ok_or_else(|| format!("Invalid format '{format}' — must be short, medium, or long"))?;
+            .ok_or_else(|| format!("Invalid format '{format}': it must be short, medium, or long"))?;
         if duration_seconds > max {
             return Err(format!(
                 "Duration {duration_seconds}s exceeds {format} limit of {max}s"
@@ -1091,8 +1179,12 @@ impl IvyStore {
         // byte-identical, and a video too broken to strip
         // refuses the whole upload. Nothing unstripped ever
         // rests under a stripped claim.
-        let (file_bytes, _strip_outcome) =
+        // The unstripped bytes are let go as soon as the stripped copy
+        // stands, so a 2 GiB Saga is held twice only while it is cut.
+        let (stripped, _strip_outcome) =
             crate::library::strip_video_bytes(original_file_name, &file_bytes)?;
+        drop(file_bytes);
+        let file_bytes = stripped;
 
         let video_id = Uuid::new_v4().to_string();
         let safe_name = sanitize_file_name(original_file_name);
@@ -1166,9 +1258,7 @@ impl IvyStore {
             if video.cover_file_name.is_some() {
                 let _ = fs::remove_file(self.sealed_cover_path(&video.video_id));
             }
-            return Err(
-                "Your Ivy shelf is full (1 GB). Remove an old clip to make room.".to_string(),
-            );
+            return Err(PERSON_SHELF_FULL.to_string());
         }
         if data.items.len() >= MAX_VIDEO_COUNT
             || library_bytes.saturating_add(file_size_bytes) > MAX_VIDEO_LIBRARY_BYTES
@@ -3550,5 +3640,143 @@ mod tests {
             .filter(|e| e.file_type().map(|t| t.is_file()).unwrap_or(false))
             .count();
         assert_eq!(left, 0, "nothing of the clip rests on disk");
+    }
+
+    /// Run 21 (2026-12-22): the ten-film set, its sizes and lengths.
+    const RUN21_FILMS: [(u64, u64); 10] = [
+        (558_667_836, 5796),
+        (371_651_023, 3825),
+        (1_510_268_771, 8937),
+        (1_687_779_538, 6816),
+        (293_030_923, 4039),
+        (575_274_912, 5505),
+        (518_506_661, 4980),
+        (467_201_749, 4483),
+        (570_456_474, 5473),
+        (423_770_341, 4058),
+    ];
+
+    #[test]
+    fn feature_films_fit_the_caps() {
+        // A Saga: 2 GiB a file and 4 hours long; Glimpses and Tales keep
+        // their own smaller caps.
+        assert_eq!(max_bytes_for_format("long"), 2 * 1024 * 1024 * 1024);
+        assert_eq!(max_bytes_for_format("medium"), 256 * 1024 * 1024);
+        assert_eq!(max_bytes_for_format("short"), 64 * 1024 * 1024);
+        assert_eq!(max_duration_for_format("long"), Some(4 * 60 * 60));
+        assert_eq!(max_duration_for_format("medium"), Some(300));
+        assert_eq!(max_duration_for_format("short"), Some(30));
+        let total: u64 = RUN21_FILMS.iter().map(|(bytes, _)| bytes).sum();
+        assert_eq!(total, 6_976_608_228);
+        // One person may shelve the whole set, and so may the house.
+        const { assert!(MAX_VIDEO_BYTES_PER_PERSON >= 32 * 1024 * 1024 * 1024) };
+        assert!(total < MAX_VIDEO_BYTES_PER_PERSON);
+        const { assert!(MAX_VIDEO_BYTES_PER_PERSON <= MAX_VIDEO_LIBRARY_BYTES) };
+        for (bytes, seconds) in RUN21_FILMS {
+            assert!(bytes <= MAX_LONG_VIDEO_BYTES as u64 && seconds <= MAX_LONG_SECONDS);
+        }
+
+        // The chunked road opens for each film as a Saga.
+        let (_dir, store) = test_store();
+        for (i, (bytes, _)) in RUN21_FILMS.iter().enumerate().take(3) {
+            let upload = store
+                .begin_upload("ana.macksie.local", "film.mp4", "long", *bytes, 10 + i as u64)
+                .expect("a feature film opens a Saga upload");
+            store.cancel_upload("ana.macksie.local", &upload.id).expect("cancel");
+        }
+        let too_big = store
+            .begin_upload("ana.macksie.local", "film.mp4", "long", 2 * 1024 * 1024 * 1024 + 1, 20)
+            .expect_err("over 2 GiB");
+        assert_eq!(too_big, "A Saga clip can be up to 2 GB.");
+        let glimpse = store
+            .begin_upload("ana.macksie.local", "film.mp4", "short", 64 * 1024 * 1024 + 1, 20)
+            .expect_err("a Glimpse stays small");
+        assert_eq!(glimpse, "A Glimpse clip can be up to 64 MB.");
+    }
+
+    #[test]
+    fn a_long_saga_over_four_hours_is_refused_and_a_film_length_is_taken() {
+        let (_dir, store) = test_store();
+        let keys = keys("saga");
+        let make = |seconds: u64| {
+            store.create_video(
+                "A feature".to_string(),
+                String::new(),
+                "long".to_string(),
+                seconds,
+                VideoAudience::Private,
+                true,
+                false,
+                test_mp4("a feature film"),
+                "film.mp4",
+                "ana.macksie.local",
+                30,
+                &keys,
+            )
+        };
+        let error = make(MAX_LONG_SECONDS + 1).expect_err("over 4 hours");
+        assert!(error.contains("exceeds long limit of 14400s"), "{error}");
+        let film = make(8937).expect("Metropolis's length is a Saga");
+        assert_eq!(film.duration_seconds, 8937);
+    }
+
+    #[test]
+    fn a_sealed_clip_streams_block_by_block_and_matches_the_whole() {
+        let (_dir, store) = test_store();
+        let keys = keys("blocks");
+        // Over 2 MiB: more than one streaming block of 16 x 64 KiB pieces.
+        let tag: String = (0..(2 * 1024 * 1024 + 12_345)).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
+        let video = store
+            .create_video(
+                "blocks".to_string(),
+                String::new(),
+                "short".to_string(),
+                10,
+                VideoAudience::Private,
+                true,
+                false,
+                test_mp4(&tag),
+                "clip.mp4",
+                "ana.macksie.local",
+                40,
+                &keys,
+            )
+            .expect("clip");
+        let whole = store.read_video(&video.video_id).expect("whole");
+        let len = whole.len() as u64;
+        for (start, end) in [(0, len - 1), (1, len - 2), (65_535, 65_537), (1_048_570, 1_048_580), (len - 1, len - 1)] {
+            let mut range = store.open_video_range(&video.video_id, start, end).expect("open range");
+            assert!(matches!(range, VideoRange::Sealed(_)), "a sealed clip streams sealed");
+            let mut got = Vec::new();
+            let mut blocks = 0;
+            while let Some(block) = range.next_block().expect("block") {
+                assert!(block.len() <= 16 * 64 * 1024, "a block is at most 1 MiB");
+                got.extend_from_slice(&block);
+                blocks += 1;
+            }
+            assert_eq!(got, whole[start as usize..=end as usize].to_vec(), "range {start}-{end}");
+            if start == 0 && end == len - 1 {
+                assert!(blocks >= 3, "the whole clip came in blocks ({blocks})");
+            }
+        }
+        assert!(store.open_video_range(&video.video_id, 0, len).is_err(), "past the end");
+        assert!(store.open_video_range(&video.video_id, 5, 4).is_err(), "backwards");
+    }
+
+    #[test]
+    fn a_chunked_upload_of_many_pieces_opens_whole_from_the_part_file() {
+        let (_dir, store) = test_store();
+        let tag: String = (0..(3 * UPLOAD_CHUNK_BYTES / 2)).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
+        let plain = test_mp4(&tag);
+        let upload = store
+            .begin_upload("ana.macksie.local", "c.mp4", "medium", plain.len() as u64, 10)
+            .expect("begin");
+        let mut offset = 0;
+        for chunk in plain.chunks(UPLOAD_CHUNK_BYTES) {
+            store.add_chunk("ana.macksie.local", &upload.id, offset, chunk).expect("chunk");
+            offset += chunk.len() as u64;
+        }
+        let (_, bytes) = store.take_upload("ana.macksie.local", &upload.id).expect("take");
+        assert_eq!(bytes, plain);
     }
 }

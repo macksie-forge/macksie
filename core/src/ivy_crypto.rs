@@ -335,15 +335,39 @@ pub fn sealed_video_plain_len(path: &Path) -> AppResult<u64> {
     Ok(read_header(&mut file)?.plain_len)
 }
 
-/// Open the plain bytes `start..=end` of the sealed video at `path`,
-/// reading and opening only the pieces that range touches.
-pub fn read_sealed_video_range(
+/// The plain bytes `start..=end` of a sealed video, opened a few pieces
+/// at a time as they are asked for, so a stream of a 2 GiB film never
+/// holds more than one block in memory.
+pub struct SealedVideoRange {
+    file: File,
+    aes: Aes256Gcm,
+    header: VideoHeader,
+    start: u64,
+    end: u64,
+    next_index: u64,
+    last_index: u64,
+    buffer: Vec<u8>,
+}
+
+impl std::fmt::Debug for SealedVideoRange {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SealedVideoRange").field("start", &self.start).field("end", &self.end).finish_non_exhaustive()
+    }
+}
+
+/// Plain bytes handed out per block by a streaming read: 16 pieces.
+pub const RANGE_BLOCK_PIECES: u64 = 16;
+
+/// Open the sealed video at `path` for the plain bytes `start..=end`:
+/// the header and the file's length are checked here, before any byte
+/// is promised; the pieces are opened by `next_block`.
+pub fn open_sealed_video_range(
     path: &Path,
     owner_key: &[u8; 32],
     video_id: &str,
     start: u64,
     end: u64,
-) -> AppResult<Vec<u8>> {
+) -> AppResult<SealedVideoRange> {
     let mut file = File::open(path).map_err(|e| format!("Could not read video file: {e}"))?;
     let header = read_header(&mut file)?;
     if header.plain_len == 0 || start > end || end >= header.plain_len {
@@ -360,23 +384,67 @@ pub fn read_sealed_video_range(
     let aes = cipher(&key);
     let first = start / header.piece;
     let last = end / header.piece;
-    let mut out = Vec::with_capacity((end - start + 1) as usize);
     let sealed_piece = header.piece + TAG_BYTES as u64;
     file.seek(SeekFrom::Start(VIDEO_HEADER_BYTES as u64 + first * sealed_piece))
         .map_err(|e| format!("Could not read video file: {e}"))?;
-    let mut buffer = vec![0u8; sealed_piece as usize];
-    for index in first..=last {
-        let plain_here = header.piece.min(header.plain_len - index * header.piece);
-        let want = (plain_here + TAG_BYTES as u64) as usize;
-        file.read_exact(&mut buffer[..want]).map_err(|e| format!("Could not read video file: {e}"))?;
-        let plain = Zeroizing::new(
-            aes.decrypt(Nonce::from_slice(&piece_nonce(index)), Payload { msg: &buffer[..want], aad: &header.bytes })
-                .map_err(|_| "A video piece did not open: the file was changed, or it belongs to another key.".to_string())?,
-        );
-        let piece_start = index * header.piece;
-        let from = start.saturating_sub(piece_start) as usize;
-        let to = ((end - piece_start).min(plain_here - 1) + 1) as usize;
-        out.extend_from_slice(&plain[from..to]);
+    let buffer = vec![0u8; sealed_piece as usize];
+    Ok(SealedVideoRange { file, aes, header, start, end, next_index: first, last_index: last, buffer })
+}
+
+impl SealedVideoRange {
+    /// How many plain bytes the whole range holds.
+    pub fn len(&self) -> u64 {
+        self.end - self.start + 1
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// The next plain bytes of the range (up to `max_pieces` pieces'
+    /// worth), or None once the range is all handed out. A piece that
+    /// does not open is an error, never skipped.
+    pub fn next_block(&mut self, max_pieces: u64) -> AppResult<Option<Vec<u8>>> {
+        if self.next_index > self.last_index {
+            return Ok(None);
+        }
+        let stop = self.last_index.min(self.next_index + max_pieces.max(1) - 1);
+        let piece = self.header.piece;
+        let mut out = Vec::with_capacity(((stop - self.next_index + 1) * piece) as usize);
+        for index in self.next_index..=stop {
+            let plain_here = piece.min(self.header.plain_len - index * piece);
+            let want = (plain_here + TAG_BYTES as u64) as usize;
+            self.file
+                .read_exact(&mut self.buffer[..want])
+                .map_err(|e| format!("Could not read video file: {e}"))?;
+            let plain = Zeroizing::new(
+                self.aes
+                    .decrypt(Nonce::from_slice(&piece_nonce(index)), Payload { msg: &self.buffer[..want], aad: &self.header.bytes })
+                    .map_err(|_| "A video piece did not open: the file was changed, or it belongs to another key.".to_string())?,
+            );
+            let piece_start = index * piece;
+            let from = self.start.saturating_sub(piece_start) as usize;
+            let to = ((self.end - piece_start).min(plain_here - 1) + 1) as usize;
+            out.extend_from_slice(&plain[from..to]);
+        }
+        self.next_index = stop + 1;
+        Ok(Some(out))
+    }
+}
+
+/// Open the plain bytes `start..=end` of the sealed video at `path`,
+/// reading and opening only the pieces that range touches.
+pub fn read_sealed_video_range(
+    path: &Path,
+    owner_key: &[u8; 32],
+    video_id: &str,
+    start: u64,
+    end: u64,
+) -> AppResult<Vec<u8>> {
+    let mut range = open_sealed_video_range(path, owner_key, video_id, start, end)?;
+    let mut out = Vec::with_capacity(range.len() as usize);
+    while let Some(block) = range.next_block(RANGE_BLOCK_PIECES)? {
+        out.extend_from_slice(&block);
     }
     Ok(out)
 }
@@ -422,27 +490,56 @@ impl UploadKey {
     }
 
     /// Open every record of a `.part` file, in order.
-    pub fn open_records(&self, mut sealed: &[u8]) -> AppResult<Vec<u8>> {
+    pub fn open_records(&self, sealed: &[u8]) -> AppResult<Vec<u8>> {
+        self.open_records_from(sealed, sealed.len() as u64)
+    }
+
+    /// Open every record read from `reader`, in order, one record at a
+    /// time: a 2 GiB Saga's `.part` is never held whole beside its plain
+    /// bytes. `expected_plain` only sizes the buffer up front.
+    pub fn open_records_from<R: Read>(&self, mut reader: R, expected_plain: u64) -> AppResult<Vec<u8>> {
         let aes = cipher(&self.0);
-        let mut out = Vec::new();
+        let mut out = Vec::with_capacity(expected_plain.min(isize::MAX as u64) as usize);
+        let mut record = Vec::new();
         let mut index = 0u64;
-        while !sealed.is_empty() {
-            if sealed.len() < 4 {
+        loop {
+            let mut len_bytes = [0u8; 4];
+            match read_full(&mut reader, &mut len_bytes)? {
+                0 => break,
+                4 => {}
+                _ => return Err("An upload piece was cut short".to_string()),
+            }
+            let len = u32::from_be_bytes(len_bytes) as usize;
+            if len > crate::ivy::UPLOAD_CHUNK_BYTES + TAG_BYTES {
                 return Err("An upload piece was cut short".to_string());
             }
-            let len = u32::from_be_bytes(sealed[..4].try_into().expect("4 bytes")) as usize;
-            if sealed.len() < 4 + len {
+            record.resize(len, 0);
+            if read_full(&mut reader, &mut record)? != len {
                 return Err("An upload piece was cut short".to_string());
             }
             let plain = aes
-                .decrypt(Nonce::from_slice(&piece_nonce(index)), &sealed[4..4 + len])
+                .decrypt(Nonce::from_slice(&piece_nonce(index)), record.as_slice())
                 .map_err(|_| "An upload piece did not open".to_string())?;
             out.extend_from_slice(&plain);
-            sealed = &sealed[4 + len..];
             index += 1;
         }
         Ok(out)
     }
+}
+
+/// Fill `buf` from `reader` as far as it goes; the count read (short
+/// only at the end of the stream).
+fn read_full<R: Read>(reader: &mut R, buf: &mut [u8]) -> AppResult<usize> {
+    let mut filled = 0;
+    while filled < buf.len() {
+        match reader.read(&mut buf[filled..]) {
+            Ok(0) => break,
+            Ok(n) => filled += n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(format!("Could not read the upload: {e}")),
+        }
+    }
+    Ok(filled)
 }
 
 #[cfg(test)]

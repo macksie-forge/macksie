@@ -1428,6 +1428,23 @@ async fn website_face_cors(request: AxumRequest, next: Next) -> Response {
     response
 }
 
+/// The public Ivy reads a `<video>` or `<img>` element makes: the
+/// stream of a public clip and its cover frame. An element cannot send
+/// the bearer header, so without this the Watch feed listed clips but
+/// played none of them (run 21, 2026-12-22). Both handlers answer only
+/// a public, rights-attested, unheld clip (`IvyStore::get_public_video`),
+/// the same clips the LAN surface already serves to any visitor.
+fn is_public_ivy_read(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix("/api/v1/ivy/") else {
+        return false;
+    };
+    let parts: Vec<&str> = rest.split('/').collect();
+    matches!(
+        parts.as_slice(),
+        ["public", "videos", id, "stream"] | ["videos", id, "cover"] if !id.is_empty()
+    )
+}
+
 /// Routes that stay reachable without a token on the local listener.
 ///
 /// - `/` — the dashboard shell. In production it carries no embedded
@@ -1829,9 +1846,10 @@ fn is_auth_exempt(path: &str) -> bool {
         // Ivy's member roads under a clip (comments, the held
         // comments list, the Ten Marks, publish, place) carry the
         // member session, resolved in the handlers; the clip roads
-        // themselves (read, stream, delete, cover) stay on the
-        // node's own token, so the exemption names the member
-        // suffixes exactly.
+        // themselves (read, stream, delete) stay on the node's own
+        // token, so the exemption names the member suffixes exactly.
+        // (A public clip's stream and cover are open GETs: see
+        // `is_public_ivy_read`.)
         || path.starts_with("/api/v1/sentry/cameras/")
         || path.starts_with("/api/v1/sentry/archives/")
         || path.starts_with("/api/v1/aerial/guide/")
@@ -2064,6 +2082,9 @@ async fn require_local_auth(
     }
 
     if is_auth_exempt(request.uri().path()) {
+        return next.run(request).await;
+    }
+    if request.method() == axum::http::Method::GET && is_public_ivy_read(request.uri().path()) {
         return next.run(request).await;
     }
 
@@ -3103,6 +3124,33 @@ mod tests {
         assert_eq!(posts[1]["body"], "My hours go to the garden.");
 
         handle.abort();
+    }
+
+    #[test]
+    fn public_ivy_reads_are_only_the_public_stream_and_cover() {
+        for path in [
+            "/api/v1/ivy/public/videos/abc/stream",
+            "/api/v1/ivy/videos/abc/cover",
+        ] {
+            assert!(is_public_ivy_read(path), "expected public read for {path}");
+        }
+        for path in [
+            "/api/v1/ivy/videos/abc/stream",
+            "/api/v1/ivy/mine/abc/stream",
+            "/api/v1/ivy/videos/abc",
+            "/api/v1/ivy/videos",
+            "/api/v1/ivy/public/videos/abc",
+            "/api/v1/ivy/public/videos//stream",
+            "/api/v1/ivy/videos//cover",
+            "/api/v1/ivy/public/videos/abc/stream/x",
+            "/api/v1/ivy/videos/abc/captions",
+            "/api/v1/ivy/videos/abc/publish",
+            "/api/v1/ivy/mine/uploads",
+            "/api/v1/ivy/follows",
+            "/api/v1/files/abc/cover",
+        ] {
+            assert!(!is_public_ivy_read(path), "unexpected public read for {path}");
+        }
     }
 
     #[test]

@@ -45,7 +45,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route(
             "/api/v1/ivy/videos",
-            get(list_ivy_videos).post(create_ivy_video),
+            get(list_ivy_videos)
+                .post(create_ivy_video)
+                .layer(DefaultBodyLimit::max(MAX_CREATE_BODY_BYTES)),
         )
         .route(
             "/api/v1/ivy/videos/{video_id}",
@@ -84,7 +86,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/v1/ivy/videos/{video_id}/like", post(like_ivy_video))
         .route("/api/v1/ivy/feed/latest", get(feed_latest))
         .route("/api/v1/ivy/feed/foryou", get(feed_for_you))
-        .route("/api/v1/ivy/mine", get(list_my_ivy_videos).post(create_my_ivy_video).layer(axum::extract::DefaultBodyLimit::max(MAX_VIDEO_BYTES * 4 / 3 + 4 * 1024 * 1024)))
+        .route("/api/v1/ivy/mine", get(list_my_ivy_videos).post(create_my_ivy_video).layer(DefaultBodyLimit::max(MAX_MINE_BODY_BYTES)))
         .route("/api/v1/ivy/mine/{video_id}", axum::routing::delete(delete_my_ivy_video))
         .route("/api/v1/ivy/mine/uploads", post(begin_upload))
         .route(
@@ -314,13 +316,18 @@ async fn create_ivy_video(
     Json(request): Json<CreateVideoRequest>,
 ) -> ApiResult<SignedVideo> {
     let author = state.shelf_publisher_identity.clone();
-    make_video(&state, request, &author).await
+    // The owner's own road (the node's token, on loopback): a clip may
+    // be as big as its format allows, so a loader can shelve a Saga
+    // (feature film, up to 2 GiB) in one piece.
+    let cap = crate::ivy::max_bytes_for_format(&request.format);
+    make_video(&state, request, &author, cap).await
 }
 
 /// A member's own upload (founder 2026-12-18: "users can post whatever
 /// the fuck they want but needs to be size limited and stored on my home
 /// servers"): the clip carries the member's own name, counts against their
-/// own 1 GB, and is private until they publish it.
+/// own 32 GB, and is private until they publish it. In one piece a clip is
+/// Glimpse-sized (64 MiB); bigger clips come up in chunks.
 async fn create_my_ivy_video(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -329,7 +336,7 @@ async fn create_my_ivy_video(
     let now = now_unix().map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
     let member = session_member(&state, &headers, now)?;
     require_unfrozen(&state, &member)?;
-    make_video(&state, request, &member).await
+    make_video(&state, request, &member, MAX_VIDEO_BYTES).await
 }
 
 async fn list_my_ivy_videos(
@@ -397,16 +404,37 @@ fn makes(state: &AppState, member: &str, video: &SignedVideo) -> bool {
             && video.author_identity == state.shelf_publisher_identity)
 }
 
-async fn make_video(state: &AppState, request: CreateVideoRequest, author: &str) -> ApiResult<SignedVideo> {
-    if request.file_base64.len() > MAX_VIDEO_BYTES * 4 / 3 + 8 {
+/// The body bound of the owner's one-piece road: a 2 GiB Saga and a
+/// 2 MiB cover as base64, plus 1 MiB for the rest of the JSON.
+const MAX_CREATE_BODY_BYTES: usize =
+    crate::ivy::MAX_LONG_VIDEO_BYTES / 3 * 4 + 4 + crate::ivy::MAX_COVER_BYTES / 3 * 4 + 4 + 1024 * 1024;
+/// The body bound of the member's one-piece road: a Glimpse and a cover.
+const MAX_MINE_BODY_BYTES: usize = MAX_VIDEO_BYTES * 4 / 3 + 4 * 1024 * 1024;
+
+/// A size in words for a refusal: "2 GB", "64 MB".
+fn size_words(bytes: usize) -> String {
+    const GIB: usize = 1024 * 1024 * 1024;
+    if bytes >= GIB && bytes.is_multiple_of(GIB) {
+        format!("{} GB", bytes / GIB)
+    } else {
+        format!("{} MB", bytes / (1024 * 1024))
+    }
+}
+
+async fn make_video(state: &AppState, mut request: CreateVideoRequest, author: &str, cap: usize) -> ApiResult<SignedVideo> {
+    if request.file_base64.len() > cap / 3 * 4 + 8 {
         return Err(api_error(
             StatusCode::PAYLOAD_TOO_LARGE,
-            "Video exceeds the 64 MiB upload limit",
+            format!("Video exceeds the {} upload limit", size_words(cap)),
         ));
     }
+    // The base64 text is let go as soon as it is decoded: a 2 GiB film
+    // is otherwise held as 2.7 GB of text beside its bytes.
+    let file_base64 = std::mem::take(&mut request.file_base64);
     let file_bytes = STANDARD
-        .decode(&request.file_base64)
+        .decode(&file_base64)
         .map_err(|error| api_error(StatusCode::BAD_REQUEST, format!("Invalid base64: {error}")))?;
+    drop(file_base64);
     let cover = match (request.cover_base64, request.cover_file_name) {
         (Some(base64), Some(name)) => {
             let bytes = STANDARD.decode(&base64).map_err(|error| {
@@ -489,12 +517,6 @@ fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> 
         Ok(len) => len,
         Err(error) => return api_error(StatusCode::NOT_FOUND, error).into_response(),
     };
-    let read = |start: u64, end: u64| -> Result<Vec<u8>, String> {
-        if len == 0 {
-            return Ok(Vec::new());
-        }
-        state.ivy.read_video_range(video_id, start, end)
-    };
     let unreadable = |error: String| {
         api_error(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -507,28 +529,12 @@ fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> 
     // Byte ranges let a player seek and let the next clip preload its
     // head without pulling the whole file: `Range: bytes=a-b`, `a-`,
     // or `-n`. An unsatisfiable range is a plain 416.
-    if let Some(range) = headers
+    let (status, start, end) = match headers
         .get(header::RANGE)
         .and_then(|value| value.to_str().ok())
     {
-        match parse_range(range, len) {
-            Some((start, end)) => {
-                let slice = match read(start, end) {
-                    Ok(slice) => slice,
-                    Err(error) => return unreadable(error),
-                };
-                return Response::builder()
-                    .status(StatusCode::PARTIAL_CONTENT)
-                    .header(header::CONTENT_TYPE, content_type)
-                    .header(header::ACCEPT_RANGES, "bytes")
-                    .header(
-                        header::CONTENT_RANGE,
-                        format!("bytes {start}-{end}/{len}"),
-                    )
-                    .header(header::CONTENT_LENGTH, slice.len())
-                    .body(Body::from(slice))
-                    .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
-            }
+        Some(range) => match parse_range(range, len) {
+            Some((start, end)) => (StatusCode::PARTIAL_CONTENT, start, end),
             None => {
                 return Response::builder()
                     .status(StatusCode::RANGE_NOT_SATISFIABLE)
@@ -536,19 +542,59 @@ fn stream_video_bytes(state: &AppState, video_id: &str, headers: &HeaderMap) -> 
                     .body(Body::empty())
                     .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
             }
-        }
+        },
+        None => (StatusCode::OK, 0, len.saturating_sub(1)),
+    };
+    let mut builder = Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::ACCEPT_RANGES, "bytes");
+    if status == StatusCode::PARTIAL_CONTENT {
+        builder = builder.header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{len}"));
     }
-    let bytes = match read(0, len.saturating_sub(1)) {
-        Ok(bytes) => bytes,
+    if len == 0 {
+        return builder
+            .header(header::CONTENT_LENGTH, 0)
+            .body(Body::empty())
+            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response());
+    }
+    // The range streams from disk a block at a time (run 21: a seek in a
+    // 1.6 GB film used to pull the whole film into memory). The first
+    // block is opened before the answer is sent, so a clip that does not
+    // open is a plain 500; a later piece that fails cuts the stream.
+    let mut range = match state.ivy.open_video_range(video_id, start, end) {
+        Ok(range) => range,
         Err(error) => return unreadable(error),
     };
-    Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, content_type)
-        .header(header::ACCEPT_RANGES, "bytes")
-        .header(header::CONTENT_LENGTH, bytes.len())
-        .body(Body::from(bytes))
+    let first = match range.next_block() {
+        Ok(block) => block,
+        Err(error) => return unreadable(error),
+    };
+    builder
+        .header(header::CONTENT_LENGTH, end - start + 1)
+        .body(range_body(first, range))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
+}
+
+/// A body that hands out `first`, then the rest of `range` block by
+/// block, each block read and opened off the async workers.
+fn range_body(first: Option<Vec<u8>>, range: crate::ivy::VideoRange) -> Body {
+    let head = futures_util::stream::iter(first.map(|b| Ok::<_, std::io::Error>(axum::body::Bytes::from(b))));
+    let rest = futures_util::stream::unfold(Some(range), |state| async move {
+        let mut range = state?;
+        let step = tokio::task::spawn_blocking(move || {
+            let block = range.next_block();
+            (range, block)
+        })
+        .await;
+        match step {
+            Ok((range, Ok(Some(block)))) => Some((Ok(axum::body::Bytes::from(block)), Some(range))),
+            Ok((_, Ok(None))) => None,
+            Ok((_, Err(error))) => Some((Err(std::io::Error::other(error)), None)),
+            Err(error) => Some((Err(std::io::Error::other(error.to_string())), None)),
+        }
+    });
+    Body::from_stream(futures_util::StreamExt::chain(head, rest))
 }
 
 /// Parse one HTTP byte range against a body length. Returns the
@@ -1366,7 +1412,7 @@ fn guess_image_content_type(file_name: &str) -> &'static str {
     }
 }
 
-// ---- Chunked uploads (Tales and Sagas: up to 256 MB and 512 MB) ----
+// ---- Chunked uploads (Tales and Sagas: up to 256 MB and 2 GB) ----
 
 #[derive(Deserialize)]
 struct BeginUpload {
