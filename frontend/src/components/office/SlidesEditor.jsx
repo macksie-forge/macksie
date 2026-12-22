@@ -9,7 +9,7 @@ const THEMES = {
   dusk: { name: "Dusk", bg: "linear-gradient(135deg,#1A1325,#2B1648)", fg: "#F2ECFA", accent: "#B391F0" },
   ivory: { name: "Ivory", bg: "#FAF7F2", fg: "#1A1325", accent: "#5E2B97" },
   royal: { name: "Royal", bg: "linear-gradient(135deg,#5E2B97,#2B1648)", fg: "#FFFFFF", accent: "#F2A541" },
-  night: { name: "Night", bg: "#0B0910", fg: "#E9E3F5", accent: "#7FD1B9" },
+  night: { name: "Night", bg: "#0B0910", fg: "#E9E3F5", accent: "#8FA3F0" },
 };
 const newSlide = (layout = "content") => ({ id: Math.random().toString(36).slice(2, 10), layout, title: "", body: "", image: "", notes: "" });
 

@@ -136,8 +136,8 @@ function HomePage() {
           <em>should have a front door.</em>
         </h1>
         <p className="hero-intro">
-          One lightweight keep for your identity, people, messages, pictures,
-          files, and AI: self-hosted, yours, and open. Signups aren&apos;t
+          One lightweight keep for your identity, people, messages, pictures
+          and files: self-hosted, yours, and open. Signups aren&apos;t
           live yet; leave your email and we&apos;ll ring when the gate opens.
         </p>
 
