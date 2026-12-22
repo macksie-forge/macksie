@@ -40,7 +40,7 @@ test("a feed page parses in the Core's shape", () => {
   assert.equal(page.items.length, 2);
   assert.equal(page.items[0].videoId, "v2");
   assert.equal(page.items[0].creator, "ana.macksie.local");
-  assert.equal(page.items[0].caption, "Clip v2 — words v2");
+  assert.equal(page.items[0].caption, "Clip v2 · words v2");
   assert.equal(page.items[0].rise, 3);
   assert.equal(page.items[0].commentCount, 2);
   assert.equal(page.nextCursor, "100:v1");
@@ -129,6 +129,7 @@ test("the preload window is the clip and its successor only", () => {
   assert.equal(ivy.prefetchTarget(feed.items, 2), null);
   assert.equal(ivy.RANGE_HEADER, "bytes=0-262143");
   assert.equal(ivy.streamPath("a b"), "/ivy/videos/a%20b/stream");
+  assert.equal(ivy.publicStreamPath("a b"), "/ivy/public/videos/a%20b/stream");
   assert.equal(ivy.coverPath("v1"), "/ivy/videos/v1/cover");
   assert.equal(ivy.captionsPath("a b"), "/ivy/videos/a%20b/captions");
 });
@@ -139,7 +140,17 @@ test("upload guards mirror the Core", () => {
   assert.equal(ivy.uploadProblem({ ...base, audience: "public", rightsAttested: true }), null);
   assert.match(ivy.uploadProblem({ ...base, title: " " }), /title/);
   assert.match(ivy.uploadProblem({ ...base, fileName: "a.mov" }), /MP4/);
-  assert.match(ivy.uploadProblem({ ...base, fileBytes: ivy.MAX_VIDEO_BYTES + 1 }), /64 MiB/);
+  assert.equal(ivy.MAX_VIDEO_BYTES, 2 * 1024 * 1024 * 1024);
+  assert.match(ivy.uploadProblem({ ...base, fileBytes: ivy.MAX_VIDEO_BYTES + 1, durationSeconds: 6816 }), /2 GB/);
+  // A feature film (Charade, 1,687,779,538 bytes, 6816 s) passes as a Saga.
+  assert.equal(ivy.uploadProblem({ ...base, fileBytes: 1687779538, durationSeconds: 6816 }), null);
+  // Metropolis runs 8937 s; past 4 hours is refused.
+  assert.equal(ivy.uploadProblem({ ...base, fileBytes: 1510268771, durationSeconds: 8937 }), null);
+  assert.match(ivy.uploadProblem({ ...base, durationSeconds: 4 * 60 * 60 + 1 }), /4 hours/);
+  // Short clips keep their smaller caps.
+  assert.equal(ivy.uploadProblem({ ...base, fileBytes: 64 * 1024 * 1024, durationSeconds: 30 }), null);
+  assert.match(ivy.uploadProblem({ ...base, fileBytes: 64 * 1024 * 1024 + 1, durationSeconds: 30 }), /Glimpse can be up to 64 MB/);
+  assert.match(ivy.uploadProblem({ ...base, fileBytes: 256 * 1024 * 1024 + 1, durationSeconds: 300 }), /Tale can be up to 256 MB/);
   assert.match(ivy.uploadProblem({ ...base, audience: "public" }), /rights/);
   assert.equal(ivy.formatForDuration(30), "short");
   assert.equal(ivy.formatForDuration(31), "medium");

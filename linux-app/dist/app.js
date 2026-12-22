@@ -2936,7 +2936,7 @@ async function ivyPrefetch(videoId) {
   if (!logic || window.__TAURI_INTERNALS__?.invoke) return;
   const token = ivyToken();
   try {
-    const r = await fetch(`${API}${logic.streamPath(videoId)}`, {
+    const r = await fetch(`${API}${logic.publicStreamPath(videoId)}`, {
       headers: {
         Range: logic.RANGE_HEADER,
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -3165,6 +3165,8 @@ async function ivyUpload() {
 
   try {
     const base64 = await readAsBase64(file);
+    // A file too big for the app to hold as text reads back empty.
+    if (file.size > 0 && !base64) throw new Error("This video is too big for the app to send. Try a smaller file.");
     const coverBase64 = cover ? await readAsBase64(cover) : null;
     await apiPost("/ivy/videos", logic.buildUploadBody({
       title,
@@ -3311,7 +3313,7 @@ function renderIvy() {
       river = `<div class="ivy-feed" id="ivy-feed">` + ivyState.feedItems.map((clip, index) => `
         <section class="ivy-slide" data-ivy-slide="${index}">
           <video class="ivy-slide-video" data-ivy-video="${escapeHtml(clip.videoId)}"
-            src="${API}${logic.streamPath(clip.videoId)}"
+            src="${API}${logic.publicStreamPath(clip.videoId)}"
             ${clip.hasCover ? `poster="${API}${logic.coverPath(clip.videoId)}"` : ""}
             loop playsinline preload="${index <= ivyState.feedIndex + 1 ? "auto" : "metadata"}"></video>
           <div class="ivy-slide-overlay">
@@ -3448,7 +3450,7 @@ function renderIvy() {
           <label for="ivy-upload-desc">Description (optional)</label>
           <textarea id="ivy-upload-desc" rows="2" placeholder="What is this video about?"></textarea>
         </div>
-        <p class="form-note">The format follows the length: short up to 30 seconds, medium up to 5 minutes, long up to 30 minutes.</p>
+        <p class="form-note">The format follows the length: short up to 30 seconds, medium up to 5 minutes, long up to 4 hours (a film, up to 2 GB).</p>
         <div class="form-row">
           <label for="ivy-upload-duration">Duration (seconds)</label>
           <input id="ivy-upload-duration" type="number" min="1" placeholder="30" />

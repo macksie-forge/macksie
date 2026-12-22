@@ -20,10 +20,15 @@ import XuEmpty from "../components/XuEmpty";
  * owner's own home server (their Keep). */
 
 /* A clip's size limit follows its format; Tales and Sagas go up in 8 MB pieces. */
-const MAX_BYTES = { short: 64 * 1024 * 1024, medium: 256 * 1024 * 1024, long: 512 * 1024 * 1024 };
+const MAX_BYTES = { short: 64 * 1024 * 1024, medium: 256 * 1024 * 1024, long: 2 * 1024 * 1024 * 1024 };
 const MAX_CAPTION_BYTES = 256 * 1024;
 const CAPTION_REFUSAL = "Captions must be a WebVTT file, up to 256 KB.";
-const MAX_SECONDS = { short: 30, medium: 300, long: 1800 };
+const MAX_SECONDS = { short: 30, medium: 300, long: 4 * 60 * 60 };
+/** A size cap in words: "2 GB", "256 MB". */
+function capWords(bytes) {
+  const gib = 1024 * 1024 * 1024;
+  return bytes >= gib && bytes % gib === 0 ? `${bytes / gib} GB` : `${Math.round(bytes / (1024 * 1024))} MB`;
+}
 const FORMAT_NAME = { short: "Glimpse", medium: "Tale", long: "Saga" };
 /** The length decides the kind of clip, so no one has to pick it. */
 function formatFor(seconds) {
@@ -31,6 +36,8 @@ function formatFor(seconds) {
 }
 function clock(seconds) {
   const s = Math.max(0, Math.round(seconds || 0));
+  // A film reads as hours: 1:36:36, not 96:36.
+  if (s >= 3600) return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 function formatSize(bytes) {
@@ -249,8 +256,8 @@ export default function IvyPage() {
   async function upload(event) {
     event.preventDefault();
     if (!selectedFile || busy) return;
-    if (selectedFile.size > MAX_BYTES[format]) { setNotice({ kind: "error", text: `A ${FORMAT_NAME[format]} can be up to ${MAX_BYTES[format] / (1024 * 1024)} MB.` }); return; }
-    if (duration > MAX_SECONDS.long) { setNotice({ kind: "error", text: "A clip can be up to 30 minutes long. Trim it in Studio first." }); return; }
+    if (selectedFile.size > MAX_BYTES[format]) { setNotice({ kind: "error", text: `A ${FORMAT_NAME[format]} can be up to ${capWords(MAX_BYTES[format])}.` }); return; }
+    if (duration > MAX_SECONDS.long) { setNotice({ kind: "error", text: "A clip can be up to 4 hours long. Trim it in Studio first." }); return; }
     setBusy(true); setNotice(null); setProgress(2);
     try {
       const meta = { title, description, format, duration_seconds: Math.max(1, Number(duration) || 1), audience, rights_attested: rightsAttested, adult_content: adultContent };
@@ -364,7 +371,7 @@ export default function IvyPage() {
             <label className="ivy-choose">
               <FiUpload aria-hidden="true" />
               <strong>{selectedFile ? selectedFile.name : "Choose a video"}</strong>
-              <small>{selectedFile ? `${formatSize(selectedFile.size)} · ${clock(duration)}` : "MP4, WebM or Ogg, up to 30 minutes"}</small>
+              <small>{selectedFile ? `${formatSize(selectedFile.size)} · ${clock(duration)}` : "MP4, WebM or Ogg, up to 4 hours"}</small>
               <input type="file" accept="video/mp4,video/webm,video/ogg,.mp4,.webm,.ogv,.ogg" onChange={(event) => selectFile(event.target.files?.[0] || null)} />
             </label>
             {selectedFile && duration > 0 && <p className="ivy-kind-label"><span className="ivy-label">{FORMAT_NAME[format]}</span> Ivy picks this from the length.</p>}

@@ -52,7 +52,7 @@ const CONTRACTS = {
     eyebrow: "SHORT VIDEO · SHARE · DISCOVER",
     summary: "Short video without an opaque global recommendation machine.",
     facts: () => [["Upload and stream", "Local prototype"], ["Audience", "Private by default; LAN opt-in"], ["Moderation", "Not connected"]],
-    available: ["Signed video metadata", "Private-by-default local library", "Share on your home network", "64 MiB upload and duration limits"],
+    available: ["Signed video metadata", "Private-by-default local library", "Share on your home network", "2 GB upload and 4 hour duration limits"],
     missing: ["Transcoding and captions", "Rights and takedown flow", "Community moderation and storage choices"],
   },
   treasury: {

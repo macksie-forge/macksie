@@ -33,7 +33,7 @@ const MODES = [
   { key: "", label: "All", hint: "Every length" },
   { key: "short", label: "Glimpses", hint: "Up to 30 seconds" },
   { key: "medium", label: "Tales", hint: "Up to 5 minutes" },
-  { key: "long", label: "Sagas", hint: "Up to 30 minutes" },
+  { key: "long", label: "Sagas", hint: "Up to 4 hours" },
 ];
 const RANGE_HEADER = "bytes=0-262143";
 const IDLE_MS = 2000;
@@ -47,8 +47,11 @@ function count(n) {
   return v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : String(v);
 }
 
+/* The feed plays through the public stream road: a <video> element
+ * cannot send the Core's auth header, and the owner's road asks for
+ * it, so no feed clip could play. Every feed clip is public. */
 function streamUrl(videoId) {
-  return `${coreBaseUrl()}/api/v1/ivy/videos/${encodeURIComponent(videoId)}/stream`;
+  return `${coreBaseUrl()}/api/v1/ivy/public/videos/${encodeURIComponent(videoId)}/stream`;
 }
 function coverUrl(videoId) {
   return `${coreBaseUrl()}/api/v1/ivy/videos/${encodeURIComponent(videoId)}/cover`;

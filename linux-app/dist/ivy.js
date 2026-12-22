@@ -36,7 +36,7 @@ function clipView(raw) {
     videoId: raw.video_id || "",
     title,
     description,
-    caption: description ? `${title} — ${description}` : title,
+    caption: description ? `${title} · ${description}` : title,
     format: raw.format || "",
     durationSeconds: raw.duration_seconds || 0,
     creator: raw.author_identity || "",
@@ -221,6 +221,12 @@ function streamPath(videoId) {
   return `/ivy/videos/${encodeURIComponent(videoId)}/stream`;
 }
 
+/* The feed's <video> elements cannot send the auth header, so the
+ * feed plays through the public stream road (feed clips are public). */
+function publicStreamPath(videoId) {
+  return `/ivy/public/videos/${encodeURIComponent(videoId)}/stream`;
+}
+
 function coverPath(videoId) {
   return `/ivy/videos/${encodeURIComponent(videoId)}/cover`;
 }
@@ -229,13 +235,23 @@ function captionsPath(videoId) {
   return `/ivy/videos/${encodeURIComponent(videoId)}/captions`;
 }
 
-/* Upload shaping, mirroring the Core's own refusals. */
-const MAX_VIDEO_BYTES = 64 * 1024 * 1024;
+/* Upload shaping, mirroring the Core's own refusals: each kind of
+ * clip has its own file cap (a Glimpse 64 MB, a Tale 256 MB, a Saga
+ * 2 GB) and a Saga runs up to 4 hours, so a feature film fits. */
+const MAX_BYTES_BY_FORMAT = { short: 64 * 1024 * 1024, medium: 256 * 1024 * 1024, long: 2 * 1024 * 1024 * 1024 };
+const MAX_VIDEO_BYTES = MAX_BYTES_BY_FORMAT.long;
+const MAX_SECONDS = 4 * 60 * 60;
+const FORMAT_NAME = { short: "Glimpse", medium: "Tale", long: "Saga" };
 
 function formatForDuration(durationSeconds) {
   if (durationSeconds <= 30) return "short";
   if (durationSeconds <= 300) return "medium";
   return "long";
+}
+
+function capWords(bytes) {
+  const gib = 1024 * 1024 * 1024;
+  return bytes >= gib && bytes % gib === 0 ? `${bytes / gib} GB` : `${Math.round(bytes / (1024 * 1024))} MB`;
 }
 
 function extensionOf(fileName) {
@@ -244,10 +260,15 @@ function extensionOf(fileName) {
 }
 
 function uploadProblem({ title, fileName, fileBytes, durationSeconds, audience, rightsAttested }) {
-  if (!title || !String(title).trim()) return "Give the clip a title — its caption starts there.";
+  if (!title || !String(title).trim()) return "Give the clip a title. Its caption starts there.";
   if (!fileBytes || fileBytes <= 0) return "That video could not be read.";
-  if (fileBytes > MAX_VIDEO_BYTES) return "Video exceeds the 64 MiB upload limit.";
+  if (fileBytes > MAX_VIDEO_BYTES) return "Video exceeds the 2 GB upload limit.";
   if (!durationSeconds || durationSeconds <= 0) return "Duration must be a positive number of seconds.";
+  if (durationSeconds > MAX_SECONDS) return "A clip can be up to 4 hours long.";
+  const format = formatForDuration(durationSeconds);
+  if (fileBytes > MAX_BYTES_BY_FORMAT[format]) {
+    return `A ${FORMAT_NAME[format]} can be up to ${capWords(MAX_BYTES_BY_FORMAT[format])}.`;
+  }
   if (!["mp4", "webm", "ogv", "ogg"].includes(extensionOf(fileName))) {
     return "Ivy takes MP4, WebM, or Ogg video.";
   }
@@ -283,8 +304,8 @@ const IVY_API = {
   parseCursor, isValidCursor, appendPage, shouldLoadMore, shouldAutoLoadFeed,
   optimisticRise, applyLikeResult, noteCommentPosted,
   parseFollows, isFollowing, followProblem,
-  HEAD_BYTES, RANGE_HEADER, preloadWindow, prefetchTarget, streamPath, coverPath, captionsPath,
-  MAX_VIDEO_BYTES, formatForDuration, extensionOf, uploadProblem, buildUploadBody,
+  HEAD_BYTES, RANGE_HEADER, preloadWindow, prefetchTarget, streamPath, publicStreamPath, coverPath, captionsPath,
+  MAX_VIDEO_BYTES, MAX_BYTES_BY_FORMAT, MAX_SECONDS, formatForDuration, extensionOf, uploadProblem, buildUploadBody,
 };
 
 if (typeof window !== "undefined") {
