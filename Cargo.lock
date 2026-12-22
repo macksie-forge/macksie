@@ -2449,6 +2449,7 @@ version = "0.0.1"
 dependencies = [
  "base64 0.22.1",
  "bytes",
+ "glib",
  "http-body-util",
  "hyper",
  "hyper-util",
@@ -2461,6 +2462,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-notification",
  "tokio",
+ "webkit2gtk",
 ]
 
 [[package]]
